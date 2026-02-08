@@ -42,9 +42,9 @@ static handler *create_handler(handlerton *hton, TABLE_SHARE *table_share, bool,
   return new (mem_root) temptable::Handler(hton, table_share);
 }
 
-static int close_connection(handlerton *hton, THD *thd) {
+static int close_connection(handlerton *hton, THD &thd) {
   (void)hton;
-  temptable::close_connection(thd);
+  temptable::close_connection(&thd);
   return 0;
 }
 

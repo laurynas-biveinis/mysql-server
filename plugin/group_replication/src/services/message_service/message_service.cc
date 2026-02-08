@@ -181,7 +181,7 @@ void Message_service_handler::dispatcher() {
           "wait_for "
           "signal.group_replication_message_service_dispatcher_before_pop_"
           "continue";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     Group_service_message *service_message = nullptr;
@@ -192,7 +192,7 @@ void Message_service_handler::dispatcher() {
           "now signal "
           "signal.group_replication_message_service_hold_messages_reached "
           "wait_for signal.notification_continue";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     if (pop_failed || service_message == nullptr) break;
@@ -217,7 +217,7 @@ void Message_service_handler::dispatcher() {
           "signal.group_replication_message_service_delete_messages_reached "
           "WAIT_FOR "
           "signal.group_replication_message_service_delete_messages_continue";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
   }
 

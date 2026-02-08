@@ -69,7 +69,7 @@ class TableScanIterator final : public TableRowIterator {
     @param examined_rows if not nullptr, is incremented for each successful
                    Read().
   */
-  TableScanIterator(THD *thd, TABLE *table, double expected_rows,
+  TableScanIterator(THD &thd, TABLE *table, double expected_rows,
                     ha_rows *examined_rows);
   ~TableScanIterator() override;
 
@@ -114,7 +114,7 @@ class IndexScanIterator final : public TableRowIterator {
   // The pushed condition can be nullptr.
   //
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  IndexScanIterator(THD *thd, TABLE *table, int idx, bool use_order,
+  IndexScanIterator(THD &thd, TABLE *table, int idx, bool use_order,
                     double expected_rows, ha_rows *examined_rows);
   ~IndexScanIterator() override;
 
@@ -143,7 +143,7 @@ class IndexDistanceScanIterator final : public TableRowIterator {
   // The pushed condition can be nullptr.
   //
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  IndexDistanceScanIterator(THD *thd, TABLE *table, int idx,
+  IndexDistanceScanIterator(THD &thd, TABLE *table, int idx,
                             QUICK_RANGE *query_mbr, double expected_rows,
                             ha_rows *examined_rows);
 
@@ -183,7 +183,7 @@ class SortBufferIterator final : public RowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
   // The table is used solely for NULL row flags.
-  SortBufferIterator(THD *thd, Mem_root_array<TABLE *> tables,
+  SortBufferIterator(THD &thd, Mem_root_array<TABLE *> tables,
                      Filesort_info *sort, Sort_result *sort_result,
                      ha_rows *examined_rows);
   ~SortBufferIterator() override;
@@ -225,7 +225,7 @@ class SortBufferIndirectIterator final : public RowIterator {
   // The pushed condition can be nullptr.
   //
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  SortBufferIndirectIterator(THD *thd, Mem_root_array<TABLE *> tables,
+  SortBufferIndirectIterator(THD &thd, Mem_root_array<TABLE *> tables,
                              Sort_result *sort_result,
                              bool ignore_not_found_rows, bool has_null_flags,
                              ha_rows *examined_rows);
@@ -262,7 +262,7 @@ class SortFileIterator final : public RowIterator {
  public:
   // Takes ownership of tempfile.
   // The table is used solely for NULL row flags.
-  SortFileIterator(THD *thd, Mem_root_array<TABLE *> tables, IO_CACHE *tempfile,
+  SortFileIterator(THD &thd, Mem_root_array<TABLE *> tables, IO_CACHE *tempfile,
                    Filesort_info *sort, ha_rows *examined_rows);
   ~SortFileIterator() override;
 
@@ -300,7 +300,7 @@ class SortFileIndirectIterator final : public RowIterator {
   // The pushed condition can be nullptr.
   //
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  SortFileIndirectIterator(THD *thd, Mem_root_array<TABLE *> tables,
+  SortFileIndirectIterator(THD &thd, Mem_root_array<TABLE *> tables,
                            IO_CACHE *tempfile, bool ignore_not_found_rows,
                            bool has_null_flags, ha_rows *examined_rows);
   ~SortFileIndirectIterator() override;
@@ -331,7 +331,7 @@ class SortFileIndirectIterator final : public RowIterator {
 class FakeSingleRowIterator final : public RowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  FakeSingleRowIterator(THD *thd, ha_rows *examined_rows)
+  FakeSingleRowIterator(THD &thd, ha_rows *examined_rows)
       : RowIterator(thd), m_examined_rows(examined_rows) {}
 
  private:
@@ -373,7 +373,7 @@ class FakeSingleRowIterator final : public RowIterator {
  */
 class UnqualifiedCountIterator final : public RowIterator {
  public:
-  UnqualifiedCountIterator(THD *thd, JOIN *join)
+  UnqualifiedCountIterator(THD &thd, JOIN *join)
       : RowIterator(thd), m_join(join) {}
 
   void SetNullRowFlag(bool) override { assert(false); }
@@ -404,7 +404,7 @@ class UnqualifiedCountIterator final : public RowIterator {
  */
 class ZeroRowsIterator final : public RowIterator {
  public:
-  ZeroRowsIterator(THD *thd, Mem_root_array<TABLE *> pruned_tables);
+  ZeroRowsIterator(THD &thd, Mem_root_array<TABLE *> pruned_tables);
 
   void SetNullRowFlag(bool is_null_row) override;
 
@@ -429,7 +429,7 @@ class ZeroRowsIterator final : public RowIterator {
 class ZeroRowsAggregatedIterator final : public RowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  ZeroRowsAggregatedIterator(THD *thd, JOIN *join, ha_rows *examined_rows)
+  ZeroRowsAggregatedIterator(THD &thd, JOIN *join, ha_rows *examined_rows)
       : RowIterator(thd), m_join(join), m_examined_rows(examined_rows) {}
 
   void SetNullRowFlag(bool) override { assert(false); }
@@ -476,7 +476,7 @@ class ZeroRowsAggregatedIterator final : public RowIterator {
 class FollowTailIterator final : public TableRowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  FollowTailIterator(THD *thd, TABLE *table, double expected_rows,
+  FollowTailIterator(THD &thd, TABLE *table, double expected_rows,
                      ha_rows *examined_rows);
   ~FollowTailIterator() override;
 
@@ -536,7 +536,7 @@ class FollowTailIterator final : public TableRowIterator {
 class TableValueConstructorIterator final : public RowIterator {
  public:
   TableValueConstructorIterator(
-      THD *thd, ha_rows *examined_rows,
+      THD &thd, ha_rows *examined_rows,
       const mem_root_deque<mem_root_deque<Item *> *> &row_value_list,
       Mem_root_array<Item_values_column *> *output_refs);
 

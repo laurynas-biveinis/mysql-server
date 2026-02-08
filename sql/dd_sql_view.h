@@ -39,14 +39,14 @@ class Table_ref;
 
 class Uncommitted_tables_guard {
  public:
-  Uncommitted_tables_guard(THD *thd)
+  Uncommitted_tables_guard(THD &thd)
       : m_thd(thd), m_uncommitted_tables(PSI_INSTRUMENT_ME) {}
   ~Uncommitted_tables_guard();
 
   void add_table(Table_ref *table) { m_uncommitted_tables.push_back(table); }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   Prealloced_array<Table_ref *, 1> m_uncommitted_tables;
 };
 
@@ -78,7 +78,7 @@ class Uncommitted_tables_guard {
 */
 
 bool update_referencing_views_metadata(
-    THD *thd, const char *db_name, const char *table_name,
+    THD &thd, const char *db_name, const char *table_name,
     bool commit_dd_changes, Uncommitted_tables_guard *uncommitted_tables);
 
 /**
@@ -108,7 +108,7 @@ bool update_referencing_views_metadata(
 */
 
 bool update_referencing_views_metadata(
-    THD *thd, const Table_ref *table, bool commit_dd_changes,
+    THD &thd, const Table_ref *table, bool commit_dd_changes,
     Uncommitted_tables_guard *uncommitted_tables);
 
 /**
@@ -142,7 +142,7 @@ bool update_referencing_views_metadata(
 */
 
 bool update_referencing_views_metadata(
-    THD *thd, const Table_ref *table, const char *new_db,
+    THD &thd, const Table_ref *table, const char *new_db,
     const char *new_table_name, bool commit_dd_changes,
     Uncommitted_tables_guard *uncommitted_tables);
 
@@ -156,7 +156,7 @@ bool update_referencing_views_metadata(
   @retval     true       Failure.
 */
 
-bool update_referencing_views_metadata(THD *thd, const sp_name *spname);
+bool update_referencing_views_metadata(THD &thd, const sp_name *spname);
 
 /**
   Mark views referencing the table as invalid.
@@ -190,7 +190,7 @@ bool update_referencing_views_metadata(THD *thd, const sp_name *spname);
   @retval     true                    Failure.
 */
 
-bool mark_referencing_views_invalid(THD *thd, const Table_ref *table,
+bool mark_referencing_views_invalid(THD &thd, const Table_ref *table,
                                     bool skip_same_db, bool commit_dd_changes,
                                     MEM_ROOT *mem_root);
 
@@ -210,7 +210,7 @@ bool mark_referencing_views_invalid(THD *thd, const Table_ref *table,
   @retval     true       Failure.
 */
 
-bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
+bool mark_referencing_views_invalid(THD &thd, const sp_name *spname,
                                     MEM_ROOT *mem_root);
 
 /**
@@ -223,7 +223,7 @@ bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
 
   returns The error/warning message string.
 */
-std::string push_view_warning_or_error(THD *thd, const char *db,
+std::string push_view_warning_or_error(THD &thd, const char *db,
                                        const char *view_name);
 
 #endif  // DD_SQL_VIEW_INCLUDED

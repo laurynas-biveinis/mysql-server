@@ -51,7 +51,7 @@
 ///
 /// @param[in] srid The SRID to check.
 /// @param[in] thd Thread context.
-static void warn_if_in_reserved_range(gis::srid_t srid, THD *thd) {
+static void warn_if_in_reserved_range(gis::srid_t srid, THD &thd) {
   gis::srid_t min = 0;
   gis::srid_t max = 0;
 
@@ -85,7 +85,7 @@ static void warn_if_in_reserved_range(gis::srid_t srid, THD *thd) {
 ///
 /// @retval true The SRS is used by at least one column.
 /// @retval false The SRS is not used by any columns.
-static bool srs_is_used(gis::srid_t srid, THD *thd) {
+static bool srs_is_used(gis::srid_t srid, THD &thd) {
   // We can't drop an SRS if it is used by a column (i.e., the column type has
   // an SRID type modifier referencing this SRS). Ideally, we'd like a foreign
   // key constraint to enforce this, but while waiting for the data dictionary
@@ -102,7 +102,7 @@ static bool srs_is_used(gis::srid_t srid, THD *thd) {
   query.append(std::to_string(srid));
   query.append(");");
   MYSQL_LEX_STRING query_string;
-  lex_string_strmake(thd->mem_root, &query_string, query.c_str(),
+  lex_string_strmake(thd.mem_root, &query_string, query.c_str(),
                      query.length());
   return conn.execute_direct(query_string);
 }
@@ -137,7 +137,7 @@ bool Sql_cmd_create_srs::fill_srs(dd::Spatial_reference_system *srs) {
 ///
 /// @retval false Success.
 /// @retval true An error occurred.
-static bool rollback(THD *thd) {
+static bool rollback(THD &thd) {
   bool error = trans_rollback_stmt(thd);
   error |= trans_rollback(thd);
   return error;
@@ -149,10 +149,10 @@ static bool rollback(THD *thd) {
 ///
 /// @retval false Success.
 /// @retval true An error occurred.
-static bool commit(THD *thd) {
+static bool commit(THD &thd) {
   if (mysql_bin_log.is_open() &&
-      thd->binlog_query(THD::STMT_QUERY_TYPE, thd->query().str,
-                        thd->query().length, true, false, false, 0)) {
+      thd.binlog_query(THD::STMT_QUERY_TYPE, thd.query().str,
+                       thd.query().length, true, false, false, 0)) {
     /* purecov: begin inspected */
     rollback(thd);
     return true;
@@ -162,9 +162,9 @@ static bool commit(THD *thd) {
   return (trans_commit_stmt(thd) || trans_commit(thd));
 }
 
-bool Sql_cmd_create_srs::execute(THD *thd) {
-  if (!(thd->security_context()->check_access(SUPER_ACL)) &&
-      !(thd->security_context()
+bool Sql_cmd_create_srs::execute(THD &thd) {
+  if (!(thd.security_context()->check_access(SUPER_ACL)) &&
+      !(thd.security_context()
             ->has_global_grant(
                 STRING_WITH_LEN("CREATE_SPATIAL_REFERENCE_SYSTEM"))
             .first)) {
@@ -174,14 +174,14 @@ bool Sql_cmd_create_srs::execute(THD *thd) {
     return true;
   }
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
-  const Disable_autocommit_guard dag(thd);
-  dd::cache::Dictionary_client *dd_client = thd->dd_client();
+  const Disable_autocommit_guard dag(&thd);
+  dd::cache::Dictionary_client *dd_client = thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser(dd_client);
-  auto rollback_guard = create_scope_guard([thd]() {
+  auto rollback_guard = create_scope_guard([&thd]() {
     if (rollback(thd)) assert(false); /* purecov: deadcode */
   });
   Srs_fetcher fetcher(thd);
@@ -230,7 +230,7 @@ bool Sql_cmd_create_srs::execute(THD *thd) {
 
   warn_if_in_reserved_range(m_srid, thd);
 
-  if (thd->dd_client()->store(new_srs.get())) return true;
+  if (thd.dd_client()->store(new_srs.get())) return true;
 
   rollback_guard.release();
   if (commit(thd)) return true; /* purecov: inspected */
@@ -238,9 +238,9 @@ bool Sql_cmd_create_srs::execute(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_drop_srs::execute(THD *thd) {
-  if (!(thd->security_context()->check_access(SUPER_ACL)) &&
-      !(thd->security_context()
+bool Sql_cmd_drop_srs::execute(THD &thd) {
+  if (!(thd.security_context()->check_access(SUPER_ACL)) &&
+      !(thd.security_context()
             ->has_global_grant(
                 STRING_WITH_LEN("CREATE_SPATIAL_REFERENCE_SYSTEM"))
             .first)) {
@@ -249,14 +249,14 @@ bool Sql_cmd_drop_srs::execute(THD *thd) {
     return true;
   }
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
-  const Disable_autocommit_guard dag(thd);
-  dd::cache::Dictionary_client *dd_client = thd->dd_client();
+  const Disable_autocommit_guard dag(&thd);
+  dd::cache::Dictionary_client *dd_client = thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser(dd_client);
-  auto rollback_guard = create_scope_guard([thd]() {
+  auto rollback_guard = create_scope_guard([&thd]() {
     if (rollback(thd)) assert(false); /* purecov: deadcode */
   });
   Srs_fetcher fetcher(thd);

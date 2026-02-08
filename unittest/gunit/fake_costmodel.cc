@@ -72,7 +72,7 @@ Cost_model_constants::~Cost_model_constants() {
 
 /* purecov: begin inspected */
 uint Cost_model_constants::find_handler_slot_from_name(
-    THD *, const LEX_CSTRING &) const {
+    THD &, const LEX_CSTRING &) const {
   // This is only implemented in order to link the unit tests
   assert(false);
   return 0;

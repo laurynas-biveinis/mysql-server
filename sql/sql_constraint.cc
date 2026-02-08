@@ -89,7 +89,7 @@ bool Drop_constraint_type_resolver::is_type_resolution_needed() const {
 }
 
 bool Drop_constraint_type_resolver::resolve_constraint_type(
-    THD *thd, const TABLE *src_table, const dd::Table *dd_src_table,
+    THD &thd, const TABLE *src_table, const dd::Table *dd_src_table,
     const Alter_drop *drop) {
   Alter_drop::drop_type type = Alter_drop::ANY_CONSTRAINT;
   uint16_t found_count = 0;
@@ -130,7 +130,7 @@ bool Drop_constraint_type_resolver::resolve_constraint_type(
   }
 
   // Add new Alter_drop element with actual type to drop_list.
-  Alter_drop *new_drop = new (thd->mem_root) Alter_drop(type, drop->name);
+  auto *new_drop = new (thd.mem_root) Alter_drop(type, drop->name);
   if (!new_drop) return true;  // OOM error.
   m_alter_info->drop_list.push_back(new_drop);
 
@@ -143,7 +143,7 @@ bool Drop_constraint_type_resolver::resolve_constraint_type(
   */
   for (uint i = 0; i < key_info->user_defined_key_parts; i++) {
     if (key_info->key_part[i].field->is_field_for_functional_index()) {
-      Alter_drop *column_drop = new (thd->mem_root) Alter_drop(
+      auto *column_drop = new (thd.mem_root) Alter_drop(
           Alter_drop::COLUMN, key_info->key_part[i].field->field_name);
       if (!column_drop) return true;  // OOM error.
       m_alter_info->drop_list.push_back(column_drop);
@@ -156,7 +156,7 @@ bool Drop_constraint_type_resolver::resolve_constraint_type(
 }
 
 bool Drop_constraint_type_resolver::resolve_constraints_type(
-    THD *thd, const TABLE *src_table, const dd::Table *dd_src_table) {
+    THD &thd, const TABLE *src_table, const dd::Table *dd_src_table) {
   m_first_fixed_alter_drop_pos = m_alter_info->drop_list.size();
 
   for (const Alter_drop *drop : m_alter_info->drop_list) {
@@ -193,7 +193,7 @@ bool Enforce_constraint_type_resolver::is_type_resolution_needed() const {
 }
 
 bool Enforce_constraint_type_resolver::resolve_constraint_type(
-    THD *thd, const TABLE *src_table, const dd::Table *dd_src_table,
+    THD &thd, const TABLE *src_table, const dd::Table *dd_src_table,
     const Alter_constraint_enforcement *alter_constraint) {
   Alter_constraint_enforcement::Type type =
       Alter_constraint_enforcement::Type::ANY_CONSTRAINT;
@@ -231,8 +231,8 @@ bool Enforce_constraint_type_resolver::resolve_constraint_type(
     Add new Alter_constraint_enforcement element with the actual type to
     alter_constraint_enforcement list.
   */
-  Alter_constraint_enforcement *new_alter_constraint =
-      new (thd->mem_root) Alter_constraint_enforcement(
+  auto *new_alter_constraint =
+      new (thd.mem_root) Alter_constraint_enforcement(
           type, alter_constraint->name, alter_constraint->is_enforced);
   if (!new_alter_constraint) return true;  // OOM error.
   m_alter_info->alter_constraint_enforcement_list.push_back(
@@ -241,7 +241,7 @@ bool Enforce_constraint_type_resolver::resolve_constraint_type(
 }
 
 bool Enforce_constraint_type_resolver::resolve_constraints_type(
-    THD *thd, const TABLE *src_table, const dd::Table *dd_src_table) {
+    THD &thd, const TABLE *src_table, const dd::Table *dd_src_table) {
   m_first_fixed_alter_constraint_pos =
       m_alter_info->alter_constraint_enforcement_list.size();
 

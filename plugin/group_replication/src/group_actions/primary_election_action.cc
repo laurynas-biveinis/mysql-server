@@ -280,7 +280,7 @@ Primary_election_action::execute_action(
 
   DBUG_EXECUTE_IF("group_replication_block_primary_action_validation", {
     const char act[] = "now wait_for signal.primary_action_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   stage_handler->set_completed_work(1);

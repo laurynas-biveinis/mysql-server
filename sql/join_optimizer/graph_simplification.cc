@@ -234,7 +234,7 @@ void ConnectComponentsThroughJoins(const JoinHypergraph &graph,
   tables_to_join, as many of the hyperedges will share endpoints, but it does
   not seem to be worth it (based on the microbenchmark profiles).
  */
-RelationMetrics GetMetrics(THD *thd, NodeMap tables_to_join,
+RelationMetrics GetMetrics(THD &thd, NodeMap tables_to_join,
                            const JoinHypergraph &graph,
                            const OnlineCycleFinder &cycles) {
   NodeMap components[MAX_TABLES];  // Which tables belong to each component.
@@ -352,7 +352,7 @@ RelationMetrics GetMetrics(THD *thd, NodeMap tables_to_join,
   predicates; this allows it to just make a single pass over those predicates
   and do no other work.
  */
-RelationMetrics GetMetricsSingleJoin(THD *thd, NodeMap left, NodeMap right,
+RelationMetrics GetMetricsSingleJoin(THD &thd, NodeMap left, NodeMap right,
                                      double left_rows, double right_rows,
                                      const JoinHypergraph &graph,
                                      const JoinPredicate &pred) {
@@ -444,7 +444,7 @@ OnlineCycleFinder FindJoinDependencies(const Hypergraph &graph,
 
 // Check if the given hypergraph has fewer than “subgraph_pair_limit”
 // subgraph pairs, by simply running DPhyp over it.
-bool IsQueryGraphSimpleEnough(THD *thd [[maybe_unused]],
+bool IsQueryGraphSimpleEnough(THD &thd [[maybe_unused]],
                               const JoinHypergraph &graph,
                               int subgraph_pair_limit, MEM_ROOT *mem_root,
                               int *seen_subgraph_pairs) {
@@ -452,7 +452,7 @@ bool IsQueryGraphSimpleEnough(THD *thd [[maybe_unused]],
   {
     TrivialReceiver counting_receiver(graph, mem_root, subgraph_pair_limit);
     error = EnumerateAllConnectedPartitions(graph.graph, &counting_receiver);
-    assert(!thd->is_error());
+    assert(!thd.is_error());
     if (!error) {
       *seen_subgraph_pairs = counting_receiver.seen_subgraph_pairs;
     }
@@ -482,7 +482,7 @@ struct JoinStatus {
 
   NOTE: Keep this in sync with the cost estimation in ProposeHashJoin().
  */
-JoinStatus SimulateJoin(THD *thd, JoinStatus left, JoinStatus right,
+JoinStatus SimulateJoin(THD &thd, JoinStatus left, JoinStatus right,
                         const JoinPredicate &pred) {
   const double num_output_rows{
       FindOutputRowsForJoin(thd, left.metrics.rows, right.metrics.rows, &pred)};
@@ -493,20 +493,20 @@ JoinStatus SimulateJoin(THD *thd, JoinStatus left, JoinStatus right,
 
   const HashJoinCost join_cost(
       thd, HashJoinMetrics{.build_rows = right.metrics.rows,
-                           .build_row_size = right.metrics.row_size,
-                           .key_size = key_size,
-                           .probe_rows = left.metrics.rows,
-                           .probe_row_size = left.metrics.row_size,
-                           .result_rows = num_output_rows});
+                            .build_row_size = right.metrics.row_size,
+                            .key_size = key_size,
+                            .probe_rows = left.metrics.rows,
+                            .probe_row_size = left.metrics.row_size,
+                            .result_rows = num_output_rows});
 
   if (OperatorIsCommutative(*pred.expr)) {
     const HashJoinCost reverse_join_cost(
         thd, HashJoinMetrics{.build_rows = left.metrics.rows,
-                             .build_row_size = left.metrics.row_size,
-                             .key_size = key_size,
-                             .probe_rows = right.metrics.rows,
-                             .probe_row_size = right.metrics.row_size,
-                             .result_rows = num_output_rows});
+                              .build_row_size = left.metrics.row_size,
+                              .key_size = key_size,
+                              .probe_rows = right.metrics.rows,
+                              .probe_row_size = right.metrics.row_size,
+                              .result_rows = num_output_rows});
 
     if (reverse_join_cost.cost() < join_cost.cost()) {
       return {
@@ -522,17 +522,17 @@ JoinStatus SimulateJoin(THD *thd, JoinStatus left, JoinStatus right,
 // Helper overloads to call SimulateJoin() for base cases,
 // where we don't really care about the cost that went into them
 // (they are assumed to be zero).
-JoinStatus SimulateJoin(THD *thd, RelationMetrics left, JoinStatus right,
+JoinStatus SimulateJoin(THD &thd, RelationMetrics left, JoinStatus right,
                         const JoinPredicate &pred) {
   return SimulateJoin(thd, JoinStatus{0.0, left}, right, pred);
 }
 
-JoinStatus SimulateJoin(THD *thd, JoinStatus left, RelationMetrics right,
+JoinStatus SimulateJoin(THD &thd, JoinStatus left, RelationMetrics right,
                         const JoinPredicate &pred) {
   return SimulateJoin(thd, left, JoinStatus{0.0, right}, pred);
 }
 
-JoinStatus SimulateJoin(THD *thd, RelationMetrics left, RelationMetrics right,
+JoinStatus SimulateJoin(THD &thd, RelationMetrics left, RelationMetrics right,
                         const JoinPredicate &pred) {
   return SimulateJoin(thd, JoinStatus{0.0, left}, JoinStatus{0.0, right}, pred);
 }
@@ -588,18 +588,18 @@ bool GraphIsJoinable(const JoinHypergraph &graph,
 
 }  // namespace
 
-GraphSimplifier::GraphSimplifier(THD *thd, JoinHypergraph *graph)
+GraphSimplifier::GraphSimplifier(THD &thd, JoinHypergraph *graph)
     : m_thd(thd),
-      m_done_steps(m_thd->mem_root),
-      m_undone_steps(m_thd->mem_root),
+      m_done_steps(m_thd.mem_root),
+      m_undone_steps(m_thd.mem_root),
       m_edge_metrics(Bounds_checked_array<EdgeMetrics>::Alloc(
-          m_thd->mem_root, graph->edges.size())),
+          m_thd.mem_root, graph->edges.size())),
       m_graph(graph),
-      m_cycles(FindJoinDependencies(graph->graph, m_thd->mem_root)),
-      m_cache(Bounds_checked_array<NeighborCache>::Alloc(m_thd->mem_root,
+      m_cycles(FindJoinDependencies(graph->graph, m_thd.mem_root)),
+      m_cache(Bounds_checked_array<NeighborCache>::Alloc(m_thd.mem_root,
                                                          graph->edges.size())),
       m_pq(CompareByBenefit(),
-           {Mem_root_allocator<NeighborCache *>{m_thd->mem_root}}) {
+           {Mem_root_allocator<NeighborCache *>{m_thd.mem_root}}) {
   for (size_t edge_idx = 0; edge_idx < graph->edges.size(); ++edge_idx) {
     m_edge_metrics[edge_idx].left = GetMetrics(
         m_thd, graph->graph.edges[edge_idx * 2].left, *graph, m_cycles);
@@ -988,11 +988,11 @@ void SetNumberOfSimplifications(int num_simplifications,
   we set the graph to the latter, and the actual query planning will start
   afresh.
  */
-void SimplifyQueryGraph(THD *thd, int subgraph_pair_limit,
+void SimplifyQueryGraph(THD &thd, int subgraph_pair_limit,
                         JoinHypergraph *graph, GraphSimplifier *simplifier) {
   if (TraceStarted(thd)) {
     Trace(thd) << "\nQuery became too complicated, doing heuristic graph "
-                  "simplification.\n";
+                   "simplification.\n";
   }
 
   MEM_ROOT counting_mem_root;
@@ -1044,7 +1044,7 @@ void SimplifyQueryGraph(THD *thd, int subgraph_pair_limit,
     assert(upper_bound <= 1000000);  // Should never get this high.
   }
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   // Now binary search between the lower and upper bounds to find the least
   // number of simplifications we need to get below the wanted limit.

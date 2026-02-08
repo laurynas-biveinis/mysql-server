@@ -26,6 +26,6 @@
 
 class THD;
 
-void mysql_client_binlog_statement(THD *thd);
+void mysql_client_binlog_statement(THD &thd);
 
 #endif /* SQL_BINLOG_INCLUDED */

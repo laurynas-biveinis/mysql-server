@@ -116,35 +116,35 @@ void sp_pcontext::init(uint var_offset, uint cursor_offset,
   m_labels.clear();
 }
 
-sp_pcontext::sp_pcontext(THD *thd)
+sp_pcontext::sp_pcontext(THD &thd)
     : m_level(0),
       m_max_var_index(0),
       m_max_cursor_index(0),
       m_parent(nullptr),
       m_pboundary(0),
-      m_vars(thd->mem_root),
-      m_case_expr_ids(thd->mem_root),
-      m_conditions(thd->mem_root),
-      m_cursors(thd->mem_root),
-      m_handlers(thd->mem_root),
-      m_children(thd->mem_root),
+      m_vars(thd.mem_root),
+      m_case_expr_ids(thd.mem_root),
+      m_conditions(thd.mem_root),
+      m_cursors(thd.mem_root),
+      m_handlers(thd.mem_root),
+      m_children(thd.mem_root),
       m_scope(REGULAR_SCOPE) {
   init(0, 0, 0);
 }
 
-sp_pcontext::sp_pcontext(THD *thd, sp_pcontext *prev,
+sp_pcontext::sp_pcontext(THD &thd, sp_pcontext *prev,
                          sp_pcontext::enum_scope scope)
     : m_level(prev->m_level + 1),
       m_max_var_index(0),
       m_max_cursor_index(0),
       m_parent(prev),
       m_pboundary(0),
-      m_vars(thd->mem_root),
-      m_case_expr_ids(thd->mem_root),
-      m_conditions(thd->mem_root),
-      m_cursors(thd->mem_root),
-      m_handlers(thd->mem_root),
-      m_children(thd->mem_root),
+      m_vars(thd.mem_root),
+      m_case_expr_ids(thd.mem_root),
+      m_conditions(thd.mem_root),
+      m_cursors(thd.mem_root),
+      m_handlers(thd.mem_root),
+      m_children(thd.mem_root),
       m_scope(scope) {
   init(prev->m_var_offset + prev->m_max_var_index, prev->current_cursor_count(),
        prev->get_num_case_exprs());
@@ -154,9 +154,9 @@ sp_pcontext::~sp_pcontext() {
   std::destroy_n(m_children.data(), m_children.size());
 }
 
-sp_pcontext *sp_pcontext::push_context(THD *thd,
+sp_pcontext *sp_pcontext::push_context(THD &thd,
                                        sp_pcontext::enum_scope scope) {
-  sp_pcontext *child = new (thd->mem_root) sp_pcontext(thd, this, scope);
+  sp_pcontext *child = new (thd.mem_root) sp_pcontext(thd, this, scope);
 
   if (child) m_children.push_back(child);
   return child;
@@ -232,11 +232,11 @@ sp_variable *sp_pcontext::find_variable(uint offset) const {
              nullptr;                                  // Index out of bounds
 }
 
-sp_variable *sp_pcontext::add_variable(THD *thd, LEX_STRING name,
+sp_variable *sp_pcontext::add_variable(THD &thd, LEX_STRING name,
                                        enum enum_field_types type,
                                        sp_variable::enum_mode mode) {
   sp_variable *p =
-      new (thd->mem_root) sp_variable(name, type, mode, current_var_count());
+      new (thd.mem_root) sp_variable(name, type, mode, current_var_count());
 
   if (!p) return nullptr;
 
@@ -245,9 +245,9 @@ sp_variable *sp_pcontext::add_variable(THD *thd, LEX_STRING name,
   return m_vars.push_back(p) ? nullptr : p;
 }
 
-sp_label *sp_pcontext::push_label(THD *thd, LEX_CSTRING name, uint ip) {
+sp_label *sp_pcontext::push_label(THD &thd, LEX_CSTRING name, uint ip) {
   sp_label *label =
-      new (thd->mem_root) sp_label(name, ip, sp_label::IMPLICIT, this);
+      new (thd.mem_root) sp_label(name, ip, sp_label::IMPLICIT, this);
 
   if (!label) return nullptr;
 
@@ -277,9 +277,9 @@ sp_label *sp_pcontext::find_label(LEX_CSTRING name) {
                                                   : nullptr;
 }
 
-bool sp_pcontext::add_condition(THD *thd, LEX_STRING name,
+bool sp_pcontext::add_condition(THD &thd, LEX_STRING name,
                                 sp_condition_value *value) {
-  sp_condition *p = new (thd->mem_root) sp_condition(name, value);
+  sp_condition *p = new (thd.mem_root) sp_condition(name, value);
 
   if (p == nullptr) return true;
 
@@ -304,8 +304,8 @@ sp_condition_value *sp_pcontext::find_condition(LEX_STRING name,
              : nullptr;
 }
 
-sp_handler *sp_pcontext::add_handler(THD *thd, sp_handler::enum_type type) {
-  sp_handler *h = new (thd->mem_root) sp_handler(type, this);
+sp_handler *sp_pcontext::add_handler(THD &thd, sp_handler::enum_type type) {
+  sp_handler *h = new (thd.mem_root) sp_handler(type, this);
 
   if (!h) return nullptr;
 

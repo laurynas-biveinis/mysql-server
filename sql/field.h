@@ -552,7 +552,7 @@ class Value_generator {
      @param thd  THD
      @param out  output String
   */
-  void print_expr(THD *thd, String *out);
+  void print_expr(THD &thd, String *out);
 
   /*
    The following data is only updated by the parser and read
@@ -1693,7 +1693,7 @@ class Field {
   }
 
   /* Validate the value stored in a field */
-  virtual type_conversion_status validate_stored_val(THD *thd
+  virtual type_conversion_status validate_stored_val(THD &thd
                                                      [[maybe_unused]]) {
     return TYPE_OK;
   }
@@ -1762,7 +1762,7 @@ class Field {
 
   */
 
-  bool is_part_of_actual_key(THD *thd, uint cur_index,
+  bool is_part_of_actual_key(THD &thd, uint cur_index,
                              KEY *cur_index_info) const;
 
   /**
@@ -2708,7 +2708,7 @@ class Field_temporal : public Field {
     @param  thd  THD
     @retval      sql_mode flags mixed with the field type flags.
   */
-  virtual my_time_flags_t date_flags(const THD *thd [[maybe_unused]]) const {
+  virtual my_time_flags_t date_flags(const THD &thd [[maybe_unused]]) const {
     return 0;
   }
 
@@ -2788,7 +2788,7 @@ class Field_temporal : public Field {
   my_decimal *val_decimal(
       my_decimal *decimal_value) const override;  // FSP types redefine it
 
-  my_time_flags_t get_date_flags(const THD *thd) const {
+  my_time_flags_t get_date_flags(const THD &thd) const {
     return date_flags(thd);
   }
 
@@ -2856,7 +2856,7 @@ class Field_temporal_with_date : public Field_temporal {
   longlong val_date_temporal_at_utc() const override;
   bool val_time(Time_val *time) const final;
   /* Validate the value stored in a field */
-  type_conversion_status validate_stored_val(THD *thd) override;
+  type_conversion_status validate_stored_val(THD &thd) override;
 };
 
 /**
@@ -2931,7 +2931,7 @@ class Field_timestamp : public Field_temporal_with_date_and_time {
   bool get_date_internal_at_utc(MYSQL_TIME *ltime) const final;
   type_conversion_status store_internal(const MYSQL_TIME *ltime,
                                         int *error) final;
-  my_time_flags_t date_flags(const THD *thd) const final;
+  my_time_flags_t date_flags(const THD &thd) const final;
   void store_timestamp_internal(const my_timeval *tm) override;
 
  public:
@@ -2979,7 +2979,7 @@ class Field_timestamp : public Field_temporal_with_date_and_time {
 
   bool get_timestamp(my_timeval *tm, int *warnings) const final;
   /* Validate the value stored in a field */
-  type_conversion_status validate_stored_val(THD *thd) final;
+  type_conversion_status validate_stored_val(THD &thd) final;
 
  private:
   /**
@@ -3027,7 +3027,7 @@ class Field_year final : public Field_tiny {
 class Field_date : public Field_temporal_with_date {
  protected:
   static const int PACK_LENGTH = 3;
-  my_time_flags_t date_flags(const THD *thd) const final;
+  my_time_flags_t date_flags(const THD &thd) const final;
   bool get_date_internal(MYSQL_TIME *ltime) const final;
   type_conversion_status store_internal(const MYSQL_TIME *ltime,
                                         int *error) final;
@@ -3097,7 +3097,7 @@ class Field_time final : public Field_temporal {
   type_conversion_status store_internal_adjust_frac(MYSQL_TIME *ltime,
                                                     int *warnings) final;
 
-  my_time_flags_t date_flags(const THD *thd) const final;
+  my_time_flags_t date_flags(const THD &thd) const final;
   using Field_temporal::date_flags;
 
  public:
@@ -3171,7 +3171,7 @@ class Field_datetime : public Field_temporal_with_date_and_time {
   bool get_date_internal(MYSQL_TIME *ltime) const final;
   type_conversion_status store_internal(const MYSQL_TIME *ltime,
                                         int *error) final;
-  my_time_flags_t date_flags(const THD *thd) const final;
+  my_time_flags_t date_flags(const THD &thd) const final;
   void store_timestamp_internal(const my_timeval *tm) final;
 
  public:
@@ -4592,7 +4592,7 @@ type_conversion_status store_internal_with_error_check(Field_new_decimal *field,
   @return          A Create_field generated from the input item, or nullptr
                    in case of errors.
 */
-Create_field *generate_create_field(THD *thd, Item *source_item,
+Create_field *generate_create_field(THD &thd, Item *source_item,
                                     TABLE *tmp_table);
 
 inline bool is_blob(enum_field_types sql_type) {
@@ -4605,7 +4605,7 @@ inline bool is_blob(enum_field_types sql_type) {
   represents a functional key part. If not, return the field name. In case of
   a functional index; the expression is allocated on the THD's MEM_ROOT.
 */
-const char *get_field_name_or_expression(THD *thd, const Field *field);
+const char *get_field_name_or_expression(THD &thd, const Field *field);
 
 /**
   Perform per item-type checks to determine if the expression is allowed for

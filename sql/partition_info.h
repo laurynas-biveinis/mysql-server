@@ -203,7 +203,7 @@ class Parser_partition_info {
   bool add_max_value();
   bool reorganize_into_single_field_col_val();
   bool init_column_part();
-  bool add_column_list_value(THD *thd, Item *item);
+  bool add_column_list_value(THD &thd, Item *item);
 };
 
 class partition_info {
@@ -468,8 +468,8 @@ class partition_info {
     subpart_field_list.clear();
   }
 
-  partition_info *get_clone(THD *thd, bool reset = false);
-  partition_info *get_full_clone(THD *thd);
+  partition_info *get_clone(THD &thd, bool reset = false);
+  partition_info *get_full_clone(THD &thd);
   bool set_named_partition_bitmap(const char *part_name, size_t length);
   bool set_partition_bitmaps(Table_ref *table_list);
   bool set_read_partitions(List<String> *partition_names);
@@ -488,18 +488,18 @@ class partition_info {
   char *find_duplicate_field();
   const char *find_duplicate_name();
   bool check_engine_mix(handlerton *engine_type, bool default_engine);
-  bool check_range_constants(THD *thd);
-  bool check_list_constants(THD *thd);
-  bool check_partition_info(THD *thd, handlerton **eng_type, handler *file,
+  bool check_range_constants(THD &thd);
+  bool check_list_constants(THD &thd);
+  bool check_partition_info(THD &thd, handlerton **eng_type, handler *file,
                             HA_CREATE_INFO *info,
                             bool check_partition_function);
-  void print_no_partition_found(THD *thd, TABLE *table);
+  void print_no_partition_found(THD &thd, TABLE *table);
   void print_debug(const char *str, uint *);
   Item *get_column_item(Item *item, Field *field);
   bool fix_partition_values(part_elem_value *val, partition_element *part_elem,
                             uint part_id);
-  bool fix_column_value_functions(THD *thd, part_elem_value *val, uint part_id);
-  bool fix_parser_data(THD *thd);
+  bool fix_column_value_functions(THD &thd, part_elem_value *val, uint part_id);
+  bool fix_parser_data(THD &thd);
   bool set_part_expr(char *start_token, Item *item_ptr, char *end_token,
                      bool is_subpart);
   static bool compare_column_values(const part_column_list_val *a,
@@ -509,7 +509,7 @@ class partition_info {
   void set_show_version_string(String *packet);
   partition_element *get_part_elem(const char *partition_name, uint32 *part_id);
   void report_part_expr_error(bool use_subpart_expr);
-  bool set_used_partition(THD *thd, const mem_root_deque<Item *> &fields,
+  bool set_used_partition(THD &thd, const mem_root_deque<Item *> &fields,
                           const mem_root_deque<Item *> &values, COPY_INFO &info,
                           bool copy_default_values, MY_BITMAP *used_partitions,
                           bool tables_locked);
@@ -523,7 +523,7 @@ class partition_info {
                 by evaluate the partition_id on row by row basis.
   */
   enum enum_can_prune { PRUNE_NO = 0, PRUNE_DEFAULTS, PRUNE_YES };
-  bool can_prune_insert(THD *thd, enum_duplicates duplic, COPY_INFO &update,
+  bool can_prune_insert(THD &thd, enum_duplicates duplic, COPY_INFO &update,
                         const mem_root_deque<Item *> &update_fields,
                         const mem_root_deque<Item *> &fields, bool empty_values,
                         enum_can_prune *can_prune_partitions,

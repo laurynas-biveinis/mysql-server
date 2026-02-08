@@ -520,7 +520,7 @@ class Index_hint {
     key_name.length = length;
   }
 
-  void print(const THD *thd, String *str);
+  void print(const THD &thd, String *str);
 };
 
 /*
@@ -775,7 +775,7 @@ class Query_expression {
     Convert the executor structures to a set of access paths, storing the result
     in m_root_access_path.
    */
-  void create_access_paths(THD *thd);
+  void create_access_paths(THD &thd);
 
  public:
   /**
@@ -886,7 +886,7 @@ class Query_expression {
   // Asks each query block to switch to an access path with in2exists
   // conditions removed (if they were ever added).
   // See JOIN::change_to_access_path_without_in2exists().
-  void change_to_access_path_without_in2exists(THD *thd);
+  void change_to_access_path_without_in2exists(THD &thd);
 
   void clear_root_access_path() {
     m_root_access_path = nullptr;
@@ -905,7 +905,7 @@ class Query_expression {
     at most one row (a so-called const table), and want to run it during
     optimization.
    */
-  bool force_create_iterators(THD *thd);
+  bool force_create_iterators(THD &thd);
 
   /**
     Creates iterators for the access paths created by optimize(). Usually called
@@ -913,7 +913,7 @@ class Query_expression {
     expressions from force_create_iterators(). See force_create_iterators() for
     details.
    */
-  bool create_iterators(THD *thd);
+  bool create_iterators(THD &thd);
 
   /// See optimize().
   bool unfinished_materialization() const { return !m_operands.empty(); }
@@ -939,7 +939,7 @@ class Query_expression {
    */
   bool can_materialize_directly_into_result() const;
 
-  bool prepare(THD *thd, Query_result *result,
+  bool prepare(THD &thd, Query_result *result,
                mem_root_deque<Item *> *insert_field_list,
                ulonglong added_options, ulonglong removed_options);
 
@@ -972,7 +972,7 @@ class Query_expression {
       allowed to finalize a query block once. "Fake" query blocks (see
       query_term.h) are always finalized.
    */
-  bool optimize(THD *thd, TABLE *materialize_destination,
+  bool optimize(THD &thd, TABLE *materialize_destination,
                 bool finalize_access_paths);
 
   /**
@@ -980,10 +980,10 @@ class Query_expression {
     create iterators. Must be called after the final access path is chosen
     (ie., after any calls to change_to_access_path_without_in2exists()).
    */
-  bool finalize(THD *thd);
+  bool finalize(THD &thd);
 
 #ifndef NDEBUG
-  void DebugPrintQueryPlan(THD *thd, const char *keyword) const;
+  void DebugPrintQueryPlan(THD &thd, const char *keyword) const;
 #endif
   /**
     Do everything that would be needed before running Init() on the root
@@ -992,10 +992,10 @@ class Query_expression {
    */
   bool ClearForExecution();
 
-  bool ExecuteIteratorQuery(THD *thd);
-  bool execute(THD *thd);
-  bool explain(THD *explain_thd, const THD *query_thd);
-  bool explain_query_term(THD *explain_thd, const THD *query_thd,
+  bool ExecuteIteratorQuery(THD &thd);
+  bool execute(THD &thd);
+  bool explain(THD &explain_thd, const THD &query_thd);
+  bool explain_query_term(THD &explain_thd, const THD &query_thd,
                           Query_term *qt);
   void cleanup(bool full);
   /**
@@ -1004,7 +1004,7 @@ class Query_expression {
   */
   void destroy();
 
-  void print(const THD *thd, String *str, enum_query_type query_type);
+  void print(const THD &thd, String *str, enum_query_type query_type);
   bool accept(Select_lex_visitor *visitor);
 
   /**
@@ -1056,9 +1056,9 @@ class Query_expression {
     LEX::is_exec_completed() instead.
   */
   bool is_executed() const { return executed; }
-  bool change_query_result(THD *thd, Query_result_interceptor *result,
+  bool change_query_result(THD &thd, Query_result_interceptor *result,
                            Query_result_interceptor *old_result);
-  bool set_limit(THD *thd, Query_block *provider);
+  bool set_limit(THD &thd, Query_block *provider);
   bool has_any_limit() const;
 
   inline bool is_union() const;
@@ -1077,7 +1077,7 @@ class Query_expression {
   void renumber_selects(LEX *lex);
 
   void restore_cmd_properties();
-  bool save_cmd_properties(THD *thd);
+  bool save_cmd_properties(THD &thd);
 
   friend class Query_block;
 
@@ -1092,9 +1092,9 @@ class Query_expression {
   // instead.
   ha_rows send_records;
 
-  enum_parsing_context get_explain_marker(const THD *thd) const;
-  void set_explain_marker(THD *thd, enum_parsing_context m);
-  void set_explain_marker_from(THD *thd, const Query_expression *u);
+  enum_parsing_context get_explain_marker(const THD &thd) const;
+  void set_explain_marker(THD &thd, enum_parsing_context m);
+  void set_explain_marker_from(THD &thd, const Query_expression *u);
 
 #ifndef NDEBUG
   /**
@@ -1109,7 +1109,7 @@ class Query_expression {
 
   bool is_recursive() const { return first_recursive != nullptr; }
 
-  bool check_materialized_derived_query_blocks(THD *thd);
+  bool check_materialized_derived_query_blocks(THD &thd);
 
   bool clear_correlated_query_blocks();
 
@@ -1142,7 +1142,7 @@ class Query_expression {
     An exception: this is the only function that needs to adjust
     explain_marker.
   */
-  friend bool parse_view_definition(THD *thd, Table_ref *view_ref);
+  friend bool parse_view_definition(THD &thd, Table_ref *view_ref);
 };
 
 typedef Bounds_checked_array<Item *> Ref_item_array;
@@ -1190,19 +1190,19 @@ class Query_block : public Query_term {
   void debugPrint(int level, std::ostringstream &buf) const override;
   /// Minion of debugPrint
   void qbPrint(int level, std::ostringstream &buf) const;
-  bool prepare_query_term(THD *thd, Query_expression *qe,
+  bool prepare_query_term(THD &thd, Query_expression *qe,
                           Change_current_query_block *save_query_block,
                           mem_root_deque<Item *> *insert_field_list,
                           Query_result *common_result, ulonglong added_options,
                           ulonglong removed_options,
                           ulonglong create_option) override;
-  bool optimize_query_term(THD *, Query_expression *) override {
+  bool optimize_query_term(THD &, Query_expression *) override {
     // leaf block optimization done elsewhere
     return false;
   }
 
   AccessPath *make_set_op_access_path(
-      THD *thd, Query_term_set_op *parent,
+      THD &thd, Query_term_set_op *parent,
       Mem_root_array<AppendPathParameters> *union_all_subpaths,
       bool calc_found_rows) override;
 
@@ -1215,7 +1215,7 @@ class Query_block : public Query_term {
   void label_children() override {}
   void destroy_tree() override { m_parent = nullptr; }
 
-  bool open_result_tables(THD *, int) override;
+  bool open_result_tables(THD &, int) override;
   /// end of overridden methods from Query_term
   bool absorb_limit_of(Query_block *block);
 
@@ -1230,7 +1230,7 @@ class Query_block : public Query_term {
   void set_qualify_cond(Item *cond) { m_qualify_cond = cond; }
   void set_query_result(Query_result *result) { m_query_result = result; }
   Query_result *query_result() const { return m_query_result; }
-  bool change_query_result(THD *thd, Query_result_interceptor *new_result,
+  bool change_query_result(THD &thd, Query_result_interceptor *new_result,
                            Query_result_interceptor *old_result);
 
   /// Set base options for a query block (and active options too)
@@ -1288,7 +1288,7 @@ class Query_block : public Query_term {
   /// @returns a map of all tables references in the query block
   table_map all_tables_map() const { return (1ULL << leaf_table_count) - 1; }
 
-  bool remove_aggregates(THD *thd, Query_block *select);
+  bool remove_aggregates(THD &thd, Query_block *select);
 
   Query_expression *master_query_expression() const { return master; }
   Query_expression *first_inner_query_expression() const { return slave; }
@@ -1395,9 +1395,9 @@ class Query_block : public Query_term {
   uint get_in_sum_expr() const { return in_sum_expr; }
 
   bool add_item_to_list(Item *item);
-  bool add_grouping_expr(THD *thd, Item *item);
+  bool add_grouping_expr(THD &thd, Item *item);
   bool add_ftfunc_to_list(Item_func_match *func);
-  Table_ref *add_table_to_list(THD *thd, Table_ident *table, const char *alias,
+  Table_ref *add_table_to_list(THD &thd, Table_ident *table, const char *alias,
                                ulong table_options,
                                thr_lock_type flags = TL_UNLOCK,
                                enum_mdl_type mdl_type = MDL_SHARED_READ,
@@ -1418,9 +1418,9 @@ class Query_block : public Query_term {
   void remove_hidden_items();
 
   Table_ref *get_table_list() const { return m_table_list.first; }
-  bool init_nested_join(THD *thd);
+  bool init_nested_join(THD &thd);
   Table_ref *end_nested_join();
-  Table_ref *nest_last_join(THD *thd, size_t table_cnt = 2);
+  Table_ref *nest_last_join(THD &thd, size_t table_cnt = 2);
   bool add_joined_table(Table_ref *table);
   mem_root_deque<Item *> *get_fields_list() { return &fields; }
 
@@ -1434,22 +1434,22 @@ class Query_block : public Query_term {
   size_t visible_column_count() const override { return num_visible_fields(); }
 
   /// Check privileges for views that are merged into query block
-  bool check_view_privileges(THD *thd, Access_bitmask want_privilege_first,
+  bool check_view_privileges(THD &thd, Access_bitmask want_privilege_first,
                              Access_bitmask want_privilege_next);
   /// Check privileges for all columns referenced from query block
-  bool check_column_privileges(THD *thd);
+  bool check_column_privileges(THD &thd);
 
   /// Check privileges for column references in subqueries of a query block
-  bool check_privileges_for_subqueries(THD *thd);
+  bool check_privileges_for_subqueries(THD &thd);
 
   /// Resolve and prepare information about tables for one query block
-  bool setup_tables(THD *thd, Table_ref *tables, bool select_insert);
+  bool setup_tables(THD &thd, Table_ref *tables, bool select_insert);
 
   /// Resolve OFFSET and LIMIT clauses
-  bool resolve_limits(THD *thd);
+  bool resolve_limits(THD &thd);
 
   /// Resolve derived table, view, table function information for a query block
-  bool resolve_placeholder_tables(THD *thd, bool apply_semijoin);
+  bool resolve_placeholder_tables(THD &thd, bool apply_semijoin);
 
   /// Propagate exclusion from table uniqueness test into subqueries
   void propagate_unique_test_exclusion();
@@ -1458,9 +1458,9 @@ class Query_block : public Query_term {
   void merge_contexts(Query_block *inner);
 
   /// Merge derived table into query block
-  bool merge_derived(THD *thd, Table_ref *derived_table);
+  bool merge_derived(THD &thd, Table_ref *derived_table);
 
-  bool flatten_subqueries(THD *thd);
+  bool flatten_subqueries(THD &thd);
 
   /**
     Update available semijoin strategies for semijoin nests.
@@ -1471,7 +1471,7 @@ class Query_block : public Query_term {
     @param thd  Pointer to THD object for session.
                 Used to access optimizer_switch
   */
-  void update_semijoin_strategies(THD *thd);
+  void update_semijoin_strategies(THD &thd);
 
   /**
     Returns which subquery execution strategies can be used for this query
@@ -1484,7 +1484,7 @@ class Query_block : public Query_term {
     @retval SUBQ_EXISTS           In-to-exists execution should be used
     @retval CANDIDATE_FOR_IN2EXISTS_OR_MAT A cost-based decision should be made
   */
-  Subquery_strategy subquery_strategy(const THD *thd) const;
+  Subquery_strategy subquery_strategy(const THD &thd) const;
 
   /**
     Returns whether semi-join is enabled for this query block
@@ -1499,7 +1499,7 @@ class Query_block : public Query_term {
     @return true if semijoin is enabled,
             false otherwise
   */
-  bool semijoin_enabled(const THD *thd) const;
+  bool semijoin_enabled(const THD &thd) const;
 
   void set_sj_candidates(Mem_root_array<Item_exists_subselect *> *sj_cand) {
     sj_candidates = sj_cand;
@@ -1543,7 +1543,7 @@ class Query_block : public Query_term {
 
     @todo Integrate better with Query_expression::set_limit()
   */
-  ha_rows get_offset(const THD *thd) const;
+  ha_rows get_offset(const THD &thd) const;
   /**
    Get limit.
 
@@ -1553,14 +1553,14 @@ class Query_block : public Query_term {
 
    @todo Integrate better with Query_expression::set_limit()
   */
-  ha_rows get_limit(const THD *thd) const;
+  ha_rows get_limit(const THD &thd) const;
 
   /// Assign a default name resolution object for this query block.
   bool set_context(Name_resolution_context *outer_context);
 
   /// Setup the array containing references to base items
-  bool setup_base_ref_items(THD *thd);
-  void print(const THD *thd, String *str, enum_query_type query_type);
+  bool setup_base_ref_items(THD &thd);
+  void print(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print detail of the Query_block object.
@@ -1569,7 +1569,7 @@ class Query_block : public Query_term {
     @param      query_type   Options to print out string output
     @param[out] str          String of output.
   */
-  void print_query_block(const THD *thd, String *str,
+  void print_query_block(const THD &thd, String *str,
                          enum_query_type query_type);
 
   /**
@@ -1579,7 +1579,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_update(const THD *thd, String *str, enum_query_type query_type);
+  void print_update(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print detail of the DELETE statement.
@@ -1588,7 +1588,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_delete(const THD *thd, String *str, enum_query_type query_type);
+  void print_delete(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print detail of the INSERT statement.
@@ -1597,7 +1597,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_insert(const THD *thd, String *str, enum_query_type query_type);
+  void print_insert(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print detail of Hints.
@@ -1606,7 +1606,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_hints(const THD *thd, String *str, enum_query_type query_type);
+  void print_hints(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print error.
@@ -1617,7 +1617,7 @@ class Query_block : public Query_term {
     @retval false   If there is no error
     @retval true    else
   */
-  bool print_error(const THD *thd, String *str);
+  bool print_error(const THD &thd, String *str);
 
   /**
     Print select options.
@@ -1655,7 +1655,7 @@ class Query_block : public Query_term {
     @param      table_list   Table_ref object
     @param      query_type   Options to print out string output
   */
-  void print_table_references(const THD *thd, String *str,
+  void print_table_references(const THD &thd, String *str,
                               Table_ref *table_list,
                               enum_query_type query_type);
 
@@ -1666,7 +1666,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_item_list(const THD *thd, String *str, enum_query_type query_type);
+  void print_item_list(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print assignments list. Used in UPDATE and
@@ -1678,7 +1678,7 @@ class Query_block : public Query_term {
     @param      fields       List columns to be assigned.
     @param      values       List of values.
   */
-  void print_update_list(const THD *thd, String *str,
+  void print_update_list(const THD &thd, String *str,
                          enum_query_type query_type,
                          const mem_root_deque<Item *> &fields,
                          const mem_root_deque<Item *> &values);
@@ -1690,7 +1690,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_insert_fields(const THD *thd, String *str,
+  void print_insert_fields(const THD &thd, String *str,
                            enum_query_type query_type);
 
   /**
@@ -1703,7 +1703,7 @@ class Query_block : public Query_term {
     @param      prefix       Prefix to print before each row in value list
                              = nullptr: No prefix wanted
   */
-  void print_values(const THD *thd, String *str, enum_query_type query_type,
+  void print_values(const THD &thd, String *str, enum_query_type query_type,
                     const mem_root_deque<mem_root_deque<Item *> *> &values,
                     const char *prefix);
 
@@ -1714,7 +1714,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_from_clause(const THD *thd, String *str,
+  void print_from_clause(const THD &thd, String *str,
                          enum_query_type query_type);
 
   /**
@@ -1724,7 +1724,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_where_cond(const THD *thd, String *str,
+  void print_where_cond(const THD &thd, String *str,
                         enum_query_type query_type);
 
   /**
@@ -1734,7 +1734,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_group_by(const THD *thd, String *str, enum_query_type query_type);
+  void print_group_by(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print list of items in HAVING clause.
@@ -1743,7 +1743,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_having(const THD *thd, String *str, enum_query_type query_type);
+  void print_having(const THD &thd, String *str, enum_query_type query_type);
 
   /**
       Print list of items in QUALIFY clause.
@@ -1752,7 +1752,7 @@ class Query_block : public Query_term {
       @param[out] str          String of output
       @param      query_type   Options to print out string output
     */
-  void print_qualify(const THD *thd, String *str,
+  void print_qualify(const THD &thd, String *str,
                      enum_query_type query_type) const;
 
   /**
@@ -1762,7 +1762,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_windows(const THD *thd, String *str, enum_query_type query_type);
+  void print_windows(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print list of items in ORDER BY clause.
@@ -1771,12 +1771,12 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_order_by(const THD *thd, String *str,
+  void print_order_by(const THD &thd, String *str,
                       enum_query_type query_type) const;
 
-  void print_limit(const THD *thd, String *str,
+  void print_limit(const THD &thd, String *str,
                    enum_query_type query_type) const;
-  bool save_properties(THD *thd);
+  bool save_properties(THD &thd);
 
   /**
     Accept function for SELECT and DELETE.
@@ -1880,13 +1880,13 @@ class Query_block : public Query_term {
     Does permanent transformations which are local to a query block (which do
     not merge it to another block).
   */
-  bool apply_local_transforms(THD *thd, bool prune);
+  bool apply_local_transforms(THD &thd, bool prune);
 
   /// Pushes parts of the WHERE condition of this query block to materialized
   /// derived tables.
-  bool push_conditions_to_derived_tables(THD *thd);
+  bool push_conditions_to_derived_tables(THD &thd);
 
-  bool get_optimizable_conditions(THD *thd, Item **new_where,
+  bool get_optimizable_conditions(THD &thd, Item **new_where,
                                   Item **new_having);
 
   bool validate_outermost_option(LEX *lex, const char *wrong_option) const;
@@ -1894,15 +1894,15 @@ class Query_block : public Query_term {
 
   bool walk(Item_processor processor, enum_walk walk, uchar *arg);
 
-  bool add_tables(THD *thd, const Mem_root_array<Table_ident *> *tables,
+  bool add_tables(THD &thd, const Mem_root_array<Table_ident *> *tables,
                   ulong table_options, thr_lock_type lock_type,
                   enum_mdl_type mdl_type);
 
-  bool resolve_rollup_wfs(THD *thd);
+  bool resolve_rollup_wfs(THD &thd);
 
-  bool setup_conds(THD *thd);
-  bool prepare(THD *thd, mem_root_deque<Item *> *insert_field_list);
-  bool optimize(THD *thd, bool finalize_access_paths);
+  bool setup_conds(THD &thd);
+  bool prepare(THD &thd, mem_root_deque<Item *> *insert_field_list);
+  bool optimize(THD &thd, bool finalize_access_paths);
   void reset_nj_counters(mem_root_deque<Table_ref *> *join_list = nullptr);
 
   // If the query block has exactly one single visible field, returns it.
@@ -1917,7 +1917,7 @@ class Query_block : public Query_term {
 
   /// Creates a clone for the given expression by re-parsing the
   /// expression. Used in condition pushdown to derived tables.
-  Item *clone_expression(THD *thd, Item *item, Table_ref *derived_table);
+  Item *clone_expression(THD &thd, Item *item, Table_ref *derived_table);
   /// Returns an expression from the select list of the query block
   /// using the field's index in a derived table.
   Item *get_derived_expr(uint expr_index);
@@ -2229,7 +2229,7 @@ class Query_block : public Query_term {
 
   void update_used_tables();
   void restore_cmd_properties();
-  bool save_cmd_properties(THD *thd);
+  bool save_cmd_properties(THD &thd);
 
   /**
     This variable is required to ensure proper work of subqueries and
@@ -2307,74 +2307,74 @@ class Query_block : public Query_term {
   friend class Condition_context;
 
   /// Helper for save_properties()
-  bool save_order_properties(THD *thd, SQL_I_List<ORDER> *list,
+  bool save_order_properties(THD &thd, SQL_I_List<ORDER> *list,
                              Group_list_ptrs **list_ptrs);
 
   bool record_join_nest_info(mem_root_deque<Table_ref *> *tables);
-  bool simplify_joins(THD *thd, mem_root_deque<Table_ref *> *join_list,
+  bool simplify_joins(THD &thd, mem_root_deque<Table_ref *> *join_list,
                       bool top, bool in_sj, Item **new_conds,
                       uint *changelog = nullptr);
   /// Remove semijoin condition for this query block
   void clear_sj_expressions(NESTED_JOIN *nested_join);
   ///  Build semijoin condition for th query block
-  bool build_sj_cond(THD *thd, NESTED_JOIN *nested_join,
+  bool build_sj_cond(THD &thd, NESTED_JOIN *nested_join,
                      Query_block *subq_query_block, table_map outer_tables_map,
                      Item **sj_cond, bool *simple_const);
   bool decorrelate_condition(Semijoin_decorrelation &sj_decor,
                              Table_ref *join_nest);
 
-  bool convert_subquery_to_semijoin(THD *thd, Item_exists_subselect *subq_pred);
-  Table_ref *synthesize_derived(THD *thd, Query_expression *unit,
+  bool convert_subquery_to_semijoin(THD &thd, Item_exists_subselect *subq_pred);
+  Table_ref *synthesize_derived(THD &thd, Query_expression *unit,
                                 Item *join_cond, bool left_outer,
                                 bool use_inner_join);
-  bool transform_subquery_to_derived(THD *thd, Table_ref **out_tl,
+  bool transform_subquery_to_derived(THD &thd, Table_ref **out_tl,
                                      Query_expression *subs_query_expression,
                                      Item_subselect *subq, bool use_inner_join,
                                      bool reject_multiple_rows,
                                      Item::Css_info *subquery,
                                      Item *lifted_where_cond);
   bool transform_table_subquery_to_join_with_derived(
-      THD *thd, Item_exists_subselect *subq_pred);
+      THD &thd, Item_exists_subselect *subq_pred);
   bool setup_counts_over_partitions(
-      THD *thd, Table_ref *derived, Lifted_expressions_map *lifted_expressions,
+      THD &thd, Table_ref *derived, Lifted_expressions_map *lifted_expressions,
       mem_root_deque<Item *> &exprs_added_to_group_by, uint hidden_fields);
-  bool add_inner_fields_to_select_list(THD *thd,
+  bool add_inner_fields_to_select_list(THD &thd,
                                        Lifted_expressions_map *lifted_exprs,
                                        Item *selected_field_or_ref,
                                        const uint first_non_hidden);
   bool add_inner_func_calls_to_select_list(
-      THD *thd, Lifted_expressions_map *lifted_exprs);
+      THD &thd, Lifted_expressions_map *lifted_exprs);
   bool add_inner_exprs_to_group_by(
-      THD *thd, List_iterator<Item> &inner_exprs, Item *selected_item,
+      THD &thd, List_iterator<Item> &inner_exprs, Item *selected_item,
       bool *selected_expr_added_to_group_by,
       mem_root_deque<Item *> *exprs_added_to_group_by);
   bool decorrelate_derived_scalar_subquery_pre(
-      THD *thd, Table_ref *derived, Item::Css_info *subquery,
+      THD &thd, Table_ref *derived, Item::Css_info *subquery,
       Item *lifted_where, Lifted_expressions_map *lifted_where_expressions,
       bool *added_card_check, size_t *added_window_card_checks);
   bool decorrelate_derived_scalar_subquery_post(
-      THD *thd, Table_ref *derived, Lifted_expressions_map *lifted_exprs,
+      THD &thd, Table_ref *derived, Lifted_expressions_map *lifted_exprs,
       bool added_card_check, size_t added_window_card_checks);
   /// Replace the first visible item in the select list with a wrapping
   /// MIN or MAX aggregate function.
-  bool replace_first_item_with_min_max(THD *thd, int item_no, bool use_min);
+  bool replace_first_item_with_min_max(THD &thd, int item_no, bool use_min);
   void replace_referenced_item(Item *const old_item, Item *const new_item);
-  void remap_tables(THD *thd);
+  void remap_tables(THD &thd);
   void mark_item_as_maybe_null_if_non_primitive_grouped(Item *item) const;
-  Item *resolve_rollup_item(THD *thd, Item *item);
-  bool resolve_rollup(THD *thd);
+  Item *resolve_rollup_item(THD &thd, Item *item);
+  bool resolve_rollup(THD &thd);
 
-  bool setup_wild(THD *thd);
-  bool setup_order_final(THD *thd);
-  bool setup_group(THD *thd);
+  bool setup_wild(THD &thd);
+  bool setup_order_final(THD &thd);
+  bool setup_group(THD &thd);
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block);
-  bool remove_redundant_subquery_clauses(THD *thd);
+  bool remove_redundant_subquery_clauses(THD &thd);
   void repoint_contexts_of_join_nests(mem_root_deque<Table_ref *> join_list);
   bool empty_order_list(Query_block *sl);
-  bool setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
+  bool setup_join_cond(THD &thd, mem_root_deque<Table_ref *> *tables,
                        bool in_update);
-  bool find_common_table_expr(THD *thd, Table_ident *table_id, Table_ref *tl,
+  bool find_common_table_expr(THD &thd, Table_ident *table_id, Table_ref *tl,
                               Parse_context *pc, bool *found);
   /**
     Transform eligible scalar subqueries in the SELECT list, WHERE condition,
@@ -2404,26 +2404,26 @@ class Query_block : public Query_term {
     @param[in,out] thd the session context
     @returns       true on error
   */
-  bool transform_scalar_subqueries_to_join_with_derived(THD *thd);
-  bool supported_correlated_scalar_subquery(THD *thd, Item::Css_info *subquery,
+  bool transform_scalar_subqueries_to_join_with_derived(THD &thd);
+  bool supported_correlated_scalar_subquery(THD &thd, Item::Css_info *subquery,
                                             Item **lifted_where);
   bool replace_item_in_expression(Item **expr, bool was_hidden,
                                   Item::Item_replacement *info,
                                   Item_transformer transformer);
-  bool transform_grouped_to_derived(THD *thd, bool *break_off);
-  bool replace_subquery_in_expr(THD *thd, Item::Css_info *subquery,
+  bool transform_grouped_to_derived(THD &thd, bool *break_off);
+  bool replace_subquery_in_expr(THD &thd, Item::Css_info *subquery,
                                 Table_ref *tr, Item **expr);
-  bool nest_derived(THD *thd, Item *join_cond,
+  bool nest_derived(THD &thd, Item *join_cond,
                     mem_root_deque<Table_ref *> *join_list,
                     Table_ref *new_derived_table);
 
-  bool resolve_table_value_constructor_values(THD *thd);
+  bool resolve_table_value_constructor_values(THD &thd);
 
   // Delete unused columns from merged derived tables
   void delete_unused_merged_columns(mem_root_deque<Table_ref *> *tables);
 
-  bool prepare_values(THD *thd);
-  bool check_only_full_group_by(THD *thd);
+  bool prepare_values(THD &thd);
+  bool check_only_full_group_by(THD &thd);
   /**
     Copies all non-aggregated calls to the full-text search MATCH function from
     the HAVING clause to the SELECT list (as hidden items), so that we can
@@ -2433,7 +2433,7 @@ class Query_block : public Query_term {
     be positioned on the correct row. Storing the value before aggregation
     removes the need for evaluating MATCH again after materialization.
   */
-  bool lift_fulltext_from_having_to_select_list(THD *thd);
+  bool lift_fulltext_from_having_to_select_list(THD &thd);
 
   //
   // Members:
@@ -3468,7 +3468,7 @@ class Lex_input_stream {
      @retval false OK
      @retval true  Error
   */
-  bool init(THD *thd, const char *buff, size_t length);
+  bool init(THD &thd, const char *buff, size_t length);
 
   void reset(const char *buff, size_t length);
 
@@ -3672,10 +3672,10 @@ class Lex_input_stream {
     return (uint)(m_body_utf8_ptr - m_body_utf8);
   }
 
-  void body_utf8_start(THD *thd, const char *begin_ptr);
+  void body_utf8_start(THD &thd, const char *begin_ptr);
   void body_utf8_append(const char *ptr);
   void body_utf8_append(const char *ptr, const char *end_ptr);
-  void body_utf8_append_literal(THD *thd, const LEX_STRING *txt,
+  void body_utf8_append_literal(THD &thd, const LEX_STRING *txt,
                                 const CHARSET_INFO *txt_cs,
                                 const char *end_ptr);
 
@@ -3746,7 +3746,7 @@ class Lex_input_stream {
   void warn_on_deprecated_charset(const CHARSET_INFO *cs,
                                   const char *alias) const {
     if (!is_partial_parser()) {
-      ::warn_on_deprecated_charset(m_thd, cs, alias);
+      ::warn_on_deprecated_charset(*m_thd, cs, alias);
     }
   }
 
@@ -3757,7 +3757,7 @@ class Lex_input_stream {
   */
   void warn_on_deprecated_collation(const CHARSET_INFO *collation) const {
     if (!is_partial_parser()) {
-      ::warn_on_deprecated_collation(m_thd, collation);
+      ::warn_on_deprecated_collation(*m_thd, collation);
     }
   }
 
@@ -3997,7 +3997,7 @@ enum execute_only_in_hypergraph_reasons {
 */
 
 struct LEX : public Query_tables_list {
-  friend bool lex_start(THD *thd);
+  friend bool lex_start(THD &thd);
 
   Query_expression *unit;  ///< Outer-most query expression
   /// @todo: query_block can be replaced with unit->first-select()
@@ -4524,7 +4524,7 @@ struct LEX : public Query_tables_list {
       m_broken = false;
   }
 
-  bool check_preparation_invalid(THD *thd);
+  bool check_preparation_invalid(THD &thd);
 
   void cleanup(bool full) {
     unit->cleanup(full);
@@ -4703,7 +4703,7 @@ struct LEX : public Query_tables_list {
   ///
   /// @returns              the new query expression, or nullptr on error.
   Query_expression *create_query_expr_and_block(
-      THD *thd, Query_block *current_query_block, Item *where_clause,
+      THD &thd, Query_block *current_query_block, Item *where_clause,
       Item *having_clause, enum_parsing_context ctx);
 
   inline bool is_ps_or_view_context_analysis() {
@@ -4754,7 +4754,7 @@ struct LEX : public Query_tables_list {
       tr->restore_properties();
   }
 
-  bool save_cmd_properties(THD *thd) { return unit->save_cmd_properties(thd); }
+  bool save_cmd_properties(THD &thd) { return unit->save_cmd_properties(thd); }
 
   bool can_use_merged();
   bool can_not_use_merged();
@@ -4907,11 +4907,11 @@ struct LEX : public Query_tables_list {
 */
 class Prepare_error_tracker {
  public:
-  Prepare_error_tracker(THD *thd_arg) : thd(thd_arg) {}
+  explicit Prepare_error_tracker(THD &thd_arg) : thd(thd_arg) {}
   ~Prepare_error_tracker();
 
  private:
-  THD *const thd;
+  THD &thd;
 };
 
 /**
@@ -5051,7 +5051,7 @@ class Parser_state {
      @retval false OK
      @retval true  Error
   */
-  bool init(THD *thd, const char *buff, size_t length) {
+  bool init(THD &thd, const char *buff, size_t length) {
     return m_lip.init(thd, buff, length);
   }
 
@@ -5148,7 +5148,7 @@ struct st_lex_local : public LEX {
 };
 
 extern void lex_free(void);
-extern bool lex_start(THD *thd);
+extern bool lex_start(THD &thd);
 extern void lex_end(LEX *lex);
 extern int my_sql_parser_lex(MY_SQL_PARSER_STYPE *, POS *, class THD *);
 
@@ -5157,11 +5157,11 @@ extern void trim_whitespace(const CHARSET_INFO *cs, LEX_STRING *str);
 extern bool is_lex_native_function(const LEX_STRING *name);
 
 bool is_keyword(const char *name, size_t len);
-bool db_is_default_db(const char *db, size_t db_len, const THD *thd);
+bool db_is_default_db(const char *db, size_t db_len, const THD &thd);
 
 bool check_select_for_locking_clause(THD *);
 
-void print_derived_column_names(const THD *thd, String *str,
+void print_derived_column_names(const THD &thd, String *str,
                                 const Create_col_name_list *column_names);
 
 /**
@@ -5249,20 +5249,20 @@ bool accept_for_order(SQL_I_List<ORDER> orders, Select_lex_visitor *visitor);
 bool accept_table(Table_ref *t, Select_lex_visitor *visitor);
 bool accept_for_join(mem_root_deque<Table_ref *> *tables,
                      Select_lex_visitor *visitor);
-Table_ref *nest_join(THD *thd, Query_block *select, Table_ref *embedding,
+Table_ref *nest_join(THD &thd, Query_block *select, Table_ref *embedding,
                      mem_root_deque<Table_ref *> *jlist, size_t table_cnt,
                      const char *legend);
 
 /// RAII class to automate saving/restoring of current_query_block()
 class Change_current_query_block {
  public:
-  explicit Change_current_query_block(THD *thd_arg)
-      : thd(thd_arg), saved_query_block(thd->lex->current_query_block()) {}
-  void restore() { thd->lex->set_current_query_block(saved_query_block); }
+  explicit Change_current_query_block(THD &thd_arg)
+      : thd(thd_arg), saved_query_block(thd.lex->current_query_block()) {}
+  void restore() { thd.lex->set_current_query_block(saved_query_block); }
   ~Change_current_query_block() { restore(); }
 
  private:
-  THD *thd;
+  THD &thd;
   Query_block *saved_query_block;
 };
 

@@ -44,7 +44,7 @@ class Sql_cmd_dml : public Sql_cmd {
 
     @returns false on success, true on error
   */
-  bool prepare(THD *thd) override;
+  bool prepare(THD &thd) override;
 
   /**
     Execute a DML statement.
@@ -77,7 +77,7 @@ class Sql_cmd_dml : public Sql_cmd {
 
     @todo make this function also handle SET.
    */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum enum_sql_cmd_type sql_cmd_type() const override {
     /*
@@ -150,7 +150,7 @@ class Sql_cmd_dml : public Sql_cmd {
 
     @returns false if success, true if false
   */
-  virtual bool precheck(THD *thd) = 0;
+  virtual bool precheck(THD &thd) = 0;
 
   /**
     Check privileges on a prepared statement, called at start of execution
@@ -166,7 +166,7 @@ class Sql_cmd_dml : public Sql_cmd {
 
     @returns false if success, true if false
   */
-  virtual bool check_privileges(THD *thd) = 0;
+  virtual bool check_privileges(THD &thd) = 0;
 
   /**
     Read and check privileges for all tables in a DML statement.
@@ -176,7 +176,7 @@ class Sql_cmd_dml : public Sql_cmd {
     @returns false if success, true if false
 
   */
-  bool check_all_table_privileges(THD *thd);
+  bool check_all_table_privileges(THD &thd);
 
   /**
     Perform the command-specific parts of DML command preparation,
@@ -186,7 +186,7 @@ class Sql_cmd_dml : public Sql_cmd {
 
     @returns false if success, true if error
   */
-  virtual bool prepare_inner(THD *thd) = 0;
+  virtual bool prepare_inner(THD &thd) = 0;
 
   /**
     The inner parts of query optimization and execution.
@@ -196,7 +196,7 @@ class Sql_cmd_dml : public Sql_cmd {
 
     @returns false on success, true on error
   */
-  virtual bool execute_inner(THD *thd);
+  virtual bool execute_inner(THD &thd);
 
   /**
     Restore command properties before execution
@@ -204,10 +204,10 @@ class Sql_cmd_dml : public Sql_cmd {
     - Restore clauses (e.g ORDER BY, GROUP BY) that were destroyed in
       last optimization.
   */
-  virtual bool restore_cmd_properties(THD *thd);
+  virtual bool restore_cmd_properties(THD &thd);
 
   /// Save command properties, such as prepared query details and table props
-  virtual bool save_cmd_properties(THD *thd);
+  virtual bool save_cmd_properties(THD &thd);
 
   /**
     Helper function that checks if the command is eligible for secondary engine
@@ -216,7 +216,7 @@ class Sql_cmd_dml : public Sql_cmd {
 
     @return nullptr if not eligible or the name of the engine otherwise
   */
-  const MYSQL_LEX_CSTRING *get_eligible_secondary_engine(THD *thd) const;
+  const MYSQL_LEX_CSTRING *get_eligible_secondary_engine(THD &thd) const;
 
  protected:
   LEX *lex;              ///< Pointer to LEX for this statement

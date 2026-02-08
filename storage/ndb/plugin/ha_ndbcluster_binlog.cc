@@ -2085,7 +2085,7 @@ class Ndb_schema_event_handler {
     DBUG_EXECUTE_IF("ndb_defer_sending_participant_ack", {
       ndb_log_info("sending participant ack deferred");
       const char action[] = "now WAIT_FOR resume_sending_participant_ack";
-      assert(!debug_sync_set_action(m_thd, action, strlen(action)));
+      assert(!debug_sync_set_action(*m_thd, action, strlen(action)));
       ndb_log_info("continuing..");
     });
 
@@ -2214,7 +2214,7 @@ class Ndb_schema_event_handler {
       const char action[] =
           "now SIGNAL reached_check_wakeup_clients "
           "WAIT_FOR continue_check_wakeup_clients NO_CLEAR_EVENT";
-      assert(!debug_sync_set_action(m_thd, action, strlen(action)));
+      assert(!debug_sync_set_action(*m_thd, action, strlen(action)));
     });
 
     // Build list of current subscribers
@@ -4401,7 +4401,7 @@ class Ndb_binlog_index_table_util {
       Turn off binlogging to prevent the table changes to be written to
       the binary log.
     */
-    Disable_binlog_guard binlog_guard(thd);
+    Disable_binlog_guard binlog_guard(*thd);
 
     if (open_binlog_index_table(thd, &ndb_binlog_index)) {
       if (thd->killed)
@@ -4555,7 +4555,7 @@ class Ndb_binlog_index_table_util {
     thd->variables.option_bits = option_bits;
 
     // Close the tables this thread has opened
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
 
     // Release MDL locks on the opened table
     thd->mdl_context.release_transactional_locks();
@@ -4847,7 +4847,7 @@ bool Ndb_binlog_client::read_replication_info(Ndb *ndb, const char *db,
     if (msg != nullptr) {
       push_warning_printf(m_thd, Sql_condition::SL_WARNING,
                           ER_NDB_REPLICATION_SCHEMA_ERROR,
-                          ER_THD(m_thd, ER_NDB_REPLICATION_SCHEMA_ERROR), msg);
+                          ER_THD(*m_thd, ER_NDB_REPLICATION_SCHEMA_ERROR), msg);
       ndb_log_warning("Binlog: %s", msg);
     }
   } else {
@@ -4938,7 +4938,7 @@ int Ndb_binlog_client::apply_replication_info(
 
       push_warning_printf(m_thd, Sql_condition::SL_WARNING,
                           ER_CONFLICT_FN_PARSE_ERROR,
-                          ER_THD(m_thd, ER_CONFLICT_FN_PARSE_ERROR), tmp_buf);
+                          ER_THD(*m_thd, ER_CONFLICT_FN_PARSE_ERROR), tmp_buf);
 
       return -1;
     }
@@ -5633,7 +5633,7 @@ void Ndb_binlog_client::drop_events_for_table(THD *thd, Ndb *ndb,
 
     /* Failed to drop event, push warning and write to log */
     push_warning_printf(thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
-                        ER_THD(thd, ER_GET_ERRMSG), dict->getNdbError().code,
+                        ER_THD(*thd, ER_GET_ERRMSG), dict->getNdbError().code,
                         dict->getNdbError().message, "NDB");
 
     ndb_log_error(
@@ -6266,7 +6266,7 @@ static bool check_defined(MY_BITMAP *defined, const TABLE *const table) {
 // Subclass to allow forward declaration of the nested class
 class injector_transaction : public injector::transaction {
  public:
-  injector_transaction(THD *thd, bool calc_writeset_hash)
+  injector_transaction(THD &thd, bool calc_writeset_hash)
       : injector::transaction(thd, calc_writeset_hash) {}
 };
 
@@ -6819,7 +6819,7 @@ bool Ndb_binlog_thread::handle_events_for_epoch(THD *thd, injector *inj,
   }
 
   // Create new binlog transaction
-  injector_transaction trans(thd, opt_ndb_log_trans_dependency);
+  injector_transaction trans(*thd, opt_ndb_log_trans_dependency);
 
   if (event_type == NdbDictionary::Event::TE_EMPTY) {
     // Handle empty epoch

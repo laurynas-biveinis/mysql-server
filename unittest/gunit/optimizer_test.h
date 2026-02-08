@@ -253,7 +253,7 @@ inline void ResolveQueryBlock(
             query_block->get_table_list();
   }
 
-  query_block->prepare(thd, nullptr);
+  query_block->prepare(*thd, nullptr);
 
   // Mark deleted and updated tables.
   switch (thd->lex->sql_command) {
@@ -284,7 +284,7 @@ inline void ResolveQueryBlock(
   }
 
   // Create a fake, tiny JOIN. (This would normally be done in optimization.)
-  query_block->join = new (thd->mem_root) JOIN(thd, query_block);
+  query_block->join = new (thd->mem_root) JOIN(*thd, query_block);
   query_block->join->where_cond = query_block->where_cond();
   query_block->join->having_cond = query_block->having_cond();
   query_block->join->fields = &query_block->fields;

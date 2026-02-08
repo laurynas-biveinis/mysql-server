@@ -172,7 +172,7 @@ LEX_CSTRING PARSE_GCOL_KEYWORD = {STRING_WITH_LEN("parse_gcol_expr")};
 static Item_ident *create_view_field(THD *thd, Table_ref *view,
                                      Item **field_ref, const char *name,
                                      Name_resolution_context *context);
-static void open_table_error(THD *thd, TABLE_SHARE *share, int error,
+static void open_table_error(THD &thd, TABLE_SHARE *share, int error,
                              int db_errno);
 
 inline bool is_system_table_name(const char *name, size_t length);
@@ -181,7 +181,7 @@ inline bool is_system_table_name(const char *name, size_t length);
   Object_creation_ctx implementation.
 **************************************************************************/
 
-Object_creation_ctx *Object_creation_ctx::set_n_backup(THD *thd) {
+Object_creation_ctx *Object_creation_ctx::set_n_backup(THD &thd) {
   Object_creation_ctx *backup_ctx;
   DBUG_TRACE;
 
@@ -191,7 +191,7 @@ Object_creation_ctx *Object_creation_ctx::set_n_backup(THD *thd) {
   return backup_ctx;
 }
 
-void Object_creation_ctx::restore_env(THD *thd,
+void Object_creation_ctx::restore_env(THD &thd,
                                       Object_creation_ctx *backup_ctx) {
   if (!backup_ctx) return;
 
@@ -203,42 +203,42 @@ void Object_creation_ctx::restore_env(THD *thd,
   Default_object_creation_ctx implementation.
 **************************************************************************/
 
-Default_object_creation_ctx::Default_object_creation_ctx(THD *thd)
-    : m_client_cs(thd->variables.character_set_client),
-      m_connection_cl(thd->variables.collation_connection) {}
+Default_object_creation_ctx::Default_object_creation_ctx(THD &thd)
+    : m_client_cs(thd.variables.character_set_client),
+      m_connection_cl(thd.variables.collation_connection) {}
 
 Default_object_creation_ctx::Default_object_creation_ctx(
     const CHARSET_INFO *client_cs, const CHARSET_INFO *connection_cl)
     : m_client_cs(client_cs), m_connection_cl(connection_cl) {}
 
 Object_creation_ctx *Default_object_creation_ctx::create_backup_ctx(
-    THD *thd) const {
+    THD &thd) const {
   return new Default_object_creation_ctx(thd);
 }
 
 void Default_object_creation_ctx::delete_backup_ctx() { delete this; }
 
-void Default_object_creation_ctx::change_env(THD *thd) const {
-  thd->variables.character_set_client = m_client_cs;
-  thd->variables.collation_connection = m_connection_cl;
+void Default_object_creation_ctx::change_env(THD &thd) const {
+  thd.variables.character_set_client = m_client_cs;
+  thd.variables.collation_connection = m_connection_cl;
 
-  thd->update_charset();
+  thd.update_charset();
 }
 
 /**************************************************************************
   View_creation_ctx implementation.
 **************************************************************************/
 
-View_creation_ctx *View_creation_ctx::create(THD *thd) {
-  View_creation_ctx *ctx = new (thd->mem_root) View_creation_ctx(thd);
+View_creation_ctx *View_creation_ctx::create(THD &thd) {
+  auto *ctx = new (thd.mem_root) View_creation_ctx(thd);
 
   return ctx;
 }
 
 /*************************************************************************/
 
-View_creation_ctx *View_creation_ctx::create(THD *thd, Table_ref *view) {
-  View_creation_ctx *ctx = new (thd->mem_root) View_creation_ctx(thd);
+View_creation_ctx *View_creation_ctx::create(THD &thd, Table_ref *view) {
+  auto *ctx = new (thd.mem_root) View_creation_ctx(thd);
 
   /* Throw a warning if there is NULL cs name. */
 
@@ -466,7 +466,7 @@ TABLE_SHARE *alloc_table_share(const char *db, const char *table_name,
     use key_length= 0 as neither table_cache_key or key_length will be used).
 */
 
-void init_tmp_table_share(THD *thd, TABLE_SHARE *share, const char *key,
+void init_tmp_table_share(THD &thd, TABLE_SHARE *share, const char *key,
                           size_t key_length, const char *table_name,
                           const char *path, MEM_ROOT *mem_root) {
   DBUG_TRACE;
@@ -498,14 +498,14 @@ void init_tmp_table_share(THD *thd, TABLE_SHARE *share, const char *key,
     table_map_id is also used for MERGE tables to suppress repeated
     compatibility checks.
   */
-  share->table_map_id = (ulonglong)thd->query_id;
+  share->table_map_id = static_cast<ulonglong>(thd.query_id);
 
   share->m_flush_tickets.clear();
 }
 
-Key_map TABLE_SHARE::usable_indexes(const THD *thd) const {
+Key_map TABLE_SHARE::usable_indexes(const THD &thd) const {
   Key_map usable_indexes(keys_in_use);
-  if (!thd->optimizer_switch_flag(OPTIMIZER_SWITCH_USE_INVISIBLE_INDEXES))
+  if (!thd.optimizer_switch_flag(OPTIMIZER_SWITCH_USE_INVISIBLE_INDEXES))
     usable_indexes.intersect(visible_indexes);
   return usable_indexes;
 }
@@ -1207,7 +1207,7 @@ static ulong get_form_pos(File file, uchar *head) {
   @retval non-0  Error number (@sa open_table_def() for details).
 */
 
-static int make_field_from_frm(THD *thd, TABLE_SHARE *share,
+static int make_field_from_frm(THD &thd, TABLE_SHARE *share,
                                FRM_context *frm_context, uint new_frm_ver,
                                uint field_idx, uchar *strpos,
                                uchar *format_section_fields, char **comment_pos,
@@ -1267,7 +1267,7 @@ static int make_field_from_frm(THD *thd, TABLE_SHARE *share,
                         1 - field is physically stored
         byte 5-...  = generated column expression (text data)
       */
-      gcol_info = new (thd->mem_root) Value_generator();
+      gcol_info = new (thd.mem_root) Value_generator();
       if ((uint)(*gcol_screen_pos)[0] != 1) return 4;
 
       gcol_info_length = uint2korr(*gcol_screen_pos + 1);
@@ -1366,7 +1366,7 @@ static int make_field_from_frm(THD *thd, TABLE_SHARE *share,
   if (unireg == FRM_context::NEXT_NUMBER) auto_flags |= Field::NEXT_NUMBER;
 
   share->field[field_idx] = reg_field = make_field(
-      thd->mem_root, share,
+      thd.mem_root, share,
       share->default_values - 1 + recpos,  // recpos starts from 1.
       (uint32)field_length, *null_pos, *null_bit_pos, field_type, charset,
       geom_type, auto_flags,
@@ -1439,7 +1439,7 @@ static const longlong FRM_VER_TRUE_VARCHAR = (FRM_VER + 4); /* 10 */
   @param  file        File handle
 */
 
-static int open_binary_frm(THD *thd, TABLE_SHARE *share,
+static int open_binary_frm(THD &thd, TABLE_SHARE *share,
                            FRM_context *frm_context, uchar *head, File file) {
   int error, errarg = 0;
   uint new_frm_ver, field_pack_length, new_field_pack_flag;
@@ -1492,7 +1492,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
 
   if (*(head + 61) &&
       !(frm_context->default_part_db_type = ha_checktype(
-            thd, (enum legacy_db_type)(uint) * (head + 61), true, false)))
+            &thd, (enum legacy_db_type)(uint) * (head + 61), true, false)))
     goto err;
   DBUG_PRINT("info", ("default_part_db_type = %u", head[61]));
   legacy_db_type = (enum legacy_db_type)(uint) * (head + 3);
@@ -1504,7 +1504,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
   if (legacy_db_type > DB_TYPE_UNKNOWN &&
       legacy_db_type < DB_TYPE_FIRST_DYNAMIC)
     share->db_plugin = ha_lock_engine(
-        nullptr, ha_checktype(thd, legacy_db_type, false, false));
+        nullptr, ha_checktype(&thd, legacy_db_type, false, false));
   share->db_create_options = db_create_options = uint2korr(head + 30);
   share->db_options_in_use = share->db_create_options;
   share->mysql_version = uint4korr(head + 51);
@@ -1693,7 +1693,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
       name.str = (char *)next_chunk + 2;
       name.length = str_db_type_length;
 
-      plugin_ref tmp_plugin = ha_resolve_by_name(thd, &name, false);
+      plugin_ref tmp_plugin = ha_resolve_by_name(&thd, &name, false);
       if (tmp_plugin != nullptr &&
           !plugin_equals(tmp_plugin, share->db_plugin)) {
         if (legacy_db_type > DB_TYPE_UNKNOWN &&
@@ -1845,10 +1845,10 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
       share->tablespace = nullptr;
       if (tablespace_length) {
         Tablespace_name_error_handler error_handler;
-        thd->push_internal_handler(&error_handler);
+        thd.push_internal_handler(&error_handler);
         const bool name_check_error =
             validate_tablespace_name_length(tablespace);
-        thd->pop_internal_handler();
+        thd.pop_internal_handler();
         if (!name_check_error &&
             !(share->tablespace = strmake_root(&share->mem_root, tablespace,
                                                tablespace_length + 1))) {
@@ -1977,7 +1977,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
   /* Allocate handler */
   if (!(handler_file =
             get_new_handler(share, share->partition_info_str_len != 0,
-                            thd->mem_root, share->db_type())))
+                            thd.mem_root, share->db_type())))
     goto err;
 
   if (handler_file->set_ha_share_ref(&share->ha_share)) goto err;
@@ -2418,7 +2418,7 @@ static bool validate_value_generator_expr(Item *expr,
   @retval true An error occurred, something was wrong with the function.
   @retval false Ok, generated expression is fixed successfully
  */
-static bool fix_value_generator_fields(THD *thd, TABLE *table,
+static bool fix_value_generator_fields(THD &thd, TABLE *table,
                                        Value_generator *val_generator,
                                        Value_generator_source source,
                                        const char *source_name, Field *field) {
@@ -2448,11 +2448,11 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
   // Set the database name
   tables.db = table->s->db.str;
 
-  thd->mark_used_columns = MARK_COLUMNS_NONE;
+  thd.mark_used_columns = MARK_COLUMNS_NONE;
   table->get_fields_in_item_tree = true;
 
   // Save the name resolution context and use_only_table_context
-  Name_resolution_context *context = thd->lex->current_context();
+  Name_resolution_context *context = thd.lex->current_context();
   Table_ref *save_table_list = context->table_list;
   Table_ref *save_first_table = context->first_name_resolution_table;
   Table_ref *save_last_table = context->last_name_resolution_table;
@@ -2462,10 +2462,10 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
   Item_ident::Change_context ctx(context);
   val_generator_expr->walk(&Item::change_context_processor, enum_walk::POSTFIX,
                            (uchar *)&ctx);
-  const bool save_use_only_table_context = thd->lex->use_only_table_context;
-  thd->lex->use_only_table_context = true;
+  const bool save_use_only_table_context = thd.lex->use_only_table_context;
+  thd.lex->use_only_table_context = true;
 
-  const char *save_where = thd->where;
+  const char *save_where = thd.where;
   std::string where_str;
   if (source == VGS_GENERATED_COLUMN || source == VGS_DEFAULT_EXPRESSION) {
     if (field->is_field_for_functional_index()) {
@@ -2482,12 +2482,12 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
     where_str.append(source_name);
     where_str.append(STRING_WITH_LEN(" expression"));
   }
-  thd->where = where_str.c_str();
+  thd.where = where_str.c_str();
 
   bool charset_switched = false;
   const CHARSET_INFO *saved_collation_connection = Item::default_charset();
   if (saved_collation_connection != table->s->table_charset) {
-    thd->variables.collation_connection = table->s->table_charset;
+    thd.variables.collation_connection = table->s->table_charset;
     charset_switched = true;
   }
 
@@ -2500,10 +2500,10 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
 
   // Restore the current connection character set and collation.
   if (charset_switched)
-    thd->variables.collation_connection = saved_collation_connection;
+    thd.variables.collation_connection = saved_collation_connection;
 
   // Restore the original name resolution context
-  thd->lex->use_only_table_context = save_use_only_table_context;
+  thd.lex->use_only_table_context = save_use_only_table_context;
   context->table_list = save_table_list;
   context->first_name_resolution_table = save_first_table;
   context->last_name_resolution_table = save_last_table;
@@ -2530,7 +2530,7 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
                ("Field in generated column function not part of table"));
     return true;
   }
-  thd->where = save_where;
+  thd.where = save_where;
 
   // Check whether the expression is valid as a value generator.
   if (validate_value_generator_expr(val_generator_expr, source, source_name,
@@ -2585,7 +2585,7 @@ void Value_generator::dup_expr_str(MEM_ROOT *root, const char *src,
   expr_str.length = len;
 }
 
-void Value_generator::print_expr(THD *thd, String *out) {
+void Value_generator::print_expr(THD &thd, String *out) {
   out->length(0);
   const Sql_mode_parse_guard parse_guard(thd);
   // Printing db and table name is useless
@@ -2598,7 +2598,7 @@ void Value_generator::print_expr(THD *thd, String *out) {
   }
 }
 
-bool unpack_value_generator(THD *thd, TABLE *table,
+bool unpack_value_generator(THD &thd, TABLE *table,
                             Value_generator **val_generator,
                             Value_generator_source source,
                             const char *source_name, Field *field,
@@ -2606,37 +2606,36 @@ bool unpack_value_generator(THD *thd, TABLE *table,
   DBUG_TRACE;
   assert(field == nullptr || field->table == table);
 
-  LEX_STRING *val_gen_expr = &(*val_generator)->expr_str;
+  auto *const val_gen_expr = &(*val_generator)->expr_str;
   // There is a val_generator in text format and it is not unpacked yet.
   assert(val_gen_expr != nullptr && (*val_generator)->expr_item == nullptr);
 
-  LEX *const save_lex = thd->lex;
+  auto *const save_lex = thd.lex;
   LEX new_lex;
-  thd->lex = &new_lex;
+  thd.lex = &new_lex;
   if (lex_start(thd)) {
-    thd->lex = save_lex;
+    thd.lex = save_lex;
     return true;  // OOM
   }
 
   // Setup thd for parsing.
-  Query_arena *save_stmt_arena_ptr = thd->stmt_arena;
+  auto *const save_stmt_arena_ptr = thd.stmt_arena;
   Query_arena save_arena;
   Query_arena val_generator_arena(&table->mem_root,
                                   Query_arena::STMT_REGULAR_EXECUTION);
-  thd->swap_query_arena(val_generator_arena, &save_arena);
-  thd->stmt_arena = &val_generator_arena;
-  Access_bitmask save_old_privilege = thd->want_privilege;
-  thd->want_privilege = 0;
+  thd.swap_query_arena(val_generator_arena, &save_arena);
+  thd.stmt_arena = &val_generator_arena;
+  const auto save_old_privilege = thd.want_privilege;
+  thd.want_privilege = 0;
 
-  const CHARSET_INFO *save_character_set_client =
-      thd->variables.character_set_client;
-  thd->variables.character_set_client = system_charset_info;
-  thd->update_charset();
+  const auto *const save_character_set_client = thd.variables.character_set_client;
+  thd.variables.character_set_client = system_charset_info;
+  thd.update_charset();
   // Subquery is not allowed in generated expression
-  const bool save_allows_subquery = thd->lex->expr_allows_subquery;
-  thd->lex->expr_allows_subquery = false;
+  const auto save_allows_subquery = thd.lex->expr_allows_subquery;
+  thd.lex->expr_allows_subquery = false;
   // allow_sum_func is also 0, banning group aggregates and window functions.
-  assert(thd->lex->allow_sum_func == 0);
+  assert(thd.lex->allow_sum_func == 0);
 
   // Construct a statement for the parser. The parsed string needs to take
   // the following format: "PARSE_GCOL_EXPR (<expr_string_from_frm>)"
@@ -2660,17 +2659,17 @@ bool unpack_value_generator(THD *thd, TABLE *table,
   // Properties that need to be restored before leaving the scope.
   auto cleanup = [&]() {
     if (disable_strict_mode) {
-      thd->pop_internal_handler();
-      thd->variables.sql_mode &= ~MODE_STRICT_ALL_TABLES;
+      thd.pop_internal_handler();
+      thd.variables.sql_mode &= ~MODE_STRICT_ALL_TABLES;
     }
-    lex_end(thd->lex);
-    thd->lex = save_lex;
-    thd->stmt_arena = save_stmt_arena_ptr;
-    thd->swap_query_arena(save_arena, &val_generator_arena);
-    thd->variables.character_set_client = save_character_set_client;
-    thd->update_charset();
-    thd->want_privilege = save_old_privilege;
-    thd->lex->expr_allows_subquery = save_allows_subquery;
+    lex_end(thd.lex);
+    thd.lex = save_lex;
+    thd.stmt_arena = save_stmt_arena_ptr;
+    thd.swap_query_arena(save_arena, &val_generator_arena);
+    thd.variables.character_set_client = save_character_set_client;
+    thd.update_charset();
+    thd.want_privilege = save_old_privilege;
+    thd.lex->expr_allows_subquery = save_allows_subquery;
   };
 
   // Properties that need to be restored before leaving the scope if an
@@ -2679,9 +2678,9 @@ bool unpack_value_generator(THD *thd, TABLE *table,
     // Any memory allocated to unpack the expression is freed next.
     *val_generator = nullptr;
     // Any created window is eliminated as not allowed:
-    thd->lex->current_query_block()->m_windows.clear();
+    thd.lex->current_query_block()->m_windows.clear();
     // cleanup memory allocated
-    thd->free_items();
+    thd.free_items();
     cleanup();
   });
 
@@ -2695,15 +2694,15 @@ bool unpack_value_generator(THD *thd, TABLE *table,
   assert((*val_generator)->expr_item != nullptr &&
          (*val_generator)->expr_str.str == nullptr);
 
-  thd->lex->expr_allows_subquery = save_allows_subquery;
+  thd.lex->expr_allows_subquery = save_allows_subquery;
 
   // Set the stored_in_db attribute of the column it depends on (if any)
   if (field != nullptr) (*val_generator)->set_field_stored(field->stored_in_db);
 
   // Use strict mode regardless of strict mode setting when validating
-  if (!thd->is_strict_mode()) {
-    thd->variables.sql_mode |= MODE_STRICT_ALL_TABLES;
-    thd->push_internal_handler(&strict_handler);
+  if (!thd.is_strict_mode()) {
+    thd.variables.sql_mode |= MODE_STRICT_ALL_TABLES;
+    thd.push_internal_handler(&strict_handler);
     disable_strict_mode = true;
   }
 
@@ -2731,7 +2730,7 @@ bool unpack_value_generator(THD *thd, TABLE *table,
 }
 
 // Unpack partition
-bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
+bool unpack_partition_info(THD &thd, TABLE *outparam, TABLE_SHARE *share,
                            handlerton *engine_type, bool is_create_table) {
   /*
     Currently we still need to run the parser for extracting
@@ -2758,7 +2757,7 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
   */
 
   /*
-    In this execution we must avoid calling thd->change_item_tree since
+    In this execution we must avoid calling thd.change_item_tree since
     we might release memory before statement is completed. We do this
     by changing to a new statement arena. As part of this arena we also
     set the memory root to be the memory root of the table since we
@@ -2771,12 +2770,12 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
   // Can use TABLE's mem_root, as it's surely not an internal tmp table
   assert(share->table_category != TABLE_CATEGORY_TEMPORARY);
 
-  Query_arena *backup_stmt_arena_ptr = thd->stmt_arena;
+  auto *backup_stmt_arena_ptr = thd.stmt_arena;
   Query_arena backup_arena;
   Query_arena part_func_arena(&outparam->mem_root,
                               Query_arena::STMT_INITIALIZED);
-  thd->swap_query_arena(part_func_arena, &backup_arena);
-  thd->stmt_arena = &part_func_arena;
+  thd.swap_query_arena(part_func_arena, &backup_arena);
+  thd.stmt_arena = &part_func_arena;
   bool tmp;
   bool work_part_info_used;
 
@@ -2784,8 +2783,8 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
       thd, share->partition_info_str, share->partition_info_str_len, outparam,
       is_create_table, engine_type, &work_part_info_used);
   if (tmp) {
-    thd->stmt_arena = backup_stmt_arena_ptr;
-    thd->swap_query_arena(backup_arena, &part_func_arena);
+    thd.stmt_arena = backup_stmt_arena_ptr;
+    thd.swap_query_arena(backup_arena, &part_func_arena);
     return true;
   }
   outparam->part_info->is_auto_partitioned = share->auto_partitioned;
@@ -2794,13 +2793,11 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
     We should perform the fix_partition_func in either local or
     caller's arena depending on work_part_info_used value.
   */
-  if (!work_part_info_used)
-    tmp = fix_partition_func(thd, outparam, is_create_table);
-  thd->stmt_arena = backup_stmt_arena_ptr;
-  thd->swap_query_arena(backup_arena, &part_func_arena);
+  if (!work_part_info_used) tmp = fix_partition_func(thd, outparam, is_create_table);
+  thd.stmt_arena = backup_stmt_arena_ptr;
+  thd.swap_query_arena(backup_arena, &part_func_arena);
   if (!tmp) {
-    if (work_part_info_used)
-      tmp = fix_partition_func(thd, outparam, is_create_table);
+    if (work_part_info_used) tmp = fix_partition_func(thd, outparam, is_create_table);
   }
   outparam->part_info->item_list = part_func_arena.item_list();
   // TODO: Compare with share->part_info for validation of code!
@@ -2908,7 +2905,7 @@ bool create_key_part_field_with_prefix_length(TABLE *table, MEM_ROOT *root) {
   @retval 10   Error (see open_table_error)
 */
 
-int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
+int open_table_from_share(THD &thd, TABLE_SHARE *share, const char *alias,
                           uint db_stat, uint prgflag, uint ha_open_flags,
                           TABLE *outparam, bool is_create_table,
                           const dd::Table *table_def_param) {
@@ -2928,7 +2925,7 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
 
   error = 1;
   new (outparam) TABLE();
-  outparam->in_use = thd;
+  outparam->in_use = &thd;
   outparam->s = share;
   outparam->db_stat = db_stat;
   outparam->write_row_record = nullptr;
@@ -3124,7 +3121,7 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
                                    (*field_ptr)->field_name, *field_ptr,
                                    is_create_table, &error_reported)) {
           *vfield_ptr = nullptr;
-          if (thd->is_error())
+          if (thd.is_error())
             error_reported = true;
           else
             error = 4;  // in case no error is reported
@@ -3239,11 +3236,11 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
   if (db_stat) {
     const dd::Table *table_def = table_def_param;
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
 
     if (!table_def) {
-      if (thd->dd_client()->acquire(share->db.str, share->table_name.str,
-                                    &table_def)) {
+      if (thd.dd_client()->acquire(share->db.str, share->table_name.str,
+                                   &table_def)) {
         error_reported = true;
         goto err;
       }
@@ -3328,8 +3325,8 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
 
   /* Increment the opened_tables counter, only when open flags set. */
   if (db_stat) {
-    thd->status_var.opened_tables++;
-    global_aggregated_stats.get_shard(thd->thread_id()).opened_tables++;
+    thd.status_var.opened_tables++;
+    global_aggregated_stats.get_shard(thd.thread_id()).opened_tables++;
   }
 
   return 0;
@@ -3479,7 +3476,7 @@ void free_blob_buffers_and_reset(TABLE *table, uint32 size) {
 
 /* error message when opening a table definition */
 
-static void open_table_error(THD *thd, TABLE_SHARE *share, int error,
+static void open_table_error(THD &thd, TABLE_SHARE *share, int error,
                              int db_errno) {
   int err_no;
   char buff[FN_REFLEN];
@@ -3517,7 +3514,7 @@ static void open_table_error(THD *thd, TABLE_SHARE *share, int error,
 
       if (share->db_type() != nullptr) {
         if ((file = get_new_handler(share, share->m_part_info != nullptr,
-                                    thd->mem_root, share->db_type()))) {
+                                    thd.mem_root, share->db_type()))) {
           if (!file->ht->file_extensions ||
               !(datext = file->ht->file_extensions[0]))
             datext = "";
@@ -3842,7 +3839,7 @@ bool check_column_name(const Name_string &namestring) {
   return last_char_is_space || (name_length > NAME_CHAR_LEN);
 }
 
-bool Table_check_intact::check(THD *thd [[maybe_unused]], TABLE *table,
+bool Table_check_intact::check(THD &thd [[maybe_unused]], TABLE *table,
                                const TABLE_FIELD_DEF *table_def) {
   uint i;
   bool error = false;
@@ -4092,9 +4089,9 @@ end:
   @retval true  - Error (OOM, deadlock, timeout, etc...).
 */
 
-bool TABLE_SHARE::wait_for_old_version(THD *thd, struct timespec *abstime,
+bool TABLE_SHARE::wait_for_old_version(THD &thd, struct timespec *abstime,
                                        uint deadlock_weight) {
-  MDL_context *mdl_context = &thd->mdl_context;
+  MDL_context *mdl_context = &thd.mdl_context;
   Wait_for_flush ticket(mdl_context, this, deadlock_weight);
   MDL_wait::enum_wait_status wait_status;
 
@@ -4116,9 +4113,9 @@ bool TABLE_SHARE::wait_for_old_version(THD *thd, struct timespec *abstime,
 
   mdl_context->find_deadlock();
 
-  DEBUG_SYNC(thd, "flush_complete");
+  DEBUG_SYNC(&thd, "flush_complete");
 
-  wait_status = mdl_context->m_wait.timed_wait(thd, abstime, true,
+  wait_status = mdl_context->m_wait.timed_wait(&thd, abstime, true,
                                                &stage_waiting_for_table_flush);
 
   mdl_context->done_waiting_for();
@@ -4135,7 +4132,7 @@ bool TABLE_SHARE::wait_for_old_version(THD *thd, struct timespec *abstime,
     destroy();
   }
 
-  DEBUG_SYNC(thd, "share_destroyed");
+  DEBUG_SYNC(&thd, "share_destroyed");
 
   /*
     In cases when our wait was aborted by KILL statement,
@@ -4192,7 +4189,7 @@ Blob_mem_storage::~Blob_mem_storage() { storage.Clear(); }
   @param tl   Table_ref element.
 */
 
-void TABLE::init(THD *thd, Table_ref *tl) {
+void TABLE::init(THD &thd, Table_ref *tl) {
 #ifndef NDEBUG
   if (s->tmp_table == NO_TMP_TABLE) {
     mysql_mutex_lock(&LOCK_open);
@@ -4201,7 +4198,7 @@ void TABLE::init(THD *thd, Table_ref *tl) {
   }
 #endif
 
-  if (thd->lex->need_correct_ident())
+  if (thd.lex->need_correct_ident())
     alias_name_used =
         my_strcasecmp(table_alias_charset, s->table_name.str, tl->alias);
   else
@@ -4306,14 +4303,14 @@ void TABLE::reset() {
     false otherwise
 */
 
-bool TABLE::init_tmp_table(THD *thd, TABLE_SHARE *share, MEM_ROOT *m_root,
+bool TABLE::init_tmp_table(THD &thd, TABLE_SHARE *share, MEM_ROOT *m_root,
                            CHARSET_INFO *charset, const char *alias_arg,
                            Field **fld, uint *blob_fld, bool is_virtual) {
   if (!is_virtual) {
     char *name, path[FN_REFLEN];
     assert(sizeof(my_thread_id) == 4);
-    sprintf(path, "%s%lx_%x_%x", tmp_file_prefix, current_pid, thd->thread_id(),
-            thd->tmp_table++);
+    sprintf(path, "%s%lx_%x_%x", tmp_file_prefix, current_pid, thd.thread_id(),
+            thd.tmp_table++);
     fn_format(path, path, mysql_tmpdir, "",
               MY_REPLACE_EXT | MY_UNPACK_FILENAME);
     if (!(name = (char *)m_root->Alloc(strlen(path) + 1))) return true;
@@ -4326,7 +4323,7 @@ bool TABLE::init_tmp_table(THD *thd, TABLE_SHARE *share, MEM_ROOT *m_root,
     share->table_name = empty_name;
   }
   s = share;
-  in_use = thd;
+  in_use = &thd;
 
   share->blob_field = blob_fld;
   share->db_low_byte_first = true;  // True for HEAP and MyISAM
@@ -4351,7 +4348,7 @@ bool TABLE::init_tmp_table(THD *thd, TABLE_SHARE *share, MEM_ROOT *m_root,
   keys_in_use_for_group_by.init();
   keys_in_use_for_order_by.init();
 #ifndef NDEBUG
-  set_tmp_table_seq_id(thd->get_tmp_table_seq_id());
+  set_tmp_table_seq_id(thd.get_tmp_table_seq_id());
 #endif
   return false;
 }
@@ -4510,7 +4507,7 @@ void Table_ref::reset() {
       destroyed the security context is safely logged out and and any Acl_maps
       returned to the Acl cache.
     */
-    prepare_view_security_context(current_thd);
+    prepare_view_security_context(*current_thd);
     current_thd->m_view_ctx_list.push_back(view_sctx);
   }
 }
@@ -4603,7 +4600,7 @@ void Table_ref::restore_properties() {
   @return false if success, true if error
 */
 
-bool Table_ref::merge_where(THD *thd) {
+bool Table_ref::merge_where(THD &thd) {
   DBUG_TRACE;
 
   assert(is_merged());
@@ -4640,7 +4637,7 @@ bool Table_ref::merge_where(THD *thd) {
   @return false if success, true if error.
 */
 
-bool Table_ref::create_field_translation(THD *thd) {
+bool Table_ref::create_field_translation(THD &thd) {
   Query_block *select = derived->first_query_block();
   uint field_count = 0;
 
@@ -4651,7 +4648,7 @@ bool Table_ref::create_field_translation(THD *thd) {
   const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   // Create view fields translation table
-  Field_translator *transl = (Field_translator *)thd->stmt_arena->alloc(
+  Field_translator *transl = (Field_translator *)thd.stmt_arena->alloc(
       select->num_visible_fields() * sizeof(Field_translator));
   if (!transl) return true; /* purecov: inspected */
 
@@ -4689,7 +4686,7 @@ bool Table_ref::create_field_translation(THD *thd) {
   @returns  false for success, true for error
 */
 
-static bool merge_join_conditions(THD *thd, Table_ref *table, Item **pcond) {
+static bool merge_join_conditions(THD &thd, Table_ref *table, Item **pcond) {
   DBUG_TRACE;
 
   *pcond = nullptr;
@@ -4737,7 +4734,7 @@ static bool merge_join_conditions(THD *thd, Table_ref *table, Item **pcond) {
   @returns false if success, true if error
 */
 
-bool Table_ref::prepare_check_option(THD *thd, bool is_cascaded) {
+bool Table_ref::prepare_check_option(THD &thd, bool is_cascaded) {
   DBUG_TRACE;
   assert(is_view());
 
@@ -4768,12 +4765,12 @@ bool Table_ref::prepare_check_option(THD *thd, bool is_cascaded) {
   }
 
   if (check_option && !check_option->fixed) {
-    const char *save_where = thd->where;
-    thd->where = "check option";
+    const char *save_where = thd.where;
+    thd.where = "check option";
     if (check_option->fix_fields(thd, &check_option) ||
         check_option->check_cols(1))
       return true; /* purecov: inspected */
-    thd->where = save_where;
+    thd.where = save_where;
   }
 
   return false;
@@ -4796,7 +4793,7 @@ bool Table_ref::prepare_check_option(THD *thd, bool is_cascaded) {
   @returns false if success, true if error
 */
 
-bool Table_ref::prepare_replace_filter(THD *thd) {
+bool Table_ref::prepare_replace_filter(THD &thd) {
   DBUG_TRACE;
 
   for (Table_ref *tbl = merge_underlying_list; tbl; tbl = tbl->next_local) {
@@ -4818,12 +4815,12 @@ bool Table_ref::prepare_replace_filter(THD *thd) {
   }
 
   if (replace_filter && !replace_filter->fixed) {
-    const char *save_where = thd->where;
-    thd->where = "replace filter";
+    const char *save_where = thd.where;
+    thd.where = "replace filter";
     if (replace_filter->fix_fields(thd, &replace_filter) ||
         replace_filter->check_cols(1))
       return true;
-    thd->where = save_where;
+    thd.where = save_where;
   }
 
   return false;
@@ -4839,12 +4836,12 @@ bool Table_ref::prepare_replace_filter(THD *thd) {
   @retval VIEW_CHECK_SKIP   FAILED, but continue
 */
 
-int Table_ref::view_check_option(THD *thd) const {
+int Table_ref::view_check_option(const THD &thd) const {
   if (check_option && check_option->val_int() == 0) {
-    const Table_ref *main_view = top_table();
+    const auto *main_view = top_table();
     my_error(ER_VIEW_CHECK_FAILED, MYF(0), main_view->db,
              main_view->table_name);
-    if (thd->lex->is_ignore()) return (VIEW_CHECK_SKIP);
+    if (thd.lex->is_ignore()) return (VIEW_CHECK_SKIP);
     return (VIEW_CHECK_ERROR);
   }
   return (VIEW_CHECK_OK);
@@ -4974,7 +4971,7 @@ Table_ref *Table_ref::last_leaf_for_name_resolution() {
   @retval true Error
 */
 
-bool Table_ref::prepare_view_security_context(THD *thd) {
+bool Table_ref::prepare_view_security_context(THD &thd) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: %s", alias));
 
@@ -4983,27 +4980,27 @@ bool Table_ref::prepare_view_security_context(THD *thd) {
     DBUG_PRINT("info", ("This table is suid view => load contest"));
     assert(view && view_sctx);
     if (acl_getroot(thd, view_sctx, definer.user.str, definer.host.str,
-                    definer.host.str, thd->db().str)) {
-      if ((thd->lex->sql_command == SQLCOM_SHOW_CREATE) ||
-          (thd->lex->sql_command == SQLCOM_SHOW_FIELDS)) {
+                    definer.host.str, thd.db().str)) {
+      if ((thd.lex->sql_command == SQLCOM_SHOW_CREATE) ||
+          (thd.lex->sql_command == SQLCOM_SHOW_FIELDS)) {
         push_warning_printf(thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
                             ER_THD(thd, ER_NO_SUCH_USER), definer.user.str,
                             definer.host.str);
       } else {
-        if (thd->security_context()->check_access(SUPER_ACL)) {
+        if (thd.security_context()->check_access(SUPER_ACL)) {
           my_error(ER_NO_SUCH_USER, MYF(0), definer.user.str, definer.host.str);
 
         } else {
-          if (thd->password == 2)
+          if (thd.password == 2)
             my_error(ER_ACCESS_DENIED_NO_PASSWORD_ERROR, MYF(0),
-                     thd->security_context()->priv_user().str,
-                     thd->security_context()->priv_host().str);
+                     thd.security_context()->priv_user().str,
+                     thd.security_context()->priv_host().str);
           else
             my_error(
                 ER_ACCESS_DENIED_ERROR, MYF(0),
-                thd->security_context()->priv_user().str,
-                thd->security_context()->priv_host().str,
-                (thd->password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
+                thd.security_context()->priv_user().str,
+                thd.security_context()->priv_host().str,
+                (thd.password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
         }
         return true;
       }
@@ -5019,7 +5016,7 @@ bool Table_ref::prepare_view_security_context(THD *thd) {
 
 */
 
-Security_context *Table_ref::find_view_security_context(THD *thd) {
+Security_context *Table_ref::find_view_security_context(THD &thd) {
   Security_context *sctx;
   Table_ref *upper_view = this;
   DBUG_TRACE;
@@ -5036,7 +5033,7 @@ Security_context *Table_ref::find_view_security_context(THD *thd) {
     assert(sctx);
   } else {
     DBUG_PRINT("info", ("Current global context will be used"));
-    sctx = thd->security_context();
+    sctx = thd.security_context();
   }
   return sctx;
 }
@@ -5050,14 +5047,14 @@ Security_context *Table_ref::find_view_security_context(THD *thd) {
   @retval true Error
 */
 
-bool Table_ref::prepare_security(THD *thd) {
+bool Table_ref::prepare_security(THD &thd) {
   DBUG_TRACE;
-  Security_context *save_security_ctx = thd->security_context();
+  Security_context *save_security_ctx = thd.security_context();
 
   assert(!prelocking_placeholder);
   if (prepare_view_security_context(thd)) return true;
   /* Acl_map was previously checked out by get_aclroot */
-  thd->set_security_context(find_view_security_context(thd));
+  thd.set_security_context(find_view_security_context(thd));
   opt_trace_disable_if_no_security_context_access(thd);
   for (Table_ref *tbl : *view_tables) {
     assert(tbl->referencing_view);
@@ -5069,7 +5066,7 @@ bool Table_ref::prepare_security(THD *thd) {
     fill_effective_table_privileges(thd, &tbl->grant, tbl->db,
                                     tbl->get_table_name());
   }
-  thd->set_security_context(save_security_ctx);
+  thd.set_security_context(save_security_ctx);
   return false;
 }
 
@@ -5105,11 +5102,11 @@ const char *Natural_join_column::name() {
   return table_field->field_name;
 }
 
-Item_ident *Natural_join_column::create_item(THD *thd) {
+Item_ident *Natural_join_column::create_item(THD &thd) {
   if (view_field) {
     assert(table_field == nullptr);
-    Query_block *select = thd->lex->current_query_block();
-    return create_view_field(thd, table_ref, &view_field->item,
+    auto *select = thd.lex->current_query_block();
+    return create_view_field(&thd, table_ref, &view_field->item,
                              view_field->name, &select->context);
   }
   return table_field;
@@ -5153,9 +5150,9 @@ void Field_iterator_view::set(Table_ref *table) {
 
 const char *Field_iterator_table::name() { return (*ptr)->field_name; }
 
-Item_ident *Field_iterator_table::create_item(THD *thd) {
-  Table_ref *tr = (*ptr)->table->pos_in_table_list;
-  Item_field *item = new Item_field(thd, &tr->query_block->context, *ptr);
+Item_ident *Field_iterator_table::create_item(THD &thd) {
+  auto *tr = (*ptr)->table->pos_in_table_list;
+  auto *item = new Item_field(thd, &tr->query_block->context, *ptr);
   if (item == nullptr) return nullptr;
   /*
     This function creates Item-s which don't go through fix_fields(); see same
@@ -5171,9 +5168,9 @@ Item_ident *Field_iterator_table::create_item(THD *thd) {
 
 const char *Field_iterator_view::name() { return ptr->name; }
 
-Item_ident *Field_iterator_view::create_item(THD *thd) {
-  Query_block *select = thd->lex->current_query_block();
-  return create_view_field(thd, view, &ptr->item, ptr->name, &select->context);
+Item_ident *Field_iterator_view::create_item(THD &thd) {
+  auto *select = thd.lex->current_query_block();
+  return create_view_field(&thd, view, &ptr->item, ptr->name, &select->context);
 }
 
 static Item_ident *create_view_field(THD *, Table_ref *view, Item **field_ref,
@@ -5375,7 +5372,7 @@ GRANT_INFO *Field_iterator_table_ref::grant() {
 */
 
 Natural_join_column *Field_iterator_table_ref::get_or_create_column_ref(
-    THD *thd, Table_ref *parent_table_ref) {
+    THD &thd, Table_ref *parent_table_ref) {
   Natural_join_column *nj_col;
   bool is_created = true;
   uint field_count = 0;
@@ -5388,13 +5385,13 @@ Natural_join_column *Field_iterator_table_ref::get_or_create_column_ref(
     Item_field *tmp_item =
         new Item_field(thd, &table_ref->query_block->context, tmp_field);
     if (tmp_item == nullptr) return nullptr;
-    nj_col = new (thd->mem_root) Natural_join_column(tmp_item, table_ref);
+    nj_col = new (thd.mem_root) Natural_join_column(tmp_item, table_ref);
     field_count = table_ref->table->s->fields;
   } else if (field_it == &view_field_it) {
     /* The field belongs to a merge view or information schema table. */
     Field_translator *translated_field = view_field_it.field_translator();
     nj_col =
-        new (thd->mem_root) Natural_join_column(translated_field, table_ref);
+        new (thd.mem_root) Natural_join_column(translated_field, table_ref);
     field_count =
         table_ref->field_translation_end - table_ref->field_translation;
   } else {
@@ -5422,7 +5419,7 @@ Natural_join_column *Field_iterator_table_ref::get_or_create_column_ref(
     if (!add_table_ref->join_columns) {
       /* Create a list of natural join columns on demand. */
       if (!(add_table_ref->join_columns =
-                new (thd->mem_root) List<Natural_join_column>))
+                new (thd.mem_root) List<Natural_join_column>))
         return nullptr;
       add_table_ref->is_join_columns_complete = false;
     }
@@ -5667,7 +5664,7 @@ void TABLE::mark_auto_increment_column() {
     retrieve the row again.
 */
 
-void TABLE::mark_columns_needed_for_delete(THD *thd) {
+void TABLE::mark_columns_needed_for_delete(THD &thd) {
   mark_columns_per_binlog_row_image(thd);
 
   if (triggers && triggers->mark_fields(TRG_EVENT_DELETE)) return;
@@ -5693,7 +5690,7 @@ void TABLE::mark_columns_needed_for_delete(THD *thd) {
         the hidden primary key
       */
       if (!(mysql_bin_log.is_open() &&
-            thd->is_current_stmt_binlog_format_row()))
+            thd.is_current_stmt_binlog_format_row()))
         file->use_hidden_primary_key();
     } else
       mark_columns_used_by_index_no_reset(s->primary_key, read_set);
@@ -5744,7 +5741,7 @@ void TABLE::mark_columns_needed_for_delete(THD *thd) {
     binlog_row_image specific columns.
 */
 
-void TABLE::mark_columns_needed_for_update(THD *thd, bool mark_binlog_columns) {
+void TABLE::mark_columns_needed_for_update(THD &thd, bool mark_binlog_columns) {
   DBUG_TRACE;
   if (mark_binlog_columns) mark_columns_per_binlog_row_image(thd);
   if (file->ha_table_flags() & HA_REQUIRES_KEY_COLUMNS_FOR_DELETE) {
@@ -5771,7 +5768,7 @@ void TABLE::mark_columns_needed_for_update(THD *thd, bool mark_binlog_columns) {
         the hidden primary key
       */
       if (!(mysql_bin_log.is_open() &&
-            thd->is_current_stmt_binlog_format_row()))
+            thd.is_current_stmt_binlog_format_row()))
         file->use_hidden_primary_key();
     } else
       mark_columns_used_by_index_no_reset(s->primary_key, read_set);
@@ -5816,7 +5813,7 @@ void TABLE::mark_columns_needed_for_update(THD *thd, bool mark_binlog_columns) {
   we only want to log a PK and we needed other fields for
   execution).
  */
-void TABLE::mark_columns_per_binlog_row_image(THD *thd) {
+void TABLE::mark_columns_per_binlog_row_image(THD &thd) {
   DBUG_TRACE;
   assert(read_set->bitmap);
   assert(write_set->bitmap);
@@ -5825,12 +5822,12 @@ void TABLE::mark_columns_per_binlog_row_image(THD *thd) {
     If in RBR we may need to mark some extra columns,
     depending on the binlog-row-image command line argument.
    */
-  if ((mysql_bin_log.is_open() && thd->is_current_stmt_binlog_format_row() &&
+  if ((mysql_bin_log.is_open() && thd.is_current_stmt_binlog_format_row() &&
        !ha_check_storage_engine_flag(s->db_type(), HTON_NO_BINLOG_ROW_OPT))) {
     /* if there is no PK, then mark all columns for the BI. */
     if (s->primary_key >= MAX_KEY) bitmap_set_all(read_set);
 
-    switch (thd->variables.binlog_row_image) {
+    switch (thd.variables.binlog_row_image) {
       case BINLOG_ROW_IMAGE_FULL:
         if (s->primary_key < MAX_KEY) bitmap_set_all(read_set);
         bitmap_set_all(write_set);
@@ -6252,7 +6249,7 @@ void TABLE::set_created() {
   as changed.
 */
 
-void TABLE::mark_columns_needed_for_insert(THD *thd) {
+void TABLE::mark_columns_needed_for_insert(THD &thd) {
   mark_columns_per_binlog_row_image(thd);
 
   if (found_next_number_field) mark_auto_increment_column();
@@ -6458,7 +6455,7 @@ uint Table_ref::query_block_id_for_explain() const {
   @retval false No errors found.
   @retval true Found and reported an error.
 */
-bool Table_ref::process_index_hints(const THD *thd, TABLE *tbl) {
+bool Table_ref::process_index_hints(const THD &thd, TABLE *tbl) {
   /* initialize the result variables */
   tbl->keys_in_use_for_query = tbl->keys_in_use_for_group_by =
       tbl->keys_in_use_for_order_by = tbl->s->usable_indexes(thd);
@@ -6503,7 +6500,7 @@ bool Table_ref::process_index_hints(const THD *thd, TABLE *tbl) {
           (pos = find_type(&tbl->s->keynames, hint->key_name.str,
                            hint->key_name.length, true)) <= 0 ||
           (!tbl->s->key_info[pos - 1].is_visible &&
-           !thd->optimizer_switch_flag(
+           !thd.optimizer_switch_flag(
                OPTIMIZER_SWITCH_USE_INVISIBLE_INDEXES))) {
         my_error(ER_KEY_DOES_NOT_EXITS, MYF(0), hint->key_name.str, alias);
         return true;
@@ -6610,10 +6607,10 @@ bool Table_ref::has_stored_program() const {
   return derived->has_stored_program();
 }
 
-bool Table_ref::materializable_is_const(THD *thd) const {
+bool Table_ref::materializable_is_const(const THD &thd) const {
   assert(uses_materialization());
-  const Query_expression *unit = derived_query_expression();
-  const bool explain_mode = thd->lex->is_explain();
+  const auto *unit = derived_query_expression();
+  const bool explain_mode = thd.lex->is_explain();
   return unit->query_result()->estimated_rowcount <= 1 &&
          (unit->first_query_block()->active_options() &
           OPTION_NO_SUBQUERY_DURING_OPTIMIZATION) == 0 &&
@@ -6727,7 +6724,7 @@ int Table_ref::fetch_number_of_rows(ha_rows fallback_estimate) {
 
     DBUG_EXECUTE_IF("print_records_per_key", {
       for (uint nr = 0; nr < table->s->keys; nr++) {
-        push_warning_printf(table->in_use, Sql_condition::SL_NOTE,
+        push_warning_printf(*table->in_use, Sql_condition::SL_NOTE,
                             HA_ERR_GENERIC, "print_records_per_key: %s",
                             str_records_per_key(table, nr).c_str());
       }
@@ -6964,7 +6961,7 @@ int Table_ref::fetch_number_of_rows(ha_rows fallback_estimate) {
   @retval false otherwise
 */
 
-static bool add_derived_key(THD *thd, List<Derived_key> &derived_key_list,
+static bool add_derived_key(THD &thd, List<Derived_key> &derived_key_list,
                             Field *field, table_map ref_by_tbl) {
   uint key = 0;
   Derived_key *entry = nullptr;
@@ -6987,11 +6984,11 @@ static bool add_derived_key(THD *thd, List<Derived_key> &derived_key_list,
   /* Add new possible key if nothing is found. */
   if (!entry) {
     key++;
-    entry = new (thd->mem_root) Derived_key();
+    entry = new (thd.mem_root) Derived_key();
     if (!entry) return true;
     entry->referenced_by = ref_by_tbl;
     entry->used_fields.clear_all();
-    if (derived_key_list.push_back(entry, thd->mem_root)) return true;
+    if (derived_key_list.push_back(entry, thd.mem_root)) return true;
   }
   /* Don't create keys longer than REF access can use. */
   if (entry->used_fields.bits_set() < MAX_REF_PARTS) {
@@ -7025,18 +7022,18 @@ static bool add_derived_key(THD *thd, List<Derived_key> &derived_key_list,
   @returns false if success, true if error
 */
 
-bool Table_ref::update_derived_keys(THD *thd, Field *field, Item **values,
+bool Table_ref::update_derived_keys(THD &thd, Field *field, Item **values,
                                     uint num_values, bool *allocated) {
   *allocated = false;
   /*
     Don't bother with keys for CREATE VIEW, BLOB fields and fields with
     zero length.
   */
-  if (thd->lex->is_ps_or_view_context_analysis() ||
+  if (thd.lex->is_ps_or_view_context_analysis() ||
       field->is_flag_set(BLOB_FLAG) || field->field_length == 0)
     return false;
 
-  const Sql_cmd *const cmd = thd->lex->m_sql_cmd;
+  const Sql_cmd *const cmd = thd.lex->m_sql_cmd;
 
   // Secondary storage engines do not support use of indexes on derived tables
   if (cmd != nullptr && cmd->using_secondary_storage_engine()) return false;
@@ -7162,7 +7159,7 @@ static bool SupersededByLaterKey(List_iterator<Derived_key> tail, uint fields) {
   @return false all keys were successfully added.
 */
 
-bool Table_ref::generate_keys(THD *thd) {
+bool Table_ref::generate_keys(THD &thd) {
   assert(uses_materialization());
 
   if (!derived_key_list.elements) return false;
@@ -7222,7 +7219,7 @@ bool Table_ref::generate_keys(THD *thd) {
     // Additional keys make planning more expensive for the Hypergraph
     // optimizer. So don't add a key if there is (or will be) another one
     // we can use instead.
-    bool created{!thd->lex->using_hypergraph_optimizer() ||
+    bool created{!thd.lex->using_hypergraph_optimizer() ||
                  !(SupersededByKeyInShare(*table->s, *key) ||
                    SupersededByLaterKey(it, table->s->fields))};
 
@@ -7584,7 +7581,7 @@ bool Table_ref::is_external() const {
   return false;
 }
 
-bool Table_ref::validate_tablesample_clause(THD *thd) {
+bool Table_ref::validate_tablesample_clause(THD &thd) {
   if (is_view_or_derived()) {
     my_error(ER_TABLESAMPLE_ONLY_ON_BASE_TABLES, MYF(0));
     return true;
@@ -7613,7 +7610,7 @@ bool Table_ref::validate_tablesample_clause(THD *thd) {
   if (sampling_percentage->const_item() && update_sampling_percentage()) {
     return true;
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 bool Table_ref::update_sampling_percentage() {
@@ -7645,7 +7642,7 @@ double Table_ref::get_sampling_percentage() const {
 */
 class MaterializedPathCache final {
  public:
-  explicit MaterializedPathCache(THD *thd) : m_ref_paths{thd->mem_root} {}
+  explicit MaterializedPathCache(THD &thd) : m_ref_paths{thd.mem_root} {}
   // No copying.
   MaterializedPathCache(const MaterializedPathCache &) = delete;
   MaterializedPathCache &operator=(const MaterializedPathCache &) = delete;
@@ -7731,13 +7728,13 @@ AccessPath *Table_ref::GetCachedMaterializedPath(const AccessPath *table_path) {
              : m_materialized_path_cache->LookupPath(table_path);
 }
 
-void Table_ref::AddMaterializedPathToCache(THD *thd,
+void Table_ref::AddMaterializedPathToCache(THD &thd,
                                            AccessPath *materialize_path,
                                            const AccessPath *table_path) {
   assert(is_view_or_derived());
 
   if (m_materialized_path_cache == nullptr) {
-    m_materialized_path_cache = new (thd->mem_root) MaterializedPathCache(thd);
+    m_materialized_path_cache = new (thd.mem_root) MaterializedPathCache(thd);
   }
 
   m_materialized_path_cache->PutPath(materialize_path, table_path);
@@ -7779,8 +7776,8 @@ void LEX_MFA::copy(LEX_MFA *m, MEM_ROOT *alloc) {
               m->generated_password);
 }
 
-LEX_USER *LEX_USER::alloc(THD *thd) {
-  LEX_USER *ret = static_cast<LEX_USER *>(thd->alloc(sizeof(LEX_USER)));
+LEX_USER *LEX_USER::alloc(THD &thd) {
+  auto *ret = static_cast<LEX_USER *>(thd.alloc(sizeof(LEX_USER)));
   if (ret == nullptr) return nullptr;
   ret->init();
   return ret;
@@ -7792,31 +7789,32 @@ bool LEX_USER::add_mfa_identifications(LEX_MFA *factor2, LEX_MFA *factor3) {
   return false;
 }
 
-LEX_USER *LEX_USER::alloc(THD *thd, LEX_STRING *user_arg,
+LEX_USER *LEX_USER::alloc(THD &thd, LEX_STRING *user_arg,
                           LEX_STRING *host_arg) {
-  LEX_USER *ret = static_cast<LEX_USER *>(thd->alloc(sizeof(LEX_USER)));
+  auto *ret = static_cast<LEX_USER *>(thd.alloc(sizeof(LEX_USER)));
   if (ret == nullptr) return nullptr;
   return LEX_USER::init(ret, thd, user_arg, host_arg);
 }
 
-void warn_user_trimmed(THD *thd, LEX_STRING *user_arg, LEX_STRING *host_arg) {
+static void warn_user_trimmed(THD &thd, LEX_STRING *user_arg,
+                              LEX_STRING *host_arg) {
   const String user(user_arg->str, user_arg->length, system_charset_info);
   const String host =
       host_arg ? String(host_arg->str, host_arg->length, system_charset_info)
                : String("%", 1, system_charset_info);
   String account(user.length() + host.length() + sizeof("''@''"));
 
-  append_query_string(thd, system_charset_info, &user, &account);
+  append_query_string(&thd, system_charset_info, &user, &account);
   account.append('@');
-  append_query_string(thd, system_charset_info, &host, &account);
-  account.append((char)0);
+  append_query_string(&thd, system_charset_info, &host, &account);
+  account.append(static_cast<char>(0));
   push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WARN_ACCOUNT_TRIMMED,
                       ER_THD(thd, ER_WARN_ACCOUNT_TRIMMED), account.ptr(),
                       account.ptr());
 }
 
-LEX_USER *LEX_USER::init(LEX_USER *ret, THD *thd [[maybe_unused]],
-                         LEX_STRING *user_arg, LEX_STRING *host_arg) {
+LEX_USER *LEX_USER::init(LEX_USER *ret, THD &thd, LEX_STRING *user_arg,
+                         LEX_STRING *host_arg) {
   ret->init();
   /*
     Trim whitespace as the values will go to a CHAR field
@@ -7991,11 +7989,11 @@ bool TABLE::setup_partial_update(bool logical_diffs) {
   DBUG_TRACE;
   assert(m_partial_update_info == nullptr);
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (!has_columns_marked_for_partial_update()) return false;
 
-  Opt_trace_context *trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (trace->is_started()) {
     const Opt_trace_object trace_wrapper(trace);
     Opt_trace_object trace_partial_update(trace, "json_partial_update");
@@ -8008,28 +8006,28 @@ bool TABLE::setup_partial_update(bool logical_diffs) {
     }
   }
 
-  m_partial_update_info = new (thd->mem_root)
+  m_partial_update_info = new (thd.mem_root)
       Partial_update_info(this, m_partial_update_columns, logical_diffs);
-  return thd->is_error();
+  return thd.is_error();
 }
 
 bool TABLE::setup_partial_update() {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   const bool logical_diffs =
-      (thd->variables.binlog_row_value_options & PARTIAL_JSON_UPDATES) != 0 &&
+      (thd.variables.binlog_row_value_options & PARTIAL_JSON_UPDATES) != 0 &&
       mysql_bin_log.is_open() &&
-      (thd->variables.option_bits & OPTION_BIN_LOG) != 0 &&
-      thd->is_current_stmt_binlog_format_row();
+      (thd.variables.option_bits & OPTION_BIN_LOG) != 0 &&
+      thd.is_current_stmt_binlog_format_row();
   DBUG_PRINT("info", ("TABLE::setup_partial_update(): logical_diffs=%d "
                       "because binlog_row_value_options=%d binlog.is_open=%d "
                       "sql_log_bin=%d rbr=%d",
                       logical_diffs,
-                      (thd->variables.binlog_row_value_options &
+                      (thd.variables.binlog_row_value_options &
                        PARTIAL_JSON_UPDATES) != 0,
                       mysql_bin_log.is_open(),
-                      (thd->variables.option_bits & OPTION_BIN_LOG) != 0,
-                      thd->is_current_stmt_binlog_format_row()));
+                      (thd.variables.option_bits & OPTION_BIN_LOG) != 0,
+                      thd.is_current_stmt_binlog_format_row()));
   return setup_partial_update(logical_diffs);
 }
 
@@ -8271,7 +8269,7 @@ const histograms::Histogram *TABLE::find_histogram(uint field_index) const {
   @retval  -2     Less severe error, file can safely be ignored (used for
                   ndbinfo tables when ndbinfo storage engine is not enabled)
 */
-static int read_frm_file(THD *thd, TABLE_SHARE *share, FRM_context *frm_context,
+static int read_frm_file(THD &thd, TABLE_SHARE *share, FRM_context *frm_context,
                          const std::string &table,
                          bool is_fix_view_cols_and_deps) {
   File file;
@@ -8369,7 +8367,7 @@ ignore_file:
   return -2;
 }
 
-int create_table_share_for_upgrade(THD *thd, const char *path,
+int create_table_share_for_upgrade(THD &thd, const char *path,
                                    TABLE_SHARE *share, FRM_context *frm_context,
                                    const char *db_name, const char *table_name,
                                    bool is_fix_view_cols_and_deps) {
@@ -8383,8 +8381,8 @@ int create_table_share_for_upgrade(THD *thd, const char *path,
   mysql_mutex_init(key_TABLE_SHARE_LOCK_ha_data, &share->LOCK_ha_data,
                    MY_MUTEX_INIT_FAST);
 
-  const int r = read_frm_file(thd, share, frm_context, table_name,
-                              is_fix_view_cols_and_deps);
+  const auto r = read_frm_file(thd, share, frm_context, table_name,
+                               is_fix_view_cols_and_deps);
   if (r != 0) {
     free_table_share(share);
     return r;
@@ -8477,7 +8475,7 @@ bool assert_invalid_dict_is_locked(const TABLE *table) {
   @return true if the assertion holds, terminates the process otherwise
 */
 bool assert_invalid_stats_is_locked(const TABLE *table) {
-  table_cache_manager.assert_owner(table->in_use);
+  table_cache_manager.assert_owner(*table->in_use);
   return true;
 }
 #endif

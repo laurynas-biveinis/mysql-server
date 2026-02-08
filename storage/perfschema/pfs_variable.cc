@@ -52,9 +52,9 @@
 #include "storage/perfschema/pfs_global.h"
 #include "storage/perfschema/pfs_visitor.h"
 
-bool Find_THD_variable::operator()(THD *thd) {
+bool Find_THD_variable::operator()(THD &thd) {
   // TODO: filter bg threads?
-  return (thd == m_unsafe_thd);
+  return (&thd == m_unsafe_thd);
 }
 
 template <class Var_type>
@@ -544,7 +544,7 @@ int PFS_system_persisted_variables_cache::do_materialize_all(THD *unsafe_thd) {
         push_set_variables_to_cache(*persist_variables, m_cache);
 
       const auto *persist_sensitive_variables =
-          pv->get_persisted_dynamic_sensitive_variables(m_safe_thd);
+          pv->get_persisted_dynamic_sensitive_variables(*m_safe_thd);
       if (persist_sensitive_variables != nullptr)
         push_set_variables_to_cache(*persist_sensitive_variables, m_cache);
 
@@ -578,7 +578,7 @@ int PFS_system_persisted_variables_cache::do_materialize_all(THD *unsafe_thd) {
         push_map_variables_to_cache(*persist_ro_variables, m_cache);
 
       auto *persist_sensitive_ro_variables =
-          pv->get_persisted_static_sensitive_variables(m_safe_thd);
+          pv->get_persisted_static_sensitive_variables(*m_safe_thd);
       if (persist_sensitive_ro_variables != nullptr)
         push_map_variables_to_cache(*persist_sensitive_ro_variables, m_cache);
 
@@ -691,32 +691,32 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var,
     return;
   }
 
-  const enum_mysql_show_type show_var_type = show_var->type;
+  const auto show_var_type = show_var->type;
   assert(show_var_type == SHOW_SYS);
-  THD *current_thread = current_thd;
+  auto &current_thread = *current_thd;
 
   strncpy(m_name_str, show_var->name, sizeof(m_name_str) - 1);
   m_name_str[sizeof(m_name_str) - 1] = 0;
   m_name_length = strlen(m_name_str);
 
   /* Block remote target thread from updating this system variable. */
-  if (target_thd != current_thread) {
+  if (target_thd != &current_thread) {
     mysql_mutex_lock(&target_thd->LOCK_thd_sysvar);
   }
   /* Block system variable additions or deletions. */
   mysql_mutex_lock(&LOCK_global_system_variables);
 
-  auto *system_var = (sys_var *)show_var->value;
+  auto *const system_var = reinterpret_cast<sys_var *>(show_var->value);
   assert(system_var != nullptr);
-  m_charset = system_var->charset(target_thd);
+  m_charset = system_var->charset(*target_thd);
   m_type = system_var->show_type();
   m_scope = system_var->scope();
 
   /* Get the value of the system variable. */
-  const char *value;
-  value = get_one_variable_ext(current_thread, target_thd, show_var,
-                               query_scope, show_var_type, nullptr, &m_charset,
-                               m_value_str, &m_value_length);
+  const auto *const value =
+      get_one_variable_ext(current_thread, *target_thd, show_var, query_scope,
+                           show_var_type, nullptr, &m_charset, m_value_str,
+                           &m_value_length);
 
   m_value_length = std::min(m_value_length, size_t{SHOW_VAR_FUNC_BUFF_SIZE});
 
@@ -727,7 +727,7 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var,
   m_value_str[m_value_length] = 0;
 
   mysql_mutex_unlock(&LOCK_global_system_variables);
-  if (target_thd != current_thread) {
+  if (target_thd != &current_thread) {
     mysql_mutex_unlock(&target_thd->LOCK_thd_sysvar);
   }
 
@@ -742,22 +742,22 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var) {
     return;
   }
 
-  const THD *current_thread = current_thd;
+  const auto &current_thread = *current_thd;
 
   strncpy(m_name_str, show_var->name, sizeof(m_name_str) - 1);
   m_name_str[sizeof(m_name_str) - 1] = 0;
   m_name_length = strlen(m_name_str);
 
   /* Block remote target thread from updating this system variable. */
-  if (target_thd != current_thread) {
+  if (target_thd != &current_thread) {
     mysql_mutex_lock(&target_thd->LOCK_thd_sysvar);
   }
   /* Block system variable additions or deletions. */
   mysql_mutex_lock(&LOCK_global_system_variables);
 
-  auto *system_var = (sys_var *)show_var->value;
+  auto *const system_var = reinterpret_cast<sys_var *>(show_var->value);
   assert(system_var != nullptr);
-  m_charset = system_var->charset(target_thd);
+  m_charset = system_var->charset(*target_thd);
   m_type = system_var->show_type();
   m_scope = system_var->scope();
 
@@ -820,7 +820,7 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var) {
     pv->unlock();
   }
   mysql_mutex_unlock(&LOCK_global_system_variables);
-  if (target_thd != current_thread) {
+  if (target_thd != &current_thread) {
     mysql_mutex_unlock(&target_thd->LOCK_thd_sysvar);
   }
 
@@ -1491,7 +1491,7 @@ void Status_variable::init(const SHOW_VAR *show_var, System_status_var *vars,
 
   /* Get the value of the status variable. */
   const char *value;
-  value = get_one_variable(current_thd, show_var, query_scope, m_type, vars,
+  value = get_one_variable(*current_thd, show_var, query_scope, m_type, vars,
                            &m_charset, m_value_str, &m_value_length);
   m_value_length = std::min(m_value_length, size_t{SHOW_VAR_FUNC_BUFF_SIZE});
 
@@ -1554,8 +1554,7 @@ void reset_pfs_status_stats() {
   during a query. This can happen when a plugin is loaded or unloaded.
 */
 void system_variable_warning() {
-  THD *thd = current_thd;
-  assert(thd != nullptr);
+  auto &thd = *current_thd;
   push_warning(thd, ER_WARN_TOO_FEW_RECORDS);
   push_warning(thd, ER_SYSVAR_CHANGE_DURING_QUERY);
 }
@@ -1565,8 +1564,7 @@ void system_variable_warning() {
   This can happen when a plugin is loaded or unloaded.
 */
 void status_variable_warning() {
-  THD *thd = current_thd;
-  assert(thd != nullptr);
+  auto &thd = *current_thd;
   push_warning(thd, ER_WARN_TOO_FEW_RECORDS);
   push_warning(thd, ER_GLOBSTAT_CHANGE_DURING_QUERY);
 }

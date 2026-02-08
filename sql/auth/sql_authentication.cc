@@ -1346,11 +1346,11 @@ Rsa_authentication_keys *g_sha256_rsa_keys = nullptr;
 
 bool Thd_charset_adapter::init_client_charset(uint cs_number) {
   if (thd_init_client_charset(thd, cs_number)) return true;
-  thd->update_charset();
-  return thd->is_error();
+  thd.update_charset();
+  return thd.is_error();
 }
 
-const CHARSET_INFO *Thd_charset_adapter::charset() { return thd->charset(); }
+const CHARSET_INFO *Thd_charset_adapter::charset() { return thd.charset(); }
 
 /**
   @brief Set key file path
@@ -1609,7 +1609,7 @@ bool auth_plugin_supports_expiration(const char *plugin_name) {
 /**
   a helper function to report cannot proxy error in all the proper places
 */
-static void cannot_proxy_error(THD *thd, const MPVIO_EXT &mpvio,
+static void cannot_proxy_error(THD &thd, const MPVIO_EXT &mpvio,
                                int server_error, int client_error) {
   my_error(client_error, MYF(0), mpvio.auth_info.user_name,
            mpvio.auth_info.host_or_ip, mpvio.auth_info.authenticated_as);
@@ -1623,13 +1623,13 @@ static void cannot_proxy_error(THD *thd, const MPVIO_EXT &mpvio,
 /**
   a helper function to report an access denied error in all the proper places
 */
-static void login_failed_error(THD *thd, MPVIO_EXT *mpvio, int passwd_used) {
-  if (thd->is_error()) {
+static void login_failed_error(THD &thd, MPVIO_EXT *mpvio, int passwd_used) {
+  if (thd.is_error()) {
     LogEvent()
         .prio(INFORMATION_LEVEL)
         .errcode(ER_ABORTING_USER_CONNECTION)
         .subsys(LOG_SUBSYSTEM_TAG)
-        .verbatim(thd->get_stmt_da()->message_text());
+        .verbatim(thd.get_stmt_da()->message_text());
   }
 
   else if (passwd_used == 2) {
@@ -2177,7 +2177,7 @@ static bool send_auth_next_factor_packet(MPVIO_EXT *mpvio, const uchar *data,
 
 /* Return true if there is no users that can match the given host */
 
-bool acl_check_host(THD *thd, const char *host, const char *ip) {
+bool acl_check_host(THD &thd, const char *host, const char *ip) {
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return true;
 
@@ -2295,7 +2295,7 @@ ACL_USER *decoy_user(const LEX_CSTRING &username, const LEX_CSTRING &hostname,
    @retval 0    found
    @retval 1    not found
 */
-static bool find_mpvio_user(THD *thd, MPVIO_EXT *mpvio) {
+static bool find_mpvio_user(THD &thd, MPVIO_EXT *mpvio) {
   DBUG_TRACE;
   DBUG_PRINT("info", ("entry: %s", mpvio->auth_info.user_name));
   assert(mpvio->acl_user == nullptr);
@@ -2414,7 +2414,7 @@ static bool find_mpvio_user(THD *thd, MPVIO_EXT *mpvio) {
   return false;
 }
 
-static bool read_client_connect_attrs(THD *thd, char **ptr,
+static bool read_client_connect_attrs(THD &thd, char **ptr,
                                       size_t *max_bytes_available,
                                       MPVIO_EXT *mpvio [[maybe_unused]]) {
   size_t length, length_length;
@@ -2450,8 +2450,8 @@ static bool read_client_connect_attrs(THD *thd, char **ptr,
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
   // assign the connection attributes in the current thread
-  thd->m_connection_attributes = std::vector<char>(length);
-  std::copy(*ptr, *ptr + length, thd->m_connection_attributes.begin());
+  thd.m_connection_attributes = std::vector<char>(length);
+  std::copy(*ptr, *ptr + length, thd.m_connection_attributes.begin());
 
   *max_bytes_available -= length;
   *ptr = *ptr + length;
@@ -2459,8 +2459,8 @@ static bool read_client_connect_attrs(THD *thd, char **ptr,
   return false;
 }
 
-static bool acl_check_ssl(THD *thd, const ACL_USER *acl_user) {
-  Vio *vio = thd->get_protocol_classic()->get_vio();
+static bool acl_check_ssl(THD &thd, const ACL_USER *acl_user) {
+  Vio *vio = thd.get_protocol_classic()->get_vio();
   SSL *ssl = (SSL *)vio->ssl_arg;
   X509 *cert;
 
@@ -2640,7 +2640,7 @@ bool sha256_rsa_auth_status() {
   @retval true error
   @retval false success
 */
-static bool parse_com_change_user_packet(THD *thd, MPVIO_EXT *mpvio,
+static bool parse_com_change_user_packet(THD &thd, MPVIO_EXT *mpvio,
                                          size_t packet_length) {
   Protocol_classic *protocol = mpvio->protocol;
   char *user = (char *)protocol->get_net()->read_pos;
@@ -2961,7 +2961,7 @@ static char *get_41_lenc_string(char **buffer, size_t *max_bytes_available,
 }
 
 /* the packet format is described in send_client_reply_packet() */
-static size_t parse_client_handshake_packet(THD *thd, MPVIO_EXT *mpvio,
+static size_t parse_client_handshake_packet(THD &thd, MPVIO_EXT *mpvio,
                                             uchar **buff, size_t pkt_len) {
   Protocol_classic *protocol = mpvio->protocol;
   char *end;
@@ -3055,7 +3055,7 @@ skip_to_ssl:
       We need to make sure that reference count for
       SSL context is kept till the end of function
     */
-    const bool admin_ctx = thd->is_admin_connection() && g_admin_ssl_configured;
+    const bool admin_ctx = thd.is_admin_connection() && g_admin_ssl_configured;
     Lock_and_access_ssl_acceptor_context context(admin_ctx ? mysql_admin
                                                            : mysql_main);
 
@@ -3524,7 +3524,7 @@ static int server_mpvio_read_packet(MYSQL_PLUGIN_VIO *param, uchar **buf) {
     handshake packet
   */
   if (mpvio->packets_read == 1) {
-    pkt_len = parse_client_handshake_packet(current_thd, mpvio, buf, pkt_len);
+    pkt_len = parse_client_handshake_packet(*current_thd, mpvio, buf, pkt_len);
     if (pkt_len == packet_error) [[unlikely]]
       goto err;
   } else
@@ -3551,7 +3551,7 @@ static void server_mpvio_info(MYSQL_PLUGIN_VIO *vio,
 
 }  // extern "C"
 
-static int do_auth_once(THD *thd, const LEX_CSTRING &auth_plugin_name,
+static int do_auth_once(THD &thd, const LEX_CSTRING &auth_plugin_name,
                         MPVIO_EXT *mpvio) {
   DBUG_TRACE;
   int res = CR_OK, old_status = MPVIO_EXT::FAILURE;
@@ -3560,7 +3560,7 @@ static int do_auth_once(THD *thd, const LEX_CSTRING &auth_plugin_name,
       g_cached_authentication_plugins->get_cached_plugin_ref(&auth_plugin_name);
 
   if (!plugin) {
-    if ((plugin = my_plugin_lock_by_name(thd, auth_plugin_name,
+    if ((plugin = my_plugin_lock_by_name(&thd, auth_plugin_name,
                                          MYSQL_AUTHENTICATION_PLUGIN)))
       unlock_plugin = true;
   }
@@ -3572,7 +3572,7 @@ static int do_auth_once(THD *thd, const LEX_CSTRING &auth_plugin_name,
     st_mysql_auth *auth = (st_mysql_auth *)plugin_decl(plugin)->info;
     res = auth->authenticate_user(mpvio, &mpvio->auth_info);
 
-    if (unlock_plugin) plugin_unlock(thd, plugin);
+    if (unlock_plugin) plugin_unlock(&thd, plugin);
   } else {
     /* Server cannot load the required plugin. */
     Host_errors errors;
@@ -3663,7 +3663,7 @@ static int do_auth_once(THD *thd, const LEX_CSTRING &auth_plugin_name,
   @retval 0  success
   @retval 1  error
 */
-static int do_multi_factor_auth(THD *thd, MPVIO_EXT *mpvio) {
+static int do_multi_factor_auth(THD &thd, MPVIO_EXT *mpvio) {
   DBUG_TRACE;
   int res = CR_OK;
   /* user is not configured with Multi factor authentication */
@@ -3685,7 +3685,7 @@ static int do_multi_factor_auth(THD *thd, MPVIO_EXT *mpvio) {
       mpvio->auth_info.current_auth_factor = 2;
     /* reset cached_client_reply for 2nd and 3rd factors */
     mpvio->cached_client_reply.pkt = nullptr;
-    plugin_ref plugin = my_plugin_lock_by_name(thd, af->plugin_name(),
+    plugin_ref plugin = my_plugin_lock_by_name(&thd, af->plugin_name(),
                                                MYSQL_AUTHENTICATION_PLUGIN);
     if (plugin) {
       mpvio->plugin = plugin;
@@ -3710,13 +3710,13 @@ static int do_multi_factor_auth(THD *thd, MPVIO_EXT *mpvio) {
           required, and set server in sandbox mode.
         */
         if (af->get_requires_registration())
-          thd->security_context()->set_registration_sandbox_mode(true);
+          thd.security_context()->set_registration_sandbox_mode(true);
         assert(af->get_requires_registration());
-        plugin_unlock(thd, plugin);
+        plugin_unlock(&thd, plugin);
         return CR_OK;
       }
 
-      plugin_unlock(thd, plugin);
+      plugin_unlock(&thd, plugin);
       if (res != CR_OK) {
         mpvio->status = MPVIO_EXT::FAILURE;
         break;
@@ -3736,9 +3736,9 @@ static int do_multi_factor_auth(THD *thd, MPVIO_EXT *mpvio) {
   return res;
 }
 
-static void server_mpvio_initialize(THD *thd, MPVIO_EXT *mpvio,
+static void server_mpvio_initialize(THD &thd, MPVIO_EXT *mpvio,
                                     Thd_charset_adapter *charset_adapter) {
-  const LEX_CSTRING sctx_host_or_ip = thd->security_context()->host_or_ip();
+  const LEX_CSTRING sctx_host_or_ip = thd.security_context()->host_or_ip();
 
   memset(mpvio, 0, sizeof(MPVIO_EXT));
   mpvio->read_packet = server_mpvio_read_packet;
@@ -3751,20 +3751,20 @@ static void server_mpvio_initialize(THD *thd, MPVIO_EXT *mpvio,
   mpvio->auth_info.password_used = PASSWORD_USED_NO;
   mpvio->auth_info.current_auth_factor = 0;
 
-  Vio *vio = thd->get_protocol_classic()->get_vio();
+  Vio *const vio = thd.get_protocol_classic()->get_vio();
   if (vio->ssl_arg)
     mpvio->vio_is_encrypted = 1;
   else
     mpvio->vio_is_encrypted = 0;
   mpvio->status = MPVIO_EXT::FAILURE;
-  mpvio->mem_root = thd->mem_root;
-  mpvio->scramble = thd->scramble;
-  mpvio->rand = &thd->rand;
-  mpvio->thread_id = thd->thread_id();
-  mpvio->server_status = &thd->server_status;
-  mpvio->protocol = thd->get_protocol_classic();
-  mpvio->ip = thd->security_context()->ip().str;
-  mpvio->host = thd->security_context()->host().str;
+  mpvio->mem_root = thd.mem_root;
+  mpvio->scramble = thd.scramble;
+  mpvio->rand = &thd.rand;
+  mpvio->thread_id = thd.thread_id();
+  mpvio->server_status = &thd.server_status;
+  mpvio->protocol = thd.get_protocol_classic();
+  mpvio->ip = thd.security_context()->ip().str;
+  mpvio->host = thd.security_context()->host().str;
   mpvio->charset_adapter = charset_adapter;
   mpvio->restrictions = new (mpvio->mem_root) Restrictions();
 
@@ -3773,17 +3773,17 @@ static void server_mpvio_initialize(THD *thd, MPVIO_EXT *mpvio,
   memset(mpvio->auth_info.multi_factor_auth_info, 0, sizeof(auth_factor_desc));
 }
 
-static void server_mpvio_update_thd(THD *thd, MPVIO_EXT *mpvio) {
-  thd->max_client_packet_length = mpvio->max_client_packet_length;
-  thd->set_protocol_dependent_variables(mpvio->protocol);
-  thd->security_context()->assign_user(
+static void server_mpvio_update_thd(THD &thd, MPVIO_EXT *mpvio) {
+  thd.max_client_packet_length = mpvio->max_client_packet_length;
+  thd.set_protocol_dependent_variables(mpvio->protocol);
+  thd.security_context()->assign_user(
       mpvio->auth_info.user_name,
       (mpvio->auth_info.user_name ? strlen(mpvio->auth_info.user_name) : 0));
   if (mpvio->acl_user) {
-    thd->security_context()->lock_account(mpvio->acl_user->account_locked);
+    thd.security_context()->lock_account(mpvio->acl_user->account_locked);
   }
   if (mpvio->auth_info.user_name) my_free(mpvio->auth_info.user_name);
-  const LEX_CSTRING sctx_user = thd->security_context()->user();
+  const LEX_CSTRING sctx_user = thd.security_context()->user();
   mpvio->auth_info.user_name = const_cast<char *>(sctx_user.str);
   mpvio->auth_info.user_name_length = sctx_user.length;
 }
@@ -3797,7 +3797,7 @@ static void server_mpvio_update_thd(THD *thd, MPVIO_EXT *mpvio) {
   @retval 0  password is valid
   @retval 1  password has expired
 */
-static bool check_password_lifetime(THD *thd, const ACL_USER *acl_user) {
+static bool check_password_lifetime(THD &thd, const ACL_USER *acl_user) {
   bool password_time_expired = false;
 
   if (likely(acl_user != nullptr) && !acl_user->password_expired &&
@@ -3808,9 +3808,9 @@ static bool check_password_lifetime(THD *thd, const ACL_USER *acl_user) {
     MYSQL_TIME cur_time, password_change_by;
     Interval interval;
 
-    thd->set_time();
-    thd->variables.time_zone->gmt_sec_to_TIME(
-        &cur_time, static_cast<my_time_t>(thd->query_start_in_secs()));
+    thd.set_time();
+    thd.variables.time_zone->gmt_sec_to_TIME(
+        &cur_time, static_cast<my_time_t>(thd.query_start_in_secs()));
     password_change_by = acl_user->password_last_changed;
     memset(&interval, 0, sizeof(interval));
 
@@ -3855,11 +3855,11 @@ whether proxy users are checked.
 @param command                 type of command(connect or change user)
 */
 void acl_log_connect(const char *user, const char *host, const char *auth_as,
-                     const char *db, THD *thd,
+                     const char *db, THD &thd,
                      enum enum_server_command command) {
   const char *vio_name_str = nullptr;
   int len = 0;
-  get_vio_type_name(thd->get_vio_type(), &vio_name_str, &len);
+  get_vio_type_name(thd.get_vio_type(), &vio_name_str, &len);
 
   if (strcmp(auth_as, user) && (PROXY_FLAG != *auth_as)) {
     query_logger.general_log_print(thd, command, "%s@%s as %s on %s using %s",
@@ -3903,9 +3903,9 @@ inline void assign_priv_user_host(Security_context *sctx, ACL_USER *user) {
   connections exceeds the limit max_connections the error ER_CON_COUNT_ERROR
   is set in Diagnostics_area.
 */
-static inline bool check_restrictions_for_com_connect_command(THD *thd) {
-  if (thd->is_admin_connection() &&
-      !thd->m_main_security_ctx
+static inline bool check_restrictions_for_com_connect_command(const THD &thd) {
+  if (thd.is_admin_connection() &&
+      !thd.m_main_security_ctx
            .has_global_grant(STRING_WITH_LEN("SERVICE_CONNECTION_ADMIN"))
            .first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -3913,11 +3913,11 @@ static inline bool check_restrictions_for_com_connect_command(THD *thd) {
     return true;
   }
 
-  if (!(thd->m_main_security_ctx.check_access(SUPER_ACL) ||
-        thd->m_main_security_ctx
+  if (!(thd.m_main_security_ctx.check_access(SUPER_ACL) ||
+        thd.m_main_security_ctx
             .has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN"))
             .first ||
-        thd->m_main_security_ctx
+        thd.m_main_security_ctx
             .has_global_grant(STRING_WITH_LEN("SERVICE_CONNECTION_ADMIN"))
             .first)) {
     if (!Connection_handler_manager::get_instance()
@@ -3930,7 +3930,7 @@ static inline bool check_restrictions_for_com_connect_command(THD *thd) {
   return false;
 }
 
-static void check_and_update_password_lock_state(MPVIO_EXT &mpvio, THD *thd,
+static void check_and_update_password_lock_state(MPVIO_EXT &mpvio, THD &thd,
                                                  int &res) {
   if (mpvio.acl_user && initialized &&
       mpvio.acl_user->password_locked_state.is_active()) {
@@ -4037,7 +4037,7 @@ void send_server_offline_mode_error() {
   @retval 0  success, thd is updated.
   @retval 1  error
 */
-int acl_authenticate(THD *thd, enum_server_command command) {
+int acl_authenticate(THD &thd, enum_server_command command) {
   int res = CR_OK;
   int ret = 1;
   MPVIO_EXT mpvio;
@@ -4051,20 +4051,20 @@ int acl_authenticate(THD *thd, enum_server_command command) {
   DBUG_EXECUTE_IF("acl_authenticate_begin", {
     const char act[] =
         "now SIGNAL conn2_in_acl_auth WAIT_FOR conn1_reached_kill";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   server_mpvio_initialize(thd, &mpvio, &charset_adapter);
   /*
-    Clear thd->db as it points to something, that will be freed when
+    Clear thd.db as it points to something, that will be freed when
     connection is closed. We don't want to accidentally free a wrong
     pointer if connect failed.
   */
-  thd->reset_db(NULL_CSTR);
+  thd.reset_db(NULL_CSTR);
 
   /* acl_authenticate() takes the data from net->read_pos */
-  thd->get_protocol_classic()->get_net()->read_pos =
-      thd->get_protocol_classic()->get_raw_packet();
+  thd.get_protocol_classic()->get_net()->read_pos =
+      thd.get_protocol_classic()->get_raw_packet();
   DBUG_PRINT("info", ("com_change_user_pkt_len=%lu",
                       mpvio.protocol->get_packet_length()));
 
@@ -4073,7 +4073,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
     mpvio.packets_read++;     // take COM_CHANGE_USER packet into account
 
     /* Clear variables that are allocated */
-    thd->set_user_connect(nullptr);
+    thd.set_user_connect(nullptr);
 
     if (parse_com_change_user_packet(thd, &mpvio,
                                      mpvio.protocol->get_packet_length())) {
@@ -4119,18 +4119,18 @@ int acl_authenticate(THD *thd, enum_server_command command) {
 
   check_and_update_password_lock_state(mpvio, thd, res);
 #ifdef HAVE_PSI_THREAD_INTERFACE
-  PSI_THREAD_CALL(set_connection_type)(thd->get_vio_type());
+  PSI_THREAD_CALL(set_connection_type)(thd.get_vio_type());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
   {
-    Security_context *sctx = thd->security_context();
+    auto *sctx = thd.security_context();
     const ACL_USER *acl_user = mpvio.acl_user;
     const bool proxy_check =
         check_proxy_users && !*mpvio.auth_info.authenticated_as;
 
     DBUG_PRINT("info", ("proxy_check=%s", proxy_check ? "true" : "false"));
 
-    thd->password =
+    thd.password =
         mpvio.auth_info.password_used;  // remember for error messages
 
     // reset authenticated_as because flag value received, but server
@@ -4154,7 +4154,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
                       mpvio.auth_info.authenticated_as, mpvio.db.str, thd,
                       command);
     }
-    if (res == CR_OK && (!mpvio.can_authenticate() || thd->is_error())) {
+    if (res == CR_OK && (!mpvio.can_authenticate() || thd.is_error())) {
       res = CR_ERROR;
     }
 
@@ -4224,7 +4224,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
                         command);
       }
 
-      if (thd->is_error()) return 1;
+      if (thd.is_error()) return 1;
 
       if (is_proxy_user) {
         ACL_USER *acl_proxy_user;
@@ -4260,7 +4260,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
                              ER_ACCESS_DENIED_NO_PROXY);
           goto end;
         }
-        acl_user = acl_proxy_user->copy(thd->mem_root);
+        acl_user = acl_proxy_user->copy(thd.mem_root);
         *(mpvio.restrictions) = acl_restrictions->find_restrictions(acl_user);
 
         DBUG_PRINT("info", ("User %s is a PROXY and will assume a PROXIED"
@@ -4299,7 +4299,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
       }
       sctx->checkout_access_maps();
 
-      if (!thd->is_error() &&
+      if (!thd.is_error() &&
           !(sctx->check_access(SUPER_ACL) ||
             sctx->has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN"))
                 .first)) {
@@ -4318,7 +4318,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
         Host_errors errors;
         errors.m_ssl = 1;
         inc_host_errors(mpvio.ip, &errors);
-        login_failed_error(thd, &mpvio, thd->password);
+        login_failed_error(thd, &mpvio, thd.password);
         goto end;
       }
 
@@ -4340,7 +4340,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
 
       DBUG_EXECUTE_IF("before_secure_transport_check", {
         const char act[] = "now SIGNAL kill_now WAIT_FOR killed";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 
       /*
@@ -4349,8 +4349,8 @@ int acl_authenticate(THD *thd, enum_server_command command) {
         as a KILL command can shutdown the active_vio i.e., making it a nullptr
         which would cause issues. Instead we check the net.vio type.
       */
-      if (opt_require_secure_transport && thd->get_net()->vio != nullptr &&
-          !is_secure_transport(thd->get_net()->vio->type)) {
+      if (opt_require_secure_transport && thd.get_net()->vio != nullptr &&
+          !is_secure_transport(thd.get_net()->vio->type)) {
         my_error(ER_SECURE_TRANSPORT_REQUIRED, MYF(0));
         goto end;
       }
@@ -4406,11 +4406,11 @@ int acl_authenticate(THD *thd, enum_server_command command) {
         as SUCCESS, it means we are not interested in any of the error set
         in the diagnostic area, clear them.
       */
-      thd->get_stmt_da()->reset_diagnostics_area();
+      thd.get_stmt_da()->reset_diagnostics_area();
     }
 
     const USER_CONN *uc;
-    if ((uc = thd->get_user_connect()) &&
+    if ((uc = thd.get_user_connect()) &&
         (uc->user_resources.conn_per_hour || uc->user_resources.user_conn ||
          global_system_variables.max_user_connections) &&
         check_for_max_user_connections(thd, uc)) {
@@ -4420,10 +4420,10 @@ int acl_authenticate(THD *thd, enum_server_command command) {
     DBUG_PRINT("info", ("Capabilities: %lu  packet_length: %ld  Host: '%s'  "
                         "Login user: '%s' Priv_user: '%s'  Using password: %s "
                         "Access: %" PRIu32 "  db: '%s'",
-                        thd->get_protocol()->get_client_capabilities(),
-                        thd->max_client_packet_length, sctx->host_or_ip().str,
+                        thd.get_protocol()->get_client_capabilities(),
+                        thd.max_client_packet_length, sctx->host_or_ip().str,
                         sctx->user().str, sctx->priv_user().str,
-                        thd->password ? "yes" : "no", sctx->master_access(),
+                        thd.password ? "yes" : "no", sctx->master_access(),
                         mpvio.db.str));
 
     if (command == COM_CONNECT &&
@@ -4457,7 +4457,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
                                  strlen(mpvio.auth_info.external_user));
 
     if (res == CR_OK_HANDSHAKE_COMPLETE)
-      thd->get_stmt_da()->disable_status();
+      thd.get_stmt_da()->disable_status();
     else
       my_ok(thd);
 
@@ -4475,13 +4475,13 @@ end:
   if (mpvio.restrictions) mpvio.restrictions->~Restrictions();
     /* Ready to handle queries */
 #ifdef HAVE_PSI_THREAD_INTERFACE
-  LEX_CSTRING main_sctx_user = thd->m_main_security_ctx.user();
-  LEX_CSTRING main_sctx_host_or_ip = thd->m_main_security_ctx.host_or_ip();
+  LEX_CSTRING main_sctx_user = thd.m_main_security_ctx.user();
+  LEX_CSTRING main_sctx_host_or_ip = thd.m_main_security_ctx.host_or_ip();
   PSI_THREAD_CALL(set_thread_account)
   (main_sctx_user.str, main_sctx_user.length, main_sctx_host_or_ip.str,
    main_sctx_host_or_ip.length);
-  PSI_THREAD_CALL(set_thread_command)(thd->get_command());
-  PSI_THREAD_CALL(set_thread_start_time)(thd->query_start_in_secs());
+  PSI_THREAD_CALL(set_thread_command)(thd.get_command());
+  PSI_THREAD_CALL(set_thread_start_time)(thd.query_start_in_secs());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
   return ret;
 }
@@ -4508,8 +4508,8 @@ static int generate_sha256_password(char *outbuf, unsigned int *buflen,
           PLUGIN_CACHING_SHA2_PASSWORD));
   if (inbuflen > SHA256_PASSWORD_MAX_PASSWORD_LENGTH) return 1;
 
-  THD *thd = current_thd;
-  if (!thd->m_disable_password_validation) {
+  auto &thd = *current_thd;
+  if (!thd.m_disable_password_validation) {
     if (my_validate_password_policy(inbuf, inbuflen)) return 1;
   }
   if (inbuflen == 0) {

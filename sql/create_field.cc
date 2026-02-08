@@ -187,7 +187,7 @@ Create_field::Create_field(Field *old_field, Field *orig_field)
 */
 
 bool Create_field::init(
-    THD *thd, const char *fld_name, enum_field_types fld_type,
+    THD &thd, const char *fld_name, enum_field_types fld_type,
     const char *display_width_in_codepoints, const char *fld_decimals,
     uint fld_type_modifier, Item *fld_default_value, Item *fld_on_update_value,
     const LEX_CSTRING *fld_comment, const char *fld_change,
@@ -209,7 +209,7 @@ bool Create_field::init(
   is_explicit_collation = (fld_charset != nullptr);
 
   if (!has_explicit_collation && fld_charset == &my_charset_utf8mb4_0900_ai_ci)
-    charset = thd->variables.default_collation_for_utf8mb4;
+    charset = thd.variables.default_collation_for_utf8mb4;
   else
     charset = fld_charset;
 
@@ -303,7 +303,7 @@ bool Create_field::init(
       TIMESTAMP columns get implicit DEFAULT value when
       explicit_defaults_for_timestamp is not set.
     */
-    if (thd->variables.explicit_defaults_for_timestamp ||
+    if (thd.variables.explicit_defaults_for_timestamp ||
         !is_timestamp_type(fld_type)) {
       flags |= NO_DEFAULT_VALUE_FLAG;
     }
@@ -407,7 +407,7 @@ bool Create_field::init(
           A default other than '' is always an error, and any non-NULL
           specified default is an error in strict mode.
         */
-        if (res->length() || thd->is_strict_mode()) {
+        if (res->length() || thd.is_strict_mode()) {
           my_error(ER_BLOB_CANT_HAVE_DEFAULT, MYF(0),
                    fld_name); /* purecov: inspected */
           return true;

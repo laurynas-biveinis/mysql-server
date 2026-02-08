@@ -60,9 +60,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 
 bool Alter_instance::log_to_binlog() {
   bool res = false;
-  if (!m_thd->lex->no_write_to_binlog)
+  if (!m_thd.lex->no_write_to_binlog)
     res =
-        write_bin_log(m_thd, false, m_thd->query().str, m_thd->query().length);
+        write_bin_log(m_thd, false, m_thd.query().str, m_thd.query().length);
 
   return res;
 }
@@ -83,7 +83,7 @@ bool Rotate_innodb_master_key::execute() {
   plugin_ref se_plugin;
   handlerton *hton;
 
-  Security_context *sctx = m_thd->security_context();
+  Security_context *sctx = m_thd.security_context();
   if (!sctx->check_access(SUPER_ACL) &&
       !sctx->has_global_grant(STRING_WITH_LEN("ENCRYPTION_KEY_ADMIN")).first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -91,7 +91,7 @@ bool Rotate_innodb_master_key::execute() {
     return true;
   }
 
-  if ((se_plugin = ha_resolve_by_name(m_thd, &storage_engine, false))) {
+  if ((se_plugin = ha_resolve_by_name(&m_thd, &storage_engine, false))) {
     hton = plugin_data<handlerton *>(se_plugin);
   } else {
     my_error(ER_MASTER_KEY_ROTATION_SE_UNAVAILABLE, MYF(0));
@@ -109,9 +109,9 @@ bool Rotate_innodb_master_key::execute() {
     super_read_only mode.
   */
   if (acquire_shared_global_read_lock(m_thd,
-                                      m_thd->variables.lock_wait_timeout)) {
+                                      m_thd.variables.lock_wait_timeout)) {
     // MDL subsystem has to set an error in Diagnostics Area
-    assert(m_thd->get_stmt_da()->is_error());
+    assert(m_thd.get_stmt_da()->is_error());
     return true;
   }
 
@@ -120,17 +120,17 @@ bool Rotate_innodb_master_key::execute() {
     backup lock to block any concurrent DDL. The fact that we acquire both
     these locks also ensures that concurrent KEY rotation requests are blocked.
   */
-  if (acquire_exclusive_backup_lock(m_thd, m_thd->variables.lock_wait_timeout,
+  if (acquire_exclusive_backup_lock(m_thd, m_thd.variables.lock_wait_timeout,
                                     true) ||
-      acquire_shared_backup_lock(m_thd, m_thd->variables.lock_wait_timeout)) {
+      acquire_shared_backup_lock(m_thd, m_thd.variables.lock_wait_timeout)) {
     // MDL subsystem has to set an error in Diagnostics Area
-    assert(m_thd->get_stmt_da()->is_error());
+    assert(m_thd.get_stmt_da()->is_error());
     return true;
   }
 
   if (hton->rotate_encryption_master_key()) {
     /* SE should have raised error */
-    assert(m_thd->get_stmt_da()->is_error());
+    assert(m_thd.get_stmt_da()->is_error());
     return true;
   }
 
@@ -142,8 +142,8 @@ bool Rotate_innodb_master_key::execute() {
       know that something went wrong while trying
       to make entry in binlog.
     */
-    m_thd->clear_error();
-    m_thd->get_stmt_da()->reset_diagnostics_area();
+    m_thd.clear_error();
+    m_thd.get_stmt_da()->reset_diagnostics_area();
 
     push_warning(m_thd, Sql_condition::SL_WARNING,
                  ER_MASTER_KEY_ROTATION_BINLOG_FAILED,
@@ -160,14 +160,14 @@ bool Innodb_redo_log::execute() {
   const LEX_CSTRING storage_engine = {STRING_WITH_LEN("innodb")};
 
   auto hton = plugin_data<handlerton *>(
-      ha_resolve_by_name(m_thd, &storage_engine, false));
+      ha_resolve_by_name(&m_thd, &storage_engine, false));
 
   if (hton == nullptr) {
     /* Innodb engine is not loaded. Should never happen. */
     my_error(ER_UNKNOWN_STORAGE_ENGINE, MYF(0), storage_engine.str);
   }
 
-  Security_context *sctx = m_thd->security_context();
+  Security_context *sctx = m_thd.security_context();
   if (!sctx->has_global_grant(STRING_WITH_LEN("INNODB_REDO_LOG_ENABLE"))
            .first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "INNODB_REDO_LOG_ENABLE");
@@ -179,16 +179,16 @@ bool Innodb_redo_log::execute() {
     backup lock to block any concurrent DDL. This would also serialize any
     concurrent key rotation and other redo log enable/disable calls.
   */
-  if (acquire_exclusive_backup_lock(m_thd, m_thd->variables.lock_wait_timeout,
+  if (acquire_exclusive_backup_lock(m_thd, m_thd.variables.lock_wait_timeout,
                                     true) ||
-      acquire_shared_backup_lock(m_thd, m_thd->variables.lock_wait_timeout)) {
-    assert(m_thd->get_stmt_da()->is_error());
+      acquire_shared_backup_lock(m_thd, m_thd.variables.lock_wait_timeout)) {
+    assert(m_thd.get_stmt_da()->is_error());
     return true;
   }
 
-  if (hton->redo_log_set_state(m_thd, m_enable)) {
+  if (hton->redo_log_set_state(&m_thd, m_enable)) {
     /* SE should have raised error */
-    assert(m_thd->get_stmt_da()->is_error());
+    assert(m_thd.get_stmt_da()->is_error());
     return true;
   }
 
@@ -205,7 +205,7 @@ bool Rotate_binlog_master_key::execute() {
 
   MUTEX_LOCK(lock, &LOCK_rotate_binlog_master_key);
 
-  Security_context *sctx = m_thd->security_context();
+  Security_context *sctx = m_thd.security_context();
   if (!sctx->check_access(SUPER_ACL) &&
       !sctx->has_global_grant(STRING_WITH_LEN("BINLOG_ENCRYPTION_ADMIN"))
            .first) {
@@ -231,7 +231,7 @@ bool Reload_keyring::execute() {
   DBUG_TRACE;
 
   /* Check privileges */
-  Security_context *sctx = m_thd->security_context();
+  Security_context *sctx = m_thd.security_context();
   if (sctx->has_global_grant(STRING_WITH_LEN("ENCRYPTION_KEY_ADMIN")).first ==
       false) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "ENCRYPTION_KEY_ADMIN");

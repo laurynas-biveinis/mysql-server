@@ -310,15 +310,15 @@ class Opt_hints {
     @param query_type       If query type is QT_NORMALIZED_FORMAT,
                             un-resolved hints will also be printed
   */
-  void print(const THD *thd, String *str, enum_query_type query_type);
+  void print(const THD &thd, String *str, enum_query_type query_type);
   /**
     Check if there are any unresolved hint objects and
     print warnings for them.
 
     @param thd             Pointer to THD object
   */
-  void check_unresolved(THD *thd);
-  virtual void append_name(const THD *thd, String *str) = 0;
+  void check_unresolved(THD &thd);
+  virtual void append_name(const THD &thd, String *str) = 0;
 
  private:
   /**
@@ -333,7 +333,7 @@ class Opt_hints {
 
     @param thd             Pointer to THD object
   */
-  void print_warn_unresolved(THD *thd);
+  void print_warn_unresolved(THD &thd);
   /**
     Function prints hints which are non-standard and don't
     fit into existing hint infrastructure.
@@ -341,7 +341,7 @@ class Opt_hints {
     @param thd             pointer to THD object
     @param str             pointer to String object
   */
-  virtual void print_irregular_hints(const THD *thd [[maybe_unused]],
+  virtual void print_irregular_hints(const THD &thd [[maybe_unused]],
                                      String *str [[maybe_unused]]) {}
 };
 
@@ -364,9 +364,9 @@ class Opt_hints_global : public Opt_hints {
     deferred_hints_flag = false;
   }
 
-  void append_name(const THD *, String *) override {}
+  void append_name(const THD &, String *) override {}
   PT_hint *get_complex_hints(opt_hints_enum type) override;
-  void print_irregular_hints(const THD *thd, String *str) override;
+  void print_irregular_hints(const THD &thd, String *str) override;
 };
 
 class PT_qb_level_hint;
@@ -408,7 +408,7 @@ class Opt_hints_qb : public Opt_hints {
     @param thd   pointer to THD object
     @param str   pointer to String object
   */
-  void append_qb_hint(const THD *thd, String *str) {
+  void append_qb_hint(const THD &thd, String *str) {
     if (get_name()) {
       str->append(STRING_WITH_LEN("QB_NAME("));
       append_identifier(thd, str, get_name()->str, get_name()->length);
@@ -421,7 +421,7 @@ class Opt_hints_qb : public Opt_hints {
     @param thd   pointer to THD object
     @param str   pointer to String object
   */
-  void append_name(const THD *thd, String *str) override {
+  void append_name(const THD &thd, String *str) override {
     str->append(STRING_WITH_LEN("@"));
     append_identifier(thd, str, get_print_name()->str,
                       get_print_name()->length);
@@ -455,7 +455,7 @@ class Opt_hints_qb : public Opt_hints {
 
     @return true if semijoin is enabled
   */
-  bool semijoin_enabled(const THD *thd) const;
+  bool semijoin_enabled(const THD &thd) const;
 
   /**
     Returns bit mask of which semi-join strategies are enabled for this query
@@ -477,9 +477,9 @@ class Opt_hints_qb : public Opt_hints {
   */
   Subquery_strategy subquery_strategy() const;
 
-  void print_irregular_hints(const THD *thd, String *str) override;
+  void print_irregular_hints(const THD &thd, String *str) override;
   const mem_root_deque<Table_ref *> *sort_tables_in_join_order(
-      THD *thd, const mem_root_deque<Table_ref *> &join_list,
+      THD &thd, const mem_root_deque<Table_ref *> &join_list,
       bool toplevel = false);
   bool check_join_order_hints(RelationalExpression *left,
                               RelationalExpression *right,
@@ -585,7 +585,7 @@ class Opt_hints_table : public Opt_hints {
     @param thd   pointer to THD object
     @param str   pointer to String object
   */
-  void append_name(const THD *thd, String *str) override {
+  void append_name(const THD &thd, String *str) override {
     append_identifier(thd, str, get_name()->str, get_name()->length);
     get_parent()->append_name(thd, str);
   }
@@ -649,7 +649,7 @@ class Opt_hints_table : public Opt_hints {
   void update_index_hint_map(Key_map *keys_to_use,
                              Key_map *available_keys_to_use,
                              opt_hints_enum type_arg);
-  bool update_index_hint_maps(THD *thd, TABLE *tbl);
+  bool update_index_hint_maps(THD &thd, TABLE *tbl);
 };
 
 /**
@@ -668,7 +668,7 @@ class Opt_hints_key : public Opt_hints {
     @param thd   pointer to THD object
     @param str   pointer to String object
   */
-  void append_name(const THD *thd, String *str) override {
+  void append_name(const THD &thd, String *str) override {
     get_parent()->append_name(thd, str);
     str->append(' ');
     append_identifier(thd, str, get_name()->str, get_name()->length);
@@ -713,27 +713,27 @@ class Sys_var_hint {
     @return true if variable is added,
             false otherwise
   */
-  bool add_var(THD *thd, const System_variable_tracker &var_tracker,
+  bool add_var(THD &thd, const System_variable_tracker &var_tracker,
                Item *sys_var_value);
   /**
     Find variable in hint list.
 
     @param thd   Pointer to thread object
   */
-  void update_vars(THD *thd);
+  void update_vars(THD &thd);
   /**
     Restore system variables with original values.
 
     @param thd   Pointer to thread object
   */
-  void restore_vars(THD *thd);
+  void restore_vars(THD &thd);
   /**
     Print applicable hints.
 
     @param thd   Thread handle
     @param str   Pointer to string object
   */
-  void print(const THD *thd, String *str);
+  void print(const THD &thd, String *str);
 };
 
 /**
@@ -749,7 +749,7 @@ class Sys_var_hint {
   @return key hint value if hint is specified,
           otherwise optimizer switch value.
 */
-bool hint_key_state(const THD *thd, const Table_ref *table, uint keyno,
+bool hint_key_state(const THD &thd, const Table_ref *table, uint keyno,
                     opt_hints_enum type_arg, uint optimizer_switch);
 
 /**
@@ -764,7 +764,7 @@ bool hint_key_state(const THD *thd, const Table_ref *table, uint keyno,
   @return table hint value if hint is specified,
           otherwise optimizer switch value.
 */
-bool hint_table_state(const THD *thd, const Table_ref *table,
+bool hint_table_state(const THD &thd, const Table_ref *table,
                       opt_hints_enum type_arg, uint optimizer_switch);
 /**
    Append table and query block name.
@@ -774,7 +774,7 @@ bool hint_table_state(const THD *thd, const Table_ref *table,
   @param qb_name    pointer to query block name, may be null
   @param table_name pointer to table name
 */
-void append_table_name(const THD *thd, String *str, const LEX_CSTRING *qb_name,
+void append_table_name(const THD &thd, String *str, const LEX_CSTRING *qb_name,
                        const LEX_CSTRING *table_name);
 
 /**
@@ -807,7 +807,7 @@ bool compound_hint_key_enabled(const TABLE *table, uint keyno,
   @return true if index merge hint state is on otherwise returns false.
 */
 
-bool idx_merge_hint_state(THD *thd, const TABLE *table,
+bool idx_merge_hint_state(THD &thd, const TABLE *table,
                           bool *use_cheapest_index_merge);
 
 int cmp_lex_string(const LEX_CSTRING &s, const LEX_CSTRING &t,

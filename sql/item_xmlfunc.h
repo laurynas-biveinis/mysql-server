@@ -69,7 +69,7 @@ class Item_xml_str_func : public Item_str_func {
       : Item_str_func(pos, a, b, c), nodeset_func(nullptr) {
     set_nullable(true);
   }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   void cleanup() override {
     Item_str_func::cleanup();
     if (!nodeset_func_permanent) nodeset_func = nullptr;

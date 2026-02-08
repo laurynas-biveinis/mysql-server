@@ -815,10 +815,10 @@ int event_class_dispatch(THD *thd, mysql_event_class_t event_class,
   return result;
 }
 
-static const CHARSET_INFO *get_charset_from_thd(THD *thd) {
-  if (thd->rewritten_query().length() > 0)
-    return thd->rewritten_query().charset();
-  return thd->charset();
+static const CHARSET_INFO *get_charset_from_thd(const THD &thd) {
+  if (thd.rewritten_query().length() > 0)
+    return thd.rewritten_query().charset();
+  return thd.charset();
 }
 
 /**
@@ -835,7 +835,7 @@ inline const CHARSET_INFO *thd_get_audit_query(THD *thd, LEX_CSTRING *query) {
     If we haven't tried to rewrite the query to obfuscate passwords
     etc. yet, do so now.
   */
-  if (thd->rewritten_query().length() == 0) mysql_rewrite_query(thd);
+  if (thd->rewritten_query().length() == 0) mysql_rewrite_query(*thd);
 
   /*
     If there was something to rewrite, use the rewritten query;
@@ -858,10 +858,10 @@ DEFINE_BOOL_METHOD(Event_authentication_bridge_implementation::notify,
                    (const mysql_event_tracking_authentication_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
-    auto event_information =
+    auto &thd = *current_thd;
+    auto *const event_information =
         static_cast<Event_tracking_authentication_information *>(
-            thd->get_event_tracking_data().second);
+            thd.get_event_tracking_data().second);
     // if there's no event information we log a warning and return OK
     if (event_information == nullptr) {
       LogEvent()
@@ -900,7 +900,7 @@ DEFINE_BOOL_METHOD(Event_authentication_bridge_implementation::notify,
         break;
     }
 
-    const char *auth_method =
+    const auto *const auth_method =
         event_information->authentication_methods_.size()
             ? event_information->authentication_methods_[0]
             : nullptr;
@@ -911,12 +911,12 @@ DEFINE_BOOL_METHOD(Event_authentication_bridge_implementation::notify,
     plugin_data.is_role = event_information->is_role_;
     plugin_data.new_host = TO_LEXCSTRING(event_information->new_host_);
     plugin_data.new_user = TO_LEXCSTRING(event_information->new_user_);
-    plugin_data.query_charset = thd_get_audit_query(thd, &plugin_data.query);
-    plugin_data.sql_command_id = thd->lex->sql_command;
+    plugin_data.query_charset = thd_get_audit_query(&thd, &plugin_data.query);
+    plugin_data.sql_command_id = thd.lex->sql_command;
     plugin_data.status = data->status;
     plugin_data.user = TO_LEXCSTRING(data->user);
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_AUTHENTICATION_CLASS,
+    return event_class_dispatch(&thd, MYSQL_AUDIT_AUTHENTICATION_CLASS,
                                 &plugin_data);
   } catch (...) {
     return true;
@@ -927,7 +927,7 @@ DEFINE_BOOL_METHOD(Event_command_bridge_implementation::notify,
                    (const mysql_event_tracking_command_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_command plugin_data;
 
@@ -947,7 +947,7 @@ DEFINE_BOOL_METHOD(Event_command_bridge_implementation::notify,
     plugin_data.connection_id = data->connection_id;
     plugin_data.status = data->status;
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_COMMAND_CLASS, &plugin_data);
+    return event_class_dispatch(&thd, MYSQL_AUDIT_COMMAND_CLASS, &plugin_data);
   } catch (...) {
     return true;
   }
@@ -957,7 +957,7 @@ DEFINE_BOOL_METHOD(Event_connection_bridge_implementation::notify,
                    (const mysql_event_tracking_connection_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_connection plugin_data;
 
@@ -990,7 +990,7 @@ DEFINE_BOOL_METHOD(Event_connection_bridge_implementation::notify,
     plugin_data.database = TO_LEXCSTRING(data->database);
     plugin_data.connection_type = data->connection_type;
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_CONNECTION_CLASS,
+    return event_class_dispatch(&thd, MYSQL_AUDIT_CONNECTION_CLASS,
                                 &plugin_data);
   } catch (...) {
     return true;
@@ -1001,10 +1001,11 @@ DEFINE_BOOL_METHOD(Event_general_bridge_implementation::notify,
                    (const mysql_event_tracking_general_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
-    auto event_information = static_cast<Event_tracking_general_information *>(
-        thd->get_event_tracking_data().second);
+    auto *const event_information =
+        static_cast<Event_tracking_general_information *>(
+            thd.get_event_tracking_data().second);
     if (event_information == nullptr) {
       LogEvent()
           .prio(WARNING_LEVEL)
@@ -1048,22 +1049,22 @@ DEFINE_BOOL_METHOD(Event_general_bridge_implementation::notify,
         static_cast<unsigned long long>(event_information->rows_);
 
     if (event_information->command_.str != nullptr &&
-        thd->lex->sql_command == SQLCOM_END &&
-        thd->get_command() != COM_QUERY) {
+        thd.lex->sql_command == SQLCOM_END &&
+        thd.get_command() != COM_QUERY) {
       plugin_data.general_sql_command = {STRING_WITH_LEN("")};
     } else {
       plugin_data.general_sql_command =
-          sql_statement_names[thd->lex->sql_command];
+          sql_statement_names[thd.lex->sql_command];
     }
 
     plugin_data.general_charset = const_cast<CHARSET_INFO *>(
-        thd_get_audit_query(thd, &plugin_data.general_query));
+        thd_get_audit_query(&thd, &plugin_data.general_query));
     plugin_data.general_time =
         static_cast<unsigned long long>(event_information->time_);
     plugin_data.general_command = {event_information->command_.str,
                                    event_information->command_.length};
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_GENERAL_CLASS, &plugin_data);
+    return event_class_dispatch(&thd, MYSQL_AUDIT_GENERAL_CLASS, &plugin_data);
 
   } catch (...) {
     return true;
@@ -1074,7 +1075,7 @@ DEFINE_BOOL_METHOD(Event_global_variable_bridge_implementation::notify,
                    (const mysql_event_tracking_global_variable_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_global_variable plugin_data;
 
@@ -1091,11 +1092,11 @@ DEFINE_BOOL_METHOD(Event_global_variable_bridge_implementation::notify,
     }
 
     plugin_data.connection_id = data->connection_id;
-    plugin_data.sql_command_id = thd->lex->sql_command;
+    plugin_data.sql_command_id = thd.lex->sql_command;
     plugin_data.variable_name = TO_LEXCSTRING(data->variable_name);
     plugin_data.variable_value = TO_LEXCSTRING(data->variable_value);
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_GLOBAL_VARIABLE_CLASS,
+    return event_class_dispatch(&thd, MYSQL_AUDIT_GLOBAL_VARIABLE_CLASS,
                                 &plugin_data);
   } catch (...) {
     return true;
@@ -1106,7 +1107,7 @@ DEFINE_BOOL_METHOD(Event_lifecycle_bridge_implementation::notify_shutdown,
                    (const mysql_event_tracking_shutdown_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_server_shutdown plugin_data;
 
@@ -1133,7 +1134,7 @@ DEFINE_BOOL_METHOD(Event_lifecycle_bridge_implementation::notify_shutdown,
         break;
     }
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_SERVER_SHUTDOWN_CLASS,
+    return event_class_dispatch(&thd, MYSQL_AUDIT_SERVER_SHUTDOWN_CLASS,
                                 &plugin_data);
   } catch (...) {
     return true;
@@ -1144,7 +1145,7 @@ DEFINE_BOOL_METHOD(Event_lifecycle_bridge_implementation::notify_startup,
                    (const mysql_event_tracking_startup_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_server_startup plugin_data;
 
@@ -1160,7 +1161,7 @@ DEFINE_BOOL_METHOD(Event_lifecycle_bridge_implementation::notify_startup,
     plugin_data.argc = data->argc;
     plugin_data.argv = data->argv;
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_SERVER_STARTUP_CLASS,
+    return event_class_dispatch(&thd, MYSQL_AUDIT_SERVER_STARTUP_CLASS,
                                 &plugin_data);
   } catch (...) {
     return true;
@@ -1171,7 +1172,7 @@ DEFINE_BOOL_METHOD(Event_message_bridge_implementation::notify,
                    (const mysql_event_tracking_message_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_message plugin_data;
 
@@ -1192,8 +1193,8 @@ DEFINE_BOOL_METHOD(Event_message_bridge_implementation::notify,
             ? new mysql_event_message_key_value_t[data->key_value_map_length]
             : nullptr);
 
-    mysql_event_message_key_value_t *local_kv = local_key_value_map.get();
-    mysql_event_tracking_message_key_value_t *kv = data->key_value_map;
+    auto *local_kv = local_key_value_map.get();
+    auto *kv = data->key_value_map;
 
     for (size_t i = 0; i < data->key_value_map_length; ++i, ++local_kv, ++kv) {
       local_kv->key = {kv->key.str, kv->key.length};
@@ -1218,7 +1219,7 @@ DEFINE_BOOL_METHOD(Event_message_bridge_implementation::notify,
     plugin_data.message = TO_LEXCSTRING(data->message);
     plugin_data.producer = TO_LEXCSTRING(data->producer);
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_MESSAGE_CLASS, &plugin_data);
+    return event_class_dispatch(&thd, MYSQL_AUDIT_MESSAGE_CLASS, &plugin_data);
   } catch (...) {
     return true;
   }
@@ -1228,7 +1229,7 @@ DEFINE_BOOL_METHOD(Event_parse_bridge_implementation::notify,
                    (mysql_event_tracking_parse_data * data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_parse plugin_data;
 
@@ -1244,8 +1245,7 @@ DEFINE_BOOL_METHOD(Event_parse_bridge_implementation::notify,
         break;
     }
 
-    mysql_event_parse_rewrite_plugin_flag plugin_flag =
-        MYSQL_AUDIT_PARSE_REWRITE_PLUGIN_NONE;
+    auto plugin_flag = MYSQL_AUDIT_PARSE_REWRITE_PLUGIN_NONE;
     if (data->flags) {
       switch (*(data->flags)) {
         case EVENT_TRACKING_PARSE_REWRITE_NONE:
@@ -1271,8 +1271,8 @@ DEFINE_BOOL_METHOD(Event_parse_bridge_implementation::notify,
       plugin_data.rewritten_query = &rewritten_query;
     }
 
-    bool retval =
-        event_class_dispatch(thd, MYSQL_AUDIT_PARSE_CLASS, &plugin_data);
+    const bool retval =
+        event_class_dispatch(&thd, MYSQL_AUDIT_PARSE_CLASS, &plugin_data);
 
     if ((int)plugin_flag & EVENT_TRACKING_PARSE_REWRITE_QUERY_REWRITTEN) {
       *(data->flags) |= EVENT_TRACKING_PARSE_REWRITE_QUERY_REWRITTEN;
@@ -1292,7 +1292,7 @@ DEFINE_BOOL_METHOD(Event_query_bridge_implementation::notify,
                    (const mysql_event_tracking_query_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_query plugin_data;
 
@@ -1317,10 +1317,10 @@ DEFINE_BOOL_METHOD(Event_query_bridge_implementation::notify,
     plugin_data.connection_id = data->connection_id;
     plugin_data.query = TO_LEXCSTRING(data->query);
     plugin_data.query_charset = get_charset_from_thd(thd);
-    plugin_data.sql_command_id = thd->lex->sql_command;
+    plugin_data.sql_command_id = thd.lex->sql_command;
     plugin_data.status = data->status;
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_QUERY_CLASS, &plugin_data);
+    return event_class_dispatch(&thd, MYSQL_AUDIT_QUERY_CLASS, &plugin_data);
   } catch (...) {
     return true;
   }
@@ -1330,7 +1330,7 @@ DEFINE_BOOL_METHOD(Event_stored_program_bridge_implementation::notify,
                    (const mysql_event_tracking_stored_program_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_stored_program plugin_data;
 
@@ -1347,10 +1347,10 @@ DEFINE_BOOL_METHOD(Event_stored_program_bridge_implementation::notify,
     plugin_data.database = TO_LEXCSTRING(data->database);
     plugin_data.name = TO_LEXCSTRING(data->name);
     plugin_data.parameters = data->parameters;
-    plugin_data.query_charset = thd_get_audit_query(thd, &plugin_data.query);
-    plugin_data.sql_command_id = thd->lex->sql_command;
+    plugin_data.query_charset = thd_get_audit_query(&thd, &plugin_data.query);
+    plugin_data.sql_command_id = thd.lex->sql_command;
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_STORED_PROGRAM_CLASS,
+    return event_class_dispatch(&thd, MYSQL_AUDIT_STORED_PROGRAM_CLASS,
                                 &plugin_data);
   } catch (...) {
     return true;
@@ -1361,7 +1361,7 @@ DEFINE_BOOL_METHOD(Event_table_access_bridge_implementation::notify,
                    (const mysql_event_tracking_table_access_data *data)) {
   try {
     if (data == nullptr) return false;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     mysql_event_table_access plugin_data;
 
@@ -1384,12 +1384,12 @@ DEFINE_BOOL_METHOD(Event_table_access_bridge_implementation::notify,
     }
 
     plugin_data.connection_id = data->connection_id;
-    plugin_data.sql_command_id = thd->lex->sql_command;
-    plugin_data.query_charset = thd_get_audit_query(thd, &plugin_data.query);
+    plugin_data.sql_command_id = thd.lex->sql_command;
+    plugin_data.query_charset = thd_get_audit_query(&thd, &plugin_data.query);
     plugin_data.table_database = TO_LEXCSTRING(data->table_database);
     plugin_data.table_name = TO_LEXCSTRING(data->table_name);
 
-    return event_class_dispatch(thd, MYSQL_AUDIT_TABLE_ACCESS_CLASS,
+    return event_class_dispatch(&thd, MYSQL_AUDIT_TABLE_ACCESS_CLASS,
                                 &plugin_data);
   } catch (...) {
     return true;

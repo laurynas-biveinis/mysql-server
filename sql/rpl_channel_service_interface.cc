@@ -166,9 +166,9 @@ static THD *create_surrogate_thread() {
   return (thd);
 }
 
-static void delete_surrogate_thread(THD *thd) {
-  thd->release_resources();
-  delete thd;
+static void delete_surrogate_thread(THD &thd) {
+  thd.release_resources();
+  delete &thd;
   current_thd = nullptr;
 }
 
@@ -376,7 +376,7 @@ int channel_create(const char *channel, Channel_creation_info *channel_info) {
       thd = create_surrogate_thread();
     }
 
-    if ((error = change_master(thd, mi, lex_mi,
+    if ((error = change_master(*thd, mi, lex_mi,
                                channel_info->preserve_relay_logs))) {
       goto err;
     }
@@ -394,7 +394,7 @@ err:
   channel_map.unlock();
 
   if (thd_created) {
-    delete_surrogate_thread(thd);
+    delete_surrogate_thread(*thd);
   }
 
   delete lex_mi;
@@ -488,7 +488,7 @@ int channel_start(const char *channel, Channel_connection_info *connection_info,
     thd = create_surrogate_thread();
   }
 
-  error = start_slave(thd, &lex_connection, &lex_mi, thread_mask, mi,
+  error = start_slave(*thd, &lex_connection, &lex_mi, thread_mask, mi,
                       use_server_mta_configuration);
 
   if (wait_for_connection && (thread_mask & REPLICA_IO) && !error) {
@@ -520,7 +520,7 @@ err:
   }
 
   if (thd_created) {
-    delete_surrogate_thread(thd);
+    delete_surrogate_thread(*thd);
   }
 
   return error;
@@ -643,13 +643,13 @@ class Kill_binlog_dump : public Do_THD_Impl {
  public:
   Kill_binlog_dump() = default;
 
-  void operator()(THD *thd_to_kill) override {
-    if (thd_to_kill->get_command() == COM_BINLOG_DUMP ||
-        thd_to_kill->get_command() == COM_BINLOG_DUMP_GTID) {
-      assert(thd_to_kill != current_thd);
-      MUTEX_LOCK(thd_data_lock, &thd_to_kill->LOCK_thd_data);
-      thd_to_kill->duplicate_slave_id = true;
-      thd_to_kill->awake(THD::KILL_CONNECTION);
+  void operator()(THD &thd_to_kill) override {
+    if (thd_to_kill.get_command() == COM_BINLOG_DUMP ||
+        thd_to_kill.get_command() == COM_BINLOG_DUMP_GTID) {
+      assert(&thd_to_kill != current_thd);
+      MUTEX_LOCK(thd_data_lock, &thd_to_kill.LOCK_thd_data);
+      thd_to_kill.duplicate_slave_id = true;
+      thd_to_kill.awake(THD::KILL_CONNECTION);
     }
   }
 };
@@ -676,7 +676,7 @@ int channel_purge_queue(const char *channel, bool reset_all) {
 
   bool thd_init = init_thread_context();
 
-  int error = reset_slave(current_thd, mi, reset_all);
+  int error = reset_slave(*current_thd, mi, reset_all);
 
   channel_map.unlock();
 
@@ -915,7 +915,7 @@ int channel_wait_until_apply_queue_applied(const char *channel,
   mi->rli->get_gtid_set()->to_string(&retrieved_gtid_set_buf);
   mi->rli->get_tsid_lock()->unlock();
 
-  int error = mi->rli->wait_for_gtid_set(current_thd, retrieved_gtid_set_buf,
+  int error = mi->rli->wait_for_gtid_set(*current_thd, retrieved_gtid_set_buf,
                                          timeout, false);
   my_free(retrieved_gtid_set_buf);
   mi->dec_reference();
@@ -945,7 +945,7 @@ int channel_wait_until_transactions_applied(const char *channel,
   mi->inc_reference();
   channel_map.unlock();
 
-  int error = mi->rli->wait_for_gtid_set(current_thd, gtid_set, timeout,
+  int error = mi->rli->wait_for_gtid_set(*current_thd, gtid_set, timeout,
                                          update_THD_status);
   mi->dec_reference();
 
@@ -1431,10 +1431,10 @@ bool channel_change_source_connection_auto_failover(const char *channel,
   */
   if (thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT) {
     assert(!(thd->server_status & SERVER_STATUS_IN_TRANS));
-    if (trans_begin(thd)) {
+    if (trans_begin(*thd)) {
       unlock_slave_threads(mi);
       mi->channel_unlock();
-      if (thd_created) delete_surrogate_thread(thd);
+      if (thd_created) delete_surrogate_thread(*thd);
       return true;
     }
   }
@@ -1455,10 +1455,10 @@ bool channel_change_source_connection_auto_failover(const char *channel,
     transaction is executed after changing SOURCE_CONNECTION_AUTO_FAILOVER.
   */
   if (thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT) {
-    if (trans_commit(thd)) {
+    if (trans_commit(*thd)) {
       unlock_slave_threads(mi);
       mi->channel_unlock();
-      if (thd_created) delete_surrogate_thread(thd);
+      if (thd_created) delete_surrogate_thread(*thd);
       return true;
     }
   }
@@ -1466,7 +1466,7 @@ bool channel_change_source_connection_auto_failover(const char *channel,
   unlock_slave_threads(mi);
   mi->channel_unlock();
 
-  if (thd_created) delete_surrogate_thread(thd);
+  if (thd_created) delete_surrogate_thread(*thd);
 
   return error;
 }

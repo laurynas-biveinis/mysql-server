@@ -51,7 +51,7 @@ class Sql_cmd_handler_open : public Sql_cmd {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_HA_OPEN; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 /**
@@ -76,7 +76,7 @@ class Sql_cmd_handler_read : public Sql_cmd {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_HA_READ; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /** Read mode for HANDLER READ: FIRST, NEXT, LAST, ... */
@@ -110,16 +110,16 @@ class Sql_cmd_handler_close : public Sql_cmd {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_HA_CLOSE; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
-void mysql_ha_flush(THD *thd);
-void mysql_ha_flush_tables(THD *thd, Table_ref *all_tables);
-void mysql_ha_flush_table(THD *thd, const char *db_name,
+void mysql_ha_flush(THD &thd);
+void mysql_ha_flush_tables(THD &thd, Table_ref *all_tables);
+void mysql_ha_flush_table(THD &thd, const char *db_name,
                           const char *table_name);
-void mysql_ha_rm_tables(THD *thd, Table_ref *tables);
-void mysql_ha_rm_temporary_tables(THD *thd);
-void mysql_ha_cleanup(THD *thd);
-void mysql_ha_set_explicit_lock_duration(THD *thd);
+void mysql_ha_rm_tables(THD &thd, Table_ref *tables);
+void mysql_ha_rm_temporary_tables(THD &thd);
+void mysql_ha_cleanup(THD &thd);
+void mysql_ha_set_explicit_lock_duration(THD &thd);
 
 #endif /* SQL_HANDLER_INCLUDED */

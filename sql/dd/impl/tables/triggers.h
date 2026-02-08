@@ -129,7 +129,7 @@ class Triggers : virtual public Object_table_impl {
       true upon failure.
   */
 
-  static bool get_trigger_table_id(THD *thd, Object_id schema_id,
+  static bool get_trigger_table_id(THD &thd, Object_id schema_id,
                                    const String_type &trigger_name,
                                    Object_id *oid);
 

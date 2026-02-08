@@ -107,10 +107,10 @@ inline void reset_non_framing_wf_state(Func_ptr_array *func_ptr) {
   @param w        The current window
   @param rowno    The rowno in the current partition (1-based)
 */
-bool buffer_record_somewhere(THD *thd, Window *w, int64 rowno) {
+bool buffer_record_somewhere(THD &thd, Window *w, int64 rowno) {
   DBUG_TRACE;
-  TABLE *const t = w->frame_buffer();
-  uchar *record = t->record[0];
+  auto *const t = w->frame_buffer();
+  auto *record = t->record[0];
 
   assert(rowno != Window::FBC_FIRST_IN_NEXT_PARTITION);
   assert(t->is_created());
@@ -203,7 +203,7 @@ bool buffer_record_somewhere(THD *thd, Window *w, int64 rowno) {
   /* Save position in frame buffer file of first row in a partition */
   if (rowno == 1) {
     if (w->m_frame_buffer_positions.empty()) {
-      w->m_frame_buffer_positions.init(thd->mem_root);
+      w->m_frame_buffer_positions.init(thd.mem_root);
       /* lazy initialization of positions remembered */
       for (uint i = 0; i < Window::FRAME_BUFFER_POSITIONS_CARD +
                                w->opt_nth_row().m_offsets.size() +
@@ -252,10 +252,10 @@ bool buffer_record_somewhere(THD *thd, Window *w, int64 rowno) {
                             buffer the row.
   @return true if error.
 */
-bool buffer_windowing_record(THD *thd, Temp_table_param *param,
+bool buffer_windowing_record(THD &thd, Temp_table_param *param,
                              bool *new_partition) {
   DBUG_TRACE;
-  Window *w = param->m_window;
+  auto *w = param->m_window;
 
   if (copy_fields(w->frame_buffer_param(), thd)) return true;
 
@@ -399,7 +399,7 @@ inline void dbug_restore_all_columns(std::map<TABLE *, my_bitmap_map *> &map) {
 
   @return true on error
 */
-bool bring_back_frame_row(THD *thd, Window *w, int64 rowno,
+bool bring_back_frame_row(THD &thd, Window *w, int64 rowno,
                           Window_retrieve_cached_row_reason reason,
                           int fno = 0) {
   DBUG_TRACE;
@@ -517,7 +517,7 @@ namespace {
   Process window functions that need partition cardinality
 */
 bool process_wfs_needing_partition_cardinality(
-    THD *thd, Temp_table_param *param, const Window::st_nth &have_nth_value,
+    THD &thd, Temp_table_param *param, const Window::st_nth &have_nth_value,
     const Window::st_lead_lag &have_lead_lag, const int64 current_row,
     Window *w, Window_retrieve_cached_row_reason current_row_reason) {
   // Reset state for LEAD/LAG functions
@@ -649,7 +649,7 @@ bool process_wfs_needing_partition_cardinality(
 
   @return true if error
 */
-bool process_buffered_windowing_record(THD *thd, Temp_table_param *param,
+bool process_buffered_windowing_record(THD &thd, Temp_table_param *param,
                                        const bool new_partition_or_eof,
                                        bool *output_row_ready) {
   DBUG_TRACE;
@@ -1010,13 +1010,13 @@ bool process_buffered_windowing_record(THD *thd, Temp_table_param *param,
 
       if (range_frame) {
         const bool is_before = w.before_frame();
-        if (thd->is_error()) return true;  // under-/overflow
+        if (thd.is_error()) return true;  // under-/overflow
         if (is_before) {
           skipped++;
           continue;
         }
         const bool is_after = w.after_frame();
-        if (thd->is_error()) return true;  // under-/overflow
+        if (thd.is_error()) return true;  // under-/overflow
         if (is_after) {
           w.set_last_rowno_in_range_frame(rowno - 1);
 
@@ -1281,7 +1281,7 @@ bool process_buffered_windowing_record(THD *thd, Temp_table_param *param,
             return true;
 
           const bool is_before = w.before_frame();
-          if (thd->is_error()) return true;  // under-/overflow
+          if (thd.is_error()) return true;  // under-/overflow
           if (is_before) {
             w.set_inverse(true)
                 .
@@ -1317,7 +1317,7 @@ bool process_buffered_windowing_record(THD *thd, Temp_table_param *param,
             found_first = false;
           } else {
             const bool is_after_frame = w.after_frame();
-            if (thd->is_error()) return true;  // under-/overflow
+            if (thd.is_error()) return true;  // under-/overflow
             if (is_after_frame) {
               found_first = false;
             } else {
@@ -1384,14 +1384,14 @@ bool process_buffered_windowing_record(THD *thd, Temp_table_param *param,
                      Window_retrieve_cached_row_reason::FIRST_IN_FRAME);
 
         const bool is_before = w.before_frame();
-        if (thd->is_error()) return true;  // under-/overflow
+        if (thd.is_error()) return true;  // under-/overflow
         if (is_before) {
           if (!found_first) new_first_rowno_in_frame++;
           continue;
         }
 
         const bool is_after = w.after_frame();
-        if (thd->is_error()) return true;  // under-/overflow
+        if (thd.is_error()) return true;  // under-/overflow
         if (is_after) {
           w.set_last_rowno_in_range_frame(rowno - 1);
           if (!found_first) {
@@ -1428,7 +1428,7 @@ bool process_buffered_windowing_record(THD *thd, Temp_table_param *param,
       }
 
       const bool is_before = w.before_frame();
-      if (thd->is_error()) return true;  // under-/overflow
+      if (thd.is_error()) return true;  // under-/overflow
       if (is_before && empty) {
         assert(!row_added && !found_first);
         // This row's value is too low to fit in frame. We already had an empty
@@ -1531,7 +1531,7 @@ bool process_buffered_windowing_record(THD *thd, Temp_table_param *param,
 
 }  // namespace
 
-WindowIterator::WindowIterator(THD *thd,
+WindowIterator::WindowIterator(THD &thd,
                                unique_ptr_destroy_only<RowIterator> source,
                                Temp_table_param *temp_table_param, JOIN *join,
                                int output_slice)
@@ -1567,20 +1567,20 @@ int WindowIterator::DoRead() {
     return err;
   }
 
-  if (copy_funcs(m_temp_table_param, thd(), CFT_HAS_NO_WF)) return 1;
+  if (copy_funcs(m_temp_table_param, *thd(), CFT_HAS_NO_WF)) return 1;
 
   m_window->check_partition_boundary();
 
-  if (copy_funcs(m_temp_table_param, thd(), CFT_WF)) return 1;
+  if (copy_funcs(m_temp_table_param, *thd(), CFT_WF)) return 1;
 
-  if (m_window->is_last() && copy_funcs(m_temp_table_param, thd(), CFT_HAS_WF))
+  if (m_window->is_last() && copy_funcs(m_temp_table_param, *thd(), CFT_HAS_WF))
     return 1;
 
   return 0;
 }
 
 BufferingWindowIterator::BufferingWindowIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> source,
+    THD &thd, unique_ptr_destroy_only<RowIterator> source,
     Temp_table_param *temp_table_param, JOIN *join, int output_slice)
     : RowIterator(thd),
       m_source(std::move(source)),
@@ -1632,7 +1632,7 @@ int BufferingWindowIterator::DoRead() {
         Bring back saved row for next partition.
       */
       if (bring_back_frame_row(
-              thd(), m_window, Window::FBC_FIRST_IN_NEXT_PARTITION,
+              *thd(), m_window, Window::FBC_FIRST_IN_NEXT_PARTITION,
               Window_retrieve_cached_row_reason::WONT_UPDATE_HINT)) {
         return 1;
       }
@@ -1644,7 +1644,7 @@ int BufferingWindowIterator::DoRead() {
       */
 
       m_window->reset_partition_state();
-      if (buffer_windowing_record(thd(), m_temp_table_param,
+      if (buffer_windowing_record(*thd(), m_temp_table_param,
                                   nullptr /* first in new partition */)) {
         return 1;
       }
@@ -1679,11 +1679,11 @@ int BufferingWindowIterator::DoRead() {
       */
       {
         Switch_ref_item_slice slice_switch(m_join, m_input_slice);
-        if (copy_funcs(m_temp_table_param, thd(), CFT_HAS_NO_WF)) return 1;
+        if (copy_funcs(m_temp_table_param, *thd(), CFT_HAS_NO_WF)) return 1;
       }
 
       bool new_partition = false;
-      if (buffer_windowing_record(thd(), m_temp_table_param, &new_partition)) {
+      if (buffer_windowing_record(*thd(), m_temp_table_param, &new_partition)) {
         return 1;
       }
       m_last_input_row_started_new_partition = new_partition;
@@ -1706,7 +1706,7 @@ int BufferingWindowIterator::DoRead() {
 int BufferingWindowIterator::ReadBufferedRow(bool new_partition_or_eof) {
   bool output_row_ready;
   if (process_buffered_windowing_record(
-          thd(), m_temp_table_param, new_partition_or_eof, &output_row_ready)) {
+          *thd(), m_temp_table_param, new_partition_or_eof, &output_row_ready)) {
     return 1;
   }
   if (thd()->killed) {

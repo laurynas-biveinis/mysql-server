@@ -559,7 +559,7 @@ bool unpack_row(Relay_log_info const *rli, TABLE *table,
             const char act[] =
                 "now SIGNAL signal.rpl_row_jsondiff_binarydiff_marked_columns";
             assert(opt_debug_sync_timeout > 0);
-            assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+            assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
           }
         };);
 #endif
@@ -635,8 +635,8 @@ bool unpack_row(Relay_log_info const *rli, TABLE *table,
         } else {
           f->set_default();
           push_warning_printf(
-              current_thd, Sql_condition::SL_WARNING, ER_BAD_NULL_ERROR,
-              ER_THD(current_thd, ER_BAD_NULL_ERROR), f->field_name);
+              *current_thd, Sql_condition::SL_WARNING, ER_BAD_NULL_ERROR,
+              ER_THD(*current_thd, ER_BAD_NULL_ERROR), f->field_name);
         }
       } else {
         f->set_notnull();
@@ -850,8 +850,8 @@ int prepare_record(TABLE *const table, const MY_BITMAP *cols,
           (f->real_type() != MYSQL_TYPE_ENUM)) {
         f->set_default();
         push_warning_printf(
-            current_thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_FIELD,
-            ER_THD(current_thd, ER_NO_DEFAULT_FOR_FIELD), f->field_name);
+            *current_thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_FIELD,
+            ER_THD(*current_thd, ER_NO_DEFAULT_FOR_FIELD), f->field_name);
       } else if (f->has_insert_default_datetime_value_expression() ||
                  f->has_insert_default_general_value_expression()) {
         f->set_default();

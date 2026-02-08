@@ -107,7 +107,7 @@ GeometryExtractionResult ExtractGeometry(FieldOrItem *fieldOrItem, THD *thd,
           current_thd->dd_client()));
   const dd::Spatial_reference_system *srs = nullptr;
   std::unique_ptr<gis::Geometry> geo;
-  bool result = gis::parse_geometry(thd, func_name, arg_wkb, &srs, &geo);
+  auto result = gis::parse_geometry(*thd, func_name, arg_wkb, &srs, &geo);
 
   if (result == true) {
     return GeometryExtractionResult(ResultType::Error);

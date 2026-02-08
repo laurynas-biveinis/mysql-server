@@ -29,10 +29,10 @@ class Table_ref;
 bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
                            int *write_to_binlog);
 
-bool is_reload_request_denied(THD *thd, unsigned long op_type);
+bool is_reload_request_denied(THD &thd, unsigned long op_type);
 
-bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables);
+bool flush_tables_with_read_lock(THD &thd, Table_ref *all_tables);
 
-bool flush_tables_for_export(THD *thd, Table_ref *all_tables);
+bool flush_tables_for_export(THD &thd, Table_ref *all_tables);
 
 #endif

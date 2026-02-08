@@ -258,7 +258,7 @@ class Silence_log_table_errors : public Internal_error_handler {
  public:
   Silence_log_table_errors() { m_message[0] = '\0'; }
 
-  bool handle_condition(THD *, uint, const char *,
+  bool handle_condition(THD &, uint, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     strmake(m_message, msg, sizeof(m_message) - 1);
@@ -871,7 +871,7 @@ err:
 }
 
 bool Log_to_csv_event_handler::log_general(
-    THD *thd, ulonglong event_utime, const char *user_host,
+    THD &thd, ulonglong event_utime, const char *user_host,
     size_t user_host_len, my_thread_id thread_id, const char *command_type,
     size_t command_type_len, const char *sql_text, size_t sql_text_len,
     const CHARSET_INFO *client_cs) {
@@ -886,10 +886,10 @@ bool Log_to_csv_event_handler::log_general(
     CSV uses TIME_to_timestamp() internally if table needs to be repaired
     which will set thd->time_zone_used
   */
-  const bool save_time_zone_used = thd->time_zone_used;
+  const bool save_time_zone_used = thd.time_zone_used;
 
-  const ulonglong save_thd_options = thd->variables.option_bits;
-  thd->variables.option_bits &= ~OPTION_BIN_LOG;
+  const ulonglong save_thd_options = thd.variables.option_bits;
+  thd.variables.option_bits &= ~OPTION_BIN_LOG;
 
   Table_ref table_list(MYSQL_SCHEMA_NAME.str, MYSQL_SCHEMA_NAME.length,
                        GENERAL_LOG_NAME.str, GENERAL_LOG_NAME.length,
@@ -907,7 +907,7 @@ bool Log_to_csv_event_handler::log_general(
     Comment this 2 lines and run "cast.test" to see what's happening.
   */
   Silence_log_table_errors error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
 
   Open_tables_backup open_tables_backup;
   if (!(table = open_log_table(thd, &table_list, &open_tables_backup)))
@@ -977,9 +977,9 @@ bool Log_to_csv_event_handler::log_general(
   result = false;
 
 err:
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
-  if (result && !thd->killed) {
+  if (result && !thd.killed) {
     LogErr(ERROR_LEVEL, ER_LOG_CANNOT_WRITE, "mysql.general_log",
            error_handler.message());
   }
@@ -991,20 +991,20 @@ err:
 
   if (need_close) close_log_table(thd, &open_tables_backup);
 
-  thd->variables.option_bits = save_thd_options;
-  thd->time_zone_used = save_time_zone_used;
+  thd.variables.option_bits = save_thd_options;
+  thd.time_zone_used = save_time_zone_used;
   return result;
 }
 
 bool Log_to_csv_event_handler::log_slow(
-    THD *thd, ulonglong current_utime, ulonglong query_start_arg,
+    THD &thd, ulonglong current_utime, ulonglong query_start_arg,
     const char *user_host, size_t user_host_len, ulonglong query_utime,
     ulonglong lock_utime, bool, const char *sql_text, size_t sql_text_len) {
   TABLE *table = nullptr;
   bool result = true;
   bool need_close = false;
   bool need_rnd_end = false;
-  const CHARSET_INFO *client_cs = thd->variables.character_set_client;
+  const CHARSET_INFO *client_cs = thd.variables.character_set_client;
   my_timeval tv;
   const char *reason = "";
 
@@ -1014,14 +1014,14 @@ bool Log_to_csv_event_handler::log_slow(
     CSV uses TIME_to_timestamp() internally if table needs to be repaired
     which will set thd->time_zone_used
   */
-  const bool save_time_zone_used = thd->time_zone_used;
+  const bool save_time_zone_used = thd.time_zone_used;
 
   Table_ref table_list(MYSQL_SCHEMA_NAME.str, MYSQL_SCHEMA_NAME.length,
                        SLOW_LOG_NAME.str, SLOW_LOG_NAME.length,
                        SLOW_LOG_NAME.str, TL_WRITE_CONCURRENT_INSERT);
 
   Silence_log_table_errors error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
 
   Open_tables_backup open_tables_backup;
   if (!(table = open_log_table(thd, &table_list, &open_tables_backup))) {
@@ -1089,9 +1089,9 @@ bool Log_to_csv_event_handler::log_slow(
     table->field[SQLT_FIELD_LOCK_TIME]->store_time(&t);
     /* rows_sent */
     table->field[SQLT_FIELD_ROWS_SENT]->store(
-        (longlong)thd->get_sent_row_count(), true);
+        (longlong)thd.get_sent_row_count(), true);
     /* rows_examined */
-    rows_examined = thd->get_examined_row_count();
+    rows_examined = thd.get_examined_row_count();
     DBUG_EXECUTE_IF("slow_log_table_max_rows_examined",
                     { rows_examined = 4294967294LL; });  // overflow 4-byte int
     table->field[SQLT_FIELD_ROWS_EXAMINED]->store((longlong)rows_examined,
@@ -1103,15 +1103,15 @@ bool Log_to_csv_event_handler::log_slow(
     table->field[SQLT_FIELD_ROWS_EXAMINED]->set_null();
   }
   /* fill database field */
-  if (thd->db().str) {
-    if (!table->field[SQLT_FIELD_DATABASE]->store(thd->db().str,
-                                                  thd->db().length, client_cs))
+  if (thd.db().str) {
+    if (!table->field[SQLT_FIELD_DATABASE]->store(thd.db().str,
+                                                  thd.db().length, client_cs))
       table->field[SQLT_FIELD_DATABASE]->set_notnull();
   }
 
-  if (thd->stmt_depends_on_first_successful_insert_id_in_prev_stmt) {
+  if (thd.stmt_depends_on_first_successful_insert_id_in_prev_stmt) {
     if (!table->field[SQLT_FIELD_LAST_INSERT_ID]->store(
-            (longlong)thd->first_successful_insert_id_in_prev_stmt_for_binlog,
+            (longlong)thd.first_successful_insert_id_in_prev_stmt_for_binlog,
             true))
       table->field[SQLT_FIELD_LAST_INSERT_ID]->set_notnull();
   }
@@ -1122,9 +1122,9 @@ bool Log_to_csv_event_handler::log_slow(
     table lock until the statement ends), this is just the first value and
     the next ones used may not be contiguous to it.
   */
-  if (thd->auto_inc_intervals_in_cur_stmt_for_binlog.nb_elements() > 0) {
+  if (thd.auto_inc_intervals_in_cur_stmt_for_binlog.nb_elements() > 0) {
     if (!table->field[SQLT_FIELD_INSERT_ID]->store(
-            (longlong)thd->auto_inc_intervals_in_cur_stmt_for_binlog.minimum(),
+            (longlong)thd.auto_inc_intervals_in_cur_stmt_for_binlog.minimum(),
             true))
       table->field[SQLT_FIELD_INSERT_ID]->set_notnull();
   }
@@ -1139,7 +1139,7 @@ bool Log_to_csv_event_handler::log_slow(
   */
   table->field[SQLT_FIELD_SQL_TEXT]->store(sql_text, sql_text_len, client_cs);
 
-  table->field[SQLT_FIELD_THREAD_ID]->store((longlong)thd->thread_id(), true);
+  table->field[SQLT_FIELD_THREAD_ID]->store((longlong)thd.thread_id(), true);
 
   /* log table entries are not replicated */
   if (table->file->ha_write_row(table->record[0])) {
@@ -1150,9 +1150,9 @@ bool Log_to_csv_event_handler::log_slow(
   result = false;
 
 err:
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
-  if (result && !thd->killed) {
+  if (result && !thd.killed) {
     LogErr(ERROR_LEVEL, ER_LOG_CANNOT_WRITE_EXTENDED, "mysql.slow_log",
            error_handler.message(), reason);
   }
@@ -1164,12 +1164,12 @@ err:
 
   if (need_close) close_log_table(thd, &open_tables_backup);
 
-  thd->time_zone_used = save_time_zone_used;
+  thd.time_zone_used = save_time_zone_used;
   return result;
 }
 
 bool Log_to_csv_event_handler::activate_log(
-    THD *thd, enum_log_table_type log_table_type) {
+    THD &thd, enum_log_table_type log_table_type) {
   DBUG_TRACE;
 
   const char *log_name = nullptr;
@@ -1213,7 +1213,7 @@ class Log_to_file_event_handler : public Log_event_handler {
      Wrapper around File_query_log::write_slow() for slow log.
      @see Log_event_handler::log_slow().
   */
-  bool log_slow(THD *thd, ulonglong current_utime, ulonglong query_start_arg,
+  bool log_slow(THD &thd, ulonglong current_utime, ulonglong query_start_arg,
                 const char *user_host, size_t user_host_len,
                 ulonglong query_utime, ulonglong lock_utime, bool is_command,
                 const char *sql_text, size_t sql_text_len) override;
@@ -1222,7 +1222,7 @@ class Log_to_file_event_handler : public Log_event_handler {
      Wrapper around File_query_log::write_general() for general log.
      @see Log_event_handler::log_general().
   */
-  bool log_general(THD *thd, ulonglong event_utime, const char *user_host,
+  bool log_general(THD &thd, ulonglong event_utime, const char *user_host,
                    size_t user_host_len, my_thread_id thread_id,
                    const char *command_type, size_t command_type_len,
                    const char *sql_text, size_t sql_text_len,
@@ -1250,33 +1250,33 @@ class Log_to_file_event_handler : public Log_event_handler {
 };
 
 bool Log_to_file_event_handler::log_slow(
-    THD *thd, ulonglong current_utime, ulonglong query_start_utime,
+    THD &thd, ulonglong current_utime, ulonglong query_start_utime,
     const char *user_host, size_t user_host_len, ulonglong query_utime,
     ulonglong lock_utime, bool is_command, const char *sql_text,
     size_t sql_text_len) {
   if (!mysql_slow_log.is_open()) return false;
 
   Silence_log_table_errors error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
   const bool retval = mysql_slow_log.write_slow(
-      thd, current_utime, query_start_utime, user_host, user_host_len,
+      &thd, current_utime, query_start_utime, user_host, user_host_len,
       query_utime, lock_utime, is_command, sql_text, sql_text_len);
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   return retval;
 }
 
 bool Log_to_file_event_handler::log_general(
-    THD *thd, ulonglong event_utime, const char *, size_t,
+    THD &thd, ulonglong event_utime, const char *, size_t,
     my_thread_id thread_id, const char *command_type, size_t command_type_len,
     const char *sql_text, size_t sql_text_len, const CHARSET_INFO *) {
   if (!mysql_general_log.is_open()) return false;
 
   Silence_log_table_errors error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
   const bool retval =
       mysql_general_log.write_general(event_utime, thread_id, command_type,
                                       command_type_len, sql_text, sql_text_len);
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   return retval;
 }
 
@@ -1454,20 +1454,20 @@ void Query_logger::cleanup() {
   file_log_handler = nullptr;
 }
 
-bool Query_logger::slow_log_write(THD *thd, const char *query,
+bool Query_logger::slow_log_write(THD &thd, const char *query,
                                   size_t query_length, bool aggregate,
                                   ulonglong lock_usec, ulonglong exec_usec) {
   PSI_LogRecord rec(key_slow_query_logger, OTELLogLevel::TLOG_WARN,
                     (query != nullptr && *query != '\0') ? query : "none");
   const bool telemetry_log = rec.check_enabled();
-  const bool legacy_log = thd->enable_slow_log && opt_slow_log &&
+  const bool legacy_log = thd.enable_slow_log && opt_slow_log &&
                           ((*slow_log_handler_list) != nullptr);
 
   if (!legacy_log && !telemetry_log) return false;
 
   /* fill in user_host value: the format is "%s[%s] @ %s [%s]" */
   char user_host_buff[MAX_USER_HOST_SIZE + 1];
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   const LEX_CSTRING sctx_user = sctx->user();
   const LEX_CSTRING sctx_host = sctx->host();
   const LEX_CSTRING sctx_ip = sctx->ip();
@@ -1482,9 +1482,9 @@ bool Query_logger::slow_log_write(THD *thd, const char *query,
   if (aggregate) {
     query_utime = exec_usec;
     lock_utime = lock_usec;
-  } else if (thd->start_utime) {
-    query_utime = (current_utime - thd->start_utime);
-    lock_utime = thd->get_lock_usec();
+  } else if (thd.start_utime) {
+    query_utime = (current_utime - thd.start_utime);
+    lock_utime = thd.get_lock_usec();
   } else {
     query_utime = 0;
     lock_utime = 0;
@@ -1493,23 +1493,23 @@ bool Query_logger::slow_log_write(THD *thd, const char *query,
   bool is_command = false;
   if (!query) {
     is_command = true;
-    const std::string &cn = Command_names::str_global(thd->get_command());
+    const std::string &cn = Command_names::str_global(thd.get_command());
     query = cn.c_str();
     query_length = cn.length();
   }
 
   const ulonglong start_utime =
-      (thd->start_time.tv_sec * 1000000ULL) + thd->start_time.tv_usec;
+      (thd.start_time.tv_sec * 1000000ULL) + thd.start_time.tv_usec;
 
   // telemetry logging is independent of other destinations
-  telemetry_logger_log_slow(thd, current_utime, start_utime, query_utime,
+  telemetry_logger_log_slow(&thd, current_utime, start_utime, query_utime,
                             lock_utime, is_command, query, query_length, rec);
 
-  if (!(thd->enable_slow_log && opt_slow_log) || !(*slow_log_handler_list))
+  if (!(thd.enable_slow_log && opt_slow_log) || !(*slow_log_handler_list))
     return false;
 
   /* do not log slow queries from replication threads */
-  if (thd->slave_thread && !opt_log_slow_replica_statements) return false;
+  if (thd.slave_thread && !opt_log_slow_replica_statements) return false;
 
   mysql_rwlock_rdlock(&LOCK_logger);
 
@@ -1535,10 +1535,10 @@ bool Query_logger::slow_log_write(THD *thd, const char *query,
 
    @return true if command should be logged, false otherwise.
 */
-static bool log_command(THD *thd, enum_server_command command) {
+static bool log_command(THD &thd, enum_server_command command) {
   if (what_to_log & (1L << (uint)command)) {
-    Security_context *sctx = thd->security_context();
-    if ((thd->variables.option_bits & OPTION_LOG_OFF) &&
+    auto *const sctx = thd.security_context();
+    if ((thd.variables.option_bits & OPTION_LOG_OFF) &&
         (sctx->check_access(SUPER_ACL) ||
          sctx->has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN")).first)) {
       /* No logging */
@@ -1549,11 +1549,11 @@ static bool log_command(THD *thd, enum_server_command command) {
   return false;
 }
 
-bool Query_logger::general_log_write(THD *thd, enum_server_command command,
+bool Query_logger::general_log_write(THD &thd, enum_server_command command,
                                      const char *query, size_t query_length) {
   /* Send a general log message to the audit API. */
   const std::string &cn = Command_names::str_global(command);
-  mysql_event_tracking_general_notify(thd, cn.c_str(), cn.length());
+  mysql_event_tracking_general_notify(&thd, cn.c_str(), cn.length());
 
   PSI_LogRecord rec(key_general_logger, OTELLogLevel::TLOG_INFO,
                     (query != nullptr && *query != '\0') ? query : "none");
@@ -1572,7 +1572,7 @@ bool Query_logger::general_log_write(THD *thd, enum_server_command command,
   const ulonglong current_utime = my_micro_time();
 
   // telemetry logging is independent of other destinations
-  telemetry_logger_log_general(thd, thd->thread_id(), cn.c_str(), cn.length(),
+  telemetry_logger_log_general(&thd, thd.thread_id(), cn.c_str(), cn.length(),
                                query, query_length, rec);
 
   if (!opt_general_log || !(*general_log_handler_list)) {
@@ -1581,7 +1581,7 @@ bool Query_logger::general_log_write(THD *thd, enum_server_command command,
 
   char user_host_buff[MAX_USER_HOST_SIZE + 1];
   const size_t user_host_len =
-      make_user_name(thd->security_context(), user_host_buff);
+      make_user_name(thd.security_context(), user_host_buff);
 
   mysql_rwlock_rdlock(&LOCK_logger);
 
@@ -1591,15 +1591,15 @@ bool Query_logger::general_log_write(THD *thd, enum_server_command command,
     error |=
         (*current_handler++)
             ->log_general(thd, current_utime, user_host_buff, user_host_len,
-                          thd->thread_id(), cn.c_str(), cn.length(), query,
-                          query_length, thd->variables.character_set_client);
+                          thd.thread_id(), cn.c_str(), cn.length(), query,
+                          query_length, thd.variables.character_set_client);
   }
   mysql_rwlock_unlock(&LOCK_logger);
 
   return error;
 }
 
-bool Query_logger::general_log_print(THD *thd, enum_server_command command,
+bool Query_logger::general_log_print(THD &thd, enum_server_command command,
                                      const char *format, ...) {
   PSI_LogRecord rec(key_general_logger, OTELLogLevel::TLOG_INFO, "");
   const bool telemetry_log = rec.check_enabled();
@@ -1613,7 +1613,7 @@ bool Query_logger::general_log_print(THD *thd, enum_server_command command,
       ((!opt_general_log || !(*general_log_handler_list)) && !telemetry_log)) {
     /* Send a general log message to the audit API. */
     const std::string &cn = Command_names::str_global(command);
-    mysql_event_tracking_general_notify(thd, cn.c_str(), cn.length());
+    mysql_event_tracking_general_notify(&thd, cn.c_str(), cn.length());
     return false;
   }
 
@@ -1692,7 +1692,7 @@ void Query_logger::set_handlers(ulonglong log_printer) {
   mysql_rwlock_unlock(&LOCK_logger);
 }
 
-bool Query_logger::activate_log_handler(THD *thd,
+bool Query_logger::activate_log_handler(THD &thd,
                                         enum_log_table_type log_type) {
   bool res = false;
   mysql_rwlock_wrlock(&LOCK_logger);
@@ -1786,7 +1786,7 @@ char *make_query_log_name(char *buff, enum_log_table_type log_type) {
                    MYF(MY_UNPACK_FILENAME | MY_REPLACE_EXT));
 }
 
-bool log_slow_applicable(THD *thd) {
+bool log_slow_applicable(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -1794,25 +1794,25 @@ bool log_slow_applicable(THD *thd) {
     but better to keep this here so we don't accidentally try to log a
     statement in a trigger or stored function
   */
-  if (unlikely(thd->in_sub_stmt)) return false;  // Don't set time for sub stmt
+  if (unlikely(thd.in_sub_stmt)) return false;  // Don't set time for sub stmt
 
-  if (unlikely(thd->killed == THD::KILL_CONNECTION)) return false;
+  if (unlikely(thd.killed == THD::KILL_CONNECTION)) return false;
 
-  if (unlikely(thd->is_error()) &&
-      (unlikely(thd->get_stmt_da()->mysql_errno() == ER_PARSE_ERROR)))
+  if (unlikely(thd.is_error()) &&
+      (unlikely(thd.get_stmt_da()->mysql_errno() == ER_PARSE_ERROR)))
     return false;
 
   const bool warn_no_index =
-      ((thd->server_status &
+      ((thd.server_status &
         (SERVER_QUERY_NO_INDEX_USED | SERVER_QUERY_NO_GOOD_INDEX_USED)) &&
        opt_log_queries_not_using_indexes &&
-       !(sql_command_flags[thd->lex->sql_command] & CF_STATUS_COMMAND));
+       !(sql_command_flags[thd.lex->sql_command] & CF_STATUS_COMMAND));
   const bool log_this_query =
-      ((thd->server_status & SERVER_QUERY_WAS_SLOW) || warn_no_index) &&
-      (thd->get_examined_row_count() >= thd->variables.min_examined_row_limit);
+      ((thd.server_status & SERVER_QUERY_WAS_SLOW) || warn_no_index) &&
+      (thd.get_examined_row_count() >= thd.variables.min_examined_row_limit);
 
   // The docs say slow queries must be counted even when the log is off.
-  if (log_this_query) thd->status_var.long_query_count++;
+  if (log_this_query) thd.status_var.long_query_count++;
 
   /*
     Do not log administrative statements unless the appropriate option is
@@ -1820,7 +1820,7 @@ bool log_slow_applicable(THD *thd) {
   */
   PSI_LogRecord rec(key_slow_query_logger, OTELLogLevel::TLOG_WARN, "");
   const bool telemetry_log = rec.check_enabled();
-  if ((thd->enable_slow_log && opt_slow_log) || telemetry_log) {
+  if ((thd.enable_slow_log && opt_slow_log) || telemetry_log) {
     const bool suppress_logging = log_throttle_qni.log(thd, warn_no_index);
 
     if (!suppress_logging && log_this_query) return true;
@@ -1834,14 +1834,14 @@ bool log_slow_applicable(THD *thd) {
 
   @param thd                 thread handle
 */
-void log_slow_do(THD *thd) {
-  THD_STAGE_INFO(thd, stage_logging_slow_query);
+void log_slow_do(THD &thd) {
+  THD_STAGE_INFO(&thd, stage_logging_slow_query);
 
-  if (thd->rewritten_query().length())
-    query_logger.slow_log_write(thd, thd->rewritten_query().ptr(),
-                                thd->rewritten_query().length(), false, 0, 0);
+  if (thd.rewritten_query().length())
+    query_logger.slow_log_write(thd, thd.rewritten_query().ptr(),
+                                thd.rewritten_query().length(), false, 0, 0);
   else
-    query_logger.slow_log_write(thd, thd->query().str, thd->query().length,
+    query_logger.slow_log_write(thd, thd.query().str, thd.query().length,
                                 false, 0, 0);
 }
 
@@ -1857,7 +1857,7 @@ void log_slow_do(THD *thd) {
 
   @param thd                 thread handle
 */
-void log_slow_statement(THD *thd) {
+void log_slow_statement(THD &thd) {
   if (log_slow_applicable(thd)) log_slow_do(thd);
 }
 
@@ -1896,27 +1896,27 @@ ulong Log_throttle::prepare_summary(ulong rate) {
   return ret;
 }
 
-void Slow_log_throttle::print_summary(THD *thd, ulong suppressed,
+void Slow_log_throttle::print_summary(THD &thd, ulong suppressed,
                                       ulonglong print_lock_time,
                                       ulonglong print_exec_time) {
-  Security_context *save_sctx = thd->security_context();
+  auto *save_sctx = thd.security_context();
 
   char buf[128];
 
   snprintf(buf, sizeof(buf), summary_template, suppressed);
 
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  thd->set_security_context(&aggregate_sctx);
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  thd.set_security_context(&aggregate_sctx);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   (*log_summary)(thd, buf, strlen(buf), true, print_lock_time, print_exec_time);
 
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  thd->set_security_context(save_sctx);
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  thd.set_security_context(save_sctx);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 }
 
-bool Slow_log_throttle::flush(THD *thd) {
+bool Slow_log_throttle::flush(THD &thd) {
   // Write summary if we throttled.
   mysql_mutex_lock(LOCK_log_throttle);
   const ulonglong print_lock_time = total_lock_time;
@@ -1930,7 +1930,7 @@ bool Slow_log_throttle::flush(THD *thd) {
   return false;
 }
 
-bool Slow_log_throttle::log(THD *thd, bool eligible) {
+bool Slow_log_throttle::log(THD &thd, bool eligible) {
   bool suppress_current = false;
 
   /*
@@ -1959,8 +1959,8 @@ bool Slow_log_throttle::log(THD *thd, bool eligible) {
         Current query's logging should be suppressed.
         Add its execution time and lock time to totals for the current window.
       */
-      total_exec_time += (end_utime_of_query - thd->start_utime);
-      total_lock_time += thd->get_lock_usec();
+      total_exec_time += (end_utime_of_query - thd.start_utime);
+      total_lock_time += thd.get_lock_usec();
       suppress_current = true;
     }
 
@@ -2023,7 +2023,7 @@ bool Error_log_throttle::flush() {
   return false;
 }
 
-static bool slow_log_write(THD *thd, /* purecov: inspected */
+static bool slow_log_write(THD &thd, /* purecov: inspected */
                            const char *query, size_t query_length,
                            bool aggregate, ulonglong lock_usec,
                            ulonglong time_usec) {
@@ -2165,9 +2165,9 @@ static bool reopen_error_log(const char *filename, uint log_type) {
     // If flushing failed and there is a user session, alert the user.
     if (current_thd)
       push_warning_printf(
-          current_thd, Sql_condition::SL_WARNING,
+          *current_thd, Sql_condition::SL_WARNING,
           ER_DA_ERROR_LOG_COMPONENT_FLUSH_FAILED,
-          ER_THD(current_thd, ER_DA_ERROR_LOG_COMPONENT_FLUSH_FAILED),
+          ER_THD(*current_thd, ER_DA_ERROR_LOG_COMPONENT_FLUSH_FAILED),
           -component_failures);
 
     // Log failure to error-log.
@@ -2223,7 +2223,7 @@ void log_write_errstream(const char *buffer, size_t length,
   if (error_log_initialized) mysql_mutex_unlock(&LOCK_error_log);
 }
 
-my_thread_id log_get_thread_id(THD *thd) { return thd->thread_id(); }
+my_thread_id log_get_thread_id(THD &thd) { return thd.thread_id(); }
 
 /**
   Variadic convenience function for logging.

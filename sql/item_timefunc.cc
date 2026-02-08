@@ -109,7 +109,7 @@ static bool adjust_time_range_with_warn(MYSQL_TIME *ltime, uint8 decimals) {
   /* Fatally bad value should not come here */
   if (check_time_range_quick(*ltime)) {
     int warning = 0;
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(ltime, decimals),
                                      MYSQL_TIMESTAMP_TIME, NullS))
       return true;
@@ -510,7 +510,7 @@ static bool extract_date_time(const Date_time_format *format, const char *val,
     do {
       if (!my_isspace(&my_charset_latin1, *val)) {
         // TS-TODO: extract_date_time is not UCS2 safe
-        if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+        if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                          ErrConvString(val_begin, length),
                                          cached_timestamp_type, NullS))
           goto err;
@@ -523,9 +523,9 @@ static bool extract_date_time(const Date_time_format *format, const char *val,
 err:
   char buff[128];
   strmake(buff, val_begin, min<size_t>(length, sizeof(buff) - 1));
-  push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+  push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
-                      ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE),
+                      ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE),
                       date_time_type, buff, "str_to_date");
   return true;
 }
@@ -541,8 +541,8 @@ bool make_date_time(Date_time_format *format, MYSQL_TIME *l_time,
   uint weekday;
   ulong length;
   const char *ptr, *end;
-  THD *thd = current_thd;
-  MY_LOCALE *locale = thd->variables.lc_time_names;
+  auto &thd = *current_thd;
+  auto *const locale = thd.variables.lc_time_names;
 
   str->length(0);
 
@@ -839,7 +839,7 @@ bool Item_temporal_func::check_precision() {
 
 */
 
-void Item_temporal_func::print(const THD *thd, String *str,
+void Item_temporal_func::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -921,7 +921,7 @@ bool Item_temporal_hybrid_func::val_datetime(Datetime_val *dt,
       Time_val time;
       if (val_time(&time)) return true;
       *implicit_cast<MYSQL_TIME *>(&val) = MYSQL_TIME(time);
-      time_to_datetime(current_thd, &val, dt);
+      time_to_datetime(*current_thd, &val, dt);
       return false;
     }
     case MYSQL_TYPE_DATE:
@@ -930,7 +930,7 @@ bool Item_temporal_hybrid_func::val_datetime(Datetime_val *dt,
       if (eval_datetime(&val, flags)) return true;
       if (data_type() == MYSQL_TYPE_DATETIME &&
           val.time_type == MYSQL_TIMESTAMP_TIME) {
-        time_to_datetime(current_thd, &val, dt);
+        time_to_datetime(*current_thd, &val, dt);
       } else {
         *dt = val;
       }
@@ -938,7 +938,7 @@ bool Item_temporal_hybrid_func::val_datetime(Datetime_val *dt,
     case MYSQL_TYPE_STRING:
       if (eval_datetime(&val, flags)) return true;
       if (val.time_type == MYSQL_TIMESTAMP_TIME) {
-        time_to_datetime(current_thd, &val, dt);
+        time_to_datetime(*current_thd, &val, dt);
       } else {
         *dt = val;
       }
@@ -1047,7 +1047,7 @@ bool Item_date_literal::eq_specific(const Item *item) const {
       down_cast<const Item_date_literal *>(item)->cached_time);
 }
 
-void Item_date_literal::print(const THD *, String *str, enum_query_type) const {
+void Item_date_literal::print(const THD &, String *str, enum_query_type) const {
   str->append("DATE'");
   str->append(cached_time.cptr());
   str->append('\'');
@@ -1063,7 +1063,7 @@ bool Item_datetime_literal::eq_specific(const Item *item) const {
       down_cast<const Item_datetime_literal *>(item)->cached_time);
 }
 
-void Item_datetime_literal::print(const THD *, String *str,
+void Item_datetime_literal::print(const THD &, String *str,
                                   enum_query_type) const {
   str->append("TIMESTAMP'");
   str->append(cached_time.cptr());
@@ -1080,7 +1080,7 @@ bool Item_time_literal::eq_specific(const Item *item) const {
          0;
 }
 
-void Item_time_literal::print(const THD *, String *str, enum_query_type) const {
+void Item_time_literal::print(const THD &, String *str, enum_query_type) const {
   StringBuffer<STRING_BUFFER_USUAL_SIZE> buffer;
   str->append("TIME'");
   String *const s = const_cast<Item_time_literal *>(this)->val_str(&buffer);
@@ -1097,7 +1097,7 @@ uint64_t Item_time_literal::hash() {
   return m_hash;
 }
 
-bool Item_func_at_time_zone::resolve_type(THD *thd) {
+bool Item_func_at_time_zone::resolve_type(THD &thd) {
   if (check_type()) return true;
 
   if (strcmp(specifier_string(), "+00:00") != 0 &&
@@ -1109,13 +1109,13 @@ bool Item_func_at_time_zone::resolve_type(THD *thd) {
   return set_time_zone(thd);
 }
 
-void Item_func_at_time_zone::print(const THD *thd, String *str,
+void Item_func_at_time_zone::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   args[0]->print(thd, str, query_type);
   str->append(" AT TIME ZONE '+00:00'");
 }
 
-bool Item_func_at_time_zone::set_time_zone(THD *thd) {
+bool Item_func_at_time_zone::set_time_zone(THD &thd) {
   String s(m_specifier_string, strlen(m_specifier_string),
            &my_charset_utf8mb3_bin);
   m_tz = my_tz_find(thd, &s);
@@ -1170,7 +1170,7 @@ bool Item_func_at_time_zone::check_type() const {
   return true;
 }
 
-bool Item_func_period_add::resolve_type(THD *thd) {
+bool Item_func_period_add::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
   return param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG);
 }
@@ -1189,7 +1189,7 @@ longlong Item_func_period_add::val_int() {
   return convert_month_to_period(convert_period_to_month(period) + months);
 }
 
-bool Item_func_period_diff::resolve_type(THD *thd) {
+bool Item_func_period_diff::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
   return param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG);
 }
@@ -1209,7 +1209,7 @@ longlong Item_func_period_diff::val_int() {
          static_cast<longlong>(convert_period_to_month(period2));
 }
 
-bool Item_func_to_days::resolve_type(THD *thd) {
+bool Item_func_to_days::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // The maximum string length returned by TO_DAYS is 7, as its range is
@@ -1253,7 +1253,7 @@ longlong Item_func_to_seconds::val_int_endpoint(bool, bool *) {
   return seconds;
 }
 
-bool Item_func_to_seconds::resolve_type(THD *thd) {
+bool Item_func_to_seconds::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
@@ -1352,7 +1352,7 @@ longlong Item_func_to_days::val_int_endpoint(bool left_endp, bool *incl_endp) {
   return res;
 }
 
-bool Item_func_dayofyear::resolve_type(THD *thd) {
+bool Item_func_dayofyear::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Returns a value in the range [1, 366], so max three digits. Add one to the
@@ -1371,7 +1371,7 @@ longlong Item_func_dayofyear::val_int() {
          calc_daynr(dt.year, 1, 1) + 1;
 }
 
-bool Item_func_dayofmonth::resolve_type(THD *thd) {
+bool Item_func_dayofmonth::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Returns a value in the range [0, 31], so max two digits. Add one to the
@@ -1401,7 +1401,7 @@ longlong Item_func_dayofmonth::val_int() {
 
 static bool eval_temporal(Item *item, my_time_flags_t flags,
                           Temporal_val *val) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   switch (item->data_type()) {
     case MYSQL_TYPE_DATE:
@@ -1546,7 +1546,7 @@ static bool eval_temporal(Item *item, my_time_flags_t flags,
   return false;
 }
 
-bool Item_func_month::resolve_type(THD *thd) {
+bool Item_func_month::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Returns a value in the range [1, 12], so max two digits. Add one to the
@@ -1563,12 +1563,12 @@ longlong Item_func_month::val_int() {
   return val_arg0_datetime(&dt, TIME_FUZZY_DATE) ? 0 : (longlong)dt.month;
 }
 
-bool Item_func_monthname::resolve_type(THD *thd) {
+bool Item_func_monthname::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
-  const CHARSET_INFO *cs = thd->variables.collation_connection;
+  const CHARSET_INFO *cs = thd.variables.collation_connection;
   const uint32 repertoire = my_charset_repertoire(cs);
-  locale = thd->variables.lc_time_names;
+  locale = thd.variables.lc_time_names;
   collation.set(cs, DERIVATION_COERCIBLE, repertoire);
   set_data_type_string(locale->max_month_name_length);
   set_nullable(true);
@@ -1590,7 +1590,7 @@ String *Item_func_monthname::val_str(String *str) {
   return str;
 }
 
-bool Item_func_quarter::resolve_type(THD *thd) {
+bool Item_func_quarter::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Always one digit [1, 4]. Add one character for the sign.
@@ -1611,7 +1611,7 @@ longlong Item_func_quarter::val_int() {
   return (longlong)((dt.month + 2) / 3);
 }
 
-bool Item_func_hour::resolve_type(THD *thd) {
+bool Item_func_hour::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Can have up to three digits (TIME_MAX_HOUR == 838). Add one for the sign.
@@ -1627,7 +1627,7 @@ longlong Item_func_hour::val_int() {
   return val_arg0_time(&time) ? 0 : time.hour();
 }
 
-bool Item_func_minute::resolve_type(THD *thd) {
+bool Item_func_minute::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Can have up to two digits [0, 59]. Add one for the sign.
@@ -1643,7 +1643,7 @@ longlong Item_func_minute::val_int() {
   return val_arg0_time(&time) ? 0 : time.minute();
 }
 
-bool Item_func_second::resolve_type(THD *thd) {
+bool Item_func_second::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Can have up to two digits [0, 59]. Add one for the sign.
@@ -1671,15 +1671,15 @@ static uint week_mode(uint mode) {
 bool Item_func_week::do_itemize(Parse_context *pc, Item **res) {
   if (skip_itemize(res)) return false;
   if (args[1] == nullptr) {
-    THD *thd = pc->thd;
+    auto &thd = *pc->thd;
     args[1] = new (pc->mem_root)
-        Item_int(NAME_STRING("0"), thd->variables.default_week_format, 1);
+        Item_int(NAME_STRING("0"), thd.variables.default_week_format, 1);
     if (args[1] == nullptr) return true;
   }
   return super::do_itemize(pc, res);
 }
 
-bool Item_func_week::resolve_type(THD *thd) {
+bool Item_func_week::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
@@ -1730,7 +1730,7 @@ longlong Item_func_week::val_int() {
   return (longlong)calc_week(dt, week_mode((uint)args[1]->val_int()), &year);
 }
 
-bool Item_func_yearweek::resolve_type(THD *thd) {
+bool Item_func_yearweek::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
@@ -1751,7 +1751,7 @@ longlong Item_func_yearweek::val_int() {
   return week + year * 100;
 }
 
-bool Item_func_weekday::resolve_type(THD *thd) {
+bool Item_func_weekday::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Always one digit (either [0, 6] or [1, 7], depending on whether it's called
@@ -1772,12 +1772,12 @@ longlong Item_func_weekday::val_int() {
          odbc_type;
 }
 
-bool Item_func_dayname::resolve_type(THD *thd) {
+bool Item_func_dayname::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
-  const CHARSET_INFO *cs = thd->variables.collation_connection;
+  const CHARSET_INFO *cs = thd.variables.collation_connection;
   const uint32 repertoire = my_charset_repertoire(cs);
-  locale = thd->variables.lc_time_names;
+  locale = thd.variables.lc_time_names;
   collation.set(cs, DERIVATION_COERCIBLE, repertoire);
   set_data_type_string(locale->max_day_name_length);
   set_nullable(true);
@@ -1798,7 +1798,7 @@ String *Item_func_dayname::val_str(String *str) {
   return str;
 }
 
-bool Item_func_year::resolve_type(THD *thd) {
+bool Item_func_year::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   set_data_type_year();
@@ -1812,7 +1812,7 @@ longlong Item_func_year::val_int() {
   return val_arg0_datetime(&dt, TIME_FUZZY_DATE) ? 0 : (longlong)dt.year;
 }
 
-bool Item_typecast_year::resolve_type(THD *thd) {
+bool Item_typecast_year::resolve_type(THD &thd) {
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
   if (args[0]->propagate_type(thd, MYSQL_TYPE_YEAR, false, true)) return true;
@@ -1821,7 +1821,7 @@ bool Item_typecast_year::resolve_type(THD *thd) {
   return false;
 }
 
-void Item_typecast_year::print(const THD *thd, String *str,
+void Item_typecast_year::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -1831,7 +1831,7 @@ void Item_typecast_year::print(const THD *thd, String *str,
 longlong Item_typecast_year::val_int() {
   assert(fixed);
   longlong value{0};
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   null_value = false;
 
   // For temporal values, the YEAR value is extracted directly
@@ -1863,8 +1863,8 @@ longlong Item_typecast_year::val_int() {
       // extracted by val_str.
       if (error != 0) {
         const ErrConvString err(string_value);
-        push_warning_printf(current_thd, Sql_condition::SL_WARNING,
-                            ER_WRONG_VALUE, ER_THD(current_thd, ER_WRONG_VALUE),
+        push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
+                            ER_WRONG_VALUE, ER_THD(*current_thd, ER_WRONG_VALUE),
                             "YEAR", err.ptr());
         null_value = true;
         return 0;
@@ -1873,7 +1873,7 @@ longlong Item_typecast_year::val_int() {
         const ErrConvString err(string_value);
         push_warning_printf(
             thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-            ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE), "YEAR", err.ptr());
+            ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "YEAR", err.ptr());
       }
     }
     // Only for string values we replace 0 with 2000
@@ -2012,7 +2012,7 @@ longlong Item_func_unix_timestamp::val_int_endpoint(bool, bool *) {
   return val_timeval(&tm) ? 0 : tm.m_tv_sec;
 }
 
-bool Item_func_time_to_sec::resolve_type(THD *thd) {
+bool Item_func_time_to_sec::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_TIME)) return true;
   if (reject_vector_args()) return true;
   fix_char_length(10);
@@ -2270,7 +2270,7 @@ bool Item_func_curdate::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_func_curdate::resolve_type(THD *thd) {
+bool Item_func_curdate::resolve_type(THD &thd) {
   if (Item_date_func::resolve_type(thd)) return true;
   return false;
 }
@@ -2320,7 +2320,7 @@ bool Item_func_curtime::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_func_curtime::resolve_type(THD *) {
+bool Item_func_curtime::resolve_type(THD &) {
   if (check_precision()) return true;
 
   set_data_type_time(decimals);
@@ -2352,7 +2352,7 @@ Time_zone *Item_func_curtime_utc::time_zone() { return my_tz_UTC; }
 
 /* NOW() and UTC_TIMESTAMP () */
 
-bool Item_func_now::resolve_type(THD *) {
+bool Item_func_now::resolve_type(THD &) {
   if (check_precision()) return true;
 
   set_data_type_datetime(decimals);
@@ -2361,8 +2361,8 @@ bool Item_func_now::resolve_type(THD *) {
 }
 
 void Item_func_now_local::store_in(Field *field) {
-  THD *thd = current_thd;
-  const my_timeval tm = thd->query_start_timeval_trunc(field->decimals());
+  auto &thd = *current_thd;
+  const my_timeval tm = thd.query_start_timeval_trunc(field->decimals());
   field->set_notnull();
   return field->store_timestamp(&tm);
 }
@@ -2429,9 +2429,9 @@ bool Item_func_sysdate_local::val_date(Date_val *date, my_time_flags_t flags) {
     time zone. Defines time zone (local) used for whole SYSDATE function.
 */
 bool Item_func_sysdate_local::val_datetime(Datetime_val *dt, my_time_flags_t) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   const ulonglong tmp = my_micro_time();
-  thd->time_zone()->gmt_sec_to_TIME(dt, (my_time_t)(tmp / 1000000));
+  thd.time_zone()->gmt_sec_to_TIME(dt, (my_time_t)(tmp / 1000000));
   if (decimals) {
     dt->second_part = tmp % 1000000;
     my_datetime_trunc(dt, decimals);
@@ -2439,7 +2439,7 @@ bool Item_func_sysdate_local::val_datetime(Datetime_val *dt, my_time_flags_t) {
   return false;
 }
 
-bool Item_func_sysdate_local::resolve_type(THD *) {
+bool Item_func_sysdate_local::resolve_type(THD &) {
   if (check_precision()) return true;
   set_data_type_datetime(decimals);
   return false;
@@ -2454,19 +2454,19 @@ bool Item_func_sec_to_time::val_time(Time_val *time) {
   lldiv_t seconds;
   if (my_decimal2lldiv_t(0, val, &seconds)) {
     time->set_extreme_value(val->sign());
-    return make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    return make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                         ErrConvString(val),
                                         MYSQL_TIMESTAMP_TIME, NullS);
   }
   if (sec_to_time(seconds, time)) {
-    return make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    return make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                         ErrConvString(val),
                                         MYSQL_TIMESTAMP_TIME, NullS);
   }
   return false;
 }
 
-bool Item_func_date_format::resolve_type(THD *thd) {
+bool Item_func_date_format::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (param_type_is_default(thd, 1, 2)) return true;
   if (reject_vector_args()) return true;
@@ -2476,9 +2476,9 @@ bool Item_func_date_format::resolve_type(THD *thd) {
   */
   Item *arg1 = args[1]->this_item();
   uint32 char_length;
-  const CHARSET_INFO *cs = thd->variables.collation_connection;
+  const CHARSET_INFO *cs = thd.variables.collation_connection;
   uint32 repertoire = arg1->collation.repertoire;
-  if (!thd->variables.lc_time_names->is_ascii)
+  if (!thd.variables.lc_time_names->is_ascii)
     repertoire |= MY_REPERTOIRE_EXTENDED;
   collation.set(cs, arg1->collation.derivation, repertoire);
   if (arg1->type() == STRING_ITEM) {  // Optimize the normal case
@@ -2644,12 +2644,12 @@ String *Item_func_date_format::val_str(String *str) {
   return str;
 }
 
-bool Item_func_from_unixtime::resolve_type(THD *thd) {
+bool Item_func_from_unixtime::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
   if (reject_vector_args()) return true;
   set_data_type_datetime(min(args[0]->decimals, uint8{DATETIME_MAX_DECIMALS}));
   set_nullable(true);
-  thd->time_zone_used = true;
+  thd.time_zone_used = true;
   return false;
 }
 
@@ -2658,7 +2658,7 @@ bool Item_func_from_unixtime::val_date(Date_val *date, my_time_flags_t flags) {
 }
 
 bool Item_func_from_unixtime::val_datetime(Datetime_val *dt, my_time_flags_t) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   lldiv_t lld;
   if (decimals) {
     my_decimal *val, decimal_value;
@@ -2679,7 +2679,7 @@ bool Item_func_from_unixtime::val_datetime(Datetime_val *dt, my_time_flags_t) {
 
   const bool is_end_of_epoch = (lld.quot == MYTIME_MAX_VALUE);
 
-  thd->variables.time_zone->gmt_sec_to_TIME(dt, (my_time_t)lld.quot);
+  thd.variables.time_zone->gmt_sec_to_TIME(dt, (my_time_t)lld.quot);
   if (dt->year == 0) {
     // Overflow can happen in time zones east of UTC on Dec 31
     null_value = true;
@@ -2687,14 +2687,14 @@ bool Item_func_from_unixtime::val_datetime(Datetime_val *dt, my_time_flags_t) {
   }
   int warnings = 0;
   dt->second_part = decimals ? static_cast<ulong>(lld.rem / 1000) : 0;
-  bool ret = propagate_datetime_overflow(
+  const auto ret = propagate_datetime_overflow(
       thd, &warnings,
       datetime_add_nanoseconds_adjust_frac(dt, lld.rem % 1000, &warnings,
-                                           thd->is_fsp_truncate_mode()));
+                                           thd.is_fsp_truncate_mode()));
   // Disallow round-up to one second past end of epoch.
   if (decimals && is_end_of_epoch) {
     MYSQL_TIME max_ltime;
-    thd->variables.time_zone->gmt_sec_to_TIME(&max_ltime, MYTIME_MAX_VALUE);
+    thd.variables.time_zone->gmt_sec_to_TIME(&max_ltime, MYTIME_MAX_VALUE);
     max_ltime.second_part = 999999UL;
 
     const longlong max_t = TIME_to_longlong_datetime_packed(max_ltime);
@@ -2708,7 +2708,7 @@ bool Item_func_from_unixtime::val_datetime(Datetime_val *dt, my_time_flags_t) {
   return ret;
 }
 
-bool Item_func_convert_tz::resolve_type(THD *thd) {
+bool Item_func_convert_tz::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (param_type_is_default(thd, 1, -1)) return true;
   if (reject_vector_args()) return true;
@@ -2724,7 +2724,7 @@ bool Item_func_convert_tz::val_date(Date_val *date, my_time_flags_t flags) {
 bool Item_func_convert_tz::val_datetime(Datetime_val *dt, my_time_flags_t) {
   my_time_t my_time_tmp;
   String str;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (!from_tz_cached) {
     from_tz = my_tz_find(thd, args[1]->val_str_ascii(&str));
@@ -2760,7 +2760,7 @@ void Item_func_convert_tz::cleanup() {
   Item_datetime_func::cleanup();
 }
 
-bool Item_date_add_interval::resolve_type(THD *thd) {
+bool Item_date_add_interval::resolve_type(THD &thd) {
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
@@ -2881,7 +2881,7 @@ bool Item_date_add_interval::get_datetime_internal(Datetime_val *dt,
     date_to_datetime(dt);
 
   null_value =
-      date_add_interval_with_warn(current_thd, dt, m_interval_type, interval);
+      date_add_interval_with_warn(*current_thd, dt, m_interval_type, interval);
   return null_value;
 }
 
@@ -2939,7 +2939,7 @@ const char *interval_names[] = {"year",
                                 "minute_microsecond",
                                 "second_microsecond"};
 
-void Item_date_add_interval::print(const THD *thd, String *str,
+void Item_date_add_interval::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -2957,7 +2957,7 @@ void Item_date_add_interval::add_json_info(Json_object *obj) {
   obj->add_alias("subtract", create_dom_ptr<Json_boolean>(m_subtract));
 }
 
-void Item_extract::print(const THD *thd, String *str,
+void Item_extract::print(const THD &thd, String *str,
                          enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("extract("));
   str->append(interval_names[int_type]);
@@ -2966,7 +2966,7 @@ void Item_extract::print(const THD *thd, String *str,
   str->append(')');
 }
 
-bool Item_extract::resolve_type(THD *thd) {
+bool Item_extract::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);  // If wrong date
@@ -3167,7 +3167,7 @@ bool Item_extract::eq_specific(const Item *item) const {
   return true;
 }
 
-void Item_typecast_datetime::print(const THD *thd, String *str,
+void Item_typecast_datetime::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -3204,12 +3204,12 @@ bool Item_typecast_datetime::val_datetime(Datetime_val *dt,
   dt->time_type = MYSQL_TIMESTAMP_DATETIME;  // In case it was DATE
   int warnings = 0;
   return (null_value = propagate_datetime_overflow(
-              thd, &warnings,
+              *thd, &warnings,
               my_datetime_adjust_frac(dt, decimals, &warnings,
                                       thd->is_fsp_truncate_mode())));
 }
 
-void Item_typecast_time::print(const THD *thd, String *str,
+void Item_typecast_time::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -3225,7 +3225,7 @@ bool Item_typecast_time::val_time(Time_val *time) {
   return false;
 }
 
-void Item_typecast_date::print(const THD *thd, String *str,
+void Item_typecast_date::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -3306,7 +3306,7 @@ bool Item_func_makedate::val_datetime(Datetime_val *dt, my_time_flags_t) {
   return true;
 }
 
-bool Item_func_add_time::resolve_type(THD *thd) {
+bool Item_func_add_time::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1,
                             m_datetime ? MYSQL_TYPE_DATETIME : MYSQL_TYPE_TIME))
     return true;
@@ -3357,7 +3357,7 @@ bool Item_func_add_time::eval_datetime(Datetime_val *dt,
   assert(data_type() == MYSQL_TYPE_DATETIME ||
          data_type() == MYSQL_TYPE_STRING);
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   Datetime_val l_time1;
   bool is_time = false;
@@ -3396,7 +3396,7 @@ bool Item_func_add_time::eval_datetime(Datetime_val *dt,
   if (is_time) {
     if (time1.add(time2, m_subtract)) {
       raise_temporal_overflow("TIME");
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       // Special semantics: Return extreme value and no NULL on overflow
       time1.set_extreme_value(time1.is_negative());
       null_value = false;
@@ -3409,7 +3409,7 @@ bool Item_func_add_time::eval_datetime(Datetime_val *dt,
          l_time1.time_type == MYSQL_TIMESTAMP_DATETIME_TZ ||
          l_time1.time_type == MYSQL_TIMESTAMP_DATE);
 
-  if (convert_time_zone_displacement(thd->time_zone(), &l_time1)) return true;
+  if (convert_time_zone_displacement(thd.time_zone(), &l_time1)) return true;
 
   MYSQL_TIME l_time2 = MYSQL_TIME(time2);
 
@@ -3471,7 +3471,7 @@ bool Item_func_add_time::eval_time(Time_val *time) {
   return false;
 }
 
-void Item_func_add_time::print(const THD *thd, String *str,
+void Item_func_add_time::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   if (m_datetime) {
     assert(!m_subtract);
@@ -3503,7 +3503,7 @@ bool Item_func_timediff::val_time(Time_val *time) {
   Datetime_val l_time1, l_time2;
   Time_val ttime1, ttime2;
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   null_value = false;
 
@@ -3536,8 +3536,8 @@ bool Item_func_timediff::val_time(Time_val *time) {
     }
   }
 
-  if (convert_time_zone_displacement(thd->time_zone(), &l_time1)) return true;
-  if (convert_time_zone_displacement(thd->time_zone(), &l_time2)) return true;
+  if (convert_time_zone_displacement(thd.time_zone(), &l_time1)) return true;
+  if (convert_time_zone_displacement(thd.time_zone(), &l_time2)) return true;
 
   if (l_time1.time_type != l_time2.time_type) {
     // Incompatible types
@@ -3658,7 +3658,7 @@ bool Item_func_maketime::val_time(Time_val *time) {
                    second.rem / (ulong)log_10_int[9 - dec]);
   }
   assert(strlen(buf) < sizeof(buf));
-  return make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+  return make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                       ErrConvString(buf, len),
                                       MYSQL_TIMESTAMP_TIME, NullS);
 }
@@ -3677,7 +3677,7 @@ longlong Item_func_microsecond::val_int() {
   return val_arg0_time(&time) ? 0 : time.microsecond();
 }
 
-bool Item_func_microsecond::resolve_type(THD *thd) {
+bool Item_func_microsecond::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
@@ -3780,7 +3780,7 @@ null_date:
   return 0;
 }
 
-void Item_func_timestamp_diff::print(const THD *thd, String *str,
+void Item_func_timestamp_diff::print(const THD &thd, String *str,
                                      enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -3851,7 +3851,7 @@ String *Item_func_get_format::val_str_ascii(String *str) {
   return nullptr;
 }
 
-void Item_func_get_format::print(const THD *thd, String *str,
+void Item_func_get_format::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -3938,13 +3938,13 @@ void Item_func_str_to_date::fix_from_format(const char *format, size_t length) {
   }
 }
 
-bool Item_func_str_to_date::resolve_type(THD *thd) {
+bool Item_func_str_to_date::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 2)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
   cached_timestamp_type = MYSQL_TIMESTAMP_DATETIME;
   set_data_type_datetime(DATETIME_MAX_DECIMALS);
-  sql_mode = thd->variables.sql_mode &
+  sql_mode = thd.variables.sql_mode &
              (MODE_NO_ZERO_DATE | MODE_NO_ZERO_IN_DATE | MODE_INVALID_DATES);
   if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
     char format_buff[64];
@@ -3999,9 +3999,9 @@ bool Item_func_str_to_date::eval_datetime(Datetime_val *dt,
   if (date_should_be_null(data_type(), *dt, flags)) {
     char buff[128];
     strmake(buff, val->ptr(), min<size_t>(val->length(), sizeof(buff) - 1));
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_WRONG_VALUE_FOR_TYPE,
-                        ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE),
+                        ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE),
                         "datetime", buff, "str_to_date");
     goto null_date;
   }
@@ -4037,7 +4037,7 @@ bool Item_func_last_day::val_datetime(Datetime_val *dt, my_time_flags_t flags) {
     */
     dt->time_type = MYSQL_TIMESTAMP_DATE;
     const ErrConvString str(dt, 0);
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      str, MYSQL_TIMESTAMP_ERROR, NullS))
       return true;
     return (null_value = true);
@@ -4050,11 +4050,11 @@ bool Item_func_last_day::val_datetime(Datetime_val *dt, my_time_flags_t flags) {
   return false;
 }
 
-bool Item_func_internal_update_time::resolve_type(THD *thd) {
+bool Item_func_internal_update_time::resolve_type(THD &thd) {
   set_data_type_datetime(0);
   set_nullable(true);
   null_on_null = false;
-  thd->time_zone_used = true;
+  thd.time_zone_used = true;
   return false;
 }
 
@@ -4087,7 +4087,7 @@ bool Item_func_internal_update_time::val_datetime(Datetime_val *dt,
       (engine_name_ptr = args[2]->val_str(&engine_name)) != nullptr &&
       !is_infoschema_db(schema_name_ptr->c_ptr_safe()) && !skip_hidden_table) {
     const dd::Object_id se_private_id = (dd::Object_id)args[3]->val_uint();
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     MYSQL_TIME time;
     bool not_used;
@@ -4097,7 +4097,7 @@ bool Item_func_internal_update_time::val_datetime(Datetime_val *dt,
     // Convert MYSQL_TIME to epoc second according to local time_zone as
     // cached_timestamp value is with local time_zone
     my_time_t timestamp;
-    timestamp = thd->variables.time_zone->TIME_to_gmt_sec(&time, &not_used);
+    timestamp = thd.variables.time_zone->TIME_to_gmt_sec(&time, &not_used);
 
     // Make sure we have safe string to access.
     schema_name_ptr->c_ptr_safe();
@@ -4115,7 +4115,7 @@ bool Item_func_internal_update_time::val_datetime(Datetime_val *dt,
     else if (arg_count == 9)
       partition_name_ptr = args[8]->val_str(&partition_name);
 
-    unixtime = thd->lex->m_IS_table_stats.read_stat(
+    unixtime = thd.lex->m_IS_table_stats.read_stat(
         thd, *schema_name_ptr, *table_name_ptr, *engine_name_ptr,
         (partition_name_ptr ? partition_name_ptr->c_ptr_safe() : nullptr),
         se_private_id,
@@ -4125,7 +4125,7 @@ bool Item_func_internal_update_time::val_datetime(Datetime_val *dt,
         dd::info_schema::enum_table_stats_type::TABLE_UPDATE_TIME);
     if (unixtime) {
       null_value = false;
-      thd->variables.time_zone->gmt_sec_to_TIME(dt, (my_time_t)unixtime);
+      thd.variables.time_zone->gmt_sec_to_TIME(dt, (my_time_t)unixtime);
       return false;
     }
   }
@@ -4134,11 +4134,11 @@ bool Item_func_internal_update_time::val_datetime(Datetime_val *dt,
   return true;
 }
 
-bool Item_func_internal_check_time::resolve_type(THD *thd) {
+bool Item_func_internal_check_time::resolve_type(THD &thd) {
   set_data_type_datetime(0);
   set_nullable(true);
   null_on_null = false;
-  thd->time_zone_used = true;
+  thd.time_zone_used = true;
   return false;
 }
 
@@ -4171,7 +4171,7 @@ bool Item_func_internal_check_time::val_datetime(Datetime_val *dt,
       (engine_name_ptr = args[2]->val_str(&engine_name)) != nullptr &&
       !is_infoschema_db(schema_name_ptr->c_ptr_safe()) && !skip_hidden_table) {
     const dd::Object_id se_private_id = (dd::Object_id)args[3]->val_uint();
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     Datetime_val time;
     bool not_used = true;
@@ -4184,7 +4184,7 @@ bool Item_func_internal_check_time::val_datetime(Datetime_val *dt,
     // Convert MYSQL_TIME to epoc second according to local time_zone as
     // cached_timestamp value is with local time_zone
     const my_time_t timestamp =
-        thd->variables.time_zone->TIME_to_gmt_sec(&time, &not_used);
+        thd.variables.time_zone->TIME_to_gmt_sec(&time, &not_used);
     // Make sure we have safe string to access.
     schema_name_ptr->c_ptr_safe();
     table_name_ptr->c_ptr_safe();
@@ -4201,7 +4201,7 @@ bool Item_func_internal_check_time::val_datetime(Datetime_val *dt,
     else if (arg_count == 9)
       partition_name_ptr = args[8]->val_str(&partition_name);
 
-    unixtime = thd->lex->m_IS_table_stats.read_stat(
+    unixtime = thd.lex->m_IS_table_stats.read_stat(
         thd, *schema_name_ptr, *table_name_ptr, *engine_name_ptr,
         (partition_name_ptr ? partition_name_ptr->c_ptr_safe() : nullptr),
         se_private_id,
@@ -4212,7 +4212,7 @@ bool Item_func_internal_check_time::val_datetime(Datetime_val *dt,
 
     if (unixtime) {
       null_value = false;
-      thd->variables.time_zone->gmt_sec_to_TIME(dt, (my_time_t)unixtime);
+      thd.variables.time_zone->gmt_sec_to_TIME(dt, (my_time_t)unixtime);
       return false;
     }
   }

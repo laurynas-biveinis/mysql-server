@@ -87,7 +87,7 @@ const dd::String_type *Import_target::can_schema_name() const {
   return m_lc_sname ? m_lc_sname.get() : &m_schema_name_in_sdi;
 }
 
-bool Import_target::load(THD *thd, String_type *shared_buffer) {
+bool Import_target::load(THD &thd, String_type *shared_buffer) {
   if (dd::sdi_file::load(thd, m_path, shared_buffer)) {
     return true;
   }
@@ -98,7 +98,7 @@ bool Import_target::load(THD *thd, String_type *shared_buffer) {
   }
 
   if (!dd::has_primary_key(*m_table_object) &&
-      thd->variables.sql_require_primary_key) {
+      thd.variables.sql_require_primary_key) {
     my_error(ER_TABLE_WITHOUT_PK, MYF(0));
     return true;
   }
@@ -142,8 +142,8 @@ Table_ref Import_target::make_table_ref() const {
                    TL_IGNORE);
 }
 
-bool Import_target::store_in_dd(THD *thd) const {
-  dd::cache::Dictionary_client &dc = *thd->dd_client();
+bool Import_target::store_in_dd(THD &thd) const {
+  dd::cache::Dictionary_client &dc = *thd.dd_client();
   const Schema *schema = nullptr;
 
   if (dc.acquire(m_schema_name_in_sdi, &schema)) {
@@ -211,7 +211,7 @@ bool Import_target::store_in_dd(THD *thd) const {
   return false;
 }
 
-bool check_privileges(THD *thd, const Import_target &t) {
+bool check_privileges(THD &thd, const Import_target &t) {
   //   const char *table_name= t.can_table_name()->c_str();
   //   size_t table_len= t.can_table_name()->length();
 

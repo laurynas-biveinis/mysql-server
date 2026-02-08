@@ -94,7 +94,7 @@ class Foreign_keys : public Object_table_impl {
     @retval      true     Error.
   */
 
-  static bool check_foreign_key_exists(THD *thd, Object_id schema_id,
+  static bool check_foreign_key_exists(THD &thd, Object_id schema_id,
                                        const String_type &foreign_key_name,
                                        bool *exists);
 };

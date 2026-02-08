@@ -204,14 +204,14 @@ class MYSQL_BIN_LOG : public TC_LOG {
   /**
     Increment the prepared XID counter.
    */
-  void inc_prep_xids(THD *thd);
+  void inc_prep_xids(THD &thd);
 
   /**
     Decrement the prepared XID counter.
 
     Signal m_prep_xids_cond if the counter reaches zero.
    */
-  void dec_prep_xids(THD *thd);
+  void dec_prep_xids(THD &thd);
 
   int32 get_prep_xids() { return m_atomic_prep_xids; }
 
@@ -240,7 +240,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     @retval false binlog local caches are enabled and contain data or binlogging
     is disabled
   */
-  bool is_current_stmt_binlog_enabled_and_caches_empty(const THD *thd) const;
+  bool is_current_stmt_binlog_enabled_and_caches_empty(const THD &thd) const;
 
  private:
   int new_file_impl(bool need_lock,
@@ -460,7 +460,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     @retval 0 Success
     @retval nonzero Error
   */
-  int gtid_end_transaction(THD *thd);
+  int gtid_end_transaction(THD &thd);
   /**
     Re-encrypt previous existent binary/relay logs as below.
       Starting from the next to last entry on the index file, iterating
@@ -513,14 +513,14 @@ class MYSQL_BIN_LOG : public TC_LOG {
     @retval false The thread is the leader for the stage and should do
                   the processing.
   */
-  bool change_stage(THD *thd, Commit_stage_manager::StageID stage, THD *queue,
+  bool change_stage(THD &thd, Commit_stage_manager::StageID stage, THD *queue,
                     mysql_mutex_t *leave_mutex, mysql_mutex_t *enter_mutex);
-  std::pair<int, my_off_t> flush_thread_caches(THD *thd);
+  std::pair<int, my_off_t> flush_thread_caches(THD &thd);
   int flush_cache_to_file(my_off_t *flush_end_pos);
-  int finish_commit(THD *thd);
+  int finish_commit(THD &thd);
   std::pair<bool, bool> sync_binlog_file(bool force);
-  void process_commit_stage_queue(THD *thd, THD *queue);
-  void process_after_commit_stage_queue(THD *thd, THD *first);
+  void process_commit_stage_queue(THD &thd, THD *queue);
+  void process_after_commit_stage_queue(THD &thd, THD *first);
 
   /**
     Set thread variables used while flushing a transaction.
@@ -533,7 +533,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
                  be skipped (it is handled by the caller somehow) and @c
                  false otherwise (the normal case).
   */
-  void init_thd_variables(THD *thd, bool all, bool skip_commit);
+  void init_thd_variables(THD &thd, bool all, bool skip_commit);
 
   /**
     Fetch and empty BINLOG_FLUSH_STAGE and COMMIT_ORDER_FLUSH_STAGE flush queues
@@ -637,8 +637,8 @@ class MYSQL_BIN_LOG : public TC_LOG {
                    This is @c true if the call to @c ha_commit_low should
                    be skipped and @c false otherwise (the normal case).
   */
-  int ordered_commit(THD *thd, bool all, bool skip_commit = false);
-  void handle_binlog_flush_or_sync_error(THD *thd, bool need_lock_log,
+  int ordered_commit(THD &thd, bool all, bool skip_commit = false);
+  void handle_binlog_flush_or_sync_error(THD &thd, bool need_lock_log,
                                          const char *message);
   bool do_write_cache(Binlog_cache_storage *cache,
                       class Binlog_event_writer *writer);
@@ -647,14 +647,14 @@ class MYSQL_BIN_LOG : public TC_LOG {
  public:
   int open_binlog(const char *opt_name);
   void close() override;
-  enum_result commit(THD *thd, bool all) override;
-  int rollback(THD *thd, bool all) override;
+  enum_result commit(THD &thd, bool all) override;
+  int rollback(THD &thd, bool all) override;
   bool truncate_relaylog_file(Master_info *mi, my_off_t valid_pos);
-  int prepare(THD *thd, bool all) override;
+  int prepare(THD &thd, bool all) override;
 #if defined(MYSQL_SERVER)
 
   void update_thd_next_event_pos(THD *thd);
-  int flush_and_set_pending_rows_event(THD *thd, Rows_log_event *event,
+  int flush_and_set_pending_rows_event(THD &thd, Rows_log_event *event,
                                        bool is_transactional);
 
 #endif /* defined(MYSQL_SERVER) */
@@ -733,7 +733,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
   int new_file(Format_description_log_event *extra_description_event);
 
   bool write_event(Log_event *event_info);
-  bool write_cache(THD *thd, class binlog_cache_data *cache_data,
+  bool write_cache(THD &thd, class binlog_cache_data *cache_data,
                    class Binlog_event_writer *writer);
   /**
     Assign automatic generated GTIDs for all commit group threads in the flush
@@ -743,7 +743,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     @return Returns false if succeeds, otherwise true is returned.
   */
   bool assign_automatic_gtids_to_flush_group(THD *first_seen);
-  bool write_transaction(THD *thd, binlog_cache_data *cache_data,
+  bool write_transaction(THD &thd, binlog_cache_data *cache_data,
                          Binlog_event_writer *writer,
                          bool parallelization_barrier);
 
@@ -762,16 +762,16 @@ class MYSQL_BIN_LOG : public TC_LOG {
 
      @return Returns false if succeeds, otherwise true is returned.
   */
-  bool write_stmt_directly(THD *thd, const char *stmt, size_t stmt_len,
+  bool write_stmt_directly(THD &thd, const char *stmt, size_t stmt_len,
                            enum enum_sql_command sql_command);
 
-  void report_cache_write_error(THD *thd, bool is_transactional);
-  bool check_write_error(const THD *thd);
+  void report_cache_write_error(THD &thd, bool is_transactional);
+  bool check_write_error(const THD &thd);
   bool write_event_to_binlog(Log_event *ev);
   bool write_event_to_binlog_and_sync(Log_event *ev);
-  void start_union_events(THD *thd, query_id_t query_id_param);
-  void stop_union_events(THD *thd);
-  bool is_query_in_union(THD *thd, query_id_t query_id_param);
+  void start_union_events(THD &thd, query_id_t query_id_param);
+  void stop_union_events(THD &thd);
+  bool is_query_in_union(THD &thd, query_id_t query_id_param);
 
   bool write_buffer(const char *buf, uint len, Master_info *mi);
   bool write_event(Log_event *ev, Master_info *mi);
@@ -791,7 +791,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
      @param thd          THD handle
      @return error code, 0 success
   */
-  int write_xa_to_cache(THD *thd);
+  int write_xa_to_cache(THD &thd);
 
   ///
   /// Write an incident and call commit.
@@ -807,7 +807,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
   ///
   /// @return Returns false if succeeds, otherwise true is returned.
   ///
-  bool write_incident_commit(THD *thd, std::string_view incident_message);
+  bool write_incident_commit(THD &thd, std::string_view incident_message);
 
  private:
   bool after_write_to_relay_log(Master_info *mi);
@@ -849,7 +849,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     purge can be done and does if it can.
    */
   void auto_purge_at_server_startup();
-  int rotate_and_purge(THD *thd, bool force_rotate);
+  int rotate_and_purge(THD &thd, bool force_rotate);
 
   bool flush();
   /**
@@ -873,7 +873,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
   int purge_logs_before_date(time_t purge_time, bool auto_purge);
   int purge_index_entry(THD *thd, ulonglong *decrease_log_space,
                         bool need_lock_index);
-  bool reset_logs(THD *thd, bool delete_only = false);
+  bool reset_logs(THD &thd, bool delete_only = false);
   void close(uint exiting, bool need_lock_log, bool need_lock_index);
 
   // iterating through the log index file
@@ -1022,7 +1022,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
 };
 
 struct LOAD_FILE_INFO {
-  THD *thd;
+  THD &thd;
   my_off_t last_pos_in_file;
   bool logged_data_file, log_delayed;
 };
@@ -1038,7 +1038,7 @@ extern MYSQL_PLUGIN_IMPORT MYSQL_BIN_LOG mysql_bin_log;
   @retval false Otherwise.
 
 **/
-bool is_transaction_empty(THD *thd);
+bool is_transaction_empty(THD &thd);
 /**
   Check if the transaction has no rw flag set for any of the storage engines.
 
@@ -1047,7 +1047,7 @@ bool is_transaction_empty(THD *thd);
 
   @retval the number of engines which have actual changes.
  */
-int check_trx_rw_engines(THD *thd, Transaction_ctx::enum_trx_scope trx_scope);
+int check_trx_rw_engines(THD &thd, Transaction_ctx::enum_trx_scope trx_scope);
 
 /**
   Check if at least one of transacaction and statement binlog caches contains
@@ -1061,13 +1061,13 @@ int check_trx_rw_engines(THD *thd, Transaction_ctx::enum_trx_scope trx_scope);
                 contains an empty transaction.
   @retval false Otherwise.
 */
-bool is_empty_transaction_in_binlog_cache(const THD *thd);
-bool trans_has_updated_trans_table(const THD *thd);
+bool is_empty_transaction_in_binlog_cache(const THD &thd);
+bool trans_has_updated_trans_table(const THD &thd);
 bool stmt_has_updated_trans_table(Ha_trx_info_list const &ha_list);
-bool ending_trans(THD *thd, const bool all);
-bool ending_single_stmt_trans(THD *thd, const bool all);
-bool trans_cannot_safely_rollback(const THD *thd);
-bool stmt_cannot_safely_rollback(const THD *thd);
+bool ending_trans(const THD &thd, const bool all);
+bool ending_single_stmt_trans(const THD &thd, const bool all);
+bool trans_cannot_safely_rollback(const THD &thd);
+bool stmt_cannot_safely_rollback(const THD &thd);
 
 int log_loaded_block(IO_CACHE *file);
 
@@ -1081,15 +1081,15 @@ int log_loaded_block(IO_CACHE *file);
    @return true if there was an error.
    @return false if there was no error.
  */
-bool purge_source_logs_to_file(THD *thd, const char *to_log);
+bool purge_source_logs_to_file(THD &thd, const char *to_log);
 
-bool purge_source_logs_before_date(THD *thd, time_t purge_time);
-bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log);
-bool mysql_show_binlog_events(THD *thd);
+bool purge_source_logs_before_date(THD &thd, time_t purge_time);
+bool show_binlog_events(THD &thd, MYSQL_BIN_LOG *binary_log);
+bool mysql_show_binlog_events(THD &thd);
 void check_binlog_cache_size(THD *thd);
 void check_binlog_stmt_cache_size(THD *thd);
 bool binlog_enabled();
-int query_error_code(const THD *thd, bool not_killed);
+int query_error_code(const THD &thd, bool not_killed);
 
 extern const char *log_bin_index;
 extern const char *log_bin_basename;

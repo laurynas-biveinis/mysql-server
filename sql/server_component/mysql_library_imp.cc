@@ -32,7 +32,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 constexpr auto MYSQL_SUCCESS = 0;
 constexpr auto MYSQL_FAILURE = 1;
 
-static auto acquire_library(THD *thd, std::string_view schema,
+static auto acquire_library(THD &thd, std::string_view schema,
                             std::string_view name) -> const dd::Library * {
   if (schema.empty() || name.empty()) return {};  // Error.
 
@@ -45,14 +45,14 @@ static auto acquire_library(THD *thd, std::string_view schema,
   if (access_error) return {};
 
   auto result = static_cast<const dd::Library *>(nullptr);
-  if (thd->dd_client()->acquire<dd::Library>(schema.data(), name.data(),
-                                             &result) == MYSQL_FAILURE)
+  if (thd.dd_client()->acquire<dd::Library>(schema.data(), name.data(),
+                                            &result) == MYSQL_FAILURE)
     return {};
   return result;
 }
 
 class Mysql_library {
-  THD *m_thd;
+  THD &m_thd;
   bool m_exists{false};
   bool m_is_binary{false};
   std::string_view m_body;
@@ -60,7 +60,7 @@ class Mysql_library {
   MDL_ticket *m_lock{nullptr};
 
  public:
-  Mysql_library(THD *thd, std::string_view schema,
+  Mysql_library(THD &thd, std::string_view schema,
                 std::string_view library_name,
                 [[maybe_unused]] std::string_view version)
       : m_thd{thd} {
@@ -74,8 +74,8 @@ class Mysql_library {
                             MDL_EXPLICIT);
 
     // Acquire an MDL lock.
-    if (thd->mdl_context.acquire_lock(&library_request,
-                                      thd->variables.lock_wait_timeout) ==
+    if (thd.mdl_context.acquire_lock(&library_request,
+                                     thd.variables.lock_wait_timeout) ==
         MYSQL_FAILURE)
       return;
     m_lock = library_request.ticket;
@@ -83,7 +83,7 @@ class Mysql_library {
 
     // Get the Library from the data dictionary.
     const auto releaser =
-        dd::cache::Dictionary_client::Auto_releaser{thd->dd_client()};
+        dd::cache::Dictionary_client::Auto_releaser{thd.dd_client()};
     const auto library = acquire_library(thd, schema, library_name);
     if (!library) return;  // The library does not exist.
 
@@ -99,7 +99,7 @@ class Mysql_library {
   ~Mysql_library() {
     // The libraries that do not exist, are not locked.
     assert(!m_exists || m_lock);
-    if (m_lock) m_thd->mdl_context.release_lock(m_lock);
+    if (m_lock) m_thd.mdl_context.release_lock(m_lock);
     m_lock = nullptr;
   }
 
@@ -137,7 +137,7 @@ DEFINE_BOOL_METHOD(mysql_library_imp::exists,
   *result = false;
   try {
     if (!thd) thd = current_thd;
-    auto library = Mysql_library{thd,
+    auto library = Mysql_library{*thd,
                                  {schema_name.str, schema_name.length},
                                  {library_name.str, library_name.length},
                                  {version.str, version.length}};
@@ -160,7 +160,7 @@ DEFINE_BOOL_METHOD(mysql_library_imp::init,
   try {
     if (!thd) thd = current_thd;
     auto library = new (thd->mem_root) Mysql_library(
-        thd, std::string_view{schema_name.str, schema_name.length},
+        *thd, std::string_view{schema_name.str, schema_name.length},
         std::string_view{library_name.str, library_name.length},
         std::string_view{version.str, version.length});
     if (!library) return MYSQL_FAILURE;

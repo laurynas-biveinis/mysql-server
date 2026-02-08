@@ -116,7 +116,7 @@ namespace dd {
 class Table;
 }  // namespace dd
 
-static bool check_view_insertability(THD *thd, Table_ref *view,
+static bool check_view_insertability(THD &thd, Table_ref *view,
                                      const Table_ref *insert_table_ref);
 
 static void prepare_for_positional_update(TABLE *table, Table_ref *tables);
@@ -165,9 +165,9 @@ static bool check_single_table_insert(const mem_root_deque<Item *> &fields,
   Resolved reference to base table is returned in lex->insert_table_leaf.
 */
 
-static bool check_insert_fields(THD *thd, Table_ref *table_list,
+static bool check_insert_fields(THD &thd, Table_ref *table_list,
                                 mem_root_deque<Item *> *fields) {
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
 
 #ifndef NDEBUG
   Table_ref *const saved_insert_table_leaf = lex->insert_table_leaf;
@@ -198,7 +198,7 @@ static bool check_insert_fields(THD *thd, Table_ref *table_list,
     }
   } else {
     // INSERT with explicit field list.
-    Query_block *query_block = thd->lex->query_block;
+    Query_block *query_block = thd.lex->query_block;
     Name_resolution_context *context = &query_block->context;
     Name_resolution_context_state ctx_state;
 
@@ -308,14 +308,14 @@ static bool check_valid_table_refs(const Table_ref *view,
   @returns false if success, true if error
 */
 
-bool validate_default_values_of_unset_fields(THD *thd, TABLE *table) {
-  MY_BITMAP *write_set = table->write_set;
+bool validate_default_values_of_unset_fields(THD &thd, TABLE *table) {
+  auto *write_set = table->write_set;
   DBUG_TRACE;
 
   for (Field **field = table->field; *field; field++) {
     if (!bitmap_is_set(write_set, (*field)->field_index()) &&
         !(*field)->is_flag_set(NO_DEFAULT_VALUE_FLAG)) {
-      if ((*field)->validate_stored_val(thd) && thd->is_error()) return true;
+      if ((*field)->validate_stored_val(thd) && thd.is_error()) return true;
     }
   }
 
@@ -334,7 +334,7 @@ bool validate_default_values_of_unset_fields(THD *thd, TABLE *table) {
     cannot be done if there are BEFORE UPDATE/DELETE triggers.
 */
 
-void prepare_triggers_for_insert_stmt(THD *thd, TABLE *table) {
+void prepare_triggers_for_insert_stmt(THD &thd, TABLE *table) {
   if (table->triggers) {
     if (table->triggers->has_triggers(TRG_EVENT_DELETE, TRG_ACTION_AFTER)) {
       /*
@@ -381,7 +381,7 @@ void prepare_triggers_for_insert_stmt(THD *thd, TABLE *table) {
     @retval true    Failure
 */
 
-static bool mysql_prepare_blob_values(THD *thd,
+static bool mysql_prepare_blob_values(THD &thd,
                                       const mem_root_deque<Item *> &fields,
                                       MEM_ROOT *mem_root) {
   DBUG_TRACE;
@@ -406,13 +406,13 @@ static bool mysql_prepare_blob_values(THD *thd,
       blob_update_field_set.insert_unique(down_cast<Field_blob *>(lhs_field));
   }
 
-  // Traverse through thd->lex->insert_update_values_map
+  // Traverse through thd.lex->insert_update_values_map
   // and make copy of BLOB values in RHS_FIELD, if the same field is
   // modified (present in above 'set' prepared).
-  if (thd->lex->has_values_map()) {
+  if (thd.lex->has_values_map()) {
     std::map<Item_field *, Field *>::iterator iter;
-    for (iter = thd->lex->begin_values_map();
-         iter != thd->lex->end_values_map(); ++iter) {
+    for (iter = thd.lex->begin_values_map();
+         iter != thd.lex->end_values_map(); ++iter) {
       // Retrieve the Field_blob pointers from the map.
       // and initialize newly declared variables immediately.
       Field_blob *lhs_field = down_cast<Field_blob *>(iter->first->field);
@@ -429,7 +429,7 @@ static bool mysql_prepare_blob_values(THD *thd,
   return false;
 }
 
-bool Sql_cmd_insert_base::precheck(THD *thd) {
+bool Sql_cmd_insert_base::precheck(THD &thd) {
   DBUG_TRACE;
   /*
     Check that we have modify privileges for the first table and
@@ -444,7 +444,7 @@ bool Sql_cmd_insert_base::precheck(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_insert_base::check_privileges(THD *thd) {
+bool Sql_cmd_insert_base::check_privileges(THD &thd) {
   DBUG_TRACE;
 
   if (check_all_table_privileges(thd)) return (true);
@@ -479,11 +479,11 @@ bool Sql_cmd_insert_base::check_privileges(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Sql_cmd_insert_values::execute_inner(THD *thd) {
+bool Sql_cmd_insert_values::execute_inner(THD &thd) {
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_REPLACE ||
-         thd->lex->sql_command == SQLCOM_INSERT);
+  assert(thd.lex->sql_command == SQLCOM_REPLACE ||
+         thd.lex->sql_command == SQLCOM_INSERT);
 
   /*
     We have three alternative syntax rules for the INSERT statement:
@@ -514,7 +514,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       return explain_single_table_modification(thd, thd, &plan, query_block);
     }
 
-    return jdv::jdv_insert(thd, table_list, insert_many_values);
+    return jdv::jdv_insert(&thd, table_list, insert_many_values);
   }
 
   TABLE *const insert_table = lex->insert_table_leaf->table;
@@ -561,7 +561,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
     const Modification_plan plan(
         thd, (lex->sql_command == SQLCOM_INSERT) ? MT_INSERT : MT_REPLACE,
         insert_table, nullptr, false, 0);
-    DEBUG_SYNC(thd, "planned_single_insert");
+    DEBUG_SYNC(&thd, "planned_single_insert");
 
     if (lex->is_explain()) {
       const bool err =
@@ -571,7 +571,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
 
     insert_table->next_number_field = insert_table->found_next_number_field;
 
-    THD_STAGE_INFO(thd, stage_update);
+    THD_STAGE_INFO(&thd, stage_update);
     if (duplicates == DUP_REPLACE &&
         (!insert_table->triggers ||
          !insert_table->triggers->has_delete_triggers()))
@@ -599,7 +599,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
        Engines can't handle a bulk insert in parallel with a read form the
        same table in the same connection.
     */
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES)
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES)
       insert_table->file->ha_start_bulk_insert(insert_many_values.size());
 
     prepare_triggers_for_insert_stmt(thd, insert_table);
@@ -609,11 +609,11 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       if trying to set a NOT NULL field to NULL.
       Notice that policy must be reset before leaving this function.
     */
-    thd->check_for_truncated_fields =
+    thd.check_for_truncated_fields =
         ((insert_many_values.size() == 1 && !lex->is_ignore())
              ? CHECK_FIELD_ERROR_FOR_NULL
              : CHECK_FIELD_WARN);
-    thd->num_truncated_fields = 0L;
+    thd.num_truncated_fields = 0L;
 
     for (Field **next_field = insert_table->field; *next_field; ++next_field) {
       (*next_field)->reset_warnings();
@@ -635,7 +635,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       if (fill_record_n_invoke_before_triggers(
               thd, &info, insert_field_list, *values, insert_table,
               TRG_EVENT_INSERT, insert_table->s->fields, true, nullptr)) {
-        assert(thd->is_error());
+        assert(thd.is_error());
         /*
           TODO: Convert warnings to errors if values_list.elements == 1
           and check that all items return warning in case of problem with
@@ -647,7 +647,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
 
       if (check_that_all_fields_are_given_values(thd, insert_table,
                                                  table_list)) {
-        assert(thd->is_error());
+        assert(thd.is_error());
         has_error = true;
         break;
       }
@@ -661,7 +661,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       }
 
       if (invoke_table_check_constraints(thd, insert_table)) {
-        if (thd->is_error()) {
+        if (thd.is_error()) {
           has_error = true;
           break;
         }
@@ -672,7 +672,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       if (use_sql_fk_checks_for_table(thd, insert_table)) {
         if (check_all_parent_fk_ref(thd, insert_table,
                                     enum_fk_dml_type::FK_INSERT)) {
-          if (thd->is_error()) {
+          if (thd.is_error()) {
             has_error = true;
             break;
           }
@@ -685,11 +685,11 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         has_error = true;
         break;
       }
-      thd->get_stmt_da()->inc_current_row_for_condition();
+      thd.get_stmt_da()->inc_current_row_for_condition();
     }
   }  // Statement plan is available within these braces
 
-  assert(has_error == thd->get_stmt_da()->is_error());
+  assert(has_error == thd.get_stmt_da()->is_error());
 
   /*
     Now all rows are inserted.  Time to update logs and sends response to
@@ -702,7 +702,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       Make sure 'end_bulk_insert()' is called regardless of current error
     */
     int loc_error = 0;
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES)
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES)
       loc_error = insert_table->file->ha_end_bulk_insert();
     /*
       Report error if 'end_bulk_insert()' failed, and set 'has_error'
@@ -724,7 +724,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         info.stats.copied || info.stats.deleted || info.stats.updated;
 
     if (!has_error ||
-        thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
+        thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
       if (mysql_bin_log.is_open()) {
         int errcode = 0;
         if (!has_error) {
@@ -738,9 +738,9 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
             write_row() was entirely successful
           */
           /* todo: consider removing */
-          thd->clear_error();
+          thd.clear_error();
         } else
-          errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
+          errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
 
         /* bug#22725:
 
@@ -754,15 +754,15 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         routines did not result in any error due to the KILLED.  In
         such case the flag is ignored for constructing binlog event.
         */
-        if (thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
-                              thd->query().length, transactional_table, false,
+        if (thd.binlog_query(THD::ROW_QUERY_TYPE, thd.query().str,
+                              thd.query().length, transactional_table, false,
                               false, errcode))
           has_error = true;
       }
     }
     assert(
         transactional_table || !changed ||
-        thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+        thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
   }
   /*
     We'll report to the client this id:
@@ -775,45 +775,45 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
     have been really inserted but ignored).
   */
   const ulonglong id =
-      (thd->first_successful_insert_id_in_cur_stmt > 0)
-          ? thd->first_successful_insert_id_in_cur_stmt
-          : (thd->arg_of_last_insert_id_function
-                 ? thd->first_successful_insert_id_in_prev_stmt
+      (thd.first_successful_insert_id_in_cur_stmt > 0)
+          ? thd.first_successful_insert_id_in_cur_stmt
+          : (thd.arg_of_last_insert_id_function
+                 ? thd.first_successful_insert_id_in_prev_stmt
                  : ((insert_table->next_number_field && info.stats.copied)
                         ? insert_table->next_number_field->val_int()
                         : 0));
   insert_table->next_number_field = nullptr;
 
   // Remember to restore warning handling before leaving
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
-  assert(has_error == thd->get_stmt_da()->is_error());
+  assert(has_error == thd.get_stmt_da()->is_error());
   if (has_error) return true;
 
   if (insert_many_values.size() == 1 &&
-      (!(thd->variables.option_bits & OPTION_WARNINGS) ||
-       !thd->num_truncated_fields)) {
+      (!(thd.variables.option_bits & OPTION_WARNINGS) ||
+       !thd.num_truncated_fields)) {
     my_ok(thd,
           info.stats.copied + info.stats.deleted +
-              (thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+              (thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
                    ? info.stats.touched
                    : info.stats.updated),
           id);
   } else {
     char buff[160];
     const ha_rows updated =
-        thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+        thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
             ? info.stats.touched
             : info.stats.updated;
     if (lex->is_ignore())
       snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
                (long)info.stats.records,
                (long)(info.stats.records - info.stats.copied),
-               (long)thd->get_stmt_da()->current_statement_cond_count());
+               (long)thd.get_stmt_da()->current_statement_cond_count());
     else
       snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
                (long)info.stats.records, (long)(info.stats.deleted + updated),
-               (long)thd->get_stmt_da()->current_statement_cond_count());
+               (long)thd.get_stmt_da()->current_statement_cond_count());
     my_ok(thd, info.stats.copied + info.stats.deleted + updated, id, buff);
   }
 
@@ -824,8 +824,8 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
     had before the statement.
   */
   if (table_list->is_view() && !table_list->contain_auto_increment)
-    thd->first_successful_insert_id_in_cur_stmt =
-        thd->first_successful_insert_id_in_prev_stmt;
+    thd.first_successful_insert_id_in_cur_stmt =
+        thd.first_successful_insert_id_in_prev_stmt;
 
   DBUG_EXECUTE_IF("after_mysql_insert", {
     const char act[] =
@@ -857,17 +857,17 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
   @retval true if table is not insertable-into (no error is reported)
 */
 
-static bool check_view_insertability(THD *thd, Table_ref *view,
+static bool check_view_insertability(THD &thd, Table_ref *view,
                                      const Table_ref *insert_table_ref) {
   DBUG_TRACE;
 
   const uint num = view->view_query()->query_block->num_visible_fields();
   TABLE *const table = insert_table_ref->table;
   MY_BITMAP used_fields;
-  const enum_mark_columns save_mark_used_columns = thd->mark_used_columns;
+  const enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
 
   const uint used_fields_buff_size = bitmap_buffer_size(table->s->fields);
-  uint32 *const used_fields_buff = (uint32 *)thd->alloc(used_fields_buff_size);
+  uint32 *const used_fields_buff = (uint32 *)thd.alloc(used_fields_buff_size);
   if (!used_fields_buff) return true; /* purecov: inspected */
 
   assert(view->table == nullptr && table != nullptr &&
@@ -878,7 +878,7 @@ static bool check_view_insertability(THD *thd, Table_ref *view,
 
   view->contain_auto_increment = false;
 
-  thd->mark_used_columns = MARK_COLUMNS_NONE;
+  thd.mark_used_columns = MARK_COLUMNS_NONE;
 
   // No privilege checking is done for these columns
   const Column_privilege_tracker column_privilege(thd, 0);
@@ -912,7 +912,7 @@ static bool check_view_insertability(THD *thd, Table_ref *view,
     */
     trans->item = field;
   }
-  thd->mark_used_columns = save_mark_used_columns;
+  thd.mark_used_columns = save_mark_used_columns;
 
   /* unique test */
   for (Field_translator *trans = trans_start; trans != trans_end; trans++) {
@@ -937,7 +937,7 @@ static bool check_view_insertability(THD *thd, Table_ref *view,
 
   @return false if success, true if error
 */
-static bool fix_join_cond_for_insert(THD *thd, Table_ref *tr) {
+static bool fix_join_cond_for_insert(THD &thd, Table_ref *tr) {
   if (tr->join_cond() && !tr->join_cond()->fixed) {
     const Column_privilege_tracker column_privilege(thd, SELECT_ACL);
 
@@ -973,13 +973,13 @@ static void prepare_for_positional_update(TABLE *table, Table_ref *tables) {
   }
 }
 
-static bool allocate_column_bitmap(THD *thd, TABLE *table, MY_BITMAP **bitmap) {
+static bool allocate_column_bitmap(THD &thd, TABLE *table, MY_BITMAP **bitmap) {
   DBUG_TRACE;
   const uint number_bits = table->s->fields;
   MY_BITMAP *the_struct;
   my_bitmap_map *the_bits;
 
-  if (multi_alloc_root(thd->mem_root, &the_struct, sizeof(MY_BITMAP), &the_bits,
+  if (multi_alloc_root(thd.mem_root, &the_struct, sizeof(MY_BITMAP), &the_bits,
                        bitmap_buffer_size(number_bits), nullptr) == nullptr)
     return true;
 
@@ -991,7 +991,7 @@ static bool allocate_column_bitmap(THD *thd, TABLE *table, MY_BITMAP **bitmap) {
 }
 
 bool Sql_cmd_insert_base::get_default_columns(
-    THD *thd, TABLE *table, MY_BITMAP **m_function_default_columns) {
+    THD &thd, TABLE *table, MY_BITMAP **m_function_default_columns) {
   if (allocate_column_bitmap(thd, table, m_function_default_columns)) {
     return true;
   }
@@ -1019,7 +1019,7 @@ bool Sql_cmd_insert_base::get_default_columns(
     if (bitmap_is_set(*m_function_default_columns, i)) {
       assert(f->m_default_val_expr != nullptr);
       // restore binlog safety flags
-      thd->lex->set_stmt_unsafe_flags(
+      thd.lex->set_stmt_unsafe_flags(
           f->m_default_val_expr->get_stmt_unsafe_flags());
       // Mark the columns the expression reads in the table's read_set
       for (uint j = 0; j < table->s->fields; j++) {
@@ -1045,7 +1045,7 @@ bool Sql_cmd_insert_base::get_default_columns(
   @return false if success, true if error
 */
 
-bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
+bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
   DBUG_TRACE;
 
   // Save original number of columns in insert list
@@ -1121,7 +1121,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
 
     if (table_list->is_json_duality_view()) {
       // Skipping other checks for JSON duality view top level INSERT operation.
-      if (jdv::jdv_prepare_insert(thd, table_list, this)) {
+      if (jdv::jdv_prepare_insert(&thd, table_list, this)) {
         return true;
       }
     }
@@ -1163,7 +1163,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
 
   if (duplicates == DUP_UPDATE) {
     // Must be allocated before Item::fix_fields()
-    if (table_list->set_insert_values(thd->mem_root))
+    if (table_list->set_insert_values(thd.mem_root))
       return true; /* purecov: inspected */
   }
 
@@ -1360,7 +1360,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     // be in the secondary engine, so they are always different for this
     // particular case.
     if (unique_table(lex->insert_table_leaf, table_list->next_global, false) &&
-        thd->secondary_engine_optimization() !=
+        thd.secondary_engine_optimization() !=
             Secondary_engine_optimization::SECONDARY) {
       added_options |= OPTION_BUFFER_RESULT;
     }
@@ -1381,7 +1381,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     if (lex->sql_command == SQLCOM_REPLACE_SELECT)
       lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_REPLACE_SELECT);
 
-    result = new (thd->mem_root)
+    result = new (thd.mem_root)
         Query_result_insert(table_list, &insert_field_list, &insert_field_list,
                             &update_field_list, &update_value_list, duplicates);
     if (result == nullptr) return true; /* purecov: inspected */
@@ -1566,7 +1566,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
   @returns false if success, true if error.
 */
 
-bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
+bool Sql_cmd_insert_base::prepare_values_table(THD &thd) {
   // Insert_item_value items will be allocated for the field_translation of the
   // VALUES table. They should be persistent for prepared statements.
   const Prepared_stmt_arena_holder ps_arena_holder(thd);
@@ -1603,7 +1603,7 @@ bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
   values_table->set_derived_column_names(values_column_list);
 
   Field_translator *transl =
-      pointer_cast<Field_translator *>(thd->stmt_arena->alloc(
+      pointer_cast<Field_translator *>(thd.stmt_arena->alloc(
           values_column_list->size() * sizeof(Field_translator)));
   if (transl == nullptr) return true;
 
@@ -1611,7 +1611,7 @@ bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
   for (Item *item : values_field_list) {
     Item_field *field_arg = down_cast<Item_field *>(item);
     Item_insert_value *insert_value = new Item_insert_value(
-        &thd->lex->current_query_block()->context, field_arg);
+        &thd.lex->current_query_block()->context, field_arg);
     if (insert_value == nullptr) return true;
     insert_value->context = &lex->query_block->context;
 
@@ -1638,13 +1638,13 @@ bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
   @returns false if success, true if error.
 */
 
-bool Sql_cmd_insert_base::resolve_values_table_columns(THD *thd) {
+bool Sql_cmd_insert_base::resolve_values_table_columns(THD &thd) {
   // If insert_field_list is empty, we fill it by iterating over the fields of
   // the insert table in prepare_values_table(). These new Item_field objects
   // must be fixed as normal insert fields _before_ the Item_insert_value
   // objects in the VALUES table alias are fixed.
   if (insert_field_list.empty() &&
-      check_insert_fields(thd, thd->lex->query_tables, &values_field_list))
+      check_insert_fields(thd, thd.lex->query_tables, &values_field_list))
     return true;
 
   Field_translator *field_translation = values_table->field_translation;
@@ -1653,9 +1653,9 @@ bool Sql_cmd_insert_base::resolve_values_table_columns(THD *thd) {
         down_cast<Item_insert_value *>(field_translation->item);
 
     // We are specifically fixing fields for references in update clauses.
-    thd->lex->in_update_value_clause = true;
+    thd.lex->in_update_value_clause = true;
     if (item->fix_fields(thd, nullptr)) return true;
-    thd->lex->in_update_value_clause = false;
+    thd.lex->in_update_value_clause = false;
 
     ++field_translation;
   }
@@ -1677,7 +1677,7 @@ bool Sql_cmd_insert_base::resolve_values_table_columns(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Sql_cmd_insert_base::resolve_update_expressions(THD *thd) {
+bool Sql_cmd_insert_base::resolve_update_expressions(THD &thd) {
   DBUG_TRACE;
 
   Table_ref *const insert_table_ref = lex->query_tables;
@@ -1729,9 +1729,9 @@ bool Sql_cmd_insert_base::resolve_update_expressions(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_insert_base::restore_cmd_properties(THD *thd) {
+bool Sql_cmd_insert_base::restore_cmd_properties(THD &thd) {
   if (duplicates == DUP_UPDATE &&
-      thd->lex->insert_table->set_insert_values(thd->mem_root))
+      thd.lex->insert_table->set_insert_values(thd.mem_root))
     return true;
   if (insert_many_values.empty()) lex->restore_properties_for_insert();
 
@@ -1798,10 +1798,11 @@ static bool last_uniq_key(TABLE *table, uint keynr) {
   @returns false if success, true if error
 */
 
-bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
+bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
   int error, trg_error = 0;
   char *key = nullptr;
-  MY_BITMAP *save_read_set, *save_write_set;
+  MY_BITMAP *save_read_set;
+  MY_BITMAP *save_write_set;
   ulonglong prev_insert_id = table->file->next_insert_id;
   ulonglong insert_id_for_cur_row = 0;
   DBUG_TRACE;
@@ -1848,7 +1849,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
           If IGNORE option is used, handler errors will be downgraded
           to warnings and don't have to stop the iteration.
         */
-        if (thd->is_error()) goto before_trg_err;
+        if (thd.is_error()) goto before_trg_err;
         goto ok_or_after_trg_err; /* Ignoring a not fatal error, return 0 */
       }
       if ((int)(key_nr = table->file->get_dup_key(error)) < 0) {
@@ -1869,7 +1870,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
              (key_nr == MAX_KEY &&
               (table->file->ha_table_flags() & HA_DUPLICATE_POS)));
 
-      DEBUG_SYNC(thd, "write_row_replace");
+      DEBUG_SYNC(&thd, "write_row_replace");
 
       /* Read all columns for the row we are going to replace */
       table->use_all_columns();
@@ -2021,7 +2022,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             sense to stick to current behavior.
           */
           if (invoke_table_check_constraints(thd, table)) {
-            if (thd->is_error()) goto before_trg_err;
+            if (thd.is_error()) goto before_trg_err;
             // return false when IGNORE clause is used.
             goto ok_or_after_trg_err;
           }
@@ -2031,7 +2032,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
                                        enum_fk_dml_type::FK_UPDATE) ||
                 check_all_parent_fk_ref(thd, table,
                                         enum_fk_dml_type::FK_UPDATE)) {
-              if (thd->is_error()) goto before_trg_err;
+              if (thd.is_error()) goto before_trg_err;
               goto ok_or_after_trg_err;
             }
           }
@@ -2048,7 +2049,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
               If IGNORE option is used, handler errors will be downgraded
               to warnings and don't  have to stop the iteration.
             */
-            if (thd->is_error()) goto before_trg_err;
+            if (thd.is_error()) goto before_trg_err;
             goto ok_or_after_trg_err; /* Ignoring a not fatal error, return 0 */
           }
 
@@ -2132,7 +2133,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             info->stats.deleted++;
           else
             error = 0;
-          thd->record_first_successful_insert_id_in_cur_stmt(
+          thd.record_first_successful_insert_id_in_cur_stmt(
               table->file->insert_id_for_cur_row);
           /*
             Since we pretend that we have done insert we should call
@@ -2150,14 +2151,14 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             // populate search key instead of record[0]
             if (check_all_child_fk_ref(thd, table,
                                        enum_fk_dml_type::FK_DELETE_REPLACE)) {
-              return thd->is_error();
+              return thd.is_error();
             }
           }
 
           if ((error = table->file->ha_delete_row(table->record[1]))) goto err;
           info->stats.deleted++;
           if (!table->file->has_transactions())
-            thd->get_transaction()->mark_modified_non_trans_table(
+            thd.get_transaction()->mark_modified_non_trans_table(
                 Transaction_ctx::STMT);
           if (table->triggers &&
               table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
@@ -2180,7 +2181,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
     if (table->file->insert_id_for_cur_row == 0)
       table->file->insert_id_for_cur_row = insert_id_for_cur_row;
 
-    thd->record_first_successful_insert_id_in_cur_stmt(
+    thd.record_first_successful_insert_id_in_cur_stmt(
         table->file->insert_id_for_cur_row);
     /*
       Restore column maps if they where replaced during an duplicate key
@@ -2189,7 +2190,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
     if (table->read_set != save_read_set || table->write_set != save_write_set)
       table->column_bitmaps_set(save_read_set, save_write_set);
   } else if ((error = table->file->ha_write_row(table->record[0]))) {
-    DEBUG_SYNC(thd, "write_row_noreplace");
+    DEBUG_SYNC(&thd, "write_row_noreplace");
     info->last_errno = error;
     myf error_flags = MYF(0);
     if (table->file->is_fatal_error(error)) error_flags |= ME_FATALERROR;
@@ -2198,14 +2199,14 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
       If IGNORE option is used, handler errors will be downgraded
       to warnings and don't  have to stop the iteration.
     */
-    if (thd->is_error()) goto before_trg_err;
+    if (thd.is_error()) goto before_trg_err;
     table->file->restore_auto_increment(prev_insert_id);
     goto ok_or_after_trg_err;
   }
 
 after_trg_n_copied_inc:
   info->stats.copied++;
-  thd->record_first_successful_insert_id_in_cur_stmt(
+  thd.record_first_successful_insert_id_in_cur_stmt(
       table->file->insert_id_for_cur_row);
   trg_error =
       (table->triggers && table->triggers->process_triggers(
@@ -2214,7 +2215,7 @@ after_trg_n_copied_inc:
 ok_or_after_trg_err:
   if (key) my_safe_afree(key, table->s->max_unique_length, MAX_KEY_LENGTH);
   if (!table->file->has_transactions())
-    thd->get_transaction()->mark_modified_non_trans_table(
+    thd.get_transaction()->mark_modified_non_trans_table(
         Transaction_ctx::STMT);
   return trg_error;
 
@@ -2244,9 +2245,9 @@ before_trg_err:
   @retval true if all fields are given values
 */
 
-bool check_that_all_fields_are_given_values(THD *thd, TABLE *entry,
+bool check_that_all_fields_are_given_values(THD &thd, TABLE *entry,
                                             Table_ref *table_list) {
-  MY_BITMAP *write_set = entry->fields_set_during_insert;
+  auto *write_set = entry->fields_set_during_insert;
 
   for (Field **field = entry->field; *field; field++) {
     if (!bitmap_is_set(write_set, (*field)->field_index()) &&
@@ -2278,14 +2279,14 @@ bool check_that_all_fields_are_given_values(THD *thd, TABLE *entry,
     }
   }
   bitmap_clear_all(write_set);
-  return thd->is_error();
+  return thd.is_error();
 }
 
-bool Query_result_insert::prepare(THD *thd, const mem_root_deque<Item *> &,
+bool Query_result_insert::prepare(THD &thd, const mem_root_deque<Item *> &,
                                   Query_expression *u) {
   DBUG_TRACE;
 
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
   const enum_duplicates duplicate_handling = info.get_duplicate_handling();
 
   unit = u;
@@ -2310,10 +2311,10 @@ bool Query_result_insert::prepare(THD *thd, const mem_root_deque<Item *> &,
   @returns false always
 */
 
-bool Query_result_insert::start_execution(THD *thd) {
+bool Query_result_insert::start_execution(THD &thd) {
   DBUG_TRACE;
 
-  table = thd->lex->insert_table_leaf->table;
+  table = thd.lex->insert_table_leaf->table;
   restore_record(table, s->default_values);  // Get empty record
   table->next_number_field = table->found_next_number_field;
 
@@ -2326,8 +2327,8 @@ bool Query_result_insert::start_execution(THD *thd) {
       update.add_function_default_columns(table, table->write_set))
     return true;
 
-  thd->num_truncated_fields = 0;
-  if (thd->lex->is_ignore() || duplicate_handling != DUP_ERROR)
+  thd.num_truncated_fields = 0;
+  if (thd.lex->is_ignore() || duplicate_handling != DUP_ERROR)
     table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
   if (duplicate_handling == DUP_REPLACE &&
       (!table->triggers || !table->triggers->has_delete_triggers()))
@@ -2342,7 +2343,7 @@ bool Query_result_insert::start_execution(THD *thd) {
     (*next_field)->reset_tmp_null();
   }
 
-  if (thd->locked_tables_mode <= LTM_LOCK_TABLES && !thd->lex->is_explain()) {
+  if (thd.locked_tables_mode <= LTM_LOCK_TABLES && !thd.lex->is_explain()) {
     assert(!bulk_insert_started);
     // TODO: Is there no better estimation than 0 == Unknown number of rows?
     table->file->ha_start_bulk_insert((ha_rows)0);
@@ -2369,17 +2370,17 @@ void Query_result_insert::cleanup() {
   current_thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
 }
 
-bool Query_result_insert::send_data(THD *thd,
+bool Query_result_insert::send_data(THD &thd,
                                     const mem_root_deque<Item *> &values) {
   DBUG_TRACE;
   bool error = false;
 
   const Autoinc_field_has_explicit_non_null_value_reset_guard after_each_row(
       table);
-  thd->check_for_truncated_fields = CHECK_FIELD_WARN;
+  thd.check_for_truncated_fields = CHECK_FIELD_WARN;
   store_values(thd, values);
-  thd->check_for_truncated_fields = CHECK_FIELD_ERROR_FOR_NULL;
-  if (thd->is_error()) {
+  thd.check_for_truncated_fields = CHECK_FIELD_ERROR_FOR_NULL;
+  if (thd.is_error()) {
     return true;
   }
 
@@ -2409,17 +2410,17 @@ bool Query_result_insert::send_data(THD *thd,
 
   if (invoke_table_check_constraints(thd, table)) {
     // return false when IGNORE clause is used.
-    return thd->is_error();
+    return thd.is_error();
   }
 
   if (use_sql_fk_checks_for_table(thd, table)) {
     if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT))
-      return thd->is_error();
+      return thd.is_error();
   }
 
   error = write_record(thd, table, &info, &update);
 
-  DEBUG_SYNC(thd, "create_select_after_write_rows_event");
+  DEBUG_SYNC(&thd, "create_select_after_write_rows_event");
 
   if (!error &&
       (table->triggers || info.get_duplicate_handling() == DUP_UPDATE)) {
@@ -2437,7 +2438,7 @@ bool Query_result_insert::send_data(THD *thd,
       If no value has been autogenerated so far, we need to remember the
       value we just saw, we may need to send it to client in the end.
     */
-    if (thd->first_successful_insert_id_in_cur_stmt == 0)  // optimization
+    if (thd.first_successful_insert_id_in_cur_stmt == 0)  // optimization
       autoinc_value_of_last_inserted_row = table->next_number_field->val_int();
     /*
       Clear auto-increment field for the next record, if triggers are used
@@ -2449,7 +2450,7 @@ bool Query_result_insert::send_data(THD *thd,
   return error;
 }
 
-void Query_result_insert::store_values(THD *thd,
+void Query_result_insert::store_values(THD &thd,
                                        const mem_root_deque<Item *> &values) {
   if (CountVisibleFields(*fields) != 0) {
     restore_record(table, s->default_values);
@@ -2468,10 +2469,10 @@ bool Query_result_insert::stmt_binlog_is_trans() const {
   return table->file->has_transactions();
 }
 
-bool Query_result_insert::send_eof(THD *thd) {
+bool Query_result_insert::send_eof(THD &thd) {
   ulonglong id, row_count;
   bool changed [[maybe_unused]];
-  THD::killed_state killed_status = thd->killed;
+  THD::killed_state killed_status = thd.killed;
   DBUG_TRACE;
   DBUG_PRINT("enter",
              ("trans_table=%d, table_type='%s'",
@@ -2481,7 +2482,7 @@ bool Query_result_insert::send_eof(THD *thd) {
 
   if (bulk_insert_started) {
     error = table->file->ha_end_bulk_insert();
-    if (!error && thd->is_error()) error = thd->get_stmt_da()->mysql_errno();
+    if (!error && thd.is_error()) error = thd.get_stmt_da()->mysql_errno();
     bulk_insert_started = false;
   }
 
@@ -2492,7 +2493,7 @@ bool Query_result_insert::send_eof(THD *thd) {
     must be marked as unsafe to rollback.
   */
   assert(table->file->has_transactions() || !changed ||
-         thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+         thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
 
   /*
     Write to binlog before committing transaction.  No statement will
@@ -2502,14 +2503,14 @@ bool Query_result_insert::send_eof(THD *thd) {
   */
   if (mysql_bin_log.is_open() &&
       (!error ||
-       thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT))) {
+       thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT))) {
     int errcode = 0;
     if (!error)
-      thd->clear_error();
+      thd.clear_error();
     else
       errcode = query_error_code(thd, killed_status == THD::NOT_KILLED);
-    if (thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
-                          thd->query().length, stmt_binlog_is_trans(), false,
+    if (thd.binlog_query(THD::ROW_QUERY_TYPE, thd.query().str,
+                          thd.query().length, stmt_binlog_is_trans(), false,
                           false, errcode)) {
       table->file->ha_release_auto_increment();
       return true;
@@ -2531,27 +2532,27 @@ bool Query_result_insert::send_eof(THD *thd) {
     the error was set and leave method if it is true. If we didn't do
     so we would failed later when my_ok is called.
   */
-  if (thd->get_stmt_da()->is_error()) return true;
+  if (thd.get_stmt_da()->is_error()) return true;
 
   char buff[160];
-  if (thd->lex->is_ignore())
+  if (thd.lex->is_ignore())
     snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
              (long)info.stats.records,
              (long)(info.stats.records - info.stats.copied),
-             (long)thd->get_stmt_da()->current_statement_cond_count());
+             (long)thd.get_stmt_da()->current_statement_cond_count());
   else
     snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
              (long)info.stats.records,
              (long)(info.stats.deleted + info.stats.updated),
-             (long)thd->get_stmt_da()->current_statement_cond_count());
+             (long)thd.get_stmt_da()->current_statement_cond_count());
   row_count = info.stats.copied + info.stats.deleted +
-              (thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+              (thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
                    ? info.stats.touched
                    : info.stats.updated);
-  id = (thd->first_successful_insert_id_in_cur_stmt > 0)
-           ? thd->first_successful_insert_id_in_cur_stmt
-           : (thd->arg_of_last_insert_id_function
-                  ? thd->first_successful_insert_id_in_prev_stmt
+  id = (thd.first_successful_insert_id_in_cur_stmt > 0)
+           ? thd.first_successful_insert_id_in_cur_stmt
+           : (thd.arg_of_last_insert_id_function
+                  ? thd.first_successful_insert_id_in_prev_stmt
                   : (info.stats.copied ? autoinc_value_of_last_inserted_row
                                        : 0));
   my_ok(thd, row_count, id, buff);
@@ -2564,17 +2565,17 @@ bool Query_result_insert::send_eof(THD *thd) {
   */
   if (table_list != nullptr && table_list->is_view() &&
       !table_list->contain_auto_increment)
-    thd->first_successful_insert_id_in_cur_stmt =
-        thd->first_successful_insert_id_in_prev_stmt;
+    thd.first_successful_insert_id_in_cur_stmt =
+        thd.first_successful_insert_id_in_prev_stmt;
 
   return false;
 }
 
-void Query_result_insert::abort_result_set(THD *thd) {
+void Query_result_insert::abort_result_set(THD &thd) {
   DBUG_TRACE;
   // table_list and table may be out of synch:
-  if (thd->lex->insert_table_leaf != nullptr &&
-      thd->lex->insert_table_leaf->table == nullptr)
+  if (thd.lex->insert_table_leaf != nullptr &&
+      thd.lex->insert_table_leaf->table == nullptr)
     table = nullptr;
   /*
     If the creation of the table failed (due to a syntax error, for
@@ -2613,18 +2614,18 @@ void Query_result_insert::abort_result_set(THD *thd) {
     */
     changed = (info.stats.copied || info.stats.deleted || info.stats.updated);
     transactional_table = table->file->has_transactions();
-    if (thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
+    if (thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
       if (mysql_bin_log.is_open()) {
-        int errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
+        int errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
         /* error of writing binary log is ignored */
-        (void)thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
-                                thd->query().length, transactional_table, false,
+        (void)thd.binlog_query(THD::ROW_QUERY_TYPE, thd.query().str,
+                                thd.query().length, transactional_table, false,
                                 false, errcode);
       }
     }
     assert(
         transactional_table || !changed ||
-        thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+        thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
     table->file->ha_release_auto_increment();
   }
 }
@@ -2678,7 +2679,7 @@ void Query_result_insert::abort_result_set(THD *thd) {
   @retval 0         Error
 */
 
-static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
+static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
                                       Table_ref *create_table,
                                       Alter_info *alter_info,
                                       const mem_root_deque<Item *> &items,
@@ -2691,7 +2692,7 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
     return nullptr;
   }
 
-  if (!thd->variables.explicit_defaults_for_timestamp)
+  if (!thd.variables.explicit_defaults_for_timestamp)
     promote_first_timestamp_column(&alter_info->create_list);
 
   TABLE_SHARE share;
@@ -2736,8 +2737,8 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
       are properly locked and there are no orphan child tables for which
       table being created will become parent.
     */
-    assert(thd->locked_tables_mode != LTM_LOCK_TABLES &&
-           thd->locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES);
+    assert(thd.locked_tables_mode != LTM_LOCK_TABLES &&
+           thd.locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES);
 
     MDL_request_list mdl_requests;
 
@@ -2753,8 +2754,8 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
     }
 
     if (!mdl_requests.is_empty() &&
-        thd->mdl_context.acquire_locks(&mdl_requests,
-                                       thd->variables.lock_wait_timeout)) {
+        thd.mdl_context.acquire_locks(&mdl_requests,
+                                      thd.variables.lock_wait_timeout)) {
       return nullptr;
     }
   }
@@ -2776,7 +2777,7 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
       return nullptr;
   }
 
-  DEBUG_SYNC(thd, "create_table_select_before_create");
+  DEBUG_SYNC(&thd, "create_table_select_before_create");
 
   /*
     Create and lock table.
@@ -2801,7 +2802,7 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
     return nullptr;
   }
 
-  DEBUG_SYNC(thd, "create_table_select_before_open");
+  DEBUG_SYNC(&thd, "create_table_select_before_open");
 
   if (!(create_info->options & HA_LEX_CREATE_TMP_TABLE)) {
     Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
@@ -2850,7 +2851,7 @@ Query_result_create::Query_result_create(Table_ref *table_arg,
       create_table(table_arg),
       select_tables(select_tables_arg) {}
 
-bool Query_result_create::prepare(THD *, const mem_root_deque<Item *> &,
+bool Query_result_create::prepare(THD &, const mem_root_deque<Item *> &,
                                   Query_expression *u) {
   DBUG_TRACE;
 
@@ -2866,9 +2867,9 @@ bool Query_result_create::prepare(THD *, const mem_root_deque<Item *> &,
 
   @returns false on success, true on error
 */
-bool Query_result_create::create_table_for_query_block(THD *thd) {
+bool Query_result_create::create_table_for_query_block(THD &thd) {
   DBUG_TRACE;
-  DEBUG_SYNC(thd, "create_table_select_before_lock");
+  DEBUG_SYNC(&thd, "create_table_select_before_lock");
 
   mem_root_deque<Item *> *select_exprs = unit->get_unit_column_types();
   table = create_table_from_items(thd, create_info, create_table, alter_info,
@@ -2910,7 +2911,7 @@ bool Query_result_create::create_table_for_query_block(THD *thd) {
 
 ///  Lock the newly created table and prepare it for insertion.
 
-bool Query_result_create::start_execution(THD *thd) {
+bool Query_result_create::start_execution(THD &thd) {
   DBUG_TRACE;
 
   MYSQL_LOCK *extra_lock = nullptr;
@@ -2936,7 +2937,7 @@ bool Query_result_create::start_execution(THD *thd) {
     if (create_info->options & HA_LEX_CREATE_TMP_TABLE)
       m_plock = &m_lock;
     else
-      m_plock = &thd->extra_lock;
+      m_plock = &thd.extra_lock;
 
     *m_plock = extra_lock;
   }
@@ -2955,30 +2956,30 @@ bool Query_result_create::start_execution(THD *thd) {
   table->next_number_field = table->found_next_number_field;
 
   restore_record(table, s->default_values);  // Get empty record
-  thd->num_truncated_fields = 0;
+  thd.num_truncated_fields = 0;
 
   const enum_duplicates duplicate_handling = info.get_duplicate_handling();
 
-  if (thd->lex->is_ignore() || duplicate_handling != DUP_ERROR)
+  if (thd.lex->is_ignore() || duplicate_handling != DUP_ERROR)
     table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
   if (duplicate_handling == DUP_REPLACE &&
       (!table->triggers || !table->triggers->has_delete_triggers()))
     table->file->ha_extra(HA_EXTRA_WRITE_CAN_REPLACE);
   if (duplicate_handling == DUP_UPDATE)
     table->file->ha_extra(HA_EXTRA_INSERT_WITH_UPDATE);
-  if (thd->locked_tables_mode <= LTM_LOCK_TABLES) {
+  if (thd.locked_tables_mode <= LTM_LOCK_TABLES) {
     table->file->ha_start_bulk_insert((ha_rows)0);
     bulk_insert_started = true;
   }
 
   const enum_check_fields save_check_for_truncated_fields =
-      thd->check_for_truncated_fields;
-  thd->check_for_truncated_fields = CHECK_FIELD_WARN;
+      thd.check_for_truncated_fields;
+  thd.check_for_truncated_fields = CHECK_FIELD_WARN;
 
   if (check_that_all_fields_are_given_values(thd, table, table_list))
     return true;
 
-  thd->check_for_truncated_fields = save_check_for_truncated_fields;
+  thd.check_for_truncated_fields = save_check_for_truncated_fields;
 
   table->mark_columns_needed_for_insert(thd);
   return false;
@@ -3003,22 +3004,21 @@ bool Query_result_create::start_execution(THD *thd) {
   statement until the statement has finished.
 */
 
-int Query_result_create::binlog_show_create_table(THD *thd) {
+int Query_result_create::binlog_show_create_table(THD &thd) {
   DBUG_TRACE;
 
   Table_ref *save_next_global = create_table->next_global;
   create_table->next_global = select_tables;
-  const int error = thd->decide_logging_format(create_table);
+  const int error = thd.decide_logging_format(create_table);
   create_table->next_global = save_next_global;
 
   if (error) return error;
 
   create_table->table->set_binlog_drop_if_temp(
-      !thd->is_current_stmt_binlog_disabled() &&
-      !thd->is_current_stmt_binlog_format_row());
+      !thd.is_current_stmt_binlog_disabled() &&
+      !thd.is_current_stmt_binlog_format_row());
 
-  if (!thd->is_current_stmt_binlog_format_row() || table->s->tmp_table)
-    return 0;
+  if (!thd.is_current_stmt_binlog_format_row() || table->s->tmp_table) return 0;
 
   /*
     Note 1: In RBR mode, we generate a CREATE TABLE statement for the
@@ -3055,7 +3055,7 @@ int Query_result_create::binlog_show_create_table(THD *thd) {
   assert(result == 0); /* store_create_info() always return 0 */
 
   if (mysql_bin_log.is_open()) {
-    DEBUG_SYNC(thd, "create_select_before_write_create_event");
+    DEBUG_SYNC(&thd, "create_select_before_write_create_event");
     /*
       Binary log layer has special code to handle rollback of CREATE TABLE
       SELECT in RBR mode - it truncates statement cache in this case.
@@ -3063,24 +3063,24 @@ int Query_result_create::binlog_show_create_table(THD *thd) {
       If SE is transactional and supports atomic DDL, we log the Query_log
       event into transactional cache and do not flush it immediately.
     */
-    int errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
+    int errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
 
     bool is_trans = false;
     bool direct = true;
-    if (get_default_handlerton(thd, thd->lex->create_info->db_type)->flags &
+    if (get_default_handlerton(&thd, thd.lex->create_info->db_type)->flags &
         HTON_SUPPORTS_ATOMIC_DDL) {
       is_trans = true;
       direct = false;
     }
     result =
-        thd->binlog_query(THD::STMT_QUERY_TYPE, query.ptr(), query.length(),
-                          is_trans, direct, /* suppress_use */ false, errcode);
-    DEBUG_SYNC(thd, "create_select_after_write_create_event");
+        thd.binlog_query(THD::STMT_QUERY_TYPE, query.ptr(), query.length(),
+                         is_trans, direct, /* suppress_use */ false, errcode);
+    DEBUG_SYNC(&thd, "create_select_after_write_create_event");
   }
   return result;
 }
 
-void Query_result_create::store_values(THD *thd,
+void Query_result_create::store_values(THD &thd,
                                        const mem_root_deque<Item *> &values) {
   /*
     Evaluate function defaults and default expressions for the columns defined
@@ -3107,14 +3107,14 @@ bool Query_result_create::stmt_binlog_is_trans() const {
   return (table->s->db_type()->flags & HTON_SUPPORTS_ATOMIC_DDL);
 }
 
-bool Query_result_create::send_eof(THD *thd) {
+bool Query_result_create::send_eof(THD &thd) {
   /*
     The routine that writes the statement in the binary log
     is in Query_result_insert::send_eof(). For that reason, we
     mark the flag at this point.
   */
   if (create_info->options & HA_LEX_CREATE_TMP_TABLE)
-    thd->get_transaction()->mark_created_temp_table(Transaction_ctx::STMT);
+    thd.get_transaction()->mark_created_temp_table(Transaction_ctx::STMT);
 
   bool error = false;
 
@@ -3140,14 +3140,14 @@ bool Query_result_create::send_eof(THD *thd) {
                                        MDL_EXCLUSIVE, create_info->db_type,
                                        &mdl_requests, &fk_invalidator) ||
         (!mdl_requests.is_empty() &&
-         thd->mdl_context.acquire_locks(&mdl_requests,
-                                        thd->variables.lock_wait_timeout)))
+         thd.mdl_context.acquire_locks(&mdl_requests,
+                                        thd.variables.lock_wait_timeout)))
       error = true;
     else {
       const dd::cache::Dictionary_client::Auto_releaser releaser(
-          thd->dd_client());
+          thd.dd_client());
       const dd::Table *new_table = nullptr;
-      if (thd->dd_client()->acquire(create_table->db, create_table->table_name,
+      if (thd.dd_client()->acquire(create_table->db, create_table->table_name,
                                     &new_table))
         error = true;
       else {
@@ -3228,9 +3228,9 @@ bool Query_result_create::send_eof(THD *thd) {
       However this should be extremely rare.
     */
     if (!table->s->tmp_table) {
-      thd->get_stmt_da()->set_overwrite_status(true);
+      thd.get_stmt_da()->set_overwrite_status(true);
       error = trans_commit_stmt(thd) || trans_commit_implicit(thd);
-      thd->get_stmt_da()->set_overwrite_status(false);
+      thd.get_stmt_da()->set_overwrite_status(false);
     }
 
     if (!error && m_plock) {
@@ -3240,7 +3240,7 @@ bool Query_result_create::send_eof(THD *thd) {
     }
 
     if (!error && m_post_ddl_ht) {
-      m_post_ddl_ht->post_ddl(thd);
+      m_post_ddl_ht->post_ddl(&thd);
     }
 
     // The fk_invalidator.invalidate operation will close tables
@@ -3268,7 +3268,7 @@ bool Query_result_create::send_eof(THD *thd) {
         and a data lock on it, if any, has been released.
 */
 
-void Query_result_create::drop_open_table(THD *thd) {
+void Query_result_create::drop_open_table(THD &thd) {
   DBUG_TRACE;
 
   if (table->s->tmp_table) {
@@ -3286,12 +3286,12 @@ void Query_result_create::drop_open_table(THD *thd) {
     table->file->ha_reset();
     close_temporary_table(thd, table, true, true);
   } else {
-    assert(table == thd->open_tables);
+    assert(table == thd.open_tables);
 
     handlerton *table_type = table->s->db_type();
 
     table->file->ha_extra(HA_EXTRA_PREPARE_FOR_DROP);
-    close_thread_table(thd, &thd->open_tables);
+    close_thread_table(thd, &thd.open_tables);
     /*
       Remove TABLE and TABLE_SHARE objects for the table we have failed
       to create from the caches. This also nicely covers the case when
@@ -3312,7 +3312,7 @@ void Query_result_create::drop_open_table(THD *thd) {
         tables is allowed.
       */
       trans_rollback_stmt(thd);
-      if (thd->transaction_rollback_request) trans_rollback_implicit(thd);
+      if (thd.transaction_rollback_request) trans_rollback_implicit(thd);
 
       quick_rm_table(thd, table_type, create_table->db,
                      create_table->table_name, 0);
@@ -3328,7 +3328,7 @@ void Query_result_create::drop_open_table(THD *thd) {
   }
 }
 
-void Query_result_create::abort_result_set(THD *thd) {
+void Query_result_create::abort_result_set(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -3349,10 +3349,10 @@ void Query_result_create::abort_result_set(THD *thd) {
   {
     const Disable_binlog_guard binlog_guard(thd);
     Query_result_insert::abort_result_set(thd);
-    thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::STMT);
+    thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::STMT);
   }
   /* possible error of writing binary log is ignored deliberately */
-  (void)thd->binlog_flush_pending_rows_event(true, true);
+  (void)thd.binlog_flush_pending_rows_event(true, true);
 
   if (m_plock) {
     mysql_unlock_tables(thd, *m_plock);
@@ -3374,11 +3374,11 @@ void Query_result_create::abort_result_set(THD *thd) {
       objects).
     */
     trans_rollback_implicit(thd);
-    if (m_post_ddl_ht) m_post_ddl_ht->post_ddl(thd);
+    if (m_post_ddl_ht) m_post_ddl_ht->post_ddl(&thd);
   }
 }
 
-bool Sql_cmd_insert_base::accept(THD *thd, Select_lex_visitor *visitor) {
+bool Sql_cmd_insert_base::accept(THD &thd, Select_lex_visitor *visitor) {
   // Columns
   for (Item *field : insert_field_list) {
     if (walk_item(field, visitor)) return true;
@@ -3393,7 +3393,7 @@ bool Sql_cmd_insert_base::accept(THD *thd, Select_lex_visitor *visitor) {
     }
   } else {
     // INSERT...SELECT statement
-    if (thd->lex->query_block->accept(visitor)) return true;
+    if (thd.lex->query_block->accept(visitor)) return true;
   }
 
   // Update list (on duplicate update)
@@ -3406,11 +3406,11 @@ bool Sql_cmd_insert_base::accept(THD *thd, Select_lex_visitor *visitor) {
     if (walk_item(column, visitor) || walk_item(value, visitor)) return true;
   }
 
-  return visitor->visit(thd->lex->query_block);
+  return visitor->visit(thd.lex->query_block);
 }
 
 const MYSQL_LEX_CSTRING *
-Sql_cmd_insert_select::eligible_secondary_storage_engine(THD *thd) const {
+Sql_cmd_insert_select::eligible_secondary_storage_engine(THD &thd) const {
   // ON DUPLICATE KEY UPDATE cannot be offloaded
   if (!update_field_list.empty()) return nullptr;
 
@@ -3424,7 +3424,7 @@ Sql_cmd_insert_select::eligible_secondary_storage_engine(THD *thd) const {
   Perform partition pruning for INSERT query.
 */
 bool Sql_cmd_insert_base::prune_partitions(
-    THD *thd, bool prune_needs_default_values,
+    THD &thd, bool prune_needs_default_values,
     const mem_root_deque<Item *> &insert_field_list, MY_BITMAP *used_partitions,
     TABLE *const insert_table, COPY_INFO &info,
     partition_info::enum_can_prune *can_prune_partitions, bool tables_locked) {
@@ -3446,7 +3446,7 @@ bool Sql_cmd_insert_base::prune_partitions(
           prune_needs_default_values, used_partitions, tables_locked)) {
     *can_prune_partitions = partition_info::PRUNE_NO;
     // set_used_partition may fail.
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       return true;
     }
   }
@@ -3468,7 +3468,7 @@ bool Sql_cmd_insert_base::prune_partitions(
               used_partitions, tables_locked)) {
         *can_prune_partitions = partition_info::PRUNE_NO;
         // set_used_partition may fail.
-        if (thd->is_error()) {
+        if (thd.is_error()) {
           return true;
         }
       }

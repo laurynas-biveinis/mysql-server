@@ -83,7 +83,7 @@ class Check_constraints : virtual public Object_table_impl {
     @retval      true     Error.
   */
 
-  static bool check_constraint_exists(THD *thd, Object_id schema_id,
+  static bool check_constraint_exists(THD &thd, Object_id schema_id,
                                       const String_type &check_cons_name,
                                       bool *exists);
 };

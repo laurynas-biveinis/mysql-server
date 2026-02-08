@@ -116,7 +116,7 @@ class Json_path_cache {
   Mem_root_array<Path_cell> m_arg_idx_to_vector_idx;
 
  public:
-  Json_path_cache(THD *thd, uint size);
+  Json_path_cache(THD &thd, uint size);
   ~Json_path_cache();
 
   /**
@@ -135,7 +135,7 @@ class Json_path_cache {
 
     @returns false on success (valid path or NULL), true on error
   */
-  bool parse_and_cache_path(const THD *thd, Item **args, uint arg_idx,
+  bool parse_and_cache_path(const THD &thd, Item **args, uint arg_idx,
                             bool forbid_wildcards);
 
   /**
@@ -186,13 +186,13 @@ class Item_json_func : public Item_func {
     @param parent_args  arguments to forward to Item_func's constructor
   */
   template <typename... Args>
-  Item_json_func(THD *thd, Args &&...parent_args)
+  Item_json_func(THD &thd, Args &&...parent_args)
       : Item_func(std::forward<Args>(parent_args)...),
         m_path_cache(thd, arg_count) {
     set_data_type_json();
   }
 
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     if (reject_vector_args()) return true;
     set_nullable(true);
     return false;
@@ -333,7 +333,7 @@ class Item_func_json_valid final : public Item_int_func {
 
   longlong val_int() override;
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
     set_nullable(true);
@@ -356,7 +356,7 @@ class Item_func_json_schema_valid final : public Item_bool_func {
 
   longlong val_int() override { return val_bool() ? 1 : 0; }
 
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
 
   void cleanup() override;
 
@@ -370,7 +370,7 @@ class Item_func_json_schema_valid final : public Item_bool_func {
 */
 class Item_func_json_schema_validation_report final : public Item_json_func {
  public:
-  Item_func_json_schema_validation_report(THD *thd, const POS &pos,
+  Item_func_json_schema_validation_report(THD &thd, const POS &pos,
                                           PT_item_list *a);
   ~Item_func_json_schema_validation_report() override;
 
@@ -384,14 +384,14 @@ class Item_func_json_schema_validation_report final : public Item_json_func {
 
   bool val_json(Json_wrapper *wr) override;
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
     set_nullable(true);
     return false;
   }
 
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
 
   void cleanup() override;
 
@@ -407,19 +407,19 @@ class Item_func_json_contains final : public Item_int_func {
   Json_path_cache m_path_cache;
 
  public:
-  Item_func_json_contains(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_contains(THD &thd, const POS &pos, PT_item_list *a)
       : Item_int_func(pos, a), m_path_cache(thd, arg_count) {}
 
   const char *func_name() const override { return "json_contains"; }
   enum Functype functype() const override { return JSON_CONTAINS; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   bool gc_subst_analyzer(uchar **) override { return true; }
 
   bool is_bool_func() const override { return true; }
 
   longlong val_int() override;
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
     if (param_type_is_default(thd, 1, 3)) return true;
@@ -446,7 +446,7 @@ class Item_func_json_contains_path final : public Item_int_func {
   Json_path_cache m_path_cache;
 
  public:
-  Item_func_json_contains_path(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_contains_path(THD &thd, const POS &pos, PT_item_list *a)
       : Item_int_func(pos, a),
         m_cached_ooa(ooa_uninitialized),
         m_path_cache(thd, arg_count) {}
@@ -458,7 +458,7 @@ class Item_func_json_contains_path final : public Item_int_func {
 
   longlong val_int() override;
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
     if (param_type_is_default(thd, 1, -1)) return true;
@@ -486,7 +486,7 @@ class Item_func_json_type : public Item_str_func {
   const char *func_name() const override { return "json_type"; }
   enum Functype functype() const override { return JSON_TYPE_FUNC; }
 
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 
   String *val_str(String *) override;
 };
@@ -498,16 +498,16 @@ class Item_typecast_json final : public Item_json_func {
   typedef Item_json_func super;
 
  public:
-  Item_typecast_json(THD *thd, const POS &pos, Item *a)
+  Item_typecast_json(THD &thd, const POS &pos, Item *a)
       : Item_json_func(thd, pos, a) {}
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (Item_json_func::resolve_type(thd)) return true;
     return args[0]->propagate_type(thd, MYSQL_TYPE_JSON, false, true);
   }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_json"; }
   const char *cast_type() const { return "json"; }
@@ -523,7 +523,7 @@ class Item_func_json_length final : public Item_int_func {
  public:
   Item_func_json_length(const POS &pos, Item *doc) : Item_int_func(pos, doc) {}
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
     if (param_type_is_default(thd, 1, 2)) return true;
@@ -549,7 +549,7 @@ class Item_func_json_depth final : public Item_int_func {
   const char *func_name() const override { return "json_depth"; }
   enum Functype functype() const override { return JSON_DEPTH_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
     set_nullable(true);
@@ -566,15 +566,15 @@ class Item_func_json_keys : public Item_json_func {
   String m_doc_value;
 
  public:
-  Item_func_json_keys(THD *thd, const POS &pos, Item *a)
+  Item_func_json_keys(THD &thd, const POS &pos, Item *a)
       : Item_json_func(thd, pos, a) {}
 
-  Item_func_json_keys(THD *thd, const POS &pos, Item *a, Item *b)
+  Item_func_json_keys(THD &thd, const POS &pos, Item *a, Item *b)
       : Item_json_func(thd, pos, a, b) {}
 
   const char *func_name() const override { return "json_keys"; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (Item_json_func::resolve_type(thd)) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
@@ -592,16 +592,16 @@ class Item_func_json_extract final : public Item_json_func {
   String m_doc_value;
 
  public:
-  Item_func_json_extract(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_extract(THD &thd, const POS &pos, PT_item_list *a)
       : Item_json_func(thd, pos, a) {}
 
-  Item_func_json_extract(THD *thd, const POS &pos, Item *a, Item *b)
+  Item_func_json_extract(THD &thd, const POS &pos, Item *a, Item *b)
       : Item_json_func(thd, pos, a, b) {}
 
   const char *func_name() const override { return "json_extract"; }
   enum Functype functype() const override { return JSON_EXTRACT_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (Item_json_func::resolve_type(thd)) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
@@ -632,7 +632,7 @@ class Item_func_modify_json_in_path : public Item_json_func {
   String m_doc_value;
 
  public:
-  bool resolve_type(THD *thd) final;
+  bool resolve_type(THD &thd) final;
   void update_used_tables() final;
 
  private:
@@ -646,7 +646,7 @@ class Item_func_modify_json_in_path : public Item_json_func {
 */
 class Item_func_json_array_append final : public Item_func_modify_json_in_path {
  public:
-  Item_func_json_array_append(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_array_append(THD &thd, const POS &pos, PT_item_list *a)
       : Item_func_modify_json_in_path(thd, pos, a) {}
 
   const char *func_name() const override { return "json_array_append"; }
@@ -659,7 +659,7 @@ class Item_func_json_array_append final : public Item_func_modify_json_in_path {
 */
 class Item_func_json_insert : public Item_func_modify_json_in_path {
  public:
-  Item_func_json_insert(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_insert(THD &thd, const POS &pos, PT_item_list *a)
       : Item_func_modify_json_in_path(thd, pos, a) {}
 
   const char *func_name() const override { return "json_insert"; }
@@ -672,7 +672,7 @@ class Item_func_json_insert : public Item_func_modify_json_in_path {
 */
 class Item_func_json_array_insert final : public Item_func_modify_json_in_path {
  public:
-  Item_func_json_array_insert(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_array_insert(THD &thd, const POS &pos, PT_item_list *a)
       : Item_func_modify_json_in_path(thd, pos, a) {}
 
   const char *func_name() const override { return "json_array_insert"; }
@@ -740,7 +740,7 @@ class Item_func_json_array final : public Item_json_func {
   const char *func_name() const override { return "json_array"; }
   enum Functype functype() const override { return JSON_ARRAY_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_json_func::resolve_type(thd)) return true;
     if (param_type_is_default(thd, 0, -1)) return true;
     return false;
@@ -756,7 +756,7 @@ class Item_func_json_row_object : public Item_json_func {
   String tmp_key_value;
 
  public:
-  Item_func_json_row_object(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_row_object(THD &thd, const POS &pos, PT_item_list *a)
       : Item_json_func(thd, pos, a) {
     // Does not return NULL on NULL input. If a key argument is NULL, an error
     // is raised. If a value argument is NULL, it is interpreted as the JSON
@@ -764,7 +764,7 @@ class Item_func_json_row_object : public Item_json_func {
     null_on_null = false;
   }
 
-  Item_func_json_row_object(THD *thd, mem_root_deque<Item *> *list)
+  Item_func_json_row_object(THD &thd, mem_root_deque<Item *> *list)
       : Item_json_func(thd, list) {
     // Does not return NULL on NULL input. If a key argument is NULL, an error
     // is raised. If a value argument is NULL, it is interpreted as the JSON
@@ -775,7 +775,7 @@ class Item_func_json_row_object : public Item_json_func {
   const char *func_name() const override { return "json_object"; }
   enum Functype functype() const override { return JSON_OBJECT_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_json_func::resolve_type(thd)) return true;
     if (param_type_is_default(thd, 0, -1)) return true;
     return false;
@@ -797,19 +797,19 @@ class Item_func_json_duality_object final : public Item_func_json_row_object {
   bool get_inject_object_hash() const { return m_inject_object_hash; }
 
  public:
-  Item_func_json_duality_object(THD *thd, const POS &pos, int table_tags,
+  Item_func_json_duality_object(THD &thd, const POS &pos, int table_tags,
                                 PT_jdv_name_value_list *jdv_name_value_list);
 
   const char *func_name() const override { return "json_duality_object"; }
   enum Functype functype() const override { return JSON_DUALITY_OBJECT_FUNC; }
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool val_json(Json_wrapper *wr) override;
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
-  bool set_json_arrayagg_keys(THD *thd);
+  bool set_json_arrayagg_keys(THD &thd);
 
   jdv::Duality_view_tags table_tags() const { return m_table_tags; }
   Mem_root_array<LEX_STRING> *name_list();
@@ -851,9 +851,9 @@ class Item_func_json_search : public Item_json_func {
   /**
     Bind logic for the JSON_SEARCH() node.
   */
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_json_func::resolve_type(thd)) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
     if (param_type_is_default(thd, 1, -1)) return true;
@@ -877,7 +877,7 @@ class Item_func_json_remove : public Item_json_func {
 
   const char *func_name() const override { return "json_remove"; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_json_func::resolve_type(thd)) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
     if (param_type_is_default(thd, 1, -1)) return true;
@@ -892,12 +892,12 @@ class Item_func_json_remove : public Item_json_func {
 */
 class Item_func_json_merge_preserve : public Item_json_func {
  public:
-  Item_func_json_merge_preserve(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_merge_preserve(THD &thd, const POS &pos, PT_item_list *a)
       : Item_json_func(thd, pos, a) {}
 
   const char *func_name() const override { return "json_merge_preserve"; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_json_func::resolve_type(thd)) return true;
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_JSON)) return true;
     return false;
@@ -912,7 +912,7 @@ class Item_func_json_merge_preserve : public Item_json_func {
 */
 class Item_func_json_merge : public Item_func_json_merge_preserve {
  public:
-  Item_func_json_merge(THD *thd, const POS &pos, PT_item_list *a);
+  Item_func_json_merge(THD &thd, const POS &pos, PT_item_list *a);
 
   bool is_deprecated() const override { return true; }
 };
@@ -922,12 +922,12 @@ class Item_func_json_merge : public Item_func_json_merge_preserve {
 */
 class Item_func_json_merge_patch : public Item_json_func {
  public:
-  Item_func_json_merge_patch(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_merge_patch(THD &thd, const POS &pos, PT_item_list *a)
       : Item_json_func(thd, pos, a) {}
 
   const char *func_name() const override { return "json_merge_patch"; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_json_func::resolve_type(thd)) return true;
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_JSON)) return true;
     return false;
@@ -950,7 +950,7 @@ class Item_func_json_quote : public Item_str_func {
 
   enum Functype functype() const override { return JSON_QUOTE_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, -1)) return true;
     set_nullable(true);
@@ -984,7 +984,7 @@ class Item_func_json_unquote : public Item_str_func {
 
   enum Functype functype() const override { return JSON_UNQUOTE_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, -1)) return true;
     set_nullable(true);
@@ -1006,7 +1006,7 @@ class Item_func_json_pretty final : public Item_str_func {
 
   enum Functype functype() const override { return JSON_PRETTY_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_JSON)) return true;
     set_data_type_string(MAX_BLOB_WIDTH, &my_charset_utf8mb4_bin);
@@ -1026,7 +1026,7 @@ class Item_func_json_storage_size final : public Item_int_func {
   const char *func_name() const override { return "json_storage_size"; }
   enum Functype functype() const override { return JSON_STORAGE_SIZE_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_JSON)) return true;
     if (Item_int_func::resolve_type(thd)) return true;
@@ -1047,7 +1047,7 @@ class Item_func_json_storage_free final : public Item_int_func {
   const char *func_name() const override { return "json_storage_free"; }
   enum Functype functype() const override { return JSON_STORAGE_FREE_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_JSON)) return true;
     return false;
@@ -1090,12 +1090,12 @@ class Item_func_array_cast final : public Item_func {
   enum Functype functype() const override { return TYPECAST_FUNC; }
   bool returns_array() const override { return true; }
   bool val_json(Json_wrapper *wr) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   enum Item_result result_type() const override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   Field *tmp_table_field(TABLE *table) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void cleanup() override;
   void allow_array_cast() override { m_is_allowed = true; }
   type_conversion_status save_in_field_inner(Field *field,
@@ -1140,7 +1140,7 @@ class Item_func_json_overlaps : public Item_bool_func {
   const char *func_name() const override { return "json_overlaps"; }
   enum Functype functype() const override { return JSON_OVERLAPS; }
   bool gc_subst_analyzer(uchar **) override { return true; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   longlong val_int() override;
   Item *key_item() const override;
   enum_const_item_cache can_cache_json_arg(Item *arg) override {
@@ -1154,16 +1154,16 @@ class Item_func_member_of : public Item_bool_func {
       : Item_bool_func(pos, a, b) {}
   const char *func_name() const override { return "member of"; }
   enum Functype functype() const override { return MEMBER_OF_FUNC; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 2, MYSQL_TYPE_JSON)) return true;
     args[0]->mark_json_as_scalar();
     return false;
   }
   bool gc_subst_analyzer(uchar **) override { return true; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   longlong val_int() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   Item *key_item() const override { return args[1]; }
   enum_const_item_cache can_cache_json_arg(Item *arg) override {
@@ -1191,9 +1191,9 @@ class Item_func_json_value final : public Item_func {
   const char *func_name() const override { return "json_value"; }
   enum Functype functype() const override { return JSON_VALUE_FUNC; }
   enum Item_result result_type() const override;
-  bool resolve_type(THD *) override;
-  bool fix_fields(THD *thd, Item **ref) override;
-  void print(const THD *thd, String *str,
+  bool resolve_type(THD &) override;
+  bool fix_fields(THD &thd, Item **ref) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   bool eq_specific(const Item *item) const override;
   bool val_json(Json_wrapper *wr) override;
@@ -1233,7 +1233,7 @@ class Item_func_json_value final : public Item_func {
     @param item      the Item that represents the default value expression
     @return a pointer to the created object on success, nullptr on error
   */
-  unique_ptr_destroy_only<Default_value> create_json_value_default(THD *thd,
+  unique_ptr_destroy_only<Default_value> create_json_value_default(THD &thd,
                                                                    Item *item);
 
   /**
@@ -1334,7 +1334,7 @@ bool get_atom_null_as_null(Item **args, uint arg_idx,
 
   @returns true if the Item is not a utf8mb4 string
 */
-bool get_json_object_member_name(const THD *thd, Item *arg_item, String *value,
+bool get_json_object_member_name(const THD &thd, Item *arg_item, String *value,
                                  String *utf8_res, const char **safep,
                                  size_t *safe_length);
 using Json_dom_ptr = std::unique_ptr<Json_dom>;
@@ -1354,6 +1354,6 @@ bool parse_json(const String &res, Json_dom_ptr *dom, bool require_str_or_json,
 enum_json_diff_status apply_json_diffs(Field_json *field,
                                        const Json_diff_vector *diffs);
 
-bool save_json_to_field(THD *thd, Field *field, const Json_wrapper *w,
+bool save_json_to_field(THD &thd, Field *field, const Json_wrapper *w,
                         bool no_error);
 #endif /* ITEM_JSON_FUNC_INCLUDED */

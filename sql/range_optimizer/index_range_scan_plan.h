@@ -79,7 +79,7 @@ bool get_ranges_from_tree(MEM_ROOT *return_mem_root, TABLE *table,
     NULL if no plan found or error occurred
 */
 
-AccessPath *get_key_scans_params(THD *thd, RANGE_OPT_PARAM *param,
+AccessPath *get_key_scans_params(THD &thd, RANGE_OPT_PARAM *param,
                                  SEL_TREE *tree, bool index_read_must_be_used,
                                  bool update_tbl_stats,
                                  enum_order interesting_order,
@@ -119,7 +119,7 @@ AccessPath *get_key_scans_params(THD *thd, RANGE_OPT_PARAM *param,
     Estimate # of records to be retrieved.
     HA_POS_ERROR if estimate calculation failed due to table handler problems.
 */
-ha_rows check_quick_select(THD *thd, RANGE_OPT_PARAM *param, uint idx,
+ha_rows check_quick_select(THD &thd, RANGE_OPT_PARAM *param, uint idx,
                            bool index_only, SEL_ROOT *tree,
                            bool update_tbl_stats, enum_order order_direction,
                            bool skip_records_in_range, uint *mrr_flags,
@@ -132,7 +132,7 @@ void dbug_dump_range(int indent, bool verbose, TABLE *table, int index,
                      Bounds_checked_array<QUICK_RANGE *> ranges);
 #endif
 
-void trace_basic_info_index_range_scan(THD *thd, const AccessPath *path,
+void trace_basic_info_index_range_scan(THD &thd, const AccessPath *path,
                                        const RANGE_OPT_PARAM *param,
                                        Opt_trace_object *trace_object);
 

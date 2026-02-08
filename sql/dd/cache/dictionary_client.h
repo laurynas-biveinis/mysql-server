@@ -532,7 +532,7 @@ class Dictionary_client {
 
  public:
   // Initialize an instance with a default auto releaser.
-  explicit Dictionary_client(THD *thd);
+  explicit Dictionary_client(THD &thd);
 
   // Make sure all objects are released.
   ~Dictionary_client();

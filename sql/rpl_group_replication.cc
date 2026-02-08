@@ -528,11 +528,11 @@ char *encoded_gtid_set_to_string(uchar *encoded_gtid_set, size_t length) {
 #endif
 
 void global_thd_manager_add_thd(THD *thd) {
-  Global_THD_manager::get_instance()->add_thd(thd);
+  Global_THD_manager::get_instance()->add_thd(*thd);
 }
 
 void global_thd_manager_remove_thd(THD *thd) {
-  Global_THD_manager::get_instance()->remove_thd(thd);
+  Global_THD_manager::get_instance()->remove_thd(*thd);
 }
 
 bool is_gtid_committed(const Gtid &gtid) {
@@ -549,7 +549,7 @@ bool is_gtid_committed(const Gtid &gtid) {
 
 bool wait_for_gtid_set_committed(const char *gtid_set_text, double timeout,
                                  bool update_thd_status) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   Gtid_set wait_for_gtid_set(global_tsid_map, nullptr);
 
   global_tsid_lock->rdlock();
@@ -564,15 +564,15 @@ bool wait_for_gtid_set_committed(const char *gtid_set_text, double timeout,
     set then that GTID will not reach GTID_EXECUTED while the session
     is waiting.
   */
-  if (thd->owned_gtid.sidno > 0 &&
-      wait_for_gtid_set.contains_gtid(thd->owned_gtid)) {
+  if (thd.owned_gtid.sidno > 0 &&
+      wait_for_gtid_set.contains_gtid(thd.owned_gtid)) {
     global_tsid_lock->unlock();
     return true;
   }
 
   gtid_state->begin_gtid_wait();
-  bool result = gtid_state->wait_for_gtid_set(thd, &wait_for_gtid_set, timeout,
-                                              update_thd_status);
+  const auto result = gtid_state->wait_for_gtid_set(
+      thd, &wait_for_gtid_set, timeout, update_thd_status);
   gtid_state->end_gtid_wait();
 
   global_tsid_lock->unlock();

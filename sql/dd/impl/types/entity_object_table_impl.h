@@ -89,7 +89,7 @@ class Entity_object_table_impl : public Object_table_impl,
     return Object_table_impl::field_number(field_label);
   }
 
-  bool populate(THD *thd) const override {
+  bool populate(THD &thd) const override {
     return Object_table_impl::populate(thd);
   }
 

@@ -58,7 +58,7 @@ bool Item_wait_for_executed_gtid_set::do_itemize(Parse_context *pc,
 longlong Item_wait_for_executed_gtid_set::val_int() {
   DBUG_TRACE;
   assert(fixed);
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   String *gtid_text = args[0]->val_str(&value);
   if (gtid_text == nullptr) {
@@ -67,7 +67,7 @@ longlong Item_wait_for_executed_gtid_set::val_int() {
       however since this is a function with side-effects, a NULL value is
       treated as an error.
     */
-    if (!thd->is_error()) {
+    if (!thd.is_error()) {
       my_error(ER_MALFORMED_GTID_SET_SPECIFICATION, MYF(0), "NULL");
     }
     return error_int();
@@ -77,7 +77,7 @@ longlong Item_wait_for_executed_gtid_set::val_int() {
   if (arg_count > 1) {
     timeout = args[1]->val_real();
     if (args[1]->null_value || timeout < 0) {
-      if (!thd->is_error()) {
+      if (!thd.is_error()) {
         my_error(ER_WRONG_ARGUMENTS, MYF(0), "WAIT_FOR_EXECUTED_GTID_SET.");
       }
       return error_int();
@@ -87,7 +87,7 @@ longlong Item_wait_for_executed_gtid_set::val_int() {
   // Waiting for a GTID in a slave thread could cause the slave to
   // hang/deadlock.
   // @todo: Return error instead of NULL
-  if (thd->slave_thread) {
+  if (thd.slave_thread) {
     return error_int();
   }
 
@@ -109,16 +109,17 @@ longlong Item_wait_for_executed_gtid_set::val_int() {
 
   // Cannot wait for a GTID that the thread owns since that would
   // immediately deadlock.
-  if (thd->owned_gtid.sidno > 0 &&
-      wait_for_gtid_set.contains_gtid(thd->owned_gtid)) {
+  if (thd.owned_gtid.sidno > 0 &&
+      wait_for_gtid_set.contains_gtid(thd.owned_gtid)) {
     char buf[Gtid::MAX_TEXT_LENGTH + 1];
-    thd->owned_gtid.to_string(global_tsid_map, buf);
+    thd.owned_gtid.to_string(global_tsid_map, buf);
     my_error(ER_CANT_WAIT_FOR_EXECUTED_GTID_SET_WHILE_OWNING_A_GTID, MYF(0),
              buf);
     return error_int();
   }
 
-  bool result = gtid_state->wait_for_gtid_set(thd, &wait_for_gtid_set, timeout);
+  const auto result =
+      gtid_state->wait_for_gtid_set(thd, &wait_for_gtid_set, timeout);
 
   null_value = false;
   return result;
@@ -159,7 +160,7 @@ longlong Item_func_gtid_subset::val_int() {
   return mysql::sets::is_subset(set1, set2) ? 1 : 0;
 }
 
-bool Item_func_gtid_subtract::resolve_type(THD *thd) {
+bool Item_func_gtid_subtract::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1)) return true;
 
   collation.set(default_charset(), DERIVATION_COERCIBLE, MY_REPERTOIRE_ASCII);

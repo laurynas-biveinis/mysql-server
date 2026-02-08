@@ -316,7 +316,7 @@ static bool group_replication_switch_to_single_primary_mode_init(
     const char act[] =
         "now signal signal.group_replication_resume_udf "
         "wait_for signal.group_replication_resume_udf_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   if (args->arg_count > 1 ||

@@ -29,13 +29,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 #include "sql/sp_rcontext.h"
 #include "sql/sql_class.h"
 
-bool set_sp_multi_result_state(THD *thd, LEX *lex) {
-  assert(thd->sp_runtime_ctx != nullptr);
+bool set_sp_multi_result_state(THD &thd, LEX *lex) {
+  assert(thd.sp_runtime_ctx != nullptr);
 
-  sp_head *sp = thd->sp_runtime_ctx->sp;
+  auto *sp = thd.sp_runtime_ctx->sp;
   if (sp->m_flags & sp_head::MULTI_RESULTS) {
-    assert(thd->server_status & SERVER_MORE_RESULTS_EXISTS);
-    if (thd->server_status & SERVER_MORE_RESULTS_EXISTS) return false;
+    assert(thd.server_status & SERVER_MORE_RESULTS_EXISTS);
+    if (thd.server_status & SERVER_MORE_RESULTS_EXISTS) return false;
   }
 
   // Set SP flags depending on current statement.
@@ -49,23 +49,23 @@ bool set_sp_multi_result_state(THD *thd, LEX *lex) {
     Hence SERVER_MORE_RESULTS_EXISTS is set regardless of sp_head::
     MULTI_RESULTS flag.
   */
-  if (!thd->get_protocol()->has_client_capability(CLIENT_MULTI_RESULTS)) {
+  if (!thd.get_protocol()->has_client_capability(CLIENT_MULTI_RESULTS)) {
     // Client does not support multiple result sets.
     my_error(ER_SP_BADSELECT, MYF(0), sp->m_qname.str);
     return true;
   }
 
-  thd->server_status |= SERVER_MORE_RESULTS_EXISTS;
+  thd.server_status |= SERVER_MORE_RESULTS_EXISTS;
 
   return false;
 }
 
-void set_query_for_display(THD *thd) {
-  if (thd->rewritten_query().length() > 0) {
-    thd->set_query_for_display(thd->rewritten_query().ptr(),
-                               thd->rewritten_query().length());
+void set_query_for_display(THD &thd) {
+  if (thd.rewritten_query().length() > 0) {
+    thd.set_query_for_display(thd.rewritten_query().ptr(),
+                              thd.rewritten_query().length());
   } else {
-    thd->set_query_for_display(thd->query().str, thd->query().length);
+    thd.set_query_for_display(thd.query().str, thd.query().length);
   }
 }
 

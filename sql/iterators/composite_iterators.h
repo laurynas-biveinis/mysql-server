@@ -81,7 +81,7 @@ struct TABLE;
  */
 class FilterIterator final : public RowIterator {
  public:
-  FilterIterator(THD *thd, unique_ptr_destroy_only<RowIterator> source,
+  FilterIterator(THD &thd, unique_ptr_destroy_only<RowIterator> source,
                  Item *condition)
       : RowIterator(thd), m_source(std::move(source)), m_condition(condition) {}
 
@@ -123,7 +123,7 @@ class LimitOffsetIterator final : public RowIterator {
     @param skipped_rows If not nullptr, is incremented for each row skipped by
       offset or limit.
    */
-  LimitOffsetIterator(THD *thd, unique_ptr_destroy_only<RowIterator> source,
+  LimitOffsetIterator(THD &thd, unique_ptr_destroy_only<RowIterator> source,
                       ha_rows limit, ha_rows offset, bool count_all_rows,
                       bool reject_multiple_rows, ha_rows *skipped_rows)
       : RowIterator(thd),
@@ -206,7 +206,7 @@ class LimitOffsetIterator final : public RowIterator {
  */
 class AggregateIterator final : public RowIterator {
  public:
-  AggregateIterator(THD *thd, unique_ptr_destroy_only<RowIterator> source,
+  AggregateIterator(THD &thd, unique_ptr_destroy_only<RowIterator> source,
                     JOIN *join, pack_rows::TableCollection tables,
                     std::span<AccessPath *> single_row_index_lookups,
                     bool rollup);
@@ -330,7 +330,7 @@ class AggregateIterator final : public RowIterator {
  */
 class NestedLoopIterator final : public RowIterator {
  public:
-  NestedLoopIterator(THD *thd,
+  NestedLoopIterator(THD &thd,
                      unique_ptr_destroy_only<RowIterator> source_outer,
                      unique_ptr_destroy_only<RowIterator> source_inner,
                      JoinType join_type, bool pfs_batch_mode)
@@ -398,7 +398,7 @@ class NestedLoopIterator final : public RowIterator {
  */
 class CacheInvalidatorIterator final : public RowIterator {
  public:
-  CacheInvalidatorIterator(THD *thd,
+  CacheInvalidatorIterator(THD &thd,
                            unique_ptr_destroy_only<RowIterator> source_iterator,
                            const std::string &name)
       : RowIterator(thd),
@@ -521,7 +521,7 @@ struct Operand {
   @return the iterator.
 */
 RowIterator *CreateIterator(
-    THD *thd, Mem_root_array<materialize_iterator::Operand> operands,
+    THD &thd, Mem_root_array<materialize_iterator::Operand> operands,
     const MaterializePathParameters *path_params,
     unique_ptr_destroy_only<RowIterator> table_iterator, JOIN *join);
 
@@ -546,7 +546,7 @@ namespace temptable_aggregate_iterator {
    @return the iterator.
 */
 RowIterator *CreateIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
+    THD &thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
     Temp_table_param *temp_table_param, TABLE *table,
     unique_ptr_destroy_only<RowIterator> table_iterator, JOIN *join,
     int ref_slice);
@@ -579,7 +579,7 @@ class StreamingIterator final : public TableRowIterator {
     @param join See MaterializeIterator.
     @param ref_slice See MaterializeIterator.
    */
-  StreamingIterator(THD *thd,
+  StreamingIterator(THD &thd,
                     unique_ptr_destroy_only<RowIterator> subquery_iterator,
                     Temp_table_param *temp_table_param, TABLE *table,
                     bool provide_rowid, JOIN *join, int ref_slice);
@@ -621,7 +621,7 @@ class StreamingIterator final : public TableRowIterator {
 class MaterializedTableFunctionIterator final : public TableRowIterator {
  public:
   MaterializedTableFunctionIterator(
-      THD *thd, Table_function *table_function, TABLE *table,
+      THD &thd, Table_function *table_function, TABLE *table,
       unique_ptr_destroy_only<RowIterator> table_iterator);
 
   void SetNullRowFlag(bool is_null_row) override {
@@ -667,7 +667,7 @@ class MaterializedTableFunctionIterator final : public TableRowIterator {
  */
 class WeedoutIterator final : public RowIterator {
  public:
-  WeedoutIterator(THD *thd, unique_ptr_destroy_only<RowIterator> source,
+  WeedoutIterator(THD &thd, unique_ptr_destroy_only<RowIterator> source,
                   SJ_TMP_TABLE *sj, table_map tables_to_get_rowid_for);
 
   void SetNullRowFlag(bool is_null_row) override {
@@ -699,7 +699,7 @@ class WeedoutIterator final : public RowIterator {
  */
 class RemoveDuplicatesIterator final : public RowIterator {
  public:
-  RemoveDuplicatesIterator(THD *thd,
+  RemoveDuplicatesIterator(THD &thd,
                            unique_ptr_destroy_only<RowIterator> source,
                            JOIN *join, std::span<Item *> group_items);
 
@@ -729,7 +729,7 @@ class RemoveDuplicatesIterator final : public RowIterator {
  */
 class RemoveDuplicatesOnIndexIterator final : public RowIterator {
  public:
-  RemoveDuplicatesOnIndexIterator(THD *thd,
+  RemoveDuplicatesOnIndexIterator(THD &thd,
                                   unique_ptr_destroy_only<RowIterator> source,
                                   const TABLE *table, KEY *key, size_t key_len);
 
@@ -790,7 +790,7 @@ class NestedLoopSemiJoinWithDuplicateRemovalIterator final
     : public RowIterator {
  public:
   NestedLoopSemiJoinWithDuplicateRemovalIterator(
-      THD *thd, unique_ptr_destroy_only<RowIterator> source_outer,
+      THD &thd, unique_ptr_destroy_only<RowIterator> source_outer,
       unique_ptr_destroy_only<RowIterator> source_inner, const TABLE *table,
       KEY *key, size_t key_len);
 
@@ -830,7 +830,7 @@ class NestedLoopSemiJoinWithDuplicateRemovalIterator final
 class MaterializeInformationSchemaTableIterator final : public RowIterator {
  public:
   MaterializeInformationSchemaTableIterator(
-      THD *thd, unique_ptr_destroy_only<RowIterator> table_iterator,
+      THD &thd, unique_ptr_destroy_only<RowIterator> table_iterator,
       Table_ref *table_list, Item *condition);
 
   void SetNullRowFlag(bool is_null_row) override {
@@ -864,7 +864,7 @@ class MaterializeInformationSchemaTableIterator final : public RowIterator {
 class AppendIterator final : public RowIterator {
  public:
   AppendIterator(
-      THD *thd,
+      THD &thd,
       std::vector<unique_ptr_destroy_only<RowIterator>> &&sub_iterators);
 
   void StartPSIBatchMode() override;

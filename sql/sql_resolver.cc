@@ -125,10 +125,10 @@ using std::function;
 static const enum_walk walk_options =
     enum_walk::PREFIX | enum_walk::POSTFIX | enum_walk::SUBQUERY;
 
-static bool simplify_const_condition(THD *thd, Item **cond,
+static bool simplify_const_condition(THD &thd, Item **cond,
                                      bool remove_cond = true,
                                      bool *ret_cond_value = nullptr);
-static Item *create_rollup_switcher(THD *thd, Query_block *query_block,
+static Item *create_rollup_switcher(THD &thd, Query_block *query_block,
                                     Item_sum *item, int send_group_parts);
 static bool fulltext_uses_rollup_column(const Query_block *query_block);
 
@@ -181,12 +181,12 @@ static bool fulltext_uses_rollup_column(const Query_block *query_block);
    - As far as INSERT, UPDATE and DELETE statements have the same expressions
      as a SELECT statement, this note applies to those statements as well.
 */
-bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
+bool Query_block::prepare(THD &thd, mem_root_deque<Item *> *insert_field_list) {
   DBUG_TRACE;
 
-  assert(this == thd->lex->current_query_block());
+  assert(this == thd.lex->current_query_block());
   assert(join == nullptr);
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   // If this query block is a table value constructor, a lot of the preparation
   // done in Query_block::prepare becomes irrelevant. Thus we call our own
@@ -215,7 +215,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
                                    parent_lex->sql_command == SQLCOM_SET_OPTION
                              : outer_query_block()->allow_merge_derived);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper_prepare(trace);
   Opt_trace_object trace_prepare(trace, "join_preparation");
   trace_prepare.add_select_number(select_number);
@@ -233,11 +233,11 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     Expressions must be resolved here, before tables are set up, otherwise table
     function's arguments are not resolved properly.
   */
-  const bool check_privs = !thd->derived_tables_processing ||
+  const bool check_privs = !thd.derived_tables_processing ||
                            master_query_expression()->item != nullptr;
-  thd->mark_used_columns = check_privs ? MARK_COLUMNS_READ : MARK_COLUMNS_NONE;
-  Access_bitmask want_privilege_saved = thd->want_privilege;
-  thd->want_privilege = check_privs ? SELECT_ACL : 0;
+  thd.mark_used_columns = check_privs ? MARK_COLUMNS_READ : MARK_COLUMNS_NONE;
+  Access_bitmask want_privilege_saved = thd.want_privilege;
+  thd.want_privilege = check_privs ? SELECT_ACL : 0;
 
   /*
     Expressions in lateral join can't refer to item list, thus item list lookup
@@ -254,7 +254,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     return true;
 
   // Wait with privilege checking until all derived tables are resolved.
-  if (derived_table_count && !thd->derived_tables_processing &&
+  if (derived_table_count && !thd.derived_tables_processing &&
       check_view_privileges(thd, SELECT_ACL, SELECT_ACL))
     return true;
 
@@ -265,7 +265,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       setup_natural_join_row_types(thd, m_current_table_nest, &context))
     return true;
 
-  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd->mem_root);
+  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd.mem_root);
   set_sj_candidates(&sj_candidates_local);
 
   /*
@@ -282,21 +282,21 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   if (with_wild && setup_wild(thd)) return true;
   if (setup_base_ref_items(thd)) return true; /* purecov: inspected */
 
-  if (setup_fields(thd, thd->want_privilege, /*allow_sum_func=*/true,
+  if (setup_fields(thd, thd.want_privilege, /*allow_sum_func=*/true,
                    /*split_sum_funcs=*/true, /*column_update=*/false,
                    insert_field_list, &fields, base_ref_items))
     return true;
 
   resolve_place = RESOLVE_NONE;
 
-  const nesting_map save_allow_sum_func = thd->lex->allow_sum_func;
-  const nesting_map save_deny_window_func = thd->lex->m_deny_window_func;
+  const nesting_map save_allow_sum_func = thd.lex->allow_sum_func;
+  const nesting_map save_deny_window_func = thd.lex->m_deny_window_func;
 
   // Do not allow local set functions for join conditions, WHERE and GROUP BY
-  thd->lex->allow_sum_func &= ~((nesting_map)1 << nest_level);
+  thd.lex->allow_sum_func &= ~((nesting_map)1 << nest_level);
 
-  thd->mark_used_columns = MARK_COLUMNS_READ;
-  thd->want_privilege = SELECT_ACL;
+  thd.mark_used_columns = MARK_COLUMNS_READ;
+  thd.want_privilege = SELECT_ACL;
 
   // Set up join conditions and WHERE clause
   if (setup_conds(thd)) return true;
@@ -307,10 +307,10 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   hidden_group_field_count = fields.size() - all_fields_count;
 
   // Allow local set functions in HAVING and ORDER BY
-  thd->lex->allow_sum_func |= (nesting_map)1 << nest_level;
+  thd.lex->allow_sum_func |= (nesting_map)1 << nest_level;
 
   // Windowing is not allowed with HAVING
-  thd->lex->m_deny_window_func |= (nesting_map)1 << nest_level;
+  thd.lex->m_deny_window_func |= (nesting_map)1 << nest_level;
 
   if (is_non_primitive_grouped()) {
     for (Item *item : fields) {
@@ -322,7 +322,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // Setup the HAVING clause
   if (m_having_cond) {
     assert(m_having_cond->is_bool_func());
-    thd->where = "having clause";
+    thd.where = "having clause";
     having_fix_field = true;
     resolve_place = RESOLVE_HAVING;
     if (!m_having_cond->fixed &&
@@ -344,7 +344,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   if (olap == ROLLUP_TYPE && resolve_rollup(thd))
     return true; /* purecov: inspected */
 
-  thd->lex->m_deny_window_func = save_deny_window_func;
+  thd.lex->m_deny_window_func = save_deny_window_func;
 
   if (m_having_cond != nullptr) {
     if (olap == ROLLUP_TYPE) {
@@ -358,7 +358,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       Leave a TRUE condition if HAVING is always true, so that query block
       is still marked as having a HAVING condition.
     */
-    if (m_having_cond->const_item() && !thd->lex->is_view_context_analysis() &&
+    if (m_having_cond->const_item() && !thd.lex->is_view_context_analysis() &&
         !m_having_cond->walk(&Item::is_non_const_over_literals,
                              enum_walk::POSTFIX, nullptr) &&
         simplify_const_condition(thd, &m_having_cond, false))
@@ -367,7 +367,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   if (m_qualify_cond != nullptr) {
     assert(m_qualify_cond->is_bool_func());
-    thd->where = "qualify clause";
+    thd.where = "qualify clause";
     resolve_place = RESOLVE_QUALIFY;
     if (!m_qualify_cond->fixed &&
         (m_qualify_cond->fix_fields(thd, &m_qualify_cond) ||
@@ -382,7 +382,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       Leave a TRUE condition if QUALIFY is always true, so that query block
       is still marked as having a QUALIFY condition.
     */
-    if (m_qualify_cond->const_item() && !thd->lex->is_view_context_analysis() &&
+    if (m_qualify_cond->const_item() && !thd.lex->is_view_context_analysis() &&
         !m_qualify_cond->walk(&Item::is_non_const_over_literals,
                               enum_walk::POSTFIX, nullptr) &&
         simplify_const_condition(thd, &m_qualify_cond, false))
@@ -429,7 +429,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     Query block is completely resolved, except for windows (see below) which
     handles its own, so restore set function allowance.
   */
-  thd->lex->allow_sum_func = save_allow_sum_func;
+  thd.lex->allow_sum_func = save_allow_sum_func;
 
   /*
     Permanently remove redundant parts from the query if
@@ -438,8 +438,8 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
          query involving a view is optimized, not when the view
          is created
   */
-  if (unit->item &&                           // 1)
-      !thd->lex->is_view_context_analysis())  // 2)
+  if (unit->item &&                          // 1)
+      !thd.lex->is_view_context_analysis())  // 2)
   {
     if (remove_redundant_subquery_clauses(thd)) return true;
   }
@@ -463,7 +463,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     added_new_sum_funcs = true;
   }
 
-  thd->want_privilege = want_privilege_saved;
+  thd.want_privilege = want_privilege_saved;
 
   if (is_distinct() && can_skip_distinct())
     remove_base_options(SELECT_DISTINCT);
@@ -494,10 +494,10 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // below since substitutions may be made in the HAVING clause which would not
   // otherwise get done.
 
-  if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
-      (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
+  if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
+      (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
        (parent_lex->m_sql_cmd != nullptr &&
-        thd->secondary_engine_optimization() ==
+        thd.secondary_engine_optimization() ==
             Secondary_engine_optimization::SECONDARY)) &&
       transform_scalar_subqueries_to_join_with_derived(thd))
     return true; /* purecov: inspected */
@@ -526,7 +526,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // QUALIFY clause to the field list and replace them with references.
   if (m_qualify_cond != nullptr &&
       (m_qualify_cond->has_aggregation() || m_qualify_cond->has_wf())) {
-    LEX::Splitting_window_expression s(thd->lex, m_qualify_cond->has_wf());
+    LEX::Splitting_window_expression s(thd.lex, m_qualify_cond->has_wf());
     if (m_qualify_cond->split_sum_func2(thd, base_ref_items, &fields,
                                         &m_qualify_cond, true)) {
       return true;
@@ -591,7 +591,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     apply local transformations to this query block and all underlying query
     blocks.
   */
-  if (!thd->lex->is_view_context_analysis() &&
+  if (!thd.lex->is_view_context_analysis() &&
       (outer_query_block() == nullptr ||
        ((parent_lex->sql_command == SQLCOM_SET_OPTION ||
          parent_lex->sql_command == SQLCOM_END ||
@@ -692,7 +692,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       if (is_updated) item->update_used_tables();
     }
   }
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -708,13 +708,13 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   Since this is called at the end after applying local transformations,
   call this function while traversing the query block hierarchy top-down.
 */
-bool Query_block::push_conditions_to_derived_tables(THD *thd) {
+bool Query_block::push_conditions_to_derived_tables(THD &thd) {
   if (materialized_derived_table_count > 0)
-    for (Table_ref *tl = leaf_tables; tl; tl = tl->next_leaf) {
+    for (auto *tl = leaf_tables; tl; tl = tl->next_leaf) {
       if (tl->is_view_or_derived() && tl->uses_materialization() &&
           where_cond() && tl->can_push_condition_to_derived(thd)) {
-        Item **where = where_cond_ref();
-        Opt_trace_context *const trace = &thd->opt_trace;
+        auto **where = where_cond_ref();
+        auto *const trace = &thd.opt_trace;
         Condition_pushdown cp(*where, tl, thd, trace);
         // Make condition for the derived table
         if (cp.make_cond_for_derived()) return true;
@@ -729,10 +729,9 @@ bool Query_block::push_conditions_to_derived_tables(THD *thd) {
     even more, in the case where a derived table contains an inner derived
     table.
    */
-  for (Query_expression *unit = first_inner_query_expression(); unit;
+  for (auto *unit = first_inner_query_expression(); unit;
        unit = unit->next_query_expression()) {
-    for (Query_block *sl = unit->first_query_block(); sl;
-         sl = sl->next_query_block()) {
+    for (auto *sl = unit->first_query_block(); sl; sl = sl->next_query_block()) {
       if (sl->push_conditions_to_derived_tables(thd)) return true;
     }
   }
@@ -757,8 +756,8 @@ bool Query_block::push_conditions_to_derived_tables(THD *thd) {
   @returns false if success, true if error
  */
 
-bool Query_block::prepare_values(THD *thd) {
-  Query_expression *const unit = master_query_expression();
+bool Query_block::prepare_values(THD &thd) {
+  auto *const unit = master_query_expression();
 
   if (resolve_table_value_constructor_values(thd)) return true;
 
@@ -780,7 +779,7 @@ bool Query_block::prepare_values(THD *thd) {
   // wl#9384, which refactors DML statement preparation to be done only once.
   if (m_having_cond) {
     assert(m_having_cond->is_bool_func());
-    thd->where = "having clause";
+    thd.where = "having clause";
     having_fix_field = true;
     resolve_place = RESOLVE_HAVING;
     if (!m_having_cond->fixed &&
@@ -814,7 +813,7 @@ bool Query_block::prepare_values(THD *thd) {
   if (resolve_limits(thd)) return true;
 
   // If this is a subquery, remove redundant clauses (ORDER BY in particular).
-  if (unit->item != nullptr && !thd->lex->is_view_context_analysis()) {
+  if (unit->item != nullptr && !thd.lex->is_view_context_analysis()) {
     if (remove_redundant_subquery_clauses(thd)) return true;
   }
 
@@ -839,11 +838,11 @@ bool Query_block::prepare_values(THD *thd) {
   while traversing the query block hierarchy top-down.
 */
 
-bool Query_block::apply_local_transforms(THD *thd, bool prune) {
+bool Query_block::apply_local_transforms(THD &thd, bool prune) {
   DBUG_TRACE;
 
   assert(first_execution);
-  assert(thd->lex->current_query_block() == this);
+  assert(thd.lex->current_query_block() == this);
   /*
     If query block contains one or more merged derived tables/views,
     walk through lists of columns in select lists and remove unused columns.
@@ -854,11 +853,11 @@ bool Query_block::apply_local_transforms(THD *thd, bool prune) {
   for (Query_expression *unit = first_inner_query_expression(); unit;
        unit = unit->next_query_expression()) {
     for (auto qt : unit->query_terms<>()) {
-      thd->lex->set_current_query_block(qt->query_block());
+      thd.lex->set_current_query_block(qt->query_block());
       if (qt->query_block()->apply_local_transforms(thd, true)) return true;
     }
   }
-  thd->lex->set_current_query_block(this);
+  thd.lex->set_current_query_block(this);
 
   // Convert all outer joins to inner joins if possible
   if (simplify_joins(thd, &m_table_nest, true, false, &m_where_cond))
@@ -891,7 +890,7 @@ bool Query_block::apply_local_transforms(THD *thd, bool prune) {
     when the view is later used (SELECTed...)
   */
   if ((is_distinct() || is_grouped()) &&
-      (thd->variables.sql_mode & MODE_ONLY_FULL_GROUP_BY) &&
+      (thd.variables.sql_mode & MODE_ONLY_FULL_GROUP_BY) &&
       check_only_full_group_by(thd))
     return true;
 
@@ -1002,7 +1001,7 @@ void replace_order_item(ORDER *order, Item *old_expr, Item *new_expr) {
   If parameters, ensure that the type is unsigned integer.
 */
 
-bool Query_block::resolve_limits(THD *thd) {
+bool Query_block::resolve_limits(THD &thd) {
   if (offset_limit != nullptr) {
     if (offset_limit->fix_fields(thd, nullptr))
       return true; /* purecov: inspected */
@@ -1042,40 +1041,39 @@ bool Query_block::resolve_limits(THD *thd) {
   @returns false if success, true if error
 */
 
-static bool simplify_const_condition(THD *thd, Item **cond, bool remove_cond,
+static bool simplify_const_condition(THD &thd, Item **cond, bool remove_cond,
                                      bool *ret_cond_value) {
   assert((*cond)->const_item());
 
-  bool cond_value;
+  auto cond_value = false;
 
   /* Push ignore / strict error handler */
   Ignore_error_handler ignore_handler;
   Strict_error_handler strict_handler;
-  if (thd->lex->is_ignore())
-    thd->push_internal_handler(&ignore_handler);
-  else if (thd->is_strict_mode())
-    thd->push_internal_handler(&strict_handler);
+  if (thd.lex->is_ignore())
+    thd.push_internal_handler(&ignore_handler);
+  else if (thd.is_strict_mode())
+    thd.push_internal_handler(&strict_handler);
 
-  bool err = eval_const_cond(thd, *cond, &cond_value);
+  const auto err = eval_const_cond(thd, *cond, &cond_value);
   /* Pop ignore / strict error handler */
-  if (thd->lex->is_ignore() || thd->is_strict_mode())
-    thd->pop_internal_handler();
+  if (thd.lex->is_ignore() || thd.is_strict_mode()) thd.pop_internal_handler();
 
   if (err) return true;
 
   DBUG_EXECUTE("where",
-               print_where(thd, *cond, "simplify_const_cond", QT_ORDINARY););
+               print_where(&thd, *cond, "simplify_const_cond", QT_ORDINARY););
   if (cond_value) {
     if (remove_cond)
       *cond = nullptr;
     else {
       Prepared_stmt_arena_holder ps_arena_holder(thd);
-      *cond = new (thd->mem_root) Item_func_true();
+      *cond = new (thd.mem_root) Item_func_true();
       if (*cond == nullptr) return true;
     }
   } else if ((*cond)->type() != Item::INT_ITEM) {
     Prepared_stmt_arena_holder ps_arena_holder(thd);
-    *cond = new (thd->mem_root) Item_func_false();
+    *cond = new (thd.mem_root) Item_func_false();
     if (*cond == nullptr) return true;
   }
   if (ret_cond_value) *ret_cond_value = cond_value;
@@ -1093,13 +1091,13 @@ static bool simplify_const_condition(THD *thd, Item **cond, bool remove_cond,
 */
 
 bool Item_in_subselect::subquery_allows_materialization(
-    THD *thd, Query_block *query_block, const Query_block *outer) {
+    THD &thd, Query_block *query_block, const Query_block *outer) {
   const uint elements = query_expr()->first_query_block()->num_visible_fields();
   DBUG_TRACE;
   assert(elements >= 1);
   assert(left_expr->cols() == elements);
 
-  OPT_TRACE_TRANSFORM(&thd->opt_trace, trace_wrapper, trace_mat,
+  OPT_TRACE_TRANSFORM(&thd.opt_trace, trace_wrapper, trace_mat,
                       query_block->select_number, "IN (SELECT)",
                       "materialization");
 
@@ -1241,7 +1239,7 @@ static Table_ref **make_leaf_tables(Table_ref **list, Table_ref *tables) {
   @returns false if success, true if error.
 */
 
-bool Query_block::check_view_privileges(THD *thd,
+bool Query_block::check_view_privileges(THD &thd,
                                         Access_bitmask want_privilege_first,
                                         Access_bitmask want_privilege_next) {
   Access_bitmask want_privilege = want_privilege_first;
@@ -1278,7 +1276,7 @@ bool Query_block::check_view_privileges(THD *thd,
   @returns False on success, true on error
 */
 
-bool Query_block::setup_tables(THD *thd, Table_ref *tables,
+bool Query_block::setup_tables(THD &thd, Table_ref *tables,
                                bool select_insert) {
   DBUG_TRACE;
 
@@ -1291,10 +1289,10 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
   Table_ref *first_query_block_table = nullptr;
   if (select_insert) {
     // "insert_table" is needed for remap_tables().
-    thd->lex->insert_table = leaf_tables->top_table();
+    thd.lex->insert_table = leaf_tables->top_table();
 
     // Get first table in SELECT part
-    first_query_block_table = thd->lex->insert_table->next_local;
+    first_query_block_table = thd.lex->insert_table->next_local;
 
     // Then, find the first leaf table
     if (first_query_block_table)
@@ -1374,8 +1372,8 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
     quary block.
 */
 
-void Query_block::remap_tables(THD *thd) {
-  LEX *const lex = thd->lex;
+void Query_block::remap_tables(THD &thd) {
+  auto *const lex = thd.lex;
   Table_ref *first_query_block_table = nullptr;
   if (lex->insert_table && lex->insert_table == leaf_tables->top_table()) {
     /*
@@ -1407,7 +1405,7 @@ void Query_block::remap_tables(THD *thd) {
   @return false if success, true if error
 */
 
-bool Query_block::resolve_placeholder_tables(THD *thd, bool apply_semijoin) {
+bool Query_block::resolve_placeholder_tables(THD &thd, bool apply_semijoin) {
   DBUG_TRACE;
 
   assert(derived_table_count > 0 || table_func_count > 0);
@@ -1431,7 +1429,7 @@ bool Query_block::resolve_placeholder_tables(THD *thd, bool apply_semijoin) {
       the current query block, if possible.
       Merging is only done once and must not be repeated for prepared execs.
     */
-    if (!thd->lex->is_view_context_analysis()) {
+    if (!thd.lex->is_view_context_analysis()) {
       if (tl->is_mergeable() && merge_derived(thd, tl))
         return true; /* purecov: inspected */
     }
@@ -1487,7 +1485,7 @@ bool Query_block::limit_offset_preserves_first_row() const {
   @returns false if OK, true if error
 */
 
-bool Query_block::setup_wild(THD *thd) {
+bool Query_block::setup_wild(THD &thd) {
   DBUG_TRACE;
 
   assert(with_wild > 0);
@@ -1544,7 +1542,7 @@ bool Query_block::setup_wild(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Query_block::setup_conds(THD *thd) {
+bool Query_block::setup_conds(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -1555,17 +1553,17 @@ bool Query_block::setup_conds(THD *thd) {
     from subquery of VIEW, because tables of subquery belongs to VIEW
     (see condition before prepare_check_option() call)
   */
-  const bool it_is_update = (this == thd->lex->query_block) &&
-                            thd->lex->which_check_option_applicable();
+  const bool it_is_update = (this == thd.lex->query_block) &&
+                            thd.lex->which_check_option_applicable();
   const bool save_is_item_list_lookup = is_item_list_lookup;
   is_item_list_lookup = false;
 
-  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd->mark_used_columns));
+  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd.mark_used_columns));
 
   if (m_where_cond) {
     assert(m_where_cond->is_bool_func());
     resolve_place = Query_block::RESOLVE_CONDITION;
-    thd->where = "where clause";
+    thd.where = "where clause";
     if ((!m_where_cond->fixed &&
          m_where_cond->fix_fields(thd, &m_where_cond)) ||
         m_where_cond->check_cols(1))
@@ -1574,7 +1572,7 @@ bool Query_block::setup_conds(THD *thd) {
     assert(m_where_cond->data_type() != MYSQL_TYPE_INVALID);
 
     // Simplify the where condition if it's a const item
-    if (m_where_cond->const_item() && !thd->lex->is_view_context_analysis() &&
+    if (m_where_cond->const_item() && !thd.lex->is_view_context_analysis() &&
         !m_where_cond->walk(&Item::is_non_const_over_literals,
                             enum_walk::POSTFIX, nullptr) &&
         simplify_const_condition(thd, &m_where_cond))
@@ -1590,8 +1588,8 @@ bool Query_block::setup_conds(THD *thd) {
 
   is_item_list_lookup = save_is_item_list_lookup;
 
-  assert(thd->lex->current_query_block() == this);
-  assert(!thd->is_error());
+  assert(thd.lex->current_query_block() == this);
+  assert(!thd.is_error());
   return false;
 }
 
@@ -1605,7 +1603,7 @@ bool Query_block::setup_conds(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Query_block::setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
+bool Query_block::setup_join_cond(THD &thd, mem_root_deque<Table_ref *> *tables,
                                   bool in_update) {
   DBUG_TRACE;
 
@@ -1615,14 +1613,14 @@ bool Query_block::setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
         setup_join_cond(thd, &tr->nested_join->m_tables, in_update))
       return true;
 
-    Item **ref = tr->join_cond_ref();
-    Item *join_cond = tr->join_cond();
+    auto **ref = tr->join_cond_ref();
+    auto *join_cond = tr->join_cond();
     bool remove_cond = false;
     if (join_cond) {
       assert(join_cond->is_bool_func());
       resolve_place = Query_block::RESOLVE_JOIN_NEST;
       resolve_nest = tr;
-      thd->where = "on clause";
+      thd.where = "on clause";
       if ((!join_cond->fixed && join_cond->fix_fields(thd, ref)) ||
           join_cond->check_cols(1))
         return true;
@@ -1630,7 +1628,7 @@ bool Query_block::setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
 
       assert(tr->join_cond()->data_type() != MYSQL_TYPE_INVALID);
 
-      if ((*ref)->const_item() && !thd->lex->is_view_context_analysis() &&
+      if ((*ref)->const_item() && !thd.lex->is_view_context_analysis() &&
           !(*ref)->walk(&Item::is_non_const_over_literals, enum_walk::POSTFIX,
                         nullptr) &&
           simplify_const_condition(thd, ref, remove_cond))
@@ -1641,7 +1639,7 @@ bool Query_block::setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
     }
     if (in_update) {
       // Process CHECK OPTION
-      Table_ref *view = tr->top_table();
+      auto *view = tr->top_table();
       if (view->is_view() && view->is_merged()) {
         if (view->prepare_check_option(thd))
           return true; /* purecov: inspected */
@@ -1794,7 +1792,7 @@ void Query_block::reset_nj_counters(mem_root_deque<Table_ref *> *join_list) {
 
   @returns true for error, false for success
 */
-bool Query_block::simplify_joins(THD *thd,
+bool Query_block::simplify_joins(THD &thd,
                                  mem_root_deque<Table_ref *> *join_list,
                                  bool top, bool in_sj, Item **cond,
                                  uint *changelog) {
@@ -2042,7 +2040,7 @@ bool Query_block::simplify_joins(THD *thd,
   }
 
   if (changes) {
-    Opt_trace_context *trace = &thd->opt_trace;
+    auto *trace = &thd.opt_trace;
     if (unlikely(trace->is_started())) {
       Opt_trace_object trace_wrapper(trace);
       Opt_trace_object trace_object(trace, "transformations_to_nested_joins");
@@ -2331,7 +2329,7 @@ void Query_block::clear_sj_expressions(NESTED_JOIN *nested_join) {
 
   @return false if success, true if error
 */
-bool Query_block::build_sj_cond(THD *thd, NESTED_JOIN *nested_join,
+bool Query_block::build_sj_cond(THD &thd, NESTED_JOIN *nested_join,
                                 Query_block *subq_query_block,
                                 table_map outer_tables_map, Item **sj_cond,
                                 bool *simple_const) {
@@ -2368,15 +2366,15 @@ bool Query_block::build_sj_cond(THD *thd, NESTED_JOIN *nested_join,
       /* Push ignore / strict error handler */
       Ignore_error_handler ignore_handler;
       Strict_error_handler strict_handler;
-      if (thd->lex->is_ignore())
-        thd->push_internal_handler(&ignore_handler);
-      else if (thd->is_strict_mode())
-        thd->push_internal_handler(&strict_handler);
+      if (thd.lex->is_ignore())
+        thd.push_internal_handler(&ignore_handler);
+      else if (thd.is_strict_mode())
+        thd.push_internal_handler(&strict_handler);
 
       bool err = eval_const_cond(thd, predicate, &cond_value);
       /* Pop ignore / strict error handler */
-      if (thd->lex->is_ignore() || thd->is_strict_mode())
-        thd->pop_internal_handler();
+      if (thd.lex->is_ignore() || thd.is_strict_mode())
+        thd.pop_internal_handler();
 
       if (err) return true;
 
@@ -2708,11 +2706,11 @@ bool walk_join_list(mem_root_deque<Table_ref *> &list,
 
   @returns true if error
  */
-static bool build_sj_exprs(THD *thd, mem_root_deque<Item *> *sj_outer_exprs,
+static bool build_sj_exprs(THD &thd, mem_root_deque<Item *> *sj_outer_exprs,
                            mem_root_deque<Item *> *sj_inner_exprs,
                            Item_exists_subselect *subq_pred,
                            Query_block *subq_query_block) {
-  Item_in_subselect *in_subq_pred = down_cast<Item_in_subselect *>(subq_pred);
+  auto *const in_subq_pred = down_cast<Item_in_subselect *>(subq_pred);
 
   assert(in_subq_pred->left_expr->fixed);
 
@@ -2724,27 +2722,27 @@ static bool build_sj_exprs(THD *thd, mem_root_deque<Item *> *sj_outer_exprs,
     to true even if t1 is empty. Instead make the join condition
     (SELECT 1,2 FROM t1) = (x,y) in this case.
   */
-  Item_subselect *left_subquery =
+  auto *const left_subquery =
       (in_subq_pred->left_expr->type() == Item::SUBQUERY_ITEM)
           ? static_cast<Item_subselect *>(in_subq_pred->left_expr)
           : nullptr;
 
   if (left_subquery &&
       (left_subquery->subquery_type() == Item_subselect::SCALAR_SUBQUERY)) {
-    mem_root_deque<Item *> ref_list(thd->mem_root);
-    Item *header = subq_query_block->base_ref_items[0];
+    mem_root_deque<Item *> ref_list(thd.mem_root);
+    auto *const header = subq_query_block->base_ref_items[0];
     for (uint i = 1; i < in_subq_pred->left_expr->cols(); i++) {
       ref_list.push_back(subq_query_block->base_ref_items[i]);
     }
 
-    Item_row *right_expr = new Item_row(header, ref_list);
+    auto *const right_expr = new Item_row(header, ref_list);
     if (!right_expr) return true; /* purecov: inspected */
 
     sj_outer_exprs->push_back(in_subq_pred->left_expr);
     sj_inner_exprs->push_back(right_expr);
   } else {
     for (uint i = 0; i < in_subq_pred->left_expr->cols(); i++) {
-      Item *const li = in_subq_pred->left_expr->element_index(i);
+      auto *const li = in_subq_pred->left_expr->element_index(i);
       sj_outer_exprs->push_back(li);
       sj_inner_exprs->push_back(subq_query_block->base_ref_items[i]);
     }
@@ -2868,7 +2866,7 @@ static bool build_sj_exprs(THD *thd, mem_root_deque<Item *> *sj_outer_exprs,
   FALSE).
 */
 bool Query_block::convert_subquery_to_semijoin(
-    THD *thd, Item_exists_subselect *subq_pred) {
+    THD &thd, Item_exists_subselect *subq_pred) {
   Table_ref *emb_tbl_nest = nullptr;
   mem_root_deque<Table_ref *> *emb_join_list = &m_table_nest;
   DBUG_TRACE;
@@ -2876,7 +2874,7 @@ bool Query_block::convert_subquery_to_semijoin(
   assert(subq_pred->subquery_type() == Item_subselect::IN_SUBQUERY ||
          subq_pred->subquery_type() == Item_subselect::EXISTS_SUBQUERY);
 
-  Opt_trace_context *trace = &thd->opt_trace;
+  Opt_trace_context *trace = &thd.opt_trace;
   Opt_trace_object trace_object(trace, "transformation_to_semi_join");
   if (unlikely(trace->is_started())) {
     trace_object.add("subquery_predicate", subq_pred);
@@ -2945,7 +2943,7 @@ bool Query_block::convert_subquery_to_semijoin(
             automatically.
       */
       Table_ref *const wrap_nest = Table_ref::new_nested_join(
-          thd->mem_root, "(sj-wrap)", outer_tbl->embedding,
+          thd.mem_root, "(sj-wrap)", outer_tbl->embedding,
           outer_tbl->join_list, this);
       if (wrap_nest == nullptr) return true;
 
@@ -3041,7 +3039,7 @@ bool Query_block::convert_subquery_to_semijoin(
       pointers in trig conds).
     */
     Table_ref *const wrap_nest = Table_ref::new_nested_join(
-        thd->mem_root, "(aj-left-nest)", emb_tbl_nest, emb_join_list, this);
+        thd.mem_root, "(aj-left-nest)", emb_tbl_nest, emb_join_list, this);
     if (wrap_nest == nullptr) return true;
 
     // Go through tables of emb_join_list, insert them in wrap_nest
@@ -3060,7 +3058,7 @@ bool Query_block::convert_subquery_to_semijoin(
     trace_object.add_alnum("embedded in", emb_tbl_nest ? "JOIN" : "WHERE");
 
   Table_ref *const sj_nest = Table_ref::new_nested_join(
-      thd->mem_root, do_aj ? "(aj-nest)" : "(sj-nest)", emb_tbl_nest,
+      thd.mem_root, do_aj ? "(aj-nest)" : "(sj-nest)", emb_tbl_nest,
       emb_join_list, this);
   if (sj_nest == nullptr) return true; /* purecov: inspected */
 
@@ -3222,7 +3220,7 @@ bool Query_block::convert_subquery_to_semijoin(
 
   // Fix the created equality and AND
   if (!sj_cond->fixed) {
-    Opt_trace_array sj_on_trace(&thd->opt_trace,
+    Opt_trace_array sj_on_trace(&thd.opt_trace,
                                 "evaluating_constant_semijoin_conditions");
     sj_cond->apply_is_true();
     if (sj_cond->fix_fields(thd, &sj_cond))
@@ -3267,7 +3265,7 @@ bool Query_block::convert_subquery_to_semijoin(
   assert((nested_join->sj_depends_on & OUTER_REF_TABLE_BIT) == 0);
 
   // TODO fix QT_
-  DBUG_EXECUTE("where", print_where(thd, sj_cond, "SJ-COND", QT_ORDINARY););
+  DBUG_EXECUTE("where", print_where(&thd, sj_cond, "SJ-COND", QT_ORDINARY););
 
   Item *cond = nullptr;
   if (do_aj) {
@@ -3330,7 +3328,7 @@ bool Query_block::convert_subquery_to_semijoin(
   @return false if successful, true if error
 */
 
-bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
+bool Query_block::merge_derived(THD &thd, Table_ref *derived_table) {
   DBUG_TRACE;
 
   if (!derived_table->is_view_or_derived() || derived_table->is_merged())
@@ -3342,7 +3340,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   // A derived table must be prepared before we can merge it
   assert(derived_query_expression->is_prepared());
 
-  LEX *const lex = parent_lex;
+  auto *const lex = parent_lex;
 
   // Check whether the outer query allows merged views
   if ((master_query_expression() == lex->unit && !lex->can_use_merged()) ||
@@ -3368,14 +3366,14 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   if (derived_table->algorithm == VIEW_ALGORITHM_UNDEFINED) {
     const bool merge_heuristic =
         (derived_table->is_view() || allow_merge_derived) &&
-        derived_query_expression->merge_heuristic(thd->lex);
+        derived_query_expression->merge_heuristic(thd.lex);
 
     /*
       Merging a JSON duality view is not allowed when query is modifying
       the data.
     */
     const bool updating_jdv = (derived_table->is_json_duality_view() &&
-                               thd->lex->sql_command != SQLCOM_SELECT);
+                               thd.lex->sql_command != SQLCOM_SELECT);
 
     if (!updating_jdv &&
         !hint_table_state(thd, derived_table, DERIVED_MERGE_HINT_ENUM,
@@ -3401,7 +3399,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
 
   DBUG_PRINT("info", ("algorithm: MERGE"));
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_derived(trace,
                                  derived_table->is_view() ? "view" : "derived");
@@ -3441,7 +3439,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   }
 
   // Add a nested join object to the derived table object
-  if (!(derived_table->nested_join = new (thd->mem_root) NESTED_JOIN))
+  if (!(derived_table->nested_join = new (thd.mem_root) NESTED_JOIN))
     return true;
 
   // Merge tables from underlying query block into this join nest
@@ -3558,8 +3556,8 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
           the ordering columns are marked in read_set, since columns selected
           from derived tables are not marked in initial resolving.
         */
-        if (!thd->derived_tables_processing) {
-          Mark_field mf(thd->mark_used_columns);
+        if (!thd.derived_tables_processing) {
+          Mark_field mf(thd.mark_used_columns);
           o->item[0]->walk(&Item::mark_field_in_map, enum_walk::POSTFIX,
                            pointer_cast<uchar *>(&mf));
         }
@@ -3610,7 +3608,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
    @retval true If there was an error.
    @retval false If successful.
 */
-static bool replace_subcondition(THD *thd, Item **tree, Item *old_cond,
+static bool replace_subcondition(THD &thd, Item **tree, Item *old_cond,
                                  Item *new_cond, bool do_fix_fields,
                                  bool *found_ptr = nullptr) {
   if (*tree == old_cond) {
@@ -3620,10 +3618,10 @@ static bool replace_subcondition(THD *thd, Item **tree, Item *old_cond,
     return false;
   }
   if ((*tree)->type() == Item::COND_ITEM) {
-    Item_cond *cond = down_cast<Item_cond *>(*tree);
+    auto *const cond = down_cast<Item_cond *>(*tree);
     List_iterator<Item> li(*cond->argument_list());
     Item *item;
-    bool found_local = false;
+    auto found_local = false;
     while ((item = li++)) {
       if (replace_subcondition(thd, li.ref(), old_cond, new_cond, do_fix_fields,
                                &found_local))
@@ -3634,8 +3632,8 @@ static bool replace_subcondition(THD *thd, Item **tree, Item *old_cond,
       }
     }
   } else if ((*tree)->type() == Item::FUNC_ITEM) {
-    Item_func *func = down_cast<Item_func *>(*tree);
-    bool found_local = false;
+    auto *const func = down_cast<Item_func *>(*tree);
+    auto found_local = false;
     for (uint i = 0; i < func->arg_count; i++) {
       if (replace_subcondition(thd, func->arguments() + i, old_cond, new_cond,
                                do_fix_fields, &found_local))
@@ -3703,7 +3701,7 @@ static bool replace_subcondition(THD *thd, Item **tree, Item *old_cond,
 
   @returns false if success, true if error
 */
-bool Query_block::flatten_subqueries(THD *thd) {
+bool Query_block::flatten_subqueries(THD &thd) {
   DBUG_TRACE;
 
   assert(has_sj_candidates());
@@ -3711,7 +3709,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
   Item_exists_subselect **subq, **subq_begin = sj_candidates->begin(),
                                 **subq_end = sj_candidates->end();
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
 
   /*
     Semijoin flattening is bottom-up. Indeed, we have this execution flow,
@@ -3827,7 +3825,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
       has only const items. If found to be ALWAYS FALSE, do not include
       the subquery in transformations.
     */
-    bool cond_value = true;
+    auto cond_value = true;
     if (subq_where && subq_where->const_item() &&
         !subq_where->walk(&Item::is_non_const_over_literals, enum_walk::POSTFIX,
                           nullptr) &&
@@ -3857,10 +3855,10 @@ bool Query_block::flatten_subqueries(THD *thd) {
     */
     Item *truth_item =
         (cond_value || item->use_anti_join_transform())
-            ? implicit_cast<Item *>(new (thd->mem_root) Item_func_true())
-            : implicit_cast<Item *>(new (thd->mem_root) Item_func_false());
+            ? implicit_cast<Item *>(new (thd.mem_root) Item_func_true())
+            : implicit_cast<Item *>(new (thd.mem_root) Item_func_false());
     if (truth_item == nullptr) return true;
-    Item **tree = (item->embedding_join_nest == nullptr)
+    auto **tree = (item->embedding_join_nest == nullptr)
                       ? &m_where_cond
                       : item->embedding_join_nest->join_cond_ref();
     if (replace_subcondition(thd, tree, item, truth_item, false))
@@ -3888,14 +3886,14 @@ bool Query_block::flatten_subqueries(THD *thd) {
     Item_exists_subselect *item = *subq;
     if (item->strategy != Subquery_strategy::UNSPECIFIED) continue;
 
-    Query_block *save_query_block = thd->lex->current_query_block();
-    thd->lex->set_current_query_block(item->query_expr()->first_query_block());
+    auto *save_query_block = thd.lex->current_query_block();
+    thd.lex->set_current_query_block(item->query_expr()->first_query_block());
 
     Item *transformed = nullptr;
     if (item->transformer(thd, &transformed)) {
       return true;
     }
-    thd->lex->set_current_query_block(save_query_block);
+    thd.lex->set_current_query_block(save_query_block);
     /*
       If the Item has been substituted with another Item (e.g an
       Item_in_optimizer), resolve it and add it to proper WHERE or ON clause.
@@ -3905,7 +3903,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
     const bool do_fix_fields = !transformed->fixed;
     const bool subquery_in_join_clause = item->embedding_join_nest != nullptr;
 
-    Item **tree = subquery_in_join_clause
+    auto **tree = subquery_in_join_clause
                       ? (item->embedding_join_nest->join_cond_ref())
                       : &m_where_cond;
     if (replace_subcondition(thd, tree, *subq, transformed, do_fix_fields))
@@ -4021,8 +4019,8 @@ void Query_block::merge_contexts(Query_block *inner) {
    @return true on error
 */
 
-bool Query_block::remove_redundant_subquery_clauses(THD *thd) {
-  Item_subselect *subq_predicate = master_query_expression()->item;
+bool Query_block::remove_redundant_subquery_clauses(THD &thd) {
+  auto *subq_predicate = master_query_expression()->item;
   enum change {
     REMOVE_NONE = 0,
     REMOVE_ORDER = 1 << 0,
@@ -4076,7 +4074,7 @@ bool Query_block::remove_redundant_subquery_clauses(THD *thd) {
       !std::any_of(fields.begin(), fields.end(),
                    [](Item *item) { return item->has_grouping_func(); })) {
     changelog |= REMOVE_GROUP;
-    for (ORDER *g = group_list.first; g != nullptr; g = g->next) {
+    for (auto *g = group_list.first; g != nullptr; g = g->next) {
       if (g->is_item_original()) {
         Item::Cleanup_after_removal_context ctx(this);
         (*g->item)->walk(&Item::clean_up_after_removal, walk_options,
@@ -4091,7 +4089,7 @@ bool Query_block::remove_redundant_subquery_clauses(THD *thd) {
   }
 
   if (changelog) {
-    Opt_trace_context *trace = &thd->opt_trace;
+    auto *trace = &thd.opt_trace;
     if (unlikely(trace->is_started())) {
       Opt_trace_object trace_wrapper(trace);
       Opt_trace_array trace_changes(trace, "transformations_to_subquery");
@@ -4198,7 +4196,7 @@ bool Query_block::empty_order_list(Query_block *sl) {
     true  if error occurred
 */
 
-bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
+bool find_order_in_list(THD &thd, Ref_item_array ref_item_array,
                         Table_ref *tables, ORDER *order,
                         mem_root_deque<Item *> *fields, bool is_group_field,
                         bool is_window_order) {
@@ -4211,9 +4209,9 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
   enum_resolution_type resolution;
 
   if (order_item->type() == Item::INT_ITEM) { /* Order by position */
-    uint count = (uint)order_item->val_int();
+    auto count = static_cast<uint>(order_item->val_int());
     if (count == 0 || count > CountVisibleFields(*fields)) {
-      my_error(ER_BAD_FIELD_ERROR, MYF(0), order_item->full_name(), thd->where);
+      my_error(ER_BAD_FIELD_ERROR, MYF(0), order_item->full_name(), thd.where);
       return true;
     }
     order->item = &ref_item_array[count - 1];
@@ -4234,12 +4232,12 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
     // 'a' in the order by would not be resolved so find_item_in_list below
     // would fail.
     const bool saved_group_fix_field =
-        thd->lex->current_query_block()->group_fix_field;
-    if (is_group_field) thd->lex->current_query_block()->group_fix_field = true;
+        thd.lex->current_query_block()->group_fix_field;
+    if (is_group_field) thd.lex->current_query_block()->group_fix_field = true;
     if ((!order_item->fixed && (order_item->fix_fields(thd, order->item) ||
                                 (order_item = *order->item)->check_cols(1))))
       return true;
-    thd->lex->current_query_block()->group_fix_field = saved_group_fix_field;
+    thd.lex->current_query_block()->group_fix_field = saved_group_fix_field;
   }
 
   /* Lookup the current GROUP/ORDER field in the SELECT clause. */
@@ -4274,7 +4272,7 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
       Table_ref *saved = find_ident->m_table_ref;
       find_ident->m_table_ref = nullptr;
       if (find_field_in_tables(thd, find_ident, tables, nullptr,
-                               REPORT_NO_ERRORS, thd->want_privilege, &result,
+                               REPORT_NO_ERRORS, thd.want_privilege, &result,
                                &from_field, &ref_field))
         return true;
       find_ident->m_table_ref = saved;
@@ -4310,7 +4308,7 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
       */
       if ((*order->item)->real_item() != (*select_item)->real_item()) {
         Item::Cleanup_after_removal_context ctx(
-            thd->lex->current_query_block());
+            thd.lex->current_query_block());
         (*order->item)
             ->walk(&Item::clean_up_after_removal, walk_options,
                    pointer_cast<uchar *>(&ctx));
@@ -4337,7 +4335,7 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
     if (!is_window_order) {
       push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
                           ER_THD(thd, ER_NON_UNIQ_ERROR),
-                          ((Item_ident *)order_item)->field_name, thd->where);
+                          ((Item_ident *)order_item)->field_name, thd.where);
     }
   }
 
@@ -4387,18 +4385,18 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
     is_window_order is used to signal that we do not accept outer references
   */
   const bool save_group_fix_field =
-      thd->lex->current_query_block()->group_fix_field;
+      thd.lex->current_query_block()->group_fix_field;
   const bool save_window_order =
-      thd->lex->current_query_block()->m_window_order_fix_field;
-  thd->lex->current_query_block()->group_fix_field = is_group_field;
-  thd->lex->current_query_block()->m_window_order_fix_field = is_window_order;
+      thd.lex->current_query_block()->m_window_order_fix_field;
+  thd.lex->current_query_block()->group_fix_field = is_group_field;
+  thd.lex->current_query_block()->m_window_order_fix_field = is_window_order;
 
   bool ret =
       (!order_item->fixed && (order_item->fix_fields(thd, order->item) ||
                               (order_item = *order->item)->check_cols(1)));
 
-  thd->lex->current_query_block()->group_fix_field = save_group_fix_field;
-  thd->lex->current_query_block()->m_window_order_fix_field = save_window_order;
+  thd.lex->current_query_block()->group_fix_field = save_group_fix_field;
+  thd.lex->current_query_block()->m_window_order_fix_field = save_window_order;
 
   if (ret) return true; /* Wrong field. */
 
@@ -4452,15 +4450,15 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
   @returns false if success, true if error.
 */
 
-bool setup_order(THD *thd, Ref_item_array ref_item_array, Table_ref *tables,
+bool setup_order(THD &thd, Ref_item_array ref_item_array, Table_ref *tables,
                  mem_root_deque<Item *> *fields, ORDER *order) {
   DBUG_TRACE;
 
   assert(order);
 
-  Query_block *const select = thd->lex->current_query_block();
+  auto *const select = thd.lex->current_query_block();
 
-  thd->where = "order clause";
+  thd.where = "order clause";
 
   const bool for_set_operation =
       select->master_query_expression()->is_set_operation() &&
@@ -4550,7 +4548,7 @@ bool setup_order(THD *thd, Ref_item_array ref_item_array, Table_ref *tables,
    @returns true if ONLY_FULL_GROUP_BY is violated.
 */
 
-bool Query_block::check_only_full_group_by(THD *thd) {
+bool Query_block::check_only_full_group_by(THD &thd) {
   bool rc = false;
 
   if (is_grouped()) {
@@ -4584,7 +4582,7 @@ bool Query_block::check_only_full_group_by(THD *thd) {
 
   @returns false if success, true if error
 */
-bool Query_block::setup_order_final(THD *thd) {
+bool Query_block::setup_order_final(THD &thd) {
   DBUG_TRACE;
   if (is_implicitly_grouped() && !parent_lex->is_view_context_analysis()) {
     // Result will contain zero or one row - ordering is redundant
@@ -4610,7 +4608,7 @@ bool Query_block::setup_order_final(THD *thd) {
     if (is_grouped_aggregate) continue;
 
     if (item->has_aggregation() || item->has_wf()) {
-      LEX::Splitting_window_expression s(thd->lex, item->has_wf());
+      LEX::Splitting_window_expression s(thd.lex, item->has_wf());
       if (item->split_sum_func(thd, base_ref_items, &fields)) {
         return true; /* purecov: inspected */
       }
@@ -4631,11 +4629,11 @@ bool Query_block::setup_order_final(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Query_block::setup_group(THD *thd) {
+bool Query_block::setup_group(THD &thd) {
   DBUG_TRACE;
   assert(group_list.elements);
 
-  thd->where = "group statement";
+  thd.where = "group statement";
 
   for (ORDER *group = group_list.first; group; group = group->next) {
     if (find_order_in_list(thd, base_ref_items, get_table_list(), group,
@@ -4770,7 +4768,7 @@ static ReplaceResult wrap_grouped_expressions_for_rollup(Query_block *select,
    of "child_ref" otherwise.
  */
 static bool WalkAndReplaceInner(
-    THD *thd, const function<ReplaceResult(Item *item)> &get_new_item,
+    THD &thd, const function<ReplaceResult(Item *item)> &get_new_item,
     Item **child_ref) {
   ReplaceResult result = get_new_item(*child_ref);
   if (result.action == ReplaceResult::ERROR) {
@@ -4780,8 +4778,8 @@ static bool WalkAndReplaceInner(
   }
 
   if (result.action == ReplaceResult::REPLACE) {
-    if (thd->lex->is_exec_started()) {
-      thd->change_item_tree(child_ref, result.replacement);
+    if (thd.lex->is_exec_started()) {
+      thd.change_item_tree(child_ref, result.replacement);
     } else {
       *child_ref = result.replacement;
     }
@@ -4791,16 +4789,16 @@ static bool WalkAndReplaceInner(
   return WalkAndReplace(thd, *child_ref, get_new_item);
 }
 
-bool WalkAndReplace(THD *thd, Item *item,
+bool WalkAndReplace(THD &thd, Item *item,
                     const function<ReplaceResult(Item *item)> &get_new_item) {
   if (item->type() == Item::FUNC_ITEM ||
       (item->type() == Item::SUM_FUNC_ITEM && item->m_is_window_function)) {
-    Item **args = down_cast<Item_func *>(item)->arguments();
+    auto **args = down_cast<Item_func *>(item)->arguments();
     bool saved = false;
 
     if (item->m_is_window_function) {
-      saved = thd->lex->splitting_window_expression();
-      thd->lex->set_splitting_window_expression(false);
+      saved = thd.lex->splitting_window_expression();
+      thd.lex->set_splitting_window_expression(false);
     }
     const unsigned arg_count = down_cast<Item_func *>(item)->argument_count();
     for (unsigned argument_idx = 0; argument_idx < arg_count; argument_idx++) {
@@ -4810,12 +4808,12 @@ bool WalkAndReplace(THD *thd, Item *item,
     }
 
     if (item->m_is_window_function) {
-      thd->lex->set_splitting_window_expression(saved);
+      thd.lex->set_splitting_window_expression(saved);
       down_cast<Item_sum *>(item)->update_after_wf_arguments_changed(thd);
     }
   } else if (item->type() == Item::ROW_ITEM) {
     // Pretty much exactly the same logic as functions above.
-    Item_row *row_item = down_cast<Item_row *>(item);
+    auto *row_item = down_cast<Item_row *>(item);
     for (unsigned argument_idx = 0; argument_idx < row_item->cols();
          argument_idx++) {
       if (WalkAndReplaceInner(thd, get_new_item,
@@ -4824,17 +4822,16 @@ bool WalkAndReplace(THD *thd, Item *item,
       }
     }
   } else if (item->type() == Item::COND_ITEM) {
-    Item_cond *cond_item = down_cast<Item_cond *>(item);
+    auto *cond_item = down_cast<Item_cond *>(item);
     List_iterator<Item> li(*cond_item->argument_list());
-    for (Item *arg = li++; arg != nullptr; arg = li++) {
+    for (auto *arg = li++; arg != nullptr; arg = li++) {
       if (WalkAndReplaceInner(thd, get_new_item, li.ref())) {
         return true;
       }
     }
   } else if (item->type() == Item::SUBQUERY_ITEM) {
-    Item_subselect *const subquery = down_cast<Item_subselect *>(item);
-    const Item_subselect::Subquery_type subquery_type =
-        subquery->subquery_type();
+    auto *const subquery = down_cast<Item_subselect *>(item);
+    const auto subquery_type = subquery->subquery_type();
 
     if (subquery_type == Item_subselect::IN_SUBQUERY ||
         subquery_type == Item_subselect::ALL_SUBQUERY ||
@@ -4844,7 +4841,7 @@ bool WalkAndReplace(THD *thd, Item *item,
         return true;
     }
 
-    if (thd->lex->splitting_window_expression() &&
+    if (thd.lex->splitting_window_expression() &&
         subquery->contains_outer_references()) {
       // Other clients of WalkAndReplace than those doing
       // splitting_window_expression() are not ready for this walk, so skip
@@ -4854,7 +4851,7 @@ bool WalkAndReplace(THD *thd, Item *item,
 
       for (auto qt :
            down_cast<Item_subselect *>(item)->query_expr()->query_terms<>()) {
-        Query_block *const qb = qt->query_block();
+        auto *const qb = qt->query_block();
         for (auto &it : qb->fields) {
           if (WalkAndReplaceInner(thd, get_new_item, &it)) return true;
         }
@@ -4867,21 +4864,21 @@ bool WalkAndReplace(THD *thd, Item *item,
         if (qb->qualify_cond() != nullptr &&
             WalkAndReplaceInner(thd, get_new_item, qb->qualify_cond_ref()))
           return true;
-        for (ORDER *o = qb->group_list.first; o != nullptr; o = o->next) {
+        for (auto *o = qb->group_list.first; o != nullptr; o = o->next) {
           if (WalkAndReplaceInner(thd, get_new_item, o->item)) return true;
         }
-        for (ORDER *o = qb->order_list.first; o != nullptr; o = o->next) {
+        for (auto *o = qb->order_list.first; o != nullptr; o = o->next) {
           if (WalkAndReplaceInner(thd, get_new_item, o->item)) return true;
         }
         for (auto &win : qb->m_windows) {
           if (win.effective_order_by() != nullptr) {
-            for (ORDER *o = win.effective_order_by()->value.first; o != nullptr;
+            for (auto *o = win.effective_order_by()->value.first; o != nullptr;
                  o = o->next) {
               if (WalkAndReplaceInner(thd, get_new_item, o->item)) return true;
             }
           }
           if (win.effective_partition_by() != nullptr) {
-            for (ORDER *o = win.effective_partition_by()->value.first;
+            for (auto *o = win.effective_partition_by()->value.first;
                  o != nullptr; o = o->next) {
               if (WalkAndReplaceInner(thd, get_new_item, o->item)) return true;
             }
@@ -4979,7 +4976,7 @@ static bool refresh_comparators_after_rollup(Item *item) {
   @param   item     the item to be processed
   @returns the new item, or nullptr on error
 */
-Item *Query_block::resolve_rollup_item(THD *thd, Item *item) {
+Item *Query_block::resolve_rollup_item(THD &thd, Item *item) {
   ReplaceResult result = wrap_grouped_expressions_for_rollup(this, item);
   if (result.action == ReplaceResult::ERROR) {
     return nullptr;
@@ -5035,7 +5032,7 @@ Item *Query_block::resolve_rollup_item(THD *thd, Item *item) {
   return item;
 }
 
-Item *create_rollup_switcher(THD *thd, Query_block *query_block, Item_sum *item,
+Item *create_rollup_switcher(THD &thd, Query_block *query_block, Item_sum *item,
                              int send_group_parts) {
   assert(!item->m_is_window_function);
   assert(!item->is_rollup_sum_wrapper());
@@ -5043,7 +5040,7 @@ Item *create_rollup_switcher(THD *thd, Query_block *query_block, Item_sum *item,
   List<Item> alternatives;
   alternatives.push_back(item);
   for (int level = 0; level < send_group_parts; ++level) {
-    Item_sum *new_item = down_cast<Item_sum *>(item->copy_or_same(thd));
+    auto *new_item = down_cast<Item_sum *>(item->copy_or_same(thd));
     if (new_item == nullptr) {
       return nullptr;
     }
@@ -5069,13 +5066,13 @@ Item *create_rollup_switcher(THD *thd, Query_block *query_block, Item_sum *item,
   @returns false if success, true if error
 */
 
-bool Query_block::resolve_rollup(THD *thd) {
+bool Query_block::resolve_rollup(THD &thd) {
   DBUG_TRACE;
 
   uint send_group_parts = group_list_size();
 
   for (auto it = fields.begin(); it != fields.end(); ++it) {
-    Item *item = *it;
+    auto *item = *it;
     Item *new_item;
     if (Item_sum * item_sum; item->type() == Item::SUM_FUNC_ITEM &&
                              !item->const_item() &&
@@ -5164,10 +5161,10 @@ static bool fulltext_uses_rollup_column(const Query_block *query_block) {
   @returns false if success, true if error
 */
 
-bool Query_block::resolve_rollup_wfs(THD *thd) {
+bool Query_block::resolve_rollup_wfs(THD &thd) {
   DBUG_TRACE;
   for (auto it = fields.begin(); it != fields.end(); ++it) {
-    Item *new_item = resolve_rollup_item(thd, *it);
+    auto *new_item = resolve_rollup_item(thd, *it);
     if (new_item == nullptr) return true;
     *it = new_item;
 
@@ -5381,7 +5378,7 @@ void Query_block::remove_hidden_items() {
   @returns false if success, true if error
 */
 
-bool Query_block::resolve_table_value_constructor_values(THD *thd) {
+bool Query_block::resolve_table_value_constructor_values(THD &thd) {
   // Item_values_column objects may be allocated; they should be persistent for
   // PREPARE statements.
   Prepared_stmt_arena_holder ps_arena_holder(thd);
@@ -5411,7 +5408,7 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
 
     size_t item_index = 0;
     for (auto it = values_row->begin(); it != values_row->end(); ++it) {
-      Item *item = *it;
+      auto *item = *it;
       if ((!item->fixed && item->fix_fields(thd, &*it)) ||
           (item = *it)->check_cols(1))
         return true; /* purecov: inspected */
@@ -5434,7 +5431,7 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
       if (row_index == 0) {
         // If single row, we skip setting up indirections.
         if (num_rows != 1 && first_execution) {
-          Item_values_column *column = new Item_values_column(thd, item);
+          auto *column = new Item_values_column(thd, item);
           if (column == nullptr) return true;
           column->add_used_tables(item);
           item = column;
@@ -5444,7 +5441,7 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
         // reference of values_row.
         if (first_execution) fields[item_index] = item;
       } else {
-        Item_values_column *column = down_cast<Item_values_column *>(
+        auto *column = down_cast<Item_values_column *>(
             GetNthVisibleField(fields, item_index));
         if (column->unify_types(item)) return true;
         column->add_used_tables(item);
@@ -5480,7 +5477,7 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
   return false;
 }
 
-static bool baptize_item(THD *thd, Item *item, int *field_no);
+static bool baptize_item(THD &thd, Item *item, int *field_no);
 static bool update_context_to_derived(Item *expr, Query_block *new_derived);
 
 /**
@@ -5508,7 +5505,7 @@ static bool update_context_to_derived(Item *expr, Query_block *new_derived);
 */
 
 bool Query_block::transform_table_subquery_to_join_with_derived(
-    THD *thd, Item_exists_subselect *subq_pred) {
+    THD &thd, Item_exists_subselect *subq_pred) {
   Query_expression *const inner_qe = subq_pred->query_expr();
   Query_block *const inner_qb = inner_qe->first_query_block();
 
@@ -5546,9 +5543,9 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   // - second (decorrelate_condition()), we decorrelate comparison operators
   // in the subquery, and add the resulting left and right expressions.
 
-  mem_root_deque<Item *> sj_outer_exprs(thd->mem_root);
-  mem_root_deque<Item *> sj_inner_exprs(thd->mem_root);
-  Mem_root_array<Item_func::Functype> op_types(thd->mem_root);
+  mem_root_deque<Item *> sj_outer_exprs(thd.mem_root);
+  mem_root_deque<Item *> sj_inner_exprs(thd.mem_root);
+  Mem_root_array<Item_func::Functype> op_types(thd.mem_root);
 
   // If non-NULL, the subquery predicate is a quantified comparison predicate
   Item_allany_subselect *allany_pred = nullptr;
@@ -5698,7 +5695,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
                                    : 0;
       const ulonglong actual_rows = inner_qb->row_value_list->size();
       const bool empty_result = limit == 0 || offset >= actual_rows;
-      auto limes = new (thd->mem_root) Item_int(empty_result ? 0 : 1);
+      auto limes = new (thd.mem_root) Item_int(empty_result ? 0 : 1);
       if (limes == nullptr) return true;
 
       inner_qb->select_limit = limes;
@@ -5711,7 +5708,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
          it != inner_qb->visible_fields().end(); ++it, ++i) {
       Item *inner = *it;
       if (inner->basic_const_item()) continue;  // no need to replace it
-      auto constant = new (thd->mem_root)
+      auto constant = new (thd.mem_root)
           Item_int(NAME_STRING("Not_used"), 1LL, MY_INT64_NUM_DECIMAL_DIGITS);
       *it = constant;
       inner_qb->base_ref_items[i] = constant;
@@ -5748,15 +5745,15 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       is_ne_any = is_any_pred;
     }
     // Convert subquery to aggregated query block:
-    thd->lex->set_current_query_block(inner_qb);
-    const auto save_allow_sum_func = thd->lex->allow_sum_func;
-    thd->lex->allow_sum_func |= (nesting_map)1 << inner_qb->nest_level;
+    thd.lex->set_current_query_block(inner_qb);
+    const auto save_allow_sum_func = thd.lex->allow_sum_func;
+    thd.lex->allow_sum_func |= (nesting_map)1 << inner_qb->nest_level;
 
     // Select MIN/MAX of the selected expression
     Item *aggregate =
         is_any_pred ^ (allany_pred->compare_func()->l_op())
-            ? implicit_cast<Item *>(new (thd->mem_root) Item_sum_min(expr))
-            : implicit_cast<Item *>(new (thd->mem_root) Item_sum_max(expr));
+            ? implicit_cast<Item *>(new (thd.mem_root) Item_sum_min(expr))
+            : implicit_cast<Item *>(new (thd.mem_root) Item_sum_max(expr));
     if (aggregate == nullptr) return true;
     if (aggregate->fix_fields(thd, &aggregate)) return true;
     inner_qb->fields[field_no + hidden_fields] = aggregate;
@@ -5770,9 +5767,9 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     field_no++;
 
     // Aggregate COUNT from subquery (actually, we only need empty indicator)
-    Item_int *number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
-    Item *counter = new (thd->mem_root) Item_sum_count(number_0);
+    Item *counter = new (thd.mem_root) Item_sum_count(number_0);
     if (counter == nullptr) return true;
     if (counter->fix_fields(thd, &counter)) return true;
     if (inner_qb->fields.push_back(counter)) return true;
@@ -5781,9 +5778,9 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
 
     // If selected expression is nullable, return whether there are NULL values
     if (allany_pred->process_nulls() && expr->is_nullable()) {
-      Item *isnull = new (thd->mem_root) Item_func_isnull(expr);
+      Item *isnull = new (thd.mem_root) Item_func_isnull(expr);
       if (isnull == nullptr) return true;
-      Item *has_nulls = new (thd->mem_root) Item_sum_max(isnull);
+      Item *has_nulls = new (thd.mem_root) Item_sum_max(isnull);
       if (has_nulls == nullptr) return true;
       if (has_nulls->fix_fields(thd, &has_nulls)) return true;
       inner_qb->fields.push_back(has_nulls);
@@ -5792,7 +5789,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     }
     // =ALL and <>ANY also needs number of distinct values
     if (is_eq_all || is_ne_any) {
-      Item *distinct_count = new (thd->mem_root) Item_sum_count(expr, true);
+      Item *distinct_count = new (thd.mem_root) Item_sum_count(expr, true);
       if (distinct_count == nullptr) return true;
       if (distinct_count->fix_fields(thd, &distinct_count)) return true;
       inner_qb->fields.push_back(distinct_count);
@@ -5800,8 +5797,8 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       inner_qb->base_ref_items[distinct_field_no + hidden_fields] =
           distinct_count;
     }
-    thd->lex->allow_sum_func = save_allow_sum_func;
-    thd->lex->set_current_query_block(this);
+    thd.lex->allow_sum_func = save_allow_sum_func;
+    thd.lex->set_current_query_block(this);
   } else {
     assert(false);
   }
@@ -5905,7 +5902,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   // subquery needn't; so names may not currently be unique and we have to
   // make them so.
   {
-    int i = 1;
+    auto i = 1;
     for (Item *inner : inner_qb->visible_fields()) {
       if (baptize_item(thd, inner, &i)) return true;
     }
@@ -5957,7 +5954,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     // Using this constructor, instead of the alternative which only takes a
     // Field pointer, gives a persistent name to the item (sets orig_table_name
     // etc) which is necessary for prepared statements.
-    Item_field *const derived_field = new (thd->mem_root)
+    Item_field *const derived_field = new (thd.mem_root)
         Item_field(thd, &this->context, tr->table->field[i]);
     if (derived_field == nullptr) return true;
 
@@ -5966,22 +5963,22 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     const Item_func::Functype op_type = sj_decor.op_type_at(j);
     switch (op_type) {
       case Item_func::EQ_FUNC:
-        predicate = new (thd->mem_root) Item_func_eq(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_eq(outer, derived_field);
         break;
       case Item_func::NE_FUNC:
-        predicate = new (thd->mem_root) Item_func_ne(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_ne(outer, derived_field);
         break;
       case Item_func::LT_FUNC:
-        predicate = new (thd->mem_root) Item_func_lt(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_lt(outer, derived_field);
         break;
       case Item_func::LE_FUNC:
-        predicate = new (thd->mem_root) Item_func_le(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_le(outer, derived_field);
         break;
       case Item_func::GT_FUNC:
-        predicate = new (thd->mem_root) Item_func_gt(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_gt(outer, derived_field);
         break;
       case Item_func::GE_FUNC:
-        predicate = new (thd->mem_root) Item_func_ge(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_ge(outer, derived_field);
         break;
       default:
         assert(false);
@@ -6002,39 +5999,39 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   }
   // If this is a quantified comparison predicate, add the generated comparison
   if (is_eq_all || is_ne_any) {
-    Item_field *const field = new (thd->mem_root)
+    Item_field *const field = new (thd.mem_root)
         Item_field(thd, &this->context, tr->table->field[0]);
     if (field == nullptr) return true;
 
     Item_bool_func *compare;
     if (is_eq_all) {
-      compare = new (thd->mem_root) Item_func_eq(left_expr, field);
+      compare = new (thd.mem_root) Item_func_eq(left_expr, field);
     } else {
-      compare = new (thd->mem_root) Item_func_ne(left_expr, field);
+      compare = new (thd.mem_root) Item_func_ne(left_expr, field);
     }
     if (compare == nullptr) return true;
 
-    Item *count_field = new (thd->mem_root)
+    Item *count_field = new (thd.mem_root)
         Item_field(thd, &this->context, tr->table->field[count_field_no]);
     if (count_field == nullptr) return true;
 
-    Item_int *const number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
 
     if (grouped_subquery) {
       count_field =
-          new (thd->mem_root) Item_func_coalesce(count_field, number_0);
+          new (thd.mem_root) Item_func_coalesce(count_field, number_0);
       if (count_field == nullptr) return true;
     }
     Item *count_check;
     if (is_eq_all) {
-      count_check = new (thd->mem_root) Item_func_eq(count_field, number_0);
+      count_check = new (thd.mem_root) Item_func_eq(count_field, number_0);
     } else {
-      count_check = new (thd->mem_root) Item_func_ne(count_field, number_0);
+      count_check = new (thd.mem_root) Item_func_ne(count_field, number_0);
     }
     if (count_check == nullptr) return true;
 
-    Item_field *const distinct_field = new (thd->mem_root)
+    Item_field *const distinct_field = new (thd.mem_root)
         Item_field(thd, &this->context, tr->table->field[distinct_field_no]);
     if (distinct_field == nullptr) return true;
 
@@ -6042,70 +6039,70 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     Item *outer_nulls_check = nullptr;
     Item *any_non_nulls_check = nullptr;
     if (nulls_field_no >= 0) {
-      Item *nulls_field = new (thd->mem_root)
+      Item *nulls_field = new (thd.mem_root)
           Item_field(thd, &this->context, tr->table->field[nulls_field_no]);
       if (nulls_field == nullptr) return true;
 
       inner_nulls_check =
-          new (thd->mem_root) Item_func_eq(nulls_field, number_0);
+          new (thd.mem_root) Item_func_eq(nulls_field, number_0);
       if (inner_nulls_check == nullptr) return true;
     }
     if ((is_ne_any || !allany_pred->ignore_unknown()) &&
         left_expr->is_nullable()) {
-      outer_nulls_check = new (thd->mem_root) Item_func_isnotnull(left_expr);
+      outer_nulls_check = new (thd.mem_root) Item_func_isnotnull(left_expr);
       if (outer_nulls_check == nullptr) return true;
     }
     if (is_eq_all && nulls_field_no >= 0 && !allany_pred->ignore_unknown()) {
       any_non_nulls_check =
-          new (thd->mem_root) Item_func_eq(distinct_field, number_0);
+          new (thd.mem_root) Item_func_eq(distinct_field, number_0);
       if (any_non_nulls_check == nullptr) return true;
-      Item *const true_result = new (thd->mem_root) Item_null();
+      Item *const true_result = new (thd.mem_root) Item_null();
       if (true_result == nullptr) return true;
-      Item *const false_result = new (thd->mem_root) Item_func_false();
+      Item *const false_result = new (thd.mem_root) Item_func_false();
       if (false_result == nullptr) return true;
-      any_non_nulls_check = new (thd->mem_root)
+      any_non_nulls_check = new (thd.mem_root)
           Item_bool_if(any_non_nulls_check, true_result, false_result);
       if (any_non_nulls_check == nullptr) return true;
     }
     if (inner_nulls_check != nullptr) {
       Item *true_result;
       if (is_ne_any) {
-        true_result = new (thd->mem_root) Item_func_false();
+        true_result = new (thd.mem_root) Item_func_false();
         if (true_result == nullptr) return true;
       } else {
-        true_result = new (thd->mem_root) Item_func_true();
+        true_result = new (thd.mem_root) Item_func_true();
         if (true_result == nullptr) return true;
       }
-      Item *const false_result = new (thd->mem_root) Item_null();
+      Item *const false_result = new (thd.mem_root) Item_null();
       if (false_result == nullptr) return true;
-      inner_nulls_check = new (thd->mem_root)
+      inner_nulls_check = new (thd.mem_root)
           Item_bool_if(inner_nulls_check, true_result, false_result);
       if (inner_nulls_check == nullptr) return true;
     }
     if (outer_nulls_check != nullptr && !allany_pred->ignore_unknown()) {
       Item *true_result;
       if (is_ne_any) {
-        true_result = new (thd->mem_root) Item_func_true();
+        true_result = new (thd.mem_root) Item_func_true();
         if (true_result == nullptr) return true;
       } else {
-        true_result = new (thd->mem_root) Item_func_false();
+        true_result = new (thd.mem_root) Item_func_false();
         if (true_result == nullptr) return true;
       }
-      Item *const false_result = new (thd->mem_root) Item_null();
+      Item *const false_result = new (thd.mem_root) Item_null();
       if (false_result == nullptr) return true;
-      outer_nulls_check = new (thd->mem_root)
+      outer_nulls_check = new (thd.mem_root)
           Item_bool_if(outer_nulls_check, true_result, false_result);
       if (outer_nulls_check == nullptr) return true;
     }
-    Item_int *const number_1 = new (thd->mem_root) Item_int(int32{1}, 1);
+    Item_int *const number_1 = new (thd.mem_root) Item_int(int32{1}, 1);
     if (number_1 == nullptr) return true;
     Item *distinct_check;
     if (is_ne_any) {
       distinct_check =
-          new (thd->mem_root) Item_func_gt(distinct_field, number_1);
+          new (thd.mem_root) Item_func_gt(distinct_field, number_1);
     } else {
       distinct_check =
-          new (thd->mem_root) Item_func_eq(distinct_field, number_1);
+          new (thd.mem_root) Item_func_eq(distinct_field, number_1);
     }
     if (distinct_check == nullptr) return true;
 
@@ -6116,18 +6113,18 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       // If value in subquery is different from searched value, result is TRUE.
       // If subquery contains at least one NULL, result is UNKNOWN,
       // otherwise FALSE.
-      condition = new (thd->mem_root) Item_cond_or(compare, distinct_check);
+      condition = new (thd.mem_root) Item_cond_or(compare, distinct_check);
       if (condition == nullptr) return true;
       if (inner_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_or(condition, inner_nulls_check);
+            new (thd.mem_root) Item_cond_or(condition, inner_nulls_check);
         if (condition == nullptr) return true;
       }
-      condition = new (thd->mem_root) Item_cond_and(condition, count_check);
+      condition = new (thd.mem_root) Item_cond_and(condition, count_check);
       if (condition == nullptr) return true;
       if (outer_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_and(condition, outer_nulls_check);
+            new (thd.mem_root) Item_cond_and(condition, outer_nulls_check);
         if (condition == nullptr) return true;
       }
     } else if (is_eq_all) {
@@ -6137,23 +6134,23 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       // value is different from the searched value, result is FALSE.
       // If subquery contains at least one NULL, result is UNKNOWN,
       // otherwise result is FALSE.
-      condition = new (thd->mem_root) Item_cond_and(distinct_check, compare);
+      condition = new (thd.mem_root) Item_cond_and(distinct_check, compare);
       if (condition == nullptr) return true;
       if (inner_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_and(condition, inner_nulls_check);
+            new (thd.mem_root) Item_cond_and(condition, inner_nulls_check);
         if (condition == nullptr) return true;
       }
-      condition = new (thd->mem_root) Item_cond_or(count_check, condition);
+      condition = new (thd.mem_root) Item_cond_or(count_check, condition);
       if (condition == nullptr) return true;
       if (outer_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_or(condition, outer_nulls_check);
+            new (thd.mem_root) Item_cond_or(condition, outer_nulls_check);
         if (condition == nullptr) return true;
       }
       if (any_non_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_or(condition, any_non_nulls_check);
+            new (thd.mem_root) Item_cond_or(condition, any_non_nulls_check);
         if (condition == nullptr) return true;
       }
     }
@@ -6161,7 +6158,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     // Handles quantified comparison predicates not handled above.
 
     // Replace the aggregate with a field from the aggregated table:
-    Item *field = new (thd->mem_root)
+    Item *field = new (thd.mem_root)
         Item_field(thd, &this->context, tr->table->field[0]);
     if (field == nullptr) return true;
 
@@ -6172,66 +6169,66 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     condition = compare;
 
     if (nulls_field_no > 0) {
-      field = new (thd->mem_root)
+      field = new (thd.mem_root)
           Item_field(thd, &this->context, tr->table->field[nulls_field_no]);
       if (field == nullptr) return true;
 
-      Item_int *const number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+      Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
       if (number_0 == nullptr) return true;
       Item *null_check;
       if (is_any_pred) {
-        null_check = new (thd->mem_root) Item_func_ne(field, number_0);
+        null_check = new (thd.mem_root) Item_func_ne(field, number_0);
         if (null_check == nullptr) return true;
-        Item *const true_result = new (thd->mem_root) Item_null();
+        Item *const true_result = new (thd.mem_root) Item_null();
         if (true_result == nullptr) return true;
-        Item *const false_result = new (thd->mem_root) Item_func_false();
+        Item *const false_result = new (thd.mem_root) Item_func_false();
         if (false_result == nullptr) return true;
-        null_check = new (thd->mem_root)
+        null_check = new (thd.mem_root)
             Item_bool_if(null_check, true_result, false_result);
         if (null_check == nullptr) return true;
-        condition = new (thd->mem_root) Item_cond_or(condition, null_check);
+        condition = new (thd.mem_root) Item_cond_or(condition, null_check);
         if (condition == nullptr) return true;
       } else {
-        null_check = new (thd->mem_root) Item_func_eq(field, number_0);
+        null_check = new (thd.mem_root) Item_func_eq(field, number_0);
         if (null_check == nullptr) return true;
-        Item *const true_result = new (thd->mem_root) Item_func_true();
+        Item *const true_result = new (thd.mem_root) Item_func_true();
         if (true_result == nullptr) return true;
         Item *false_result;
         if (allany_pred->ignore_unknown()) {
-          false_result = new (thd->mem_root) Item_func_false();
+          false_result = new (thd.mem_root) Item_func_false();
         } else {
-          false_result = new (thd->mem_root) Item_null();
+          false_result = new (thd.mem_root) Item_null();
         }
         if (false_result == nullptr) return true;
-        null_check = new (thd->mem_root)
+        null_check = new (thd.mem_root)
             Item_bool_if(null_check, true_result, false_result);
         if (null_check == nullptr) return true;
-        condition = new (thd->mem_root) Item_cond_and(condition, null_check);
+        condition = new (thd.mem_root) Item_cond_and(condition, null_check);
         if (condition == nullptr) return true;
       }
     }
-    field = new (thd->mem_root)
+    field = new (thd.mem_root)
         Item_field(thd, &this->context, tr->table->field[count_field_no]);
     if (field == nullptr) return true;
 
-    Item_int *const number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
     if (grouped_subquery) {
-      field = new (thd->mem_root) Item_func_coalesce(field, number_0);
+      field = new (thd.mem_root) Item_func_coalesce(field, number_0);
       if (field == nullptr) return true;
     }
     if (is_any_pred) {
       Item *const count_check =
-          new (thd->mem_root) Item_func_ne(field, number_0);
+          new (thd.mem_root) Item_func_ne(field, number_0);
       if (count_check == nullptr) return true;
-      condition = new (thd->mem_root) Item_cond_and(condition, count_check);
+      condition = new (thd.mem_root) Item_cond_and(condition, count_check);
       if (condition == nullptr) return true;
     } else {
       Item *const count_check =
-          new (thd->mem_root) Item_func_eq(field, number_0);
+          new (thd.mem_root) Item_func_eq(field, number_0);
       if (count_check == nullptr) return true;
 
-      condition = new (thd->mem_root) Item_cond_or(condition, count_check);
+      condition = new (thd.mem_root) Item_cond_or(condition, count_check);
       if (condition == nullptr) return true;
     }
   }
@@ -6242,17 +6239,17 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       condition = nullptr;
 
       // Make the IS [NOT] NULL condition:
-      Item_field *const derived_field = new (thd->mem_root)
+      Item_field *const derived_field = new (thd.mem_root)
           Item_field(thd, &this->context, tr->table->field[0]);
       if (derived_field == nullptr) return true;
 
       assert(condition == nullptr);
       if (!tr->outer_join) {
-        condition = new (thd->mem_root) Item_func_true();
+        condition = new (thd.mem_root) Item_func_true();
       } else if (use_anti_join) {
-        condition = new (thd->mem_root) Item_func_isnull(derived_field);
+        condition = new (thd.mem_root) Item_func_isnull(derived_field);
       } else {
-        condition = new (thd->mem_root) Item_func_isnotnull(derived_field);
+        condition = new (thd.mem_root) Item_func_isnotnull(derived_field);
       }
       if (condition == nullptr) return true;
 
@@ -6285,7 +6282,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
         represented by a NULL value, thus the expression is reduced to a simple
         IS [NOT] NULL check.
       */
-      Item_field *const derived_field = new (thd->mem_root)
+      Item_field *const derived_field = new (thd.mem_root)
           Item_field(thd, &this->context, tr->table->field[0]);
       if (derived_field == nullptr) return true;
 
@@ -6296,12 +6293,12 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       switch (subq_pred->value_transform) {
         case Item::BOOL_IDENTITY:
         case Item::BOOL_IS_TRUE:
-          condition = new (thd->mem_root) Item_func_isnotnull(derived_field);
+          condition = new (thd.mem_root) Item_func_isnotnull(derived_field);
           if (condition == nullptr) return true;
           break;
         case Item::BOOL_NEGATED:
         case Item::BOOL_IS_FALSE:
-          condition = new (thd->mem_root) Item_func_isnull(derived_field);
+          condition = new (thd.mem_root) Item_func_isnull(derived_field);
           if (condition == nullptr) return true;
           break;
         default:
@@ -6310,7 +6307,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     }
   }
   if (join_cond == nullptr) {
-    join_cond = new (thd->mem_root) Item_func_true();
+    join_cond = new (thd.mem_root) Item_func_true();
     if (join_cond == nullptr) return true;
   }
   join_cond->apply_is_true();
@@ -6318,7 +6315,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   tr->set_join_cond(join_cond);
 
   if (condition == nullptr) {
-    condition = new (thd->mem_root) Item_func_true();
+    condition = new (thd.mem_root) Item_func_true();
     if (condition == nullptr) return true;
   }
   // Synthesized columns need name copied from original expression
@@ -6373,16 +6370,16 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   @param     use_inner_join for case (1): if true/false use INNER/LEFT JOIN
   @returns the derived table object, or nullptr on error.
 */
-Table_ref *Query_block::synthesize_derived(THD *thd, Query_expression *unit,
+Table_ref *Query_block::synthesize_derived(THD &thd, Query_expression *unit,
                                            Item *join_cond, bool left_outer,
                                            bool use_inner_join) {
   char name[STRING_BUFFER_USUAL_SIZE];
   const uint i = unit->first_query_block()->select_number;
   std::snprintf(name, sizeof(name), "derived_%d_%d", select_number, i);
-  char *namep = thd->mem_strdup(name);
+  char *namep = thd.mem_strdup(name);
   if (namep == nullptr) return nullptr;
 
-  auto *const ti = new (thd->mem_root) Table_ident(unit);
+  auto *const ti = new (thd.mem_root) Table_ident(unit);
   if (ti == nullptr) return nullptr;
 
   Table_ref *derived_table =
@@ -6405,7 +6402,7 @@ Table_ref *Query_block::synthesize_derived(THD *thd, Query_expression *unit,
       if (nest_last_join(thd) == nullptr) return nullptr;
     }
     if (derived_table->m_was_scalar_subquery) {
-      auto *const join_cond_true = new (thd->mem_root) Item_func_true();
+      auto *const join_cond_true = new (thd.mem_root) Item_func_true();
       if (join_cond_true == nullptr) return nullptr;
       derived_table->set_join_cond(join_cond_true);
     }  // else: table subquery, the join condition is complex, made by caller.
@@ -6469,7 +6466,7 @@ static bool replace_aggregate_in_list(Item::Aggregate_replacement &info,
                   derived table
   @returns true on error, else false
 */
-bool Query_block::remove_aggregates(THD *thd,
+bool Query_block::remove_aggregates(THD &thd,
                                     [[maybe_unused]] Query_block *select) {
   for (auto it = fields.begin(); it != fields.end(); ++it) {
     Item *select_expr = *it;
@@ -6479,7 +6476,7 @@ bool Query_block::remove_aggregates(THD *thd,
       // transformed query block since it is not needed on that
       // level any more
       assert(select->having_cond() != nullptr);
-      Item *int_item = new (thd->mem_root) Item_int(0);
+      Item *int_item = new (thd.mem_root) Item_int(0);
       int_item->hidden = select_expr->hidden;
       if (int_item == nullptr) return true;
       *it = int_item;
@@ -6572,10 +6569,10 @@ static bool collect_aggregates(
   @param field_no the field number
   @returns true on error
 */
-static bool baptize_item(THD *thd, Item *item, int *field_no) {
+static bool baptize_item(THD &thd, Item *item, int *field_no) {
   char buff[100];
   std::snprintf(buff, sizeof(buff), SYNTHETIC_FIELD_NAME "%d", (*field_no)++);
-  char *namep = thd->mem_strdup(buff);
+  auto *const namep = thd.mem_strdup(buff);
   if (namep == nullptr) return true;
   item->orig_name.set(item->item_name.ptr());
   item->item_name.set(namep);
@@ -6664,7 +6661,7 @@ bool Query_block::replace_item_in_expression(Item **expr, bool was_hidden,
   @param[out] break_off  set to true of transformation could not be performed
   @returns               true on error
 */
-bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
+bool Query_block::transform_grouped_to_derived(THD &thd, bool *break_off) {
   // Collect all aggregates, and add them to our new select list
   Item_sum::Collect_grouped_aggregate_info aggregates(this);
 
@@ -6685,10 +6682,10 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
   Table_ref *tl = nullptr;
   Query_block *new_derived = nullptr;
   List<Item> item_fields_or_view_refs;
-  Mem_root_array<Item_view_ref *> unique_view_refs(thd->mem_root);
-  mem_root_unordered_map<Field *, Item_field *> unique_fields(thd->mem_root);
+  Mem_root_array<Item_view_ref *> unique_view_refs(thd.mem_root);
+  mem_root_unordered_map<Field *, Item_field *> unique_fields(thd.mem_root);
   mem_root_unordered_map<Field *, Item_field *> unique_default_values(
-      thd->mem_root);
+      thd.mem_root);
   mem_root_unordered_map<Field *, Item_field *> *field_classes[] = {
       &unique_default_values, &unique_fields};
 
@@ -6721,7 +6718,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
     resolve_placeholder_tables below, we can go back and modify the references
     at this level.
   */
-  mem_root_unordered_map<Item **, bool> contrib_exprs(thd->mem_root);
+  mem_root_unordered_map<Item **, bool> contrib_exprs(thd.mem_root);
 
   // We want permanent changes
   {
@@ -6800,7 +6797,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
     tl = synthesize_derived(thd, new_slu, nullptr, false, false);
     if (tl == nullptr) return true;
 
-    if (!(tl->derived_result = new (thd->mem_root) Query_result_union()))
+    if (!(tl->derived_result = new (thd.mem_root) Query_result_union()))
       return true; /* purecov: inspected */
     new_slu->set_query_result(tl->derived_result);
 
@@ -6832,7 +6829,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
 
     // Collect all query expressions in a container first, since we cannot rely
     // on old_slave's ::next pointer chain once we start inserting them.
-    Mem_root_array<Query_expression *> old_slaves(thd->mem_root);
+    Mem_root_array<Query_expression *> old_slaves(thd.mem_root);
     for (Query_expression *cand = old_slave; cand != nullptr;
          cand = cand->next) {
       old_slaves.push_back(cand);
@@ -6952,7 +6949,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
         add_item_to_list() below resets this property and will be later restored
         by replace_item_view_ref().
       */
-      Item_view_ref *vr_copy = new (thd->mem_root)
+      Item_view_ref *vr_copy = new (thd.mem_root)
           Item_view_ref(vr->context, vr->ref_pointer(), vr->original_db_name(),
                         vr->original_table_name(), vr->original_table_name(),
                         vr->item_name.ptr(), vr->m_table_ref);
@@ -6966,7 +6963,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
       for (auto pair : *field_class) {
         Item_field *f = pair.second;
         Item_field *der_field = f->type() != Item::DEFAULT_VALUE_ITEM
-                                    ? new (thd->mem_root) Item_field(f->field)
+                                    ? new (thd.mem_root) Item_field(f->field)
                                     : f;
         if (der_field == nullptr) return true;
 
@@ -6976,7 +6973,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
           // protect it likewise in new_derived, lest we get a
           // ER_MIX_OF_GROUP_FUNC_AND_FIELDS_V2. If not, we let the check
           // proceed, i.e. we do not add ANY_VALUE for the column.
-          sl_item = new (thd->mem_root) Item_func_any_value(der_field);
+          sl_item = new (thd.mem_root) Item_func_any_value(der_field);
           if (sl_item == nullptr) return true;
           if (sl_item->fix_fields(thd, &sl_item)) return true;
         }
@@ -7033,7 +7030,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
     */
     Field **field_ptr = tl->table->field;
     for (Item_sum *agg : aggregates.list) {
-      Item_field *replaces_agg = new (thd->mem_root) Item_field(*field_ptr);
+      Item_field *replaces_agg = new (thd.mem_root) Item_field(*field_ptr);
       if (replaces_agg == nullptr) return true;
 
       // So we can re-bind this field in EXECUTE phase of prepared statement
@@ -7114,7 +7111,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
       // this block which will point to the corresponding fields moved to the
       // derived table and then we substitute the new fields for the old ones.
       for (auto pair : *field_class) {
-        auto replaces_field = new (thd->mem_root) Item_field(*field_ptr);
+        auto replaces_field = new (thd.mem_root) Item_field(*field_ptr);
         if (replaces_field == nullptr) return true;
 
         // We can update context of the field moved into the derived table
@@ -7130,7 +7127,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
           // both hidden and visible if the field replaces two different
           // expressions in the transforming query block.
           if (was_hidden) {
-            auto hidden_field = new (thd->mem_root) Item_field(*field_ptr);
+            auto hidden_field = new (thd.mem_root) Item_field(*field_ptr);
             if (hidden_field == nullptr) return true;
             hidden_field->item_name.set(pair.second->orig_name.ptr());
             pair.second->context = &new_derived->context;
@@ -7149,7 +7146,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
       }
     }
 
-    OPT_TRACE_TRANSFORM(&thd->opt_trace, trace_wrapper, trace_object,
+    OPT_TRACE_TRANSFORM(&thd.opt_trace, trace_wrapper, trace_object,
                         select_number, "grouped subquery",
                         "subquery over grouped derived table");
     opt_trace_print_expanded_query(thd, this, &trace_object);
@@ -7172,7 +7169,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
   @param      tr        The table reference for the derived table
   @param      expr      The expression we are replacing (in)
 */
-bool Query_block::replace_subquery_in_expr(THD *thd, Item::Css_info *subquery,
+bool Query_block::replace_subquery_in_expr(THD &thd, Item::Css_info *subquery,
                                            Table_ref *tr, Item **expr) {
   if (!(*expr)->has_subquery()) return false;
 
@@ -7213,12 +7210,12 @@ bool Query_block::replace_subquery_in_expr(THD *thd, Item::Css_info *subquery,
        !(new_item->type() == Item::SUM_FUNC_ITEM &&
          !new_item->m_is_window_function)) ||  // (1)
       new_item->has_wf()) {                    // (2)
-    LEX::Splitting_window_expression s(thd->lex, new_item->has_wf());
+    LEX::Splitting_window_expression s(thd.lex, new_item->has_wf());
     if (new_item->split_sum_func(thd, base_ref_items, &fields)) {
       return true;
     }
   }
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -7263,8 +7260,8 @@ bool walk_join_conditions(mem_root_deque<Table_ref *> &list,
  engine, it may need to be rolled back before falling back on primary engine
  execution.
  */
-static void remember_transform(THD *thd, Query_block *select) {
-  if (!thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED)) {
+static void remember_transform(THD &thd, Query_block *select) {
+  if (!thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED)) {
     // Transform was enabled not by switch, but by secondary enginee
     select->parent_lex->m_sql_cmd->set_optional_transform_prepared(true);
   }
@@ -7325,7 +7322,7 @@ static void remember_transform(THD *thd, Query_block *select) {
 
   @returns true on error
 */
-bool Query_block::nest_derived(THD *thd, Item *join_cond,
+bool Query_block::nest_derived(THD &thd, Item *join_cond,
                                mem_root_deque<Table_ref *> *nested_join_list,
                                Table_ref *derived_table) {
   // Locate join nest in which the joinee with the condition sits
@@ -7429,13 +7426,13 @@ struct Lifted_expressions_map {
   it to a window's ORDER BY list in preparation for synthesizing a window
   function, cf. \c setup_counts_over_partitions
  */
-static bool add_partition_by_expr(THD *thd, PT_order_list *partition,
+static bool add_partition_by_expr(THD &thd, PT_order_list *partition,
                                   Query_block *qb, Item *expr) {
-  ORDER *o = new (thd->mem_root) PT_order_expr(POS(), expr, ORDER_ASC);
+  auto *const o = new (thd.mem_root) PT_order_expr(POS(), expr, ORDER_ASC);
   if (o == nullptr) return true;
   o->in_field_list = true;
   (*o->item)->increment_ref_count();
-  bool found [[maybe_unused]] = false;
+  auto found [[maybe_unused]] = false;
   for (size_t idx = 0; idx < qb->fields.size(); idx++) {
     if (qb->base_ref_items[idx] == expr) {
       o->item = &qb->base_ref_items[idx];
@@ -7460,12 +7457,12 @@ static bool add_partition_by_expr(THD *thd, PT_order_list *partition,
      not already grouped on.
 */
 bool Query_block::setup_counts_over_partitions(
-    THD *thd, Table_ref *derived [[maybe_unused]],
+    THD &thd, Table_ref *derived [[maybe_unused]],
     Lifted_expressions_map *lifted_expressions,
     mem_root_deque<Item *> &exprs_added_to_group_by, uint hidden_fields) {
   for (size_t i = 0; i < exprs_added_to_group_by.size() + 1; i++) {
     // 1. Construct PARTITION BY
-    PT_order_list *partition = new (thd->mem_root) PT_order_list(POS());
+    PT_order_list *partition = new (thd.mem_root) PT_order_list(POS());
     if (i == 0) {
       // 1. a  partition for original group by list
       for (ORDER *group = group_list.first; group != nullptr;
@@ -7481,41 +7478,41 @@ bool Query_block::setup_counts_over_partitions(
 
     // 2. Construct default frame
     auto start_bound =
-        new (thd->mem_root) PT_border(POS(), WBT_UNBOUNDED_PRECEDING);
+        new (thd.mem_root) PT_border(POS(), WBT_UNBOUNDED_PRECEDING);
     if (start_bound == nullptr) return true;
     auto end_bound =
-        new (thd->mem_root) PT_border(POS(), WBT_UNBOUNDED_FOLLOWING);
+        new (thd.mem_root) PT_border(POS(), WBT_UNBOUNDED_FOLLOWING);
     if (end_bound == nullptr) return true;
-    auto bounds = new (thd->mem_root) PT_borders(POS(), start_bound, end_bound);
+    auto bounds = new (thd.mem_root) PT_borders(POS(), start_bound, end_bound);
     if (bounds == nullptr) return true;
     PT_frame *frame =
-        new (thd->mem_root) PT_frame(POS(), WFU_ROWS, bounds, nullptr);
+        new (thd.mem_root) PT_frame(POS(), WFU_ROWS, bounds, nullptr);
     if (frame == nullptr) return true;
     frame->m_originally_absent = true;
 
     // 3. Construct window and set it up (mini-version of what is normally done
     // by setup_windows1).
-    PT_window *w = new (thd->mem_root)
+    PT_window *w = new (thd.mem_root)
         PT_window(POS(), partition, /*order_by*/ nullptr, frame);
     if (w == nullptr) return true;
     if (w->setup_ordering_cached_items(thd, this, partition, true)) return true;
     if (w->check_window_functions1(thd, this)) return true;
     // initialize the physical sorting order for the partition
-    (void)w->sorting_order(thd, /*implicitly_grouped*/ false);
+    (void)w->sorting_order(&thd, /*implicitly_grouped*/ false);
     char buff[NAME_LEN + 1];
     size_t namelen = snprintf(buff, NAME_LEN, "w%u", m_windows.size());
     Item_string *wname =
-        new (thd->mem_root) Item_string(buff, namelen, thd->collation());
+        new (thd.mem_root) Item_string(buff, namelen, thd.collation());
     if (wname == nullptr) return true;
     w->set_name(wname);
     if (m_windows.push_back(w)) return true;
 
     // 4. Construct window function COUNT and bind it
     //
-    Item_int *number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
 
-    Item_sum *cnt = new (thd->mem_root) Item_sum_count(POS(), number_0, w);
+    Item_sum *cnt = new (thd.mem_root) Item_sum_count(POS(), number_0, w);
     if (cnt == nullptr) return true;
     cnt->m_is_window_function = true;
     cnt->set_wf();
@@ -7525,17 +7522,17 @@ bool Query_block::setup_counts_over_partitions(
     m_added_non_hidden_fields++;
     {
       // prelude to binding COUNT(*)
-      Query_block *save_query_block = thd->lex->current_query_block();
+      Query_block *save_query_block = thd.lex->current_query_block();
       assert(save_query_block == outer_query_block());
-      thd->lex->set_current_query_block(this);
-      const auto save_allow_sum_func = thd->lex->allow_sum_func;
-      thd->lex->allow_sum_func |= (nesting_map)1 << nest_level;
+      thd.lex->set_current_query_block(this);
+      const auto save_allow_sum_func = thd.lex->allow_sum_func;
+      thd.lex->allow_sum_func |= (nesting_map)1 << nest_level;
       Item *count = cnt;
       if (cnt->fix_fields(thd, &count)) return true;
 
       // postlude to binding COUNT(*)
-      thd->lex->set_current_query_block(save_query_block);
-      thd->lex->allow_sum_func = save_allow_sum_func;
+      thd.lex->set_current_query_block(save_query_block);
+      thd.lex->allow_sum_func = save_allow_sum_func;
     }
 
     // 5. Add window function to the SELECT list so we can reference it from
@@ -7557,7 +7554,7 @@ bool Query_block::setup_counts_over_partitions(
   already present.
 */
 bool Query_block::add_inner_exprs_to_group_by(
-    THD *thd, List_iterator<Item> &inner_exprs, Item *selected_item,
+    THD &thd, List_iterator<Item> &inner_exprs, Item *selected_item,
     bool *selected_expr_added_to_group_by,
     mem_root_deque<Item *> *exprs_added_to_group_by) {
   //
@@ -7580,7 +7577,7 @@ bool Query_block::add_inner_exprs_to_group_by(
         in_select = selected_item;
         *selected_expr_added_to_group_by = true;
       }
-      ORDER *o = new (thd->mem_root) PT_order_expr(POS(), in_select, ORDER_ASC);
+      ORDER *o = new (thd.mem_root) PT_order_expr(POS(), in_select, ORDER_ASC);
       if (o == nullptr) return true;
       o->direction = ORDER_NOT_RELEVANT;  // ignored by constructor
       o->in_field_list = true;
@@ -7612,7 +7609,7 @@ bool Query_block::add_inner_exprs_to_group_by(
   @return                 true if error, else false
 */
 bool Query_block::add_inner_fields_to_select_list(
-    THD *thd, Lifted_expressions_map *lifted_exprs, Item *selected_field_or_ref,
+    THD &thd, Lifted_expressions_map *lifted_exprs, Item *selected_field_or_ref,
     uint first_non_hidden [[maybe_unused]]) {
   //
   List_iterator<Item> inner_fields(lifted_exprs->m_inner_fields);
@@ -7641,7 +7638,7 @@ bool Query_block::add_inner_fields_to_select_list(
       if (f->hidden) {
         // Make a new Item_field to avoid changing the set of hidden
         // Item_fields.
-        inner_field = new (thd->mem_root) Item_field(thd, f);
+        inner_field = new (thd.mem_root) Item_field(thd, f);
         if (inner_field == nullptr) return true;
         assert(!inner_field->hidden);
       } else {
@@ -7672,7 +7669,7 @@ bool Query_block::add_inner_fields_to_select_list(
 }
 
 bool Query_block::add_inner_func_calls_to_select_list(
-    THD *thd, Lifted_expressions_map *lifted_exprs) {
+    THD &thd, Lifted_expressions_map *lifted_exprs) {
   // Add non-correlated function calls in WHERE clause to select list, if not
   // present.
   List_iterator<Item> inner_calls(lifted_exprs->m_inner_func_calls);
@@ -7761,31 +7758,31 @@ bool Query_block::add_inner_func_calls_to_select_list(
   return false;
 }
 
-bool Query_block::replace_first_item_with_min_max(THD *thd, int item_no,
+bool Query_block::replace_first_item_with_min_max(THD &thd, int item_no,
                                                   bool use_min) {
   Item *expr = fields[item_no];
   Item *min_max{nullptr};
   if (use_min) {
-    min_max = new (thd->mem_root) Item_sum_min(expr);
+    min_max = new (thd.mem_root) Item_sum_min(expr);
   } else {
-    min_max = new (thd->mem_root) Item_sum_max(expr);
+    min_max = new (thd.mem_root) Item_sum_max(expr);
   }
   if (min_max == nullptr) return true;
   int tmp = item_no;
   baptize_item(thd, min_max, &tmp);
 
   // prelude to binding MIN/MAX
-  Query_block *save_query_block = thd->lex->current_query_block();
+  Query_block *save_query_block = thd.lex->current_query_block();
   assert(save_query_block == outer_query_block());
-  thd->lex->set_current_query_block(this);
-  const auto save_allow_sum_func = thd->lex->allow_sum_func;
-  thd->lex->allow_sum_func |= (nesting_map)1 << nest_level;
+  thd.lex->set_current_query_block(this);
+  const auto save_allow_sum_func = thd.lex->allow_sum_func;
+  thd.lex->allow_sum_func |= (nesting_map)1 << nest_level;
 
   if (min_max->fix_fields(thd, &min_max)) return true;
 
   // postlude to binding MIN/MAX
-  thd->lex->set_current_query_block(save_query_block);
-  thd->lex->allow_sum_func = save_allow_sum_func;
+  thd.lex->set_current_query_block(save_query_block);
+  thd.lex->allow_sum_func = save_allow_sum_func;
 
   // replace first visible field with MIN/MAX(first visible field)
   fields[item_no] = min_max;
@@ -7852,7 +7849,7 @@ bool Query_block::replace_first_item_with_min_max(THD *thd, int item_no,
                                COUNT(*) OVER (...) to be checked
 */
 bool Query_block::decorrelate_derived_scalar_subquery_pre(
-    THD *thd, Table_ref *derived, Item::Css_info *subquery, Item *lifted_where,
+    THD &thd, Table_ref *derived, Item::Css_info *subquery, Item *lifted_where,
     Lifted_expressions_map *lifted_exprs, bool *added_card_check,
     size_t *added_window_card_checks) {
   const uint hidden_fields = CountHiddenFields(fields);
@@ -7940,7 +7937,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
     // selected_func_call.
     if (replace_first_item_with_min_max(
             thd, CountHiddenFields(fields),  // index of first visible
-            order_list.elements == 0 ||      // use min or max
+            order_list.elements == 0 ||       // use min or max
                 order_list.first->direction != ORDER_DESC))
       return true;
 
@@ -7968,7 +7965,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
       is_explicitly_grouped() || is_implicitly_grouped();
   const bool subquery_was_explicitly_grouped = is_explicitly_grouped();
 
-  mem_root_deque<Item *> exprs_added_to_group_by(thd->mem_root);
+  mem_root_deque<Item *> exprs_added_to_group_by(thd.mem_root);
 
   // True if selected expr was added by us to the group by list (not originally
   // present. Used to determine whther to wrap it in ANY_VALUE.
@@ -8002,7 +7999,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
       !is_function_of_type(fnh, Item_func::ANY_VALUE_FUNC) &&
       !applicable_limit_1 /* will be replaced by MIN/MAX */) {
     Item *const old_expr = fnh;
-    Item *func_any = new (thd->mem_root) Item_func_any_value(old_expr);
+    Item *func_any = new (thd.mem_root) Item_func_any_value(old_expr);
     if (func_any == nullptr) return true;
     if (func_any->fix_fields(thd, &func_any)) return true;
     fields[first_non_hidden] = func_any;
@@ -8021,26 +8018,26 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
     // a)
   } else if (!subquery_was_grouped) {
     // b)
-    Item_int *number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
-    Item *cnt = new (thd->mem_root) Item_sum_count(number_0);
+    Item *cnt = new (thd.mem_root) Item_sum_count(number_0);
     if (cnt == nullptr) return true;
     int item_no = fields.size() + 1;
     baptize_item(thd, cnt, &item_no);
     m_added_non_hidden_fields++;
 
     // prelude to binding COUNT(*)
-    Query_block *save_query_block = thd->lex->current_query_block();
+    Query_block *save_query_block = thd.lex->current_query_block();
     assert(save_query_block == outer_query_block());
-    thd->lex->set_current_query_block(this);
-    const auto save_allow_sum_func = thd->lex->allow_sum_func;
-    thd->lex->allow_sum_func |= (nesting_map)1 << nest_level;
+    thd.lex->set_current_query_block(this);
+    const auto save_allow_sum_func = thd.lex->allow_sum_func;
+    thd.lex->allow_sum_func |= (nesting_map)1 << nest_level;
 
     if (cnt->fix_fields(thd, &cnt)) return true;
 
     // postlude to binding COUNT(*)
-    thd->lex->set_current_query_block(save_query_block);
-    thd->lex->allow_sum_func = save_allow_sum_func;
+    thd.lex->set_current_query_block(save_query_block);
+    thd.lex->allow_sum_func = save_allow_sum_func;
 
     // This is safe, because we have reserved space for select_n_where_fields,
     // but at least one of them is an outer reference so this extra COUNT(*)
@@ -8150,19 +8147,19 @@ static bool replace_inner_fields_in_lifted_predicate(
 
 // Add derived.count(0) <= 1 assert condition to transformed query block's WHERE
 // condition to preserve semantics of original query.
-static bool build_reject_if(THD *thd, Table_ref *derived,
+static bool build_reject_if(THD &thd, Table_ref *derived,
                             Lifted_expressions_map *lifted_exprs,
                             uint field_pos_idx) {
-  const uint cnt_pos_in_fields = lifted_exprs->m_field_positions[field_pos_idx];
-  Field *cnt_f = derived->table->field[cnt_pos_in_fields];
-  auto *cnt_i = new (thd->mem_root) Item_field(cnt_f);
+  const auto cnt_pos_in_fields = lifted_exprs->m_field_positions[field_pos_idx];
+  auto *const cnt_f = derived->table->field[cnt_pos_in_fields];
+  auto *const cnt_i = new (thd.mem_root) Item_field(cnt_f);
   if (cnt_i == nullptr) return true;
 
-  auto *number_1 = new (thd->mem_root) Item_int(1);
+  auto *const number_1 = new (thd.mem_root) Item_int(1);
   if (number_1 == nullptr) return true;
-  auto *gt = new (thd->mem_root) Item_func_gt(cnt_i, number_1);
+  auto *const gt = new (thd.mem_root) Item_func_gt(cnt_i, number_1);
   if (gt == nullptr) return true;
-  auto *check_card = new (thd->mem_root) Item_func_reject_if(gt);
+  auto *const check_card = new (thd.mem_root) Item_func_reject_if(gt);
   if (check_card == nullptr) return true;
 
   Item *new_cond = and_items(derived->join_cond(), check_card);
@@ -8178,19 +8175,19 @@ static bool build_reject_if(THD *thd, Table_ref *derived,
   \c decorrelate_derived_scalar_subquery_pre.
 */
 bool Query_block::decorrelate_derived_scalar_subquery_post(
-    THD *thd, Table_ref *derived, Lifted_expressions_map *lifted_exprs,
+    THD &thd, Table_ref *derived, Lifted_expressions_map *lifted_exprs,
     bool added_card_check, size_t added_window_card_checks) {
   //****************************************************************
   // Replace fields and calls in the lifted predicates
   //****************************************************************
-  if (replace_inner_function_calls_in_lifted_predicate(thd, derived,
+  if (replace_inner_function_calls_in_lifted_predicate(&thd, derived,
                                                        lifted_exprs, this))
     return true;
 
   uint field_pos_idx = 0;
 
-  if (replace_inner_fields_in_lifted_predicate(thd, derived, lifted_exprs, this,
-                                               &field_pos_idx))
+  if (replace_inner_fields_in_lifted_predicate(&thd, derived, lifted_exprs,
+                                               this, &field_pos_idx))
     return true;
 
   //****************************************************************
@@ -8285,7 +8282,7 @@ void Query_block::replace_referenced_item(Item *const old_item,
                         JOIN with the derived table
 */
 bool Query_block::transform_subquery_to_derived(
-    THD *thd, Table_ref **out_tl, Query_expression *subs_query_expression,
+    THD &thd, Table_ref **out_tl, Query_expression *subs_query_expression,
     Item_subselect *subq, bool use_inner_join, bool reject_multiple_rows,
     Item::Css_info *subquery, Item *lifted_where_cond) {
   Table_ref *tl;
@@ -8330,7 +8327,7 @@ bool Query_block::transform_subquery_to_derived(
         subq->query_expr()->first_query_block()->select_number;
     leaf_table_count += 1;
 
-    if (!(tl->derived_result = new (thd->mem_root) Query_result_union()))
+    if (!(tl->derived_result = new (thd.mem_root) Query_result_union()))
       return true; /* purecov: inspected */
     subs_query_expression->m_reject_multiple_rows = reject_multiple_rows;
     subs_query_expression->set_explain_marker(thd, CTX_DERIVED);
@@ -8346,7 +8343,7 @@ bool Query_block::transform_subquery_to_derived(
   materialized_derived_table_count++;
   derived_table_count++;
 
-  Lifted_expressions_map lifted_where_expressions(thd->mem_root);
+  Lifted_expressions_map lifted_where_expressions(thd.mem_root);
   bool added_cardinality_check = false;
   size_t added_window_cardinality_checks = 0;
   if (lifted_where_cond != nullptr) {
@@ -8464,13 +8461,13 @@ bool is_correlated_predicate_eligible(Item *cor_pred) {
           true  when no correlated condition could be extracted.
 */
 
-static bool extract_correlated_condition(THD *thd, Item **cond,
+static bool extract_correlated_condition(THD &thd, Item **cond,
                                          Item **correlated_cond) {
-  Item_cond *or_condition = down_cast<Item_cond *>(*cond);
+  auto *const or_condition = down_cast<Item_cond *>(*cond);
   Item *cor_pred = nullptr;
-  bool found = false;
+  auto found = false;
   for (Item &item : *or_condition->argument_list()) {
-    Mem_root_array<Item *> cond_parts(thd->mem_root);
+    Mem_root_array<Item *> cond_parts(thd.mem_root);
     ExtractConditions(&item, &cond_parts);  // all elements AND'ed
     found = false;
     for (Item *pred : cond_parts) {
@@ -8502,16 +8499,16 @@ static bool extract_correlated_condition(THD *thd, Item **cond,
   List_iterator<Item> li(*(or_condition->argument_list()));
   Item *item;
   while ((item = li++)) {
-    Mem_root_array<Item *> cond_parts(thd->mem_root);
+    Mem_root_array<Item *> cond_parts(thd.mem_root);
     ExtractConditions(item, &cond_parts);  // all elements AND'ed
-    Mem_root_array<Item *> final_args(thd->mem_root);
+    Mem_root_array<Item *> final_args(thd.mem_root);
     for (Item *pred : cond_parts) {
       if (!cor_pred->eq(pred)) final_args.push_back(pred);
     }
     if (final_args.size() == 0)
       li.remove();
     else {
-      auto *tmp_cond = down_cast<Item_cond *>(*li.ref());
+      auto *const tmp_cond = down_cast<Item_cond *>(*li.ref());
       tmp_cond->argument_list()->clear();
       for (Item *pred : final_args) tmp_cond->argument_list()->push_back(pred);
       li.replace(tmp_cond);
@@ -8539,7 +8536,7 @@ static bool extract_correlated_condition(THD *thd, Item **cond,
   @param[out]   lifted_where  set of predicates lifted out of WHERE
   @returns true for error else false
 */
-bool Query_block::supported_correlated_scalar_subquery(THD *thd,
+bool Query_block::supported_correlated_scalar_subquery(THD &thd,
                                                        Item::Css_info *subquery,
                                                        Item **lifted_where) {
   // Disallow if subquery is in a JOIN clause
@@ -8734,9 +8731,9 @@ bool Query_block::supported_correlated_scalar_subquery(THD *thd,
   // Extract the predicates that must be moved out to JOIN, i.e. those AND
   // constituents which contain an outer reference, and those which shall
   // remain.
-  Mem_root_array<Item *> staying(thd->mem_root);
+  Mem_root_array<Item *> staying(thd.mem_root);
   List<Item> going;
-  Mem_root_array<Item *> condition_parts(thd->mem_root);
+  Mem_root_array<Item *> condition_parts(thd.mem_root);
   bool orig_where_modified = false;
   ExtractConditions(m_where_cond, &condition_parts);  // all elements AND'ed
   for (Item *cond_part : condition_parts) {
@@ -8793,7 +8790,7 @@ bool Query_block::supported_correlated_scalar_subquery(THD *thd,
 
   // Construct the lifted part of the WHERE condition, which will go to the
   // JOIN condition
-  auto *cond = new (thd->mem_root) Item_cond_and(going);
+  auto *cond = new (thd.mem_root) Item_cond_and(going);
   if (cond == nullptr) return true;
 
   cond->update_used_tables();
@@ -8805,12 +8802,12 @@ bool Query_block::supported_correlated_scalar_subquery(THD *thd,
   return false;
 }
 
-bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
-  if (thd->lex->m_subquery_to_derived_is_impossible) return false;
+bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD &thd) {
+  if (thd.lex->m_subquery_to_derived_is_impossible) return false;
 
   // Need at least one FROM table. Also, we do not want to perform this
   // transformation if we have an assignment of a user variable in the query.
-  if (leaf_table_count == 0 || thd->lex->set_var_list.elements > 0)
+  if (leaf_table_count == 0 || thd.lex->set_var_list.elements > 0)
     return false;
 
   /*
@@ -9070,7 +9067,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
     }
 
     OPT_TRACE_TRANSFORM(
-        &thd->opt_trace, trace_wrapper, trace_object,
+        &thd.opt_trace, trace_wrapper, trace_object,
         tl->derived_query_expression()->first_query_block()->select_number,
         "scalar subquery", "derived table");
     opt_trace_print_expanded_query(thd, this, &trace_object);
@@ -9079,8 +9076,8 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
   return false;
 }
 
-bool Query_block::lift_fulltext_from_having_to_select_list(THD *thd) {
-  Item *having_cond = m_having_cond;
+bool Query_block::lift_fulltext_from_having_to_select_list(THD &thd) {
+  auto *having_cond = m_having_cond;
   if (having_cond == nullptr) return false;
 
   Prealloced_array<Item **, 8> refs_to_fulltext(PSI_NOT_INSTRUMENTED);
@@ -9089,9 +9086,9 @@ bool Query_block::lift_fulltext_from_having_to_select_list(THD *thd) {
   // they are not already there.
   if (WalkItem(having_cond, enum_walk::PREFIX | enum_walk::POSTFIX,
                NonAggregatedFullTextSearchVisitor(
-                   [this, thd, &refs_to_fulltext](Item_func_match *item) {
+                   [this, &thd, &refs_to_fulltext](Item_func_match *item) {
                      const auto it = find(fields.begin(), fields.end(), item);
-                     Item **ref =
+                     auto **ref =
                          it != fields.end() ? &*it : add_hidden_item(item);
                      // The above is sufficient for the hypergraph optimizer.
                      // The old optimizer additionally needs to have references
@@ -9100,7 +9097,7 @@ bool Query_block::lift_fulltext_from_having_to_select_list(THD *thd) {
                      // results from a temporary table instead of evaluating the
                      // expressions if they have been materialized. So we wrap
                      // these items in an Item_ref later.
-                     if (!thd->lex->using_hypergraph_optimizer()) {
+                     if (!thd.lex->using_hypergraph_optimizer()) {
                        return refs_to_fulltext.push_back(ref);
                      }
                      return false;
@@ -9109,11 +9106,11 @@ bool Query_block::lift_fulltext_from_having_to_select_list(THD *thd) {
   }
 
   // Add Item_ref indirection in the old optimizer.
-  for (Item **item_to_replace : refs_to_fulltext) {
-    assert(!thd->lex->using_hypergraph_optimizer());
+  for (auto **item_to_replace : refs_to_fulltext) {
+    assert(!thd.lex->using_hypergraph_optimizer());
     having_cond = TransformItem(having_cond, [&](Item *sub_item) -> Item * {
       if (sub_item == *item_to_replace) {
-        return new (thd->mem_root)
+        return new (thd.mem_root)
             Item_ref(&context, item_to_replace, "<fulltext>");
       } else {
         return sub_item;

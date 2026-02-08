@@ -56,8 +56,11 @@ class SqlTableTest : public ::testing::Test {
   be promoted.
  */
 TEST_F(SqlTableTest, PromoteFirstTimestampColumn1) {
-  Mock_create_field column_1_definition(MYSQL_TYPE_TIMESTAMP, nullptr, nullptr);
-  Mock_create_field column_2_definition(MYSQL_TYPE_TIMESTAMP, nullptr, nullptr);
+  THD &thd = *get_thd();
+  Mock_create_field column_1_definition(thd, MYSQL_TYPE_TIMESTAMP, nullptr,
+                                        nullptr);
+  Mock_create_field column_2_definition(thd, MYSQL_TYPE_TIMESTAMP, nullptr,
+                                        nullptr);
   column_1_definition.flags |= NOT_NULL_FLAG;
   column_2_definition.flags |= NOT_NULL_FLAG;
   List<Create_field> definitions;
@@ -76,9 +79,10 @@ TEST_F(SqlTableTest, PromoteFirstTimestampColumn1) {
   be promoted.
  */
 TEST_F(SqlTableTest, PromoteFirstTimestampColumn2) {
-  Mock_create_field column_1_definition(MYSQL_TYPE_TIMESTAMP2, nullptr,
+  THD &thd = *get_thd();
+  Mock_create_field column_1_definition(thd, MYSQL_TYPE_TIMESTAMP2, nullptr,
                                         nullptr);
-  Mock_create_field column_2_definition(MYSQL_TYPE_TIMESTAMP2, nullptr,
+  Mock_create_field column_2_definition(thd, MYSQL_TYPE_TIMESTAMP2, nullptr,
                                         nullptr);
   column_1_definition.flags |= NOT_NULL_FLAG;
   column_2_definition.flags |= NOT_NULL_FLAG;
@@ -97,10 +101,12 @@ TEST_F(SqlTableTest, PromoteFirstTimestampColumn2) {
   should take place.
  */
 TEST_F(SqlTableTest, PromoteFirstTimestampColumn3) {
+  THD &thd = *get_thd();
   Item_string *item_str = new Item_string("1", 1, &my_charset_latin1);
-  Mock_create_field column_1_definition(MYSQL_TYPE_TIMESTAMP, item_str,
+  Mock_create_field column_1_definition(thd, MYSQL_TYPE_TIMESTAMP, item_str,
                                         nullptr);
-  Mock_create_field column_2_definition(MYSQL_TYPE_TIMESTAMP, nullptr, nullptr);
+  Mock_create_field column_2_definition(thd, MYSQL_TYPE_TIMESTAMP, nullptr,
+                                        nullptr);
   column_2_definition.flags |= NOT_NULL_FLAG;
   List<Create_field> definitions;
   definitions.push_front(&column_1_definition);

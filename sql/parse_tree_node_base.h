@@ -283,7 +283,7 @@ class Parse_tree_node_tmpl {
   */
   virtual bool do_contextualize(Context *pc) {
     uchar dummy;
-    if (check_stack_overrun(pc->thd, STACK_MIN_SIZE, &dummy)) return true;
+    if (check_stack_overrun(*pc->thd, STACK_MIN_SIZE, &dummy)) return true;
 
 #ifndef NDEBUG
     assert(!contextualized);
@@ -427,11 +427,11 @@ struct Parse_context : public Parse_context_base {
   /// Call upon parse completion.
   /// @returns true on error, else false
   bool finalize_query_expression();
-  Parse_context(THD *thd, Query_block *sl, bool show_parse_tree,
+  Parse_context(THD &thd, Query_block *sl, bool show_parse_tree,
                 Show_parse_tree *parent_show_parent_tree);
-  Parse_context(THD *thd_arg, Query_block *sl_arg, bool show_parse_tree = false)
+  Parse_context(THD &thd_arg, Query_block *sl_arg, bool show_parse_tree = false)
       : Parse_context(thd_arg, sl_arg, show_parse_tree, nullptr) {}
-  Parse_context(THD *thd_arg, Query_block *sl_arg,
+  Parse_context(THD &thd_arg, Query_block *sl_arg,
                 Show_parse_tree *parent_show_parent_tree)
       : Parse_context(thd_arg, sl_arg, parent_show_parent_tree != nullptr,
                       parent_show_parent_tree) {}

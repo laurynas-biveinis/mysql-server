@@ -127,7 +127,7 @@ class Event_creation_ctx : public Stored_program_creation_ctx {
   }
 
  protected:
-  Object_creation_ctx *create_backup_ctx(THD *) const override {
+  Object_creation_ctx *create_backup_ctx(THD &) const override {
     /*
       We can avoid usual backup/restore employed in stored programs since we
       know that this is a top level statement and the worker thread is
@@ -314,7 +314,7 @@ void Event_timed::init() {
 }
 
 // Fill the Event_job_data members from the Data Dictionary Event Object.
-bool Event_job_data::fill_event_info(THD *thd, const dd::Event &event_obj,
+bool Event_job_data::fill_event_info(THD &thd, const dd::Event &event_obj,
                                      const char *schema_name) {
   DBUG_TRACE;
 
@@ -345,7 +345,7 @@ bool Event_job_data::fill_event_info(THD *thd, const dd::Event &event_obj,
 }
 
 // Fill the Event_queue_element members from the Data Dictionary Event Object.
-bool Event_queue_element::fill_event_info(THD *thd, const dd::Event &event_obj,
+bool Event_queue_element::fill_event_info(THD &thd, const dd::Event &event_obj,
                                           const char *schema_name) {
   DBUG_TRACE;
 
@@ -400,7 +400,7 @@ bool Event_queue_element::fill_event_info(THD *thd, const dd::Event &event_obj,
 }
 
 // Fill the Event_timed members from the Data Dictionary Event Object.
-bool Event_timed::fill_event_info(THD *thd, const dd::Event &event_obj,
+bool Event_timed::fill_event_info(THD &thd, const dd::Event &event_obj,
                                   const char *schema_name) {
   DBUG_TRACE;
 
@@ -440,7 +440,7 @@ bool Event_timed::fill_event_info(THD *thd, const dd::Event &event_obj,
 */
 static my_time_t add_interval(MYSQL_TIME *ltime, const Time_zone *time_zone,
                               interval_type scale, Interval interval) {
-  if (date_add_interval_with_warn(current_thd, ltime, scale, interval))
+  if (date_add_interval_with_warn(*current_thd, ltime, scale, interval))
     return 0;
 
   bool not_used;
@@ -669,7 +669,7 @@ done:
   @note The time is set in execute_at, if no more executions the latter is
 */
 
-bool Event_queue_element::compute_next_execution_time(THD *thd) {
+bool Event_queue_element::compute_next_execution_time(THD &thd) {
   my_time_t time_now;
   DBUG_TRACE;
   DBUG_PRINT("enter",
@@ -695,7 +695,7 @@ bool Event_queue_element::compute_next_execution_time(THD *thd) {
     goto ret;
   }
 
-  time_now = (my_time_t)thd->query_start_in_secs();
+  time_now = (my_time_t)thd.query_start_in_secs();
 
   DBUG_PRINT("info", ("NOW: [%lu]", (ulong)time_now));
 
@@ -863,8 +863,8 @@ err:
   @param thd   THD context
 */
 
-void Event_queue_element::mark_last_executed(THD *thd) {
-  m_last_executed = (my_time_t)thd->query_start_in_secs();
+void Event_queue_element::mark_last_executed(THD &thd) {
+  m_last_executed = (my_time_t)thd.query_start_in_secs();
 
   m_execution_count++;
 }
@@ -897,7 +897,7 @@ static void append_datetime(String *buf, Time_zone *time_zone, my_time_t secs,
 
 */
 
-int Event_timed::get_create_event(const THD *thd, String *buf) {
+int Event_timed::get_create_event(const THD &thd, String *buf) {
   char tmp_buf[2 * STRING_BUFFER_USUAL_SIZE];
   String expr_buf(tmp_buf, sizeof(tmp_buf), system_charset_info);
   expr_buf.length(0);
@@ -940,9 +940,9 @@ int Event_timed::get_create_event(const THD *thd, String *buf) {
   if (m_status == Event_parse_data::ENABLED)
     buf->append(STRING_WITH_LEN("ENABLE"));
   else if (m_status == Event_parse_data::REPLICA_SIDE_DISABLED) {
-    if (thd->variables.terminology_use_previous !=
+    if (thd.variables.terminology_use_previous !=
             terminology_use_previous::enum_compatibility_version::NONE &&
-        thd->variables.terminology_use_previous <=
+        thd.variables.terminology_use_previous <=
             (ulong)terminology_use_previous::enum_compatibility_version::
                 BEFORE_8_2_0)
       buf->append(STRING_WITH_LEN("DISABLE ON SLAVE"));
@@ -965,7 +965,7 @@ int Event_timed::get_create_event(const THD *thd, String *buf) {
   Get an artificial stored procedure to parse as an event definition.
 */
 
-bool Event_job_data::construct_sp_sql(THD *thd, String *sp_sql) {
+bool Event_job_data::construct_sp_sql(THD &thd, String *sp_sql) {
   LEX_STRING buffer;
   const uint STATIC_SQL_LENGTH = 44;
 
@@ -976,7 +976,7 @@ bool Event_job_data::construct_sp_sql(THD *thd, String *sp_sql) {
     root to avoid multiple [re]allocations on system heap
   */
   buffer.length = STATIC_SQL_LENGTH + m_event_name.length + m_definition.length;
-  if (!(buffer.str = (char *)thd->alloc(buffer.length))) return true;
+  if (!(buffer.str = (char *)thd.alloc(buffer.length))) return true;
 
   sp_sql->set(buffer.str, buffer.length, system_charset_info);
   sp_sql->length(0);
@@ -1001,7 +1001,7 @@ bool Event_job_data::construct_sp_sql(THD *thd, String *sp_sql) {
 
   sp_sql->append(m_definition.str, m_definition.length);
 
-  return thd->is_fatal_error();
+  return thd.is_fatal_error();
 }
 
 /**
@@ -1011,13 +1011,13 @@ bool Event_job_data::construct_sp_sql(THD *thd, String *sp_sql) {
   @retval false success
 */
 
-bool Event_job_data::execute(THD *thd, bool drop) {
+bool Event_job_data::execute(THD &thd, bool drop) {
   String sp_sql;
   Security_context event_sctx, *save_sctx = nullptr;
-  mem_root_deque<Item *> empty_item_list(thd->mem_root);
-  bool ret = true;
-  sql_digest_state *parent_digest = thd->m_digest;
-  PSI_statement_locker *parent_locker = thd->m_statement_psi;
+  mem_root_deque<Item *> empty_item_list(thd.mem_root);
+  auto ret = true;
+  auto *const parent_digest = thd.m_digest;
+  auto *const parent_locker = thd.m_statement_psi;
 
   DBUG_TRACE;
 
@@ -1039,7 +1039,7 @@ bool Event_job_data::execute(THD *thd, bool drop) {
     mysql_change_db will be invoked anyway later, to activate the
     procedure database before it's executed.
   */
-  thd->set_db(m_schema_name);
+  thd.set_db(m_schema_name);
 
   lex_start(thd);
 
@@ -1085,8 +1085,8 @@ bool Event_job_data::execute(THD *thd, bool drop) {
     allocated exclusively to execute this event.
   */
 
-  thd->variables.sql_mode = m_sql_mode;
-  thd->variables.time_zone = m_time_zone;
+  thd.variables.sql_mode = m_sql_mode;
+  thd.variables.time_zone = m_time_zone;
 
   if (construct_sp_sql(thd, &sp_sql)) goto end;
 
@@ -1106,7 +1106,7 @@ bool Event_job_data::execute(THD *thd, bool drop) {
   DBUG_EXECUTE_IF("log_event_query_string", {
     LEX_STRING sm1;
     LEX_STRING sm2;
-    sql_mode_string_representation(thd, thd->variables.sql_mode, &sm1);
+    sql_mode_string_representation(thd, thd.variables.sql_mode, &sm1);
     sql_mode_string_representation(thd, m_sql_mode, &sm2);
     LogEvent()
         .errcode(ER_CONDITIONAL_DEBUG)
@@ -1115,36 +1115,36 @@ bool Event_job_data::execute(THD *thd, bool drop) {
                  sm2.str, sp_sql.c_ptr_safe());
   });
 
-  thd->set_query(sp_sql.c_ptr_safe(), sp_sql.length());
+  thd.set_query(sp_sql.c_ptr_safe(), sp_sql.length());
 
   {
     Parser_state parser_state;
 
-    if (parser_state.init(thd, thd->query().str, thd->query().length)) goto end;
+    if (parser_state.init(thd, thd.query().str, thd.query().length)) goto end;
 
-    thd->m_digest = nullptr;
-    thd->m_statement_psi = nullptr;
+    thd.m_digest = nullptr;
+    thd.m_statement_psi = nullptr;
     if (parse_sql(thd, &parser_state, m_creation_ctx)) {
       LogErr(ERROR_LEVEL, ER_EVENT_ERROR_DURING_COMPILATION,
-             thd->is_fatal_error() ? "fatal " : "", m_schema_name.str,
+             thd.is_fatal_error() ? "fatal " : "", m_schema_name.str,
              m_event_name.str);
-      thd->m_digest = parent_digest;
-      thd->m_statement_psi = parent_locker;
+      thd.m_digest = parent_digest;
+      thd.m_statement_psi = parent_locker;
       goto end;
     }
-    thd->m_digest = parent_digest;
-    thd->m_statement_psi = parent_locker;
+    thd.m_digest = parent_digest;
+    thd.m_statement_psi = parent_locker;
   }
 
   {
-    sp_head *sphead = thd->lex->sphead;
+    auto *const sphead = thd.lex->sphead;
 
     assert(sphead);
 
-    if (thd->enable_slow_log) sphead->m_flags |= sp_head::LOG_SLOW_STATEMENTS;
+    if (thd.enable_slow_log) sphead->m_flags |= sp_head::LOG_SLOW_STATEMENTS;
     sphead->m_flags |= sp_head::LOG_GENERAL_LOG;
 
-    sphead->set_info(0, 0, &thd->lex->sp_chistics, m_sql_mode);
+    sphead->set_info(0, 0, &thd.lex->sp_chistics, m_sql_mode);
     sphead->set_creation_ctx(m_creation_ctx);
     sphead->optimize();
 
@@ -1163,7 +1163,7 @@ bool Event_job_data::execute(THD *thd, bool drop) {
   }
 
 end:
-  if (drop && !thd->is_fatal_error()) {
+  if (drop && !thd.is_fatal_error()) {
     /*
       We must do it here since here we're under the right authentication
       ID of the event definer.
@@ -1179,7 +1179,7 @@ end:
     else {
       Access_bitmask saved_master_access;
 
-      thd->set_query(sp_sql.c_ptr_safe(), sp_sql.length());
+      thd.set_query(sp_sql.c_ptr_safe(), sp_sql.length());
       /*
         Drop should be executed as a separate transaction.
         Commit any open transaction before executing the drop event.
@@ -1188,7 +1188,7 @@ end:
 
       // Prevent InnoDB from automatically committing the InnoDB transaction
       // after updating the data-dictionary table.
-      const Disable_autocommit_guard autocommit_guard(thd);
+      const Disable_autocommit_guard autocommit_guard(&thd);
 
       /*
         NOTE: even if we run in read-only mode, we should be able to lock
@@ -1199,16 +1199,16 @@ end:
         Temporarily reset it to read-write.
       */
 
-      saved_master_access = thd->security_context()->master_access();
-      thd->security_context()->set_master_access(saved_master_access |
-                                                 SUPER_ACL);
-      const bool save_tx_read_only = thd->tx_read_only;
-      thd->tx_read_only = false;
+      saved_master_access = thd.security_context()->master_access();
+      thd.security_context()->set_master_access(saved_master_access |
+                                                SUPER_ACL);
+      const auto save_tx_read_only = thd.tx_read_only;
+      thd.tx_read_only = false;
 
       ret = Events::drop_event(thd, m_schema_name, m_event_name, false);
 
-      thd->tx_read_only = save_tx_read_only;
-      thd->security_context()->set_master_access(saved_master_access);
+      thd.tx_read_only = save_tx_read_only;
+      thd.security_context()->set_master_access(saved_master_access);
     }
   }
 
@@ -1219,11 +1219,11 @@ end:
     set_connection_admin_flag(thd);
   }
 
-  thd->lex->cleanup(true);
-  thd->end_statement();
-  thd->cleanup_after_query();
+  thd.lex->cleanup(true);
+  thd.end_statement();
+  thd.cleanup_after_query();
   /* Avoid races with SHOW PROCESSLIST */
-  thd->reset_query();
+  thd.reset_query();
 
   DBUG_PRINT("info", ("EXECUTED %s.%s  ret: %d", m_schema_name.str,
                       m_event_name.str, ret));
@@ -1235,17 +1235,17 @@ end:
   Get DROP EVENT statement to binlog the drop of ON COMPLETION NOT
   PRESERVE event.
 */
-bool construct_drop_event_sql(THD *thd, String *sp_sql, LEX_CSTRING schema_name,
+bool construct_drop_event_sql(THD &thd, String *sp_sql, LEX_CSTRING schema_name,
                               LEX_CSTRING event_name) {
   LEX_STRING buffer;
   const uint STATIC_SQL_LENGTH = 14;
-  bool ret = false;
+  auto ret = false;
 
   DBUG_TRACE;
 
   buffer.length =
       STATIC_SQL_LENGTH + event_name.length * 2 + schema_name.length * 2;
-  if (!(buffer.str = (char *)thd->alloc(buffer.length))) return true;
+  if (!(buffer.str = (char *)thd.alloc(buffer.length))) return true;
 
   sp_sql->set(buffer.str, buffer.length, system_charset_info);
   sp_sql->length(0);
@@ -1256,7 +1256,7 @@ bool construct_drop_event_sql(THD *thd, String *sp_sql, LEX_CSTRING schema_name,
   append_identifier(thd, sp_sql, event_name.str, event_name.length);
 
   // Set query id for DROP EVENT constructed by the Event Scheduler..
-  thd->set_query_id(next_query_id());
+  thd.set_query_id(next_query_id());
   return ret;
 }
 

@@ -358,7 +358,7 @@ class Query_term {
                   options to use for creating tmp table
     @returns false on success, true on error
   */
-  virtual bool prepare_query_term(THD *thd, Query_expression *qe,
+  virtual bool prepare_query_term(THD &thd, Query_expression *qe,
                                   Change_current_query_block *save_query_block,
                                   mem_root_deque<Item *> *insert_field_list,
                                   Query_result *common_result,
@@ -372,7 +372,7 @@ class Query_term {
     @param qe   owning query expression (of this term)
     @returns true on error, else false
   */
-  virtual bool optimize_query_term(THD *thd, Query_expression *qe) = 0;
+  virtual bool optimize_query_term(THD &thd, Query_expression *qe) = 0;
 
   /**
     Recursively constructs the access path of the set operation, possibly
@@ -390,7 +390,7 @@ class Query_term {
     @return access path, if nullptr, this is an error
   */
   virtual AccessPath *make_set_op_access_path(
-      THD *thd, Query_term_set_op *parent,
+      THD &thd, Query_term_set_op *parent,
       Mem_root_array<AppendPathParameters> *union_all_subpaths,
       bool calc_found_rows) = 0;
 
@@ -407,7 +407,7 @@ class Query_term {
                     create options for create_tmp_table
     @return false on success, true on error
   */
-  bool create_tmp_table(THD *thd, ulonglong create_options);
+  bool create_tmp_table(THD &thd, ulonglong create_options);
 
   /// Abstract over visible column types: if query block, we offer an iterator
   /// over visible fields, for binary set operators we offer an
@@ -443,7 +443,7 @@ class Query_term {
     @param level level in the tree, top should be called with 0.
     @return true on error
   */
-  virtual bool open_result_tables(THD *thd [[maybe_unused]],
+  virtual bool open_result_tables(THD &thd [[maybe_unused]],
                                   int level [[maybe_unused]]) {
     assert(false);  // should be overridden
     return false;
@@ -478,7 +478,7 @@ class Query_term {
     @param ord the ORDER to be printed
     @param query_type controls how printing happens
   */
-  static void print_order(const THD *thd, String *str, ORDER *ord,
+  static void print_order(const THD &thd, String *str, ORDER *ord,
                           enum_query_type query_type);
 
   // The next set of members his contains all that is needed to implement ORDER
@@ -587,7 +587,7 @@ class Query_term_set_op : public Query_term {
   }
 
   size_t child_count() const override { return m_children.size(); }
-  bool open_result_tables(THD *thd, int level) override;
+  bool open_result_tables(THD &thd, int level) override;
   void cleanup(bool full) override;
   void destroy_tree() override {
     m_parent = nullptr;
@@ -610,10 +610,10 @@ class Query_term_set_op : public Query_term {
   // Recursively set up materialization for a query term tree. For details,
   // see implementation.
   Mem_root_array<MaterializePathParameters::Operand> setup_materialize_set_op(
-      THD *thd, TABLE *dst_table, bool union_distinct_only,
+      THD &thd, TABLE *dst_table, bool union_distinct_only,
       bool calc_found_rows);
 
-  bool prepare_query_term(THD *thd, Query_expression *qe,
+  bool prepare_query_term(THD &thd, Query_expression *qe,
                           Change_current_query_block *save_query_block,
                           mem_root_deque<Item *> *insert_field_list,
                           Query_result *common_result, ulonglong added_options,
@@ -632,15 +632,15 @@ class Query_term_set_op : public Query_term {
 
     @returns false for success, true for error (OOM, incompatible types)
   */
-  bool prepare_type_holders(THD *thd, Query_expression *qe,
+  bool prepare_type_holders(THD &thd, Query_expression *qe,
                             size_t contributing_children,
                             size_t visible_columns,
                             Mem_root_array<bool> &columns_nullable);
 
-  bool optimize_query_term(THD *thd, Query_expression *qe) override;
+  bool optimize_query_term(THD &thd, Query_expression *qe) override;
 
   AccessPath *make_set_op_access_path(
-      THD *thd, Query_term_set_op *parent,
+      THD &thd, Query_term_set_op *parent,
       Mem_root_array<AppendPathParameters> *union_all_subpaths,
       bool calc_found_rows) override;
 
@@ -792,14 +792,14 @@ class Query_term_unary : public Query_term_set_op {
   Query_term_type term_type() const override { return QT_UNARY; }
   const char *operator_string() const override { return "result"; }
   void debugPrint(int level, std::ostringstream &buf) const override;
-  bool prepare_query_term(THD *thd, Query_expression *qe,
+  bool prepare_query_term(THD &thd, Query_expression *qe,
                           Change_current_query_block *save_query_block,
                           mem_root_deque<Item *> *insert_field_list,
                           Query_result *common_result, ulonglong added_options,
                           ulonglong removed_options,
                           ulonglong create_options) override;
   AccessPath *make_set_op_access_path(
-      THD *thd, Query_term_set_op *parent,
+      THD &thd, Query_term_set_op *parent,
       Mem_root_array<AppendPathParameters> *union_all_subpaths,
       bool calc_found_rows) override;
 

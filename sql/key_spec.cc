@@ -92,7 +92,7 @@ bool foreign_key_prefix(const Key_spec *a, const Key_spec *b) {
 #endif
 }
 
-bool Key_part_spec::resolve_expression(THD *thd) {
+bool Key_part_spec::resolve_expression(THD &thd) {
   assert(has_expression());
   if (get_expression()->fixed) {
     return false;
@@ -108,14 +108,14 @@ void Key_part_spec::set_name_and_prefix_length(const char *name,
   m_field_name = name;
 }
 
-bool Foreign_key_spec::validate(THD *thd, const char *table_name,
+bool Foreign_key_spec::validate(THD &thd, const char *table_name,
                                 List<Create_field> &table_fields) const {
   DBUG_TRACE;
 
   // Reject FKs to inaccessible DD tables.
-  const dd::Dictionary *dictionary = dd::get_dictionary();
+  const auto *dictionary = dd::get_dictionary();
   if (dictionary && !dictionary->is_dd_table_access_allowed(
-                        thd->is_dd_system_thread(), true, ref_db.str,
+                        thd.is_dd_system_thread(), true, ref_db.str,
                         ref_db.length, ref_table.str)) {
     my_error(ER_NO_SYSTEM_TABLE_ACCESS, MYF(0),
              ER_THD_NONCONST(thd, dictionary->table_type_error_code(
@@ -178,15 +178,15 @@ bool Foreign_key_spec::validate(THD *thd, const char *table_name,
 }
 
 bool Foreign_key_spec::set_ref_columns_for_implicit_pk(
-    THD *thd, bool is_self_referencing_fk,
+    THD &thd, bool is_self_referencing_fk,
     Mem_root_array<Key_spec *> &key_list) {
   assert(ref_columns.empty());
 
   if (is_self_referencing_fk) {
-    for (auto key : key_list) {
+    for (auto *key : key_list) {
       if (key->type != KEYTYPE_PRIMARY) continue;
 
-      for (auto column : key->columns) {
+      for (auto *column : key->columns) {
         ref_columns.push_back(column);
       }
       break;
@@ -197,13 +197,12 @@ bool Foreign_key_spec::set_ref_columns_for_implicit_pk(
       FOREIGN_KEY_CHECKS = 0. Hence ref_columns is not set. Error is reported in
       FK validate stage.
     */
-    if (thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) return false;
+    if (thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) return false;
 
     // Get parent table DD object.
-    const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+    const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     const dd::Table *parent_table_def = nullptr;
-    if (thd->dd_client()->acquire(ref_db.str, ref_table.str, &parent_table_def))
+    if (thd.dd_client()->acquire(ref_db.str, ref_table.str, &parent_table_def))
       return true;
     if (parent_table_def == nullptr) {
       /*
@@ -213,13 +212,13 @@ bool Foreign_key_spec::set_ref_columns_for_implicit_pk(
       return false;
     }
 
-    for (const dd::Index *idx : parent_table_def->indexes()) {
+    for (const auto *idx : parent_table_def->indexes()) {
       if (idx->type() != dd::Index::IT_PRIMARY) continue;
 
-      for (const dd::Index_element *idx_el : idx->elements()) {
+      for (const auto *idx_el : idx->elements()) {
         if (idx_el->is_hidden()) continue;
 
-        Key_part_spec *ref_column = new (thd->mem_root)
+        auto *ref_column = new (thd.mem_root)
             Key_part_spec(idx_el->column().name().c_str(), nullptr, ORDER_ASC);
         if (ref_column == nullptr || ref_columns.push_back(ref_column))
           return true;  // OOM

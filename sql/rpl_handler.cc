@@ -296,37 +296,37 @@ typedef struct Trans_binlog_info {
 
 int get_user_var_int(const char *name, long long int *value, int *null_value) {
   bool null_val;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
 
-  const auto it = thd->user_vars.find(name);
-  if (it == thd->user_vars.end()) {
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+  const auto it = thd.user_vars.find(name);
+  if (it == thd.user_vars.end()) {
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
     return 1;
   }
   *value = it->second->val_int(&null_val);
   if (null_value) *null_value = null_val;
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return 0;
 }
 
 int get_user_var_real(const char *name, double *value, int *null_value) {
   bool null_val;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
 
-  const auto it = thd->user_vars.find(name);
-  if (it == thd->user_vars.end()) {
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+  const auto it = thd.user_vars.find(name);
+  if (it == thd.user_vars.end()) {
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
     return 1;
   }
   *value = it->second->val_real(&null_val);
   if (null_value) *null_value = null_val;
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return 0;
 }
 
@@ -334,20 +334,20 @@ int get_user_var_str(const char *name, char *value, size_t len,
                      unsigned int precision, int *null_value) {
   String str;
   bool null_val;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
 
-  const auto it = thd->user_vars.find(name);
-  if (it == thd->user_vars.end()) {
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+  const auto it = thd.user_vars.find(name);
+  if (it == thd.user_vars.end()) {
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
     return 1;
   }
   it->second->val_str(&null_val, &str, precision);
   strncpy(value, str.c_ptr(), len);
   if (null_value) *null_value = null_val;
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return 0;
 }
 
@@ -600,7 +600,7 @@ int Trans_delegate::before_commit(THD *thd, bool all,
         "wait_for "
         "signal.trans_delegate_before_commit_before_before_call_observers_"
         "waiting";
-    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
   });
 
   thd->rpl_thd_ctx.set_tx_rpl_delegate_stage_status(
@@ -660,11 +660,11 @@ bool has_cascade_foreign_key(TABLE *table) {
 /**
  Helper method to create table information for the hook call
  */
-void prepare_table_info(THD *thd, Trans_table_info *&table_info_list,
+void prepare_table_info(THD &thd, Trans_table_info *&table_info_list,
                         uint &number_of_tables) {
   DBUG_TRACE;
 
-  TABLE *open_tables = thd->open_tables;
+  auto *open_tables = thd.open_tables;
 
   // Fail if tables are not open
   if (open_tables == nullptr) {
@@ -735,19 +735,19 @@ void prepare_table_info(THD *thd, Trans_table_info *&table_info_list,
   @param[in]   thd       the current execution thread
   @param[out]  ctx_info  Trans_context_info in which the result is stored.
  */
-static void prepare_transaction_context(THD *thd,
+static void prepare_transaction_context(THD &thd,
                                         Trans_context_info &ctx_info) {
   // Extracting the session value of SQL binlogging
-  ctx_info.binlog_enabled = thd->variables.sql_log_bin;
+  ctx_info.binlog_enabled = thd.variables.sql_log_bin;
 
   // Extracting the session value of binlog format
-  ctx_info.binlog_format = thd->variables.binlog_format;
+  ctx_info.binlog_format = thd.variables.binlog_format;
 
   // Extracting the global mutable value of binlog checksum
   ctx_info.binlog_checksum_options = binlog_checksum_options;
 
   // Extracting transaction isolation level
-  ctx_info.tx_isolation = thd->tx_isolation;
+  ctx_info.tx_isolation = thd.tx_isolation;
 }
 
 int Trans_delegate::before_dml(THD *thd, int &result) {
@@ -759,8 +759,8 @@ int Trans_delegate::before_dml(THD *thd, int &result) {
   param.server_uuid = server_uuid;
   param.thread_id = thd->thread_id();
 
-  prepare_table_info(thd, param.tables_info, param.number_of_tables);
-  prepare_transaction_context(thd, param.trans_ctx_info);
+  prepare_table_info(*thd, param.tables_info, param.number_of_tables);
+  prepare_transaction_context(*thd, param.trans_ctx_info);
 
   int ret = 0;
   FOREACH_OBSERVER_ERROR_OUT(ret, before_dml, &param, result);
@@ -1289,7 +1289,7 @@ int Binlog_relay_IO_delegate::applier_log_event(THD *thd, int &out) {
   param.server_id = thd->server_id;
   param.thread_id = thd->thread_id();
 
-  prepare_table_info(thd, trans_param.tables_info,
+  prepare_table_info(*thd, trans_param.tables_info,
                      trans_param.number_of_tables);
 
   int ret = 0;
@@ -1389,9 +1389,9 @@ static bool is_show_status(enum_sql_command sql_command) {
   }
 }
 
-int launch_hook_trans_begin(THD *thd, Table_ref *all_tables) {
+int launch_hook_trans_begin(THD &thd, Table_ref *all_tables) {
   DBUG_TRACE;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   enum_sql_command sql_command = lex->sql_command;
   // by default commands are put on hold
   bool hold_command = true;
@@ -1399,7 +1399,7 @@ int launch_hook_trans_begin(THD *thd, Table_ref *all_tables) {
 
   // if command belong to a transaction that already pass by hook, it can
   // continue
-  if (thd->get_transaction()->was_trans_begin_hook_invoked()) {
+  if (thd.get_transaction()->was_trans_begin_hook_invoked()) {
     return 0;
   }
 
@@ -1481,13 +1481,13 @@ int launch_hook_trans_begin(THD *thd, Table_ref *all_tables) {
     DBUG_EXECUTE_IF("launch_hook_trans_begin_assert_if_hold", { assert(0); };);
 
     PSI_stage_info old_stage;
-    thd->enter_stage(&stage_hook_begin_trans, &old_stage, __func__, __FILE__,
-                     __LINE__);
-    RUN_HOOK(transaction, trans_begin, (thd, ret));
-    THD_STAGE_INFO(thd, old_stage);
+    thd.enter_stage(&stage_hook_begin_trans, &old_stage, __func__, __FILE__,
+                    __LINE__);
+    RUN_HOOK(transaction, trans_begin, (&thd, ret));
+    THD_STAGE_INFO(&thd, old_stage);
     if (!ret && (sql_command == SQLCOM_BEGIN ||
-                 thd->in_active_multi_stmt_transaction())) {
-      thd->get_transaction()->set_trans_begin_hook_invoked();
+                 thd.in_active_multi_stmt_transaction())) {
+      thd.get_transaction()->set_trans_begin_hook_invoked();
     }
   }
 

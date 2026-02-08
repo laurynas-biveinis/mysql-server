@@ -39,7 +39,7 @@ DEFINE_METHOD(void, mysql_server_runtime_warning_imp::emit,
   }
   va_list va;
   va_start(va, id);
-  push_warning_vprintf(static_cast<THD *>(thd), Sql_condition::SL_WARNING, id,
+  push_warning_vprintf(*static_cast<THD *>(thd), Sql_condition::SL_WARNING, id,
                        format, va);
 
   va_end(va);
@@ -55,6 +55,6 @@ DEFINE_METHOD(void, mysql_server_runtime_warning_imp::emit_v,
     my_message((unsigned int)id, ebuff, 0);
     return;
   }
-  push_warning_vprintf(static_cast<THD *>(thd), Sql_condition::SL_WARNING, id,
+  push_warning_vprintf(*static_cast<THD *>(thd), Sql_condition::SL_WARNING, id,
                        format, args);
 }

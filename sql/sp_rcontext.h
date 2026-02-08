@@ -86,7 +86,7 @@ class sp_rcontext {
   ///                         (for stored functions only).
   ///
   /// @return valid sp_rcontext object or NULL in case of OOM-error.
-  static sp_rcontext *create(THD *thd, const sp_pcontext *root_parsing_ctx,
+  static sp_rcontext *create(THD &thd, const sp_pcontext *root_parsing_ctx,
                              Field *return_value_fld);
 
   ~sp_rcontext();
@@ -169,7 +169,7 @@ class sp_rcontext {
   // SP-variables.
   /////////////////////////////////////////////////////////////////////////
 
-  bool set_variable(THD *thd, bool standalone, uint var_idx, Item **value) {
+  bool set_variable(THD &thd, bool standalone, uint var_idx, Item **value) {
     return set_variable(thd, standalone, m_var_table->field[var_idx], value);
   }
 
@@ -181,7 +181,7 @@ class sp_rcontext {
 
   Field *get_return_field() const { return m_return_value_fld; }
 
-  bool set_return_value(THD *thd, bool standalone, Item **return_value_item);
+  bool set_return_value(THD &thd, bool standalone, Item **return_value_item);
 
   bool is_return_value_set() const { return m_return_value_set; }
 
@@ -231,14 +231,14 @@ class sp_rcontext {
   /// semantics.
   ///
   /// @retval false otherwise.
-  bool handle_sql_condition(THD *thd, uint *ip, const sp_instr *cur_spi);
+  bool handle_sql_condition(THD &thd, uint *ip, const sp_instr *cur_spi);
 
   /// Handle return from SQL-handler.
   ///
   /// @param thd            Thread handle.
   /// @param target_scope   The BEGIN..END block, containing
   ///                       the target (next) instruction.
-  void exit_handler(THD *thd, sp_pcontext *target_scope);
+  void exit_handler(THD &thd, sp_pcontext *target_scope);
 
   /// @return the continue instruction pointer of the last activated CONTINUE
   /// handler. This function must not be called for the EXIT handlers.
@@ -299,7 +299,7 @@ class sp_rcontext {
   ///   In order to cope with this problem, we check type each time, when we
   ///   use already created object. If the type does not match, we re-create
   ///   Item.  This also can (should?) be optimized.
-  bool set_case_expr(THD *thd, bool standalone, int case_expr_id,
+  bool set_case_expr(THD &thd, bool standalone, int case_expr_id,
                      Item **case_expr_item_ptr);
 
   Item *get_case_expr(int case_expr_id) const {
@@ -316,7 +316,7 @@ class sp_rcontext {
   /// @param thd Thread handle.
   ///
   /// @return error flag: false on success, true in case of failure.
-  bool alloc_arrays(THD *thd);
+  bool alloc_arrays(THD &thd);
 
   /// Create and initialize a table to store SP-variables.
   ///
@@ -325,7 +325,7 @@ class sp_rcontext {
   /// @return error flag.
   /// @retval false on success.
   /// @retval true on error.
-  bool init_var_table(THD *thd);
+  bool init_var_table(THD &thd);
 
   /// Create and initialize an Item-adapter (Item_field) for each SP-var field.
   ///
@@ -334,7 +334,7 @@ class sp_rcontext {
   /// @return error flag.
   /// @retval false on success.
   /// @retval true on error.
-  bool init_var_items(THD *thd);
+  bool init_var_items(THD &thd);
 
   /// Create an instance of appropriate Item_cache class depending on the
   /// specified type in the callers arena.
@@ -346,13 +346,13 @@ class sp_rcontext {
   /// @param item  Item to get the expression type.
   ///
   /// @return Pointer to valid object on success, or NULL in case of error.
-  Item_cache *create_case_expr_holder(THD *thd, const Item *item) const;
+  Item_cache *create_case_expr_holder(THD &thd, const Item *item) const;
 
-  bool set_variable(THD *thd, bool standalone, Field *field, Item **value);
+  bool set_variable(THD &thd, bool standalone, Field *field, Item **value);
 
   /// Pop the Handler_call_frame on top of the stack of active handlers.
   /// Also pop the matching Diagnostics Area and transfer conditions.
-  void pop_handler_frame(THD *thd);
+  void pop_handler_frame(THD &thd);
 
  private:
   /// Top-level (root) parsing context for this runtime context.
@@ -413,9 +413,9 @@ class sp_cursor {
     uint get_field_count() { return field_count; }
     void set_spvar_list(List<sp_variable> *vars) { spvar_list = vars; }
 
-    bool send_eof(THD *) override { return false; }
-    bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-    bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+    bool send_eof(THD &) override { return false; }
+    bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+    bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                  Query_expression *u) override;
   };
 
@@ -425,7 +425,7 @@ class sp_cursor {
 
   virtual ~sp_cursor() { destroy(); }
 
-  bool open(THD *thd);
+  bool open(THD &thd);
 
   bool close();
 

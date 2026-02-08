@@ -921,8 +921,8 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
         */
         if (thd) {
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
-              ER_THD(thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
+              *thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
+              ER_THD(*thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
         }
         LogErr(INFORMATION_LEVEL, ER_CANT_STAT_FILE, log_info.log_file_name);
         set_my_errno(0);
@@ -931,7 +931,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
           Other than ENOENT are fatal
         */
         if (thd) {
-          push_warning_printf(thd, Sql_condition::SL_WARNING,
+          push_warning_printf(*thd, Sql_condition::SL_WARNING,
                               ER_BINLOG_PURGE_FATAL_ERR,
                               "a problem with getting info on being purged %s; "
                               "consider examining correspondence "
@@ -951,7 +951,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
                                 need_lock_index))) {
         if (error != LOG_INFO_EOF) {
           if (thd) {
-            push_warning_printf(thd, Sql_condition::SL_WARNING,
+            push_warning_printf(*thd, Sql_condition::SL_WARNING,
                                 ER_BINLOG_PURGE_FATAL_ERR,
                                 "a problem with deleting %s and "
                                 "reading the binlog index file",
@@ -966,7 +966,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
 
         error = 0;
         if (!m_is_relay_log)
-          ha_binlog_index_purge_file(current_thd, log_info.log_file_name);
+          ha_binlog_index_purge_file(*current_thd, log_info.log_file_name);
 
         DBUG_PRINT("info", ("purging %s", log_info.log_file_name));
         if (!mysql_file_delete(key_file_binlog, log_info.log_file_name,
@@ -974,7 +974,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
           DBUG_EXECUTE_IF("wait_in_purge_index_entry", {
             const char action[] =
                 "now SIGNAL in_purge_index_entry WAIT_FOR go_ahead_sql";
-            assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
+            assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
             DBUG_SET("-d,wait_in_purge_index_entry");
           };);
 
@@ -983,15 +983,15 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
           if (my_errno() == ENOENT) {
             if (thd) {
               push_warning_printf(
-                  thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
-                  ER_THD(thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
+                  *thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
+                  ER_THD(*thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
             }
             LogErr(INFORMATION_LEVEL, ER_BINLOG_CANT_DELETE_FILE,
                    log_info.log_file_name);
             set_my_errno(0);
           } else {
             if (thd) {
-              push_warning_printf(thd, Sql_condition::SL_WARNING,
+              push_warning_printf(*thd, Sql_condition::SL_WARNING,
                                   ER_BINLOG_PURGE_FATAL_ERR,
                                   "a problem with deleting %s; "
                                   "consider examining correspondence "

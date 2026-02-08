@@ -261,7 +261,7 @@ static void report_engine_cost_warnings(const LEX_CSTRING &se_name,
   @param [in,out] cost_constants cost constant object
 */
 
-static void read_server_cost_constants(THD *thd, TABLE *table,
+static void read_server_cost_constants(THD &thd, TABLE *table,
                                        Cost_model_constants *cost_constants) {
   DBUG_TRACE;
 
@@ -324,7 +324,7 @@ static void read_server_cost_constants(THD *thd, TABLE *table,
   @param [in,out] cost_constants cost constant object
 */
 
-static void read_engine_cost_constants(THD *thd, TABLE *table,
+static void read_engine_cost_constants(THD &thd, TABLE *table,
                                        Cost_model_constants *cost_constants) {
   DBUG_TRACE;
 
@@ -415,21 +415,21 @@ static void read_cost_constants(Cost_model_constants *cost_constants) {
   assert(thd);
   thd->thread_stack = pointer_cast<char *>(&thd);
   thd->store_globals();
-  lex_start(thd);
+  lex_start(*thd);
 
   Table_ref tables[2] = {Table_ref("mysql", "server_cost", TL_READ),
                          Table_ref("mysql", "engine_cost", TL_READ)};
   tables[0].next_global = tables[0].next_local =
       tables[0].next_name_resolution_table = &tables[1];
 
-  if (!open_and_lock_tables(thd, tables, MYSQL_LOCK_IGNORE_TIMEOUT)) {
+  if (!open_and_lock_tables(*thd, tables, MYSQL_LOCK_IGNORE_TIMEOUT)) {
     assert(tables[0].table != nullptr);
     assert(tables[1].table != nullptr);
 
     // Read the server constants table
-    read_server_cost_constants(thd, tables[0].table, cost_constants);
+    read_server_cost_constants(*thd, tables[0].table, cost_constants);
     // Read the storage engine table
-    read_engine_cost_constants(thd, tables[1].table, cost_constants);
+    read_engine_cost_constants(*thd, tables[1].table, cost_constants);
   } else {
     /*
       During --initialize, we will try to reload the cost model at a point
@@ -443,8 +443,8 @@ static void read_cost_constants(Cost_model_constants *cost_constants) {
     }
   }
 
-  trans_commit_stmt(thd);
-  close_thread_tables(thd);
+  trans_commit_stmt(*thd);
+  close_thread_tables(*thd);
   lex_end(thd->lex);
 
   // Delete the locally created THD

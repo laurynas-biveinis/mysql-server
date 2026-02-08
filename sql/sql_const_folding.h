@@ -67,7 +67,7 @@ class THD;
                          Item_bool_func2::ignore_unknown.
   @returns false if success, true if error
 */
-bool fold_condition(THD *thd, Item *cond, Item **retcond,
+bool fold_condition(THD &thd, Item *cond, Item **retcond,
                     Item::cond_result *cond_value,
                     bool manifest_result = false);
 

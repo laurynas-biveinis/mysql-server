@@ -78,18 +78,19 @@
 #include "sql_string.h"
 #include "template_utils.h"
 
-ORDER *clone(THD *thd, ORDER *order) {
-  ORDER *clone = nullptr;
-  ORDER **prev_next = &clone;
+ORDER *clone(THD &thd, ORDER *order) {
+  ORDER *cloned = nullptr;
+  ORDER **prev_next = &cloned;
   for (; order != nullptr; order = order->next) {
-    ORDER *o = new (thd->mem_root) PT_order_expr(POS(), nullptr, ORDER_ASC);
+    auto *o = static_cast<ORDER *>(
+        new (thd.mem_root) PT_order_expr(POS(), nullptr, ORDER_ASC));
     std::memcpy(o, order, sizeof(*order));
     *prev_next = o;
     prev_next = &o->next;
   }
 
   *prev_next = nullptr;  // final object should have a null next pointer
-  return clone;
+  return cloned;
 }
 
 /**
@@ -115,7 +116,7 @@ ORDER *Window::first_order_by() const {
   return m_order_by != nullptr ? m_order_by->value.first : nullptr;
 }
 
-bool Window::check_window_functions1(THD *thd, Query_block *select) {
+bool Window::check_window_functions1(THD &thd, Query_block *select) {
   m_static_aggregates =
       (m_frame->m_from->m_border_type == WBT_UNBOUNDED_PRECEDING &&
        m_frame->m_to->m_border_type == WBT_UNBOUNDED_FOLLOWING);
@@ -155,7 +156,7 @@ bool Window::check_window_functions1(THD *thd, Query_block *select) {
     m_row_optimizable &= reqs.row_optimizable;
     m_range_optimizable &= reqs.range_optimizable;
 
-    if (thd->lex->is_explain() && !m_frame->m_originally_absent &&
+    if (thd.lex->is_explain() && !m_frame->m_originally_absent &&
         !wf.framing()) {
       /*
         SQL2014 <window clause> SR6b: functions which do not respect frames
@@ -244,9 +245,9 @@ static ORDER *elt(const SQL_I_List<ORDER> &list, uint i) {
   return nullptr;
 }
 
-bool Window::setup_range_expressions(THD *thd) {
+bool Window::setup_range_expressions(THD &thd) {
   assert(m_frame->m_query_expression == WFU_RANGE);
-  const PT_order_list *o = effective_order_by();
+  const auto *o = effective_order_by();
 
   if (o == nullptr) {
     /*
@@ -304,7 +305,7 @@ bool Window::setup_range_expressions(THD *thd) {
         [[fallthrough]];
       case WBT_CURRENT_ROW: {
         auto comparators = Bounds_checked_array<Arg_comparator>::Alloc(
-            thd->mem_root, o->value.size());
+            thd.mem_root, o->value.size());
         for (size_t i = 0; i < o->value.size(); ++i) {
           bool asc = elt(o->value, i)->direction == ORDER_ASC;
           Item *nr = m_order_by_items[i]->get_item();
@@ -348,8 +349,8 @@ bool Window::setup_range_expressions(THD *thd) {
             cmp_arg = value;
           }
 
-          Item **left_args = new (thd->mem_root) Item *(nr);
-          Item **right_args = new (thd->mem_root) Item *(cmp_arg);
+          auto **left_args = new (thd.mem_root) Item *(nr);
+          auto **right_args = new (thd.mem_root) Item *(cmp_arg);
           if (!cmp_arg->fixed) {
             if (cmp_arg->fix_fields(thd, right_args)) {
               return true;
@@ -429,23 +430,23 @@ ORDER *Window::sorting_order(THD *thd, bool implicitly_grouped) {
   else if (part == nullptr)
     m_sorting_order = ord;
   else {
-    ORDER *sorting = clone(thd, part);
-    ORDER *ob = clone(thd, ord);
+    ORDER *sorting = clone(*thd, part);
+    ORDER *ob = clone(*thd, ord);
     append_to_back(&sorting, ob);
     m_sorting_order = sorting;
   }
   return m_sorting_order;
 }
 
-bool Window::resolve_reference(THD *thd, Item_sum *wf, PT_window **m_window) {
-  assert(thd->lex->current_query_block()->first_execution);
+bool Window::resolve_reference(THD &thd, Item_sum *wf, PT_window **m_window) {
+  assert(thd.lex->current_query_block()->first_execution);
 
   if (!(*m_window)->is_reference()) {
     (*m_window)->m_functions.push_back(wf);
     return false;
   }
 
-  Query_block *curr = thd->lex->current_query_block();
+  auto *curr = thd.lex->current_query_block();
 
   for (Window &w : curr->m_windows) {
     if (w.name() == nullptr) continue;
@@ -653,27 +654,27 @@ bool Window::check_unique_name(const List<Window> &windows) {
   return false;
 }
 
-bool Window::setup_ordering_cached_items(THD *thd, Query_block *select,
+bool Window::setup_ordering_cached_items(THD &thd, Query_block *select,
                                          const PT_order_list *o,
                                          bool partition_order) {
   if (o == nullptr) return false;
 
-  for (ORDER *order = o->value.first; order; order = order->next) {
+  for (auto *order = o->value.first; order; order = order->next) {
     if (partition_order) {
-      Item_ref *ir =
+      auto *ir =
           new Item_ref(&select->context, order->item, "<window partition by>");
       if (ir == nullptr) return true;
 
-      Cached_item *ci = new_Cached_item(thd, ir);
+      auto *ci = new_Cached_item(thd, ir);
       if (ci == nullptr) return true;
 
       m_partition_items.push_back(ci);
     } else {
-      Item_ref *ir =
+      auto *ir =
           new Item_ref(&select->context, order->item, "<window order by>");
       if (ir == nullptr) return true;
 
-      Cached_item *ci = new_Cached_item(thd, ir);
+      auto *ci = new_Cached_item(thd, ir);
       if (ci == nullptr) return true;
 
       m_order_by_items.push_back(ci);
@@ -682,18 +683,18 @@ bool Window::setup_ordering_cached_items(THD *thd, Query_block *select,
   return false;
 }
 
-bool Window::resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
+bool Window::resolve_window_ordering(THD &thd, Ref_item_array ref_item_array,
                                      Table_ref *tables,
                                      mem_root_deque<Item *> *fields, ORDER *o,
                                      bool partition_order) {
   DBUG_TRACE;
   assert(o);
 
-  const char *sav_where = thd->where;
-  thd->where = partition_order ? "window partition by" : "window order by";
+  const auto *sav_where = thd.where;
+  thd.where = partition_order ? "window partition by" : "window order by";
 
   for (ORDER *order = o; order; order = order->next) {
-    Item *oi = *order->item;
+    auto *oi = *order->item;
 
     /* Order by position is not allowed for windows: legacy SQL 1992 only */
     if (oi->type() == Item::INT_ITEM) {
@@ -712,7 +713,7 @@ bool Window::resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
         7.11 <window clause>, SR 4. Throw the same error code as when alias is
         argument of a window function, or any function.
       */
-      my_error(ER_BAD_FIELD_ERROR, MYF(0), order->used_alias, thd->where);
+      my_error(ER_BAD_FIELD_ERROR, MYF(0), order->used_alias, thd.where);
       return true;
     }
 
@@ -742,7 +743,7 @@ bool Window::resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
     }
   }
 
-  thd->where = sav_where;
+  thd.where = sav_where;
   return false;
 }
 
@@ -782,13 +783,13 @@ void Window::reorder_and_eliminate_sorts(List<Window> *windows) {
     if (redundant[i]) (*windows)[i]->m_sorting_order = nullptr;
 }
 
-bool Window::check_constant_bound(THD *thd, PT_border *border) {
-  const enum_window_border_type b_t = border->m_border_type;
+bool Window::check_constant_bound(THD &thd, PT_border *border) {
+  const auto b_t = border->m_border_type;
 
   if (b_t == WBT_VALUE_PRECEDING || b_t == WBT_VALUE_FOLLOWING) {
-    char const *save_where = thd->where;
-    thd->where = "window frame bound";
-    Item **border_ptr = border->border_ptr();
+    const auto *save_where = thd.where;
+    thd.where = "window frame bound";
+    auto **border_ptr = border->border_ptr();
 
     /*
       For RANGE frames, resolving is already done in setup_range_expressions,
@@ -806,17 +807,17 @@ bool Window::check_constant_bound(THD *thd, PT_border *border) {
       my_error(ER_WINDOW_RANGE_BOUND_NOT_CONSTANT, MYF(0), printable_name());
       return true;
     }
-    thd->where = save_where;
+    thd.where = save_where;
   }
 
   return false;
 }
 
-bool Window::check_border_sanity1(THD *thd) {
-  const PT_frame &fr = *m_frame;
+bool Window::check_border_sanity1(THD &thd) {
+  const auto &fr = *m_frame;
 
-  for (PT_border *border : {fr.m_from, fr.m_to}) {
-    enum_window_border_type border_t = border->m_border_type;
+  for (auto *border : {fr.m_from, fr.m_to}) {
+    const auto border_t = border->m_border_type;
     switch (fr.m_query_expression) {
       case WFU_ROWS:
       case WFU_RANGE:
@@ -840,7 +841,7 @@ bool Window::check_border_sanity1(THD *thd) {
             my_error(ER_WINDOW_FRAME_END_ILLEGAL, MYF(0), printable_name());
             return true;
           }
-          enum_window_border_type from_t = fr.m_from->m_border_type;
+          const auto from_t = fr.m_from->m_border_type;
           if ((from_t == WBT_CURRENT_ROW && border_t == WBT_VALUE_PRECEDING) ||
               (border_t == WBT_CURRENT_ROW &&
                (from_t == WBT_VALUE_FOLLOWING)) ||
@@ -885,14 +886,14 @@ bool Window::check_border_sanity1(THD *thd) {
   return false;
 }
 
-bool Window::check_border_sanity2(THD *thd) {
-  const PT_frame &fr = *m_frame;
+bool Window::check_border_sanity2(THD &thd) {
+  const auto &fr = *m_frame;
 
   PT_border *ba[] = {fr.m_from, fr.m_to};
-  constexpr size_t siz = sizeof(ba) / sizeof(PT_border *);
+  constexpr auto siz = sizeof(ba) / sizeof(PT_border *);
 
-  for (PT_border *border : Bounds_checked_array<PT_border *>(ba, siz)) {
-    enum_window_border_type border_t = border->m_border_type;
+  for (auto *border : Bounds_checked_array<PT_border *>(ba, siz)) {
+    const auto border_t = border->m_border_type;
     switch (fr.m_query_expression) {
       case WFU_ROWS:
       case WFU_RANGE:
@@ -922,7 +923,7 @@ bool Window::check_border_sanity2(THD *thd) {
             */
             Interval interval;
             char buffer[STRING_BUFFER_USUAL_SIZE];
-            String value(buffer, sizeof(buffer), thd->collation());
+            String value(buffer, sizeof(buffer), thd.collation());
             get_interval_value(border->m_value, border->m_int_type, &value,
                                &interval);
             if (border->m_value->null_value || interval.neg) goto err;
@@ -1100,12 +1101,12 @@ void Window::eliminate_unused_objects(List<Window> *windows) {
   }
 }
 
-bool Window::setup_windows1(THD *thd, Query_block *select,
+bool Window::setup_windows1(THD &thd, Query_block *select,
                             Ref_item_array ref_item_array, Table_ref *tables,
                             mem_root_deque<Item *> *fields,
                             List<Window> *windows) {
   // Only possible at resolution time.
-  assert(thd->lex->current_query_block()->first_execution);
+  assert(thd.lex->current_query_block()->first_execution);
 
   if (windows->elements > kMaxWindows) {
     my_error(ER_TOO_MANY_WINDOWS, MYF(0), windows->elements, kMaxWindows);
@@ -1116,8 +1117,8 @@ bool Window::setup_windows1(THD *thd, Query_block *select,
     We can encounter aggregate functions in the ORDER BY and PARTITION clauses
     of window function, so make sure we allow it:
   */
-  const nesting_map save_allow_sum_func = thd->lex->allow_sum_func;
-  thd->lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
+  const auto save_allow_sum_func = thd.lex->allow_sum_func;
+  thd.lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
 
   for (Window &w : *windows) {
     w.m_query_block = select;
@@ -1133,7 +1134,7 @@ bool Window::setup_windows1(THD *thd, Query_block *select,
       return true;
   }
 
-  thd->lex->allow_sum_func = save_allow_sum_func;
+  thd.lex->allow_sum_func = save_allow_sum_func;
 
   /* Our adjacency list uses std::unordered_set which may throw, so "try" */
   try {
@@ -1260,7 +1261,7 @@ bool Window::setup_windows1(THD *thd, Query_block *select,
       initialize the physical sorting order by merging the partition clause
       and the ordering clause of the window specification.
     */
-    (void)w.sorting_order(thd, select->is_implicitly_grouped());
+    (void)w.sorting_order(&thd, select->is_implicitly_grouped());
 
     /* For now, we do not support EXCLUDE */
     if (f->m_exclusion != nullptr) {
@@ -1285,11 +1286,11 @@ bool Window::setup_windows1(THD *thd, Query_block *select,
   return false;
 }
 
-bool Window::check_window_functions2(THD *thd) {
+bool Window::check_window_functions2(THD &thd) {
   m_opt_nth_row.m_offsets.clear();
   m_opt_lead_lag.m_offsets.clear();
-  m_opt_nth_row.m_offsets.init(thd->mem_root);
-  m_opt_lead_lag.m_offsets.init(thd->mem_root);
+  m_opt_nth_row.m_offsets.init(thd.mem_root);
+  m_opt_lead_lag.m_offsets.init(thd.mem_root);
 
   for (Item_sum &wf : m_functions) {
     Window_evaluation_requirements reqs;
@@ -1318,7 +1319,7 @@ bool Window::check_window_functions2(THD *thd) {
   return false;
 }
 
-bool Window::setup_windows2(THD *thd, List<Window> *windows) {
+bool Window::setup_windows2(THD &thd, List<Window> *windows) {
   for (Window &w : *windows) {
     /*
       In execution of PS we need to check again in case ? parameters are used
@@ -1330,10 +1331,11 @@ bool Window::setup_windows2(THD *thd, List<Window> *windows) {
   return false;
 }
 
-bool Window::make_special_rows_cache(THD *thd, TABLE *out_tbl) {
+bool Window::make_special_rows_cache(THD &thd, TABLE *out_tbl) {
   // Each row may come either from frame buffer or out-table
-  size_t l = std::max((needs_buffering() ? m_frame_buffer->s->reclength : 0),
-                      out_tbl->s->reclength);
+  const auto l = std::max(
+      (needs_buffering() ? m_frame_buffer->s->reclength : 0),
+      out_tbl->s->reclength);
   if (m_special_rows_cache_max_length != 0) {
     // Could already be set up, if the query block is planned twice
     // (for in2exists).
@@ -1342,7 +1344,7 @@ bool Window::make_special_rows_cache(THD *thd, TABLE *out_tbl) {
   }
   m_special_rows_cache_max_length = l;
   return !(m_special_rows_cache =
-               (uchar *)thd->alloc((FBC_FIRST_KEY - FBC_LAST_KEY + 1) * l));
+               (uchar *)thd.alloc((FBC_FIRST_KEY - FBC_LAST_KEY + 1) * l));
 }
 
 void Window::cleanup() {
@@ -1432,7 +1434,7 @@ void Window::reset_execution_state(Reset_level level) {
   m_row_has_fields_in_out_table = 0;
 }
 
-void Window::print_border(const THD *thd, String *str, PT_border *border,
+void Window::print_border(const THD &thd, String *str, PT_border *border,
                           enum_query_type qt) const {
   const PT_border &b = *border;
   switch (b.m_border_type) {
@@ -1463,7 +1465,7 @@ void Window::print_border(const THD *thd, String *str, PT_border *border,
   }
 }
 
-void Window::print_frame(const THD *thd, String *str,
+void Window::print_frame(const THD &thd, String *str,
                          enum_query_type qt) const {
   const PT_frame &f = *m_frame;
   str->append(f.m_query_expression == WFU_ROWS
@@ -1476,7 +1478,7 @@ void Window::print_frame(const THD *thd, String *str,
   print_border(thd, str, f.m_to, qt);
 }
 
-void Window::print(const THD *thd, String *str, enum_query_type qt,
+void Window::print(const THD &thd, String *str, enum_query_type qt,
                    bool expand_definition) const {
   if (m_name != nullptr && !expand_definition) {
     append_identifier(thd, str, m_name->item_name.ptr(),
@@ -1538,7 +1540,7 @@ double Window::compute_cost(double cost, const List<Window> &windows) {
   return total_cost;
 }
 
-void Window::apply_temp_table(THD *thd, const Func_ptr_array &items_to_copy,
+void Window::apply_temp_table(THD &thd, const Func_ptr_array &items_to_copy,
                               bool first) {
   // Window::setup_ordering_cached_items() adds Item_ref wrappers around the
   // ordering and partitioning items. We need to see through them, so we unwrap
@@ -1551,10 +1553,10 @@ void Window::apply_temp_table(THD *thd, const Func_ptr_array &items_to_copy,
   for (Mem_root_array<Cached_item *> *cached_items :
        {&m_partition_items, &m_order_by_items}) {
     for (Cached_item *&ci : *cached_items) {
-      Item *item = FindReplacementOrReplaceMaterializedItems(
+      auto *item = FindReplacementOrReplaceMaterializedItems(
           thd, unwrap(ci->get_item()), items_to_copy,
           /*need_exact_match=*/true);
-      thd->change_item_tree(ci->get_item_ptr(), item);
+      thd.change_item_tree(ci->get_item_ptr(), item);
     }
   }
 
@@ -1566,17 +1568,17 @@ void Window::apply_temp_table(THD *thd, const Func_ptr_array &items_to_copy,
   }
   for (int i = 0; i < 2; ++i) {
     for (Arg_comparator &cmp : m_comparators[i]) {
-      Item **left_ptr = cmp.get_left_ptr();
-      Item *new_item = FindReplacementOrReplaceMaterializedItems(
+      auto **left_ptr = cmp.get_left_ptr();
+      auto *new_item = FindReplacementOrReplaceMaterializedItems(
           thd, unwrap(*left_ptr), items_to_copy,
           /*need_exact_match=*/true);
-      thd->change_item_tree(left_ptr, new_item);
+      thd.change_item_tree(left_ptr, new_item);
 
-      Item_cache *cache = FindCacheInComparator(cmp);
-      Item *new_cache_item = FindReplacementOrReplaceMaterializedItems(
+      auto *cache = FindCacheInComparator(cmp);
+      auto *new_cache_item = FindReplacementOrReplaceMaterializedItems(
           thd, unwrap(cache->get_example()), items_to_copy,
           /*need_exact_match=*/true);
-      thd->change_item_tree(cache->get_example_ptr(), new_cache_item);
+      thd.change_item_tree(cache->get_example_ptr(), new_cache_item);
     }
   }
 }

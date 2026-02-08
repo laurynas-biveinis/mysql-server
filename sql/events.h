@@ -112,21 +112,21 @@ class Events {
 
   static void init_mutexes();
 
-  static bool create_event(THD *thd, Event_parse_data *parse_data,
+  static bool create_event(THD &thd, Event_parse_data *parse_data,
                            bool if_not_exists);
 
-  static bool update_event(THD *thd, Event_parse_data *parse_data,
+  static bool update_event(THD &thd, Event_parse_data *parse_data,
                            const LEX_CSTRING *new_dbname,
                            const LEX_CSTRING *new_name);
 
-  static bool drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
+  static bool drop_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name,
                          bool if_exists);
 
-  static bool lock_schema_events(THD *thd, const dd::Schema &schema);
+  static bool lock_schema_events(THD &thd, const dd::Schema &schema);
 
-  static bool drop_schema_events(THD *thd, const dd::Schema &schema);
+  static bool drop_schema_events(THD &thd, const dd::Schema &schema);
 
-  static bool show_create_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name);
+  static bool show_create_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name);
 
   /* Needed for both SHOW CREATE EVENT and INFORMATION_SCHEMA */
   static int reconstruct_interval_expression(String *buf,

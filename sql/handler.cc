@@ -306,7 +306,7 @@ TYPELIB tx_isolation_typelib = {array_elements(tx_isolation_names) - 1, "",
 static bool check_engine_system_table_handlerton(THD *unused, plugin_ref plugin,
                                                  void *arg);
 
-static int ha_discover(THD *thd, const char *db, const char *name,
+static int ha_discover(THD &thd, const char *db, const char *name,
                        uchar **frmblob, size_t *frmlen);
 
 /**
@@ -336,9 +336,9 @@ struct st_sys_tbl_chk_params {
   } status;  // OUT param
 };
 
-static plugin_ref ha_default_plugin(THD *thd) {
-  if (thd->variables.table_plugin) return thd->variables.table_plugin;
-  return my_plugin_lock(thd, &global_system_variables.table_plugin);
+static plugin_ref ha_default_plugin(THD &thd) {
+  if (thd.variables.table_plugin) return thd.variables.table_plugin;
+  return my_plugin_lock(&thd, &global_system_variables.table_plugin);
 }
 
 /** @brief
@@ -352,19 +352,19 @@ static plugin_ref ha_default_plugin(THD *thd) {
   RETURN
     pointer to handlerton
 */
-handlerton *ha_default_handlerton(THD *thd) {
-  plugin_ref plugin = ha_default_plugin(thd);
+handlerton *ha_default_handlerton(THD &thd) {
+  auto *plugin = ha_default_plugin(thd);
   assert(plugin);
-  handlerton *hton = plugin_data<handlerton *>(plugin);
+  auto *hton = plugin_data<handlerton *>(plugin);
   assert(hton);
   return hton;
 }
 
-plugin_ref ha_default_temp_plugin(THD *thd) {
-  if (thd->variables.temp_table_plugin != nullptr) {
-    return thd->variables.temp_table_plugin;
+plugin_ref ha_default_temp_plugin(THD &thd) {
+  if (thd.variables.temp_table_plugin != nullptr) {
+    return thd.variables.temp_table_plugin;
   }
-  return my_plugin_lock(thd, &global_system_variables.temp_table_plugin);
+  return my_plugin_lock(&thd, &global_system_variables.temp_table_plugin);
 }
 
 /** @brief
@@ -378,10 +378,10 @@ plugin_ref ha_default_temp_plugin(THD *thd) {
   RETURN
     pointer to handlerton
 */
-handlerton *ha_default_temp_handlerton(THD *thd) {
-  plugin_ref plugin = ha_default_temp_plugin(thd);
+handlerton *ha_default_temp_handlerton(THD &thd) {
+  auto *plugin = ha_default_temp_plugin(thd);
   assert(plugin);
-  handlerton *hton = plugin_data<handlerton *>(plugin);
+  auto *hton = plugin_data<handlerton *>(plugin);
   assert(hton);
   return hton;
 }
@@ -414,7 +414,8 @@ plugin_ref ha_resolve_by_name(THD *thd, const LEX_CSTRING *name,
                               bool is_temp_table) {
   if (thd && 0 == strnncmp_nopads(hton_charset(), *name,
                                   {STRING_WITH_LEN("DEFAULT")})) {
-    return is_temp_table ? ha_default_plugin(thd) : ha_default_temp_plugin(thd);
+    return is_temp_table ? ha_default_plugin(*thd)
+                         : ha_default_temp_plugin(*thd);
   }
 
   // Note that thd CAN be nullptr here - it is not actually needed by
@@ -559,7 +560,7 @@ handlerton *ha_resolve_by_legacy_type(THD *thd, enum legacy_db_type db_type) {
   plugin_ref plugin;
   switch (db_type) {
     case DB_TYPE_DEFAULT:
-      return ha_default_handlerton(thd);
+      return ha_default_handlerton(*thd);
     default:
       if (db_type > DB_TYPE_UNKNOWN && db_type < DB_TYPE_DEFAULT &&
           (plugin = ha_lock_engine(thd, installed_htons[db_type])))
@@ -596,7 +597,7 @@ handlerton *ha_checktype(THD *thd, enum legacy_db_type database_type,
       break;
   }
 
-  return ha_default_handlerton(thd);
+  return ha_default_handlerton(*thd);
 } /* ha_checktype */
 
 /**
@@ -628,7 +629,7 @@ handler *get_new_handler(TABLE_SHARE *share, bool partitioned, MEM_ROOT *alloc,
     times but we enter this branch very seldom.
   */
   return get_new_handler(share, partitioned, alloc,
-                         ha_default_handlerton(current_thd));
+                         ha_default_handlerton(*current_thd));
 }
 
 static const char **handler_errmsgs;
@@ -989,7 +990,7 @@ static bool closecon_handlerton(THD *thd, plugin_ref plugin, void *) {
     be rolled back already
   */
   if (hton->state == SHOW_OPTION_YES && thd_get_ha_data(thd, hton)) {
-    if (hton->close_connection) hton->close_connection(hton, thd);
+    if (hton->close_connection) hton->close_connection(hton, *thd);
     /* make sure ha_data is reset and ha_data_lock is released */
     thd_set_ha_data(thd, hton, nullptr);
   }
@@ -1002,8 +1003,8 @@ static bool reset_plugin_vars_handlerton(THD *thd, plugin_ref plugin, void *) {
   return false;
 }
 
-void ha_reset_plugin_vars(THD *thd) {
-  plugin_foreach(thd, reset_plugin_vars_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
+void ha_reset_plugin_vars(THD &thd) {
+  plugin_foreach(&thd, reset_plugin_vars_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
                  nullptr);
 }
 
@@ -1011,8 +1012,8 @@ void ha_reset_plugin_vars(THD *thd) {
   @note
     don't bother to rollback here, it's done already
 */
-void ha_close_connection(THD *thd) {
-  plugin_foreach(thd, closecon_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
+void ha_close_connection(THD &thd) {
+  plugin_foreach(&thd, closecon_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
                  nullptr);
 }
 
@@ -1020,14 +1021,14 @@ static bool kill_handlerton(THD *thd, plugin_ref plugin, void *) {
   handlerton *hton = plugin_data<handlerton *>(plugin);
 
   if (hton->state == SHOW_OPTION_YES && hton->kill_connection) {
-    if (thd_get_ha_data(thd, hton)) hton->kill_connection(hton, thd);
+    if (thd_get_ha_data(thd, hton)) hton->kill_connection(hton, *thd);
   }
 
   return false;
 }
 
-void ha_kill_connection(THD *thd) {
-  plugin_foreach(thd, kill_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, nullptr);
+void ha_kill_connection(THD &thd) {
+  plugin_foreach(&thd, kill_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, nullptr);
 }
 
 /** Invoke handlerton::pre_dd_shutdown() on a plugin.
@@ -1365,10 +1366,10 @@ void ha_pre_dd_shutdown(void) {
     times per transaction.
 
 */
-void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
+void trans_register_ha(THD &thd, bool all, handlerton *ht_arg,
                        const ulonglong *trxid [[maybe_unused]]) {
   Ha_trx_info *ha_info;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   const Transaction_ctx::enum_trx_scope trx_scope =
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
 
@@ -1381,18 +1382,18 @@ void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
       transaction is from replication and in active xa state.
     */
     assert(
-        thd->get_ha_data(ht_arg->slot)->ha_ptr_backup == nullptr ||
-        (thd->get_transaction()->xid_state()->has_state(XID_STATE::XA_ACTIVE)));
-    assert(thd->get_ha_data(ht_arg->slot)->ha_ptr_backup == nullptr ||
-           (thd->is_binlog_applier() || thd->slave_thread));
+        thd.get_ha_data(ht_arg->slot)->ha_ptr_backup == nullptr ||
+        (thd.get_transaction()->xid_state()->has_state(XID_STATE::XA_ACTIVE)));
+    assert(thd.get_ha_data(ht_arg->slot)->ha_ptr_backup == nullptr ||
+           (thd.is_binlog_applier() || thd.slave_thread));
 
-    thd->server_status |= SERVER_STATUS_IN_TRANS;
-    if (thd->tx_read_only)
-      thd->server_status |= SERVER_STATUS_IN_TRANS_READONLY;
+    thd.server_status |= SERVER_STATUS_IN_TRANS;
+    if (thd.tx_read_only)
+      thd.server_status |= SERVER_STATUS_IN_TRANS_READONLY;
     DBUG_PRINT("info", ("setting SERVER_STATUS_IN_TRANS"));
   }
 
-  ha_info = thd->get_ha_data(ht_arg->slot)->ha_info + (all ? 1 : 0);
+  ha_info = thd.get_ha_data(ht_arg->slot)->ha_info + (all ? 1 : 0);
 
   if (ha_info->is_started()) {
     assert(trn_ctx->ha_trx_info(trx_scope));
@@ -1404,7 +1405,7 @@ void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
 
   if (ht_arg->prepare == nullptr) trn_ctx->set_no_2pc(trx_scope, true);
 
-  trn_ctx->xid_state()->set_query_id(thd->query_id);
+  trn_ctx->xid_state()->set_query_id(thd.query_id);
 /*
         Register transaction start in performance schema if not done already.
         By doing this, we handle cases when the transaction is started
@@ -1417,14 +1418,14 @@ void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
    participating transactional storage engine.
 */
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi == nullptr && ht_arg->db_type != DB_TYPE_BINLOG &&
-      !thd->is_attachable_transaction_active()) {
+  if (thd.m_transaction_psi == nullptr && ht_arg->db_type != DB_TYPE_BINLOG &&
+      !thd.is_attachable_transaction_active()) {
     const XID *xid = trn_ctx->xid_state()->get_xid();
-    const bool autocommit = !thd->in_multi_stmt_transaction_mode();
-    thd->m_transaction_psi = MYSQL_START_TRANSACTION(
-        &thd->m_transaction_state, xid, trxid, thd->tx_isolation,
-        thd->tx_read_only, autocommit);
-    DEBUG_SYNC(thd, "after_set_transaction_psi_before_set_transaction_gtid");
+    const bool autocommit = !thd.in_multi_stmt_transaction_mode();
+    thd.m_transaction_psi = MYSQL_START_TRANSACTION(
+        &thd.m_transaction_state, xid, trxid, thd.tx_isolation,
+        thd.tx_read_only, autocommit);
+    DEBUG_SYNC(&thd, "after_set_transaction_psi_before_set_transaction_gtid");
     gtid_set_performance_schema_values(thd);
   }
 #endif
@@ -1449,7 +1450,7 @@ void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
                 engines with read-write changes.
 */
 
-static uint ha_check_and_coalesce_trx_read_only(THD *thd,
+static uint ha_check_and_coalesce_trx_read_only(THD &thd,
                                                 Ha_trx_info_list &ha_list,
                                                 bool all) {
   /* The number of storage engines that have actual changes. */
@@ -1460,7 +1461,7 @@ static uint ha_check_and_coalesce_trx_read_only(THD *thd,
 
     if (!all) {
       Ha_trx_info *ha_info_all =
-          &thd->get_ha_data(ha_info.ht()->slot)->ha_info[1];
+          &thd.get_ha_data(ha_info.ht()->slot)->ha_info[1];
       assert(&ha_info != ha_info_all);
       /*
         Merge read-only/read-write information about statement
@@ -1544,11 +1545,11 @@ static uint ha_check_and_coalesce_trx_read_only(THD *thd,
     Note: the calls to Commit_order_manager::wait/wait_and_finish() will be
           no-op for threads other than replication applier threads.
 */
-bool is_ha_commit_low_invoking_commit_order(THD *thd, bool all) {
-  return (!thd->is_operating_substatement_implicitly &&
-          !thd->is_operating_gtid_table_implicitly &&
-          (thd->is_current_stmt_binlog_log_replica_updates_disabled() ||
-           thd->is_low_level_commit_ordering_enabled()) &&
+static bool is_ha_commit_low_invoking_commit_order(THD &thd, bool all) {
+  return (!thd.is_operating_substatement_implicitly &&
+          !thd.is_operating_gtid_table_implicitly &&
+          (thd.is_current_stmt_binlog_log_replica_updates_disabled() ||
+           thd.is_low_level_commit_ordering_enabled()) &&
           ending_trans(thd, all));
 }
 
@@ -1571,9 +1572,9 @@ bool is_ha_commit_low_invoking_commit_order(THD *thd, bool all) {
   @retval true Error came from SE that uses deferred processing
 
 */
-static bool error_from_deferred_processing_se(const THD *thd) {
+static bool error_from_deferred_processing_se(const THD &thd) {
   Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+      thd.get_stmt_da()->sql_conditions();
   const Sql_condition *err;
   while ((err = it++)) {
     const uint error = err->mysql_errno();
@@ -1611,10 +1612,10 @@ static bool error_from_deferred_processing_se(const THD *thd) {
                             is not required
 */
 
-std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
+std::pair<int, bool> commit_owned_gtids(THD &thd, bool all) {
   DBUG_TRACE;
-  int error = 0;
-  bool need_clear_owned_gtid = false;
+  auto error = 0;
+  auto need_clear_owned_gtid = false;
 
   /*
     If the binary log is disabled for this thread (either by
@@ -1643,8 +1644,8 @@ std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
   */
   if (is_ha_commit_low_invoking_commit_order(thd, all)) {
     if (!has_commit_order_manager(thd) &&
-        (thd->owned_gtid.sidno > 0 ||
-         thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS)) {
+        (thd.owned_gtid.sidno > 0 ||
+         thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS)) {
       need_clear_owned_gtid = true;
     }
 
@@ -1652,7 +1653,7 @@ std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
       If GTID is not persisted by SE, write it to
       mysql.gtid_executed table.
     */
-    if (thd->owned_gtid.sidno > 0 && !thd->se_persists_gtid()) {
+    if (thd.owned_gtid.sidno > 0 && !thd.se_persists_gtid()) {
       error = gtid_state->save(thd);
     }
   }
@@ -1683,9 +1684,9 @@ std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
     TODO: This should be fixed in later ( >= 5.1) releases.
 */
 
-int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
+int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
   int error = 0;
-  THD_STAGE_INFO(thd, stage_waiting_for_handler_commit);
+  THD_STAGE_INFO(&thd, stage_waiting_for_handler_commit);
   bool run_slave_post_commit = false;
   bool need_clear_owned_gtid = false;
   /*
@@ -1699,8 +1700,8 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
     'all' means that this is either an explicit commit issued by
     user, or an implicit commit issued by a DDL.
   */
-  Transaction_ctx *trn_ctx = thd->get_transaction();
-  const Transaction_ctx::enum_trx_scope trx_scope =
+  auto *trn_ctx = thd.get_transaction();
+  const auto trx_scope =
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
 
   /*
@@ -1719,12 +1720,12 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
   });
 #endif  // NDEBUG
   auto ha_info = trn_ctx->ha_trx_info(trx_scope);
-  XID_STATE *xid_state = trn_ctx->xid_state();
+  auto *xid_state = trn_ctx->xid_state();
 
   DBUG_TRACE;
 
   DBUG_PRINT("info", ("all=%d thd->in_sub_stmt=%d ha_info=%p is_real_trans=%d",
-                      all, thd->in_sub_stmt, ha_info.head(), is_real_trans));
+                      all, thd.in_sub_stmt, ha_info.head(), is_real_trans));
   /*
     We must not commit the normal transaction if a statement
     transaction is pending. Otherwise statement transaction
@@ -1753,11 +1754,11 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
     on the slave and gtids are enabled.
   */
   if (is_real_trans && is_atomic_ddl_commit_on_slave(thd) &&
-      (!thd->is_error() ||
-       (thd->is_operating_gtid_table_implicitly &&
-        thd->get_stmt_da()->mysql_errno() == ER_REPLICA_IGNORED_TABLE))) {
+      (!thd.is_error() ||
+       (thd.is_operating_gtid_table_implicitly &&
+        thd.get_stmt_da()->mysql_errno() == ER_REPLICA_IGNORED_TABLE))) {
     run_slave_post_commit = true;
-    error = error || thd->rli_slave->pre_commit();
+    error = error || thd.rli_slave->pre_commit();
 
     DBUG_EXECUTE_IF("rli_pre_commit_error", {
       error = true;
@@ -1769,7 +1770,7 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
     });
   }
 
-  if (thd->in_sub_stmt) {
+  if (thd.in_sub_stmt) {
     assert(0);
     /*
       Since we don't support nested statement transactions in 5.0,
@@ -1810,7 +1811,7 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
       const char act[] = "now signal Reached wait_for signal.commit_continue";
       assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
     };);
-    DEBUG_SYNC(thd, "ha_commit_trans_before_acquire_commit_lock");
+    DEBUG_SYNC(&thd, "ha_commit_trans_before_acquire_commit_lock");
     if (rw_trans && !ignore_global_read_lock) {
       /*
         Acquire a metadata lock which will ensure that COMMIT is blocked
@@ -1824,14 +1825,14 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
                        MDL_INTENTION_EXCLUSIVE, MDL_EXPLICIT);
 
       DBUG_PRINT("debug", ("Acquire MDL commit lock"));
-      if (thd->mdl_context.acquire_lock(&mdl_request,
-                                        thd->variables.lock_wait_timeout)) {
+      if (thd.mdl_context.acquire_lock(&mdl_request,
+                                       thd.variables.lock_wait_timeout)) {
         ha_rollback_trans(thd, all);
         return 1;
       }
       release_mdl = true;
 
-      DEBUG_SYNC(thd, "ha_commit_trans_after_acquire_commit_lock");
+      DEBUG_SYNC(&thd, "ha_commit_trans_after_acquire_commit_lock");
     }
 
     if (rw_trans && stmt_has_updated_trans_table(ha_info) &&
@@ -1851,8 +1852,8 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
   */
   if (!error && all && xid_state->has_state(XID_STATE::XA_IDLE)) {
     assert(
-        thd->lex->sql_command == SQLCOM_XA_COMMIT &&
-        static_cast<Sql_cmd_xa_commit *>(thd->lex->m_sql_cmd)->get_xa_opt() ==
+        thd.lex->sql_command == SQLCOM_XA_COMMIT &&
+        static_cast<Sql_cmd_xa_commit *>(thd.lex->m_sql_cmd)->get_xa_opt() ==
             XA_ONE_PHASE);
 
     xid_state->set_state(XID_STATE::XA_PREPARED);
@@ -1867,13 +1868,13 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
         (autocommit=1) transaction as rolled back
 */
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (is_real_trans && thd->m_transaction_psi != nullptr) {
-    MYSQL_COMMIT_TRANSACTION(thd->m_transaction_psi);
-    thd->m_transaction_psi = nullptr;
+  if (is_real_trans && thd.m_transaction_psi != nullptr) {
+    MYSQL_COMMIT_TRANSACTION(thd.m_transaction_psi);
+    thd.m_transaction_psi = nullptr;
   }
 #endif
   DBUG_EXECUTE_IF("crash_commit_after",
-                  if (!thd->is_operating_gtid_table_implicitly)
+                  if (!thd.is_operating_gtid_table_implicitly)
                       DBUG_SUICIDE(););
 end:
   if (release_mdl && mdl_request.ticket) {
@@ -1884,16 +1885,16 @@ end:
       not needed.
     */
     DBUG_PRINT("debug", ("Releasing MDL commit lock"));
-    thd->mdl_context.release_lock(mdl_request.ticket);
+    thd.mdl_context.release_lock(mdl_request.ticket);
   }
   /* Free resources and perform other cleanup even for 'empty' transactions. */
   if (is_real_trans) {
     trn_ctx->cleanup();
-    thd->tx_priority = 0;
+    thd.tx_priority = 0;
   }
 
   if (need_clear_owned_gtid) {
-    thd->server_status &= ~SERVER_STATUS_IN_TRANS;
+    thd.server_status &= ~SERVER_STATUS_IN_TRANS;
     /*
       Release the owned GTID when binlog is disabled, or binlog is
       enabled and log_replica_updates is disabled with slave SQL thread
@@ -1911,7 +1912,7 @@ end:
   if (run_slave_post_commit) {
     DBUG_EXECUTE_IF("replica_crash_after_commit", DBUG_SUICIDE(););
 
-    thd->rli_slave->post_commit(error != 0);
+    thd.rli_slave->post_commit(error != 0);
     /*
       SERVER_STATUS_IN_TRANS may've been gained by pre_commit alone
       when the main DDL transaction is filtered out of execution.
@@ -1920,15 +1921,14 @@ end:
       TODO: move/refactor this handling onto trans_commit/commit_implicit()
             the caller level.
     */
-    thd->server_status &= ~SERVER_STATUS_IN_TRANS;
+    thd.server_status &= ~SERVER_STATUS_IN_TRANS;
   } else {
     DBUG_EXECUTE_IF("replica_crash_after_commit", {
-      if (thd->slave_thread && thd->rli_slave &&
-          thd->rli_slave->current_event &&
-          thd->rli_slave->current_event->get_type_code() ==
+      if (thd.slave_thread && thd.rli_slave && thd.rli_slave->current_event &&
+          thd.rli_slave->current_event->get_type_code() ==
               mysql::binlog::event::XID_EVENT &&
-          !thd->is_operating_substatement_implicitly &&
-          !thd->is_operating_gtid_table_implicitly && !transaction_to_skip)
+          !thd.is_operating_substatement_implicitly &&
+          !thd.is_operating_gtid_table_implicitly && !transaction_to_skip)
         DBUG_SUICIDE();
     });
   }
@@ -1956,10 +1956,10 @@ end:
                    the after_commit hook in the function.
 */
 
-int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
+int ha_commit_low(THD &thd, bool all, bool run_after_commit) {
   int error = 0;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
-  const Transaction_ctx::enum_trx_scope trx_scope =
+  auto *trn_ctx = thd.get_transaction();
+  const auto trx_scope =
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
   auto ha_list = trn_ctx->ha_trx_info(trx_scope);
 
@@ -1968,16 +1968,16 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
     the engine ha_data to THD, previously saved at XA START.
   */
   const bool need_restore_backup_ha_data =
-      all && thd->is_engine_ha_data_detached() &&
-      thd->lex->sql_command == SQLCOM_XA_COMMIT &&
-      static_cast<Sql_cmd_xa_commit *>(thd->lex->m_sql_cmd)->get_xa_opt() ==
+      all && thd.is_engine_ha_data_detached() &&
+      thd.lex->sql_command == SQLCOM_XA_COMMIT &&
+      static_cast<Sql_cmd_xa_commit *>(thd.lex->m_sql_cmd)->get_xa_opt() ==
           XA_ONE_PHASE;
 
   DBUG_TRACE;
 
   if (ha_list) {
     if (need_restore_backup_ha_data) {
-      DBUG_PRINT("info", ("query='%s'", thd->query().str));
+      DBUG_PRINT("info", ("query='%s'", thd.query().str));
     }
 
     bool is_applier_wait_enabled = false;
@@ -2005,12 +2005,12 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
                  my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
         error = 1;
       }
-      assert(!thd->status_var_aggregated);
-      thd->status_var.ha_commit_count++;
-      global_aggregated_stats.get_shard(thd->thread_id()).ha_commit_count++;
+      assert(!thd.status_var_aggregated);
+      thd.status_var.ha_commit_count++;
+      global_aggregated_stats.get_shard(thd.thread_id()).ha_commit_count++;
       ha_info.reset(); /* keep it conveniently zero-filled */
     }
-    if (need_restore_backup_ha_data) thd->rpl_reattach_engine_ha_data();
+    if (need_restore_backup_ha_data) thd.rpl_reattach_engine_ha_data();
     trn_ctx->reset_scope(trx_scope);
 
     /*
@@ -2030,7 +2030,7 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
       }
     }
   } else if (need_restore_backup_ha_data) {
-    thd->rpl_reattach_engine_ha_data();
+    thd.rpl_reattach_engine_ha_data();
   }
 
 err:
@@ -2042,7 +2042,7 @@ err:
     was called.
   */
   trn_ctx->m_flags.commit_low = false;
-  if (run_after_commit && thd->get_transaction()->m_flags.run_hooks) {
+  if (run_after_commit && thd.get_transaction()->m_flags.run_hooks) {
     /*
        If commit succeeded, we call the after_commit hook.
 
@@ -2050,46 +2050,46 @@ err:
              only one invocation of this hook in the code (in
              MYSQL_LOG_BIN::finish_commit).
     */
-    if (!error) (void)RUN_HOOK(transaction, after_commit, (thd, all));
+    if (!error) (void)RUN_HOOK(transaction, after_commit, (&thd, all));
     trn_ctx->m_flags.run_hooks = false;
   }
   return error;
 }
 
-int ha_rollback_low(THD *thd, bool all) {
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+int ha_rollback_low(THD &thd, bool all) {
+  auto *trn_ctx = thd.get_transaction();
   int error = 0;
   const Transaction_ctx::enum_trx_scope trx_scope =
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
   auto ha_list = trn_ctx->ha_trx_info(trx_scope);
 
-  (void)RUN_HOOK(transaction, before_rollback, (thd, all));
+  (void)RUN_HOOK(transaction, before_rollback, (&thd, all));
 
   /*
     Similar to the commit case, the binlog or slave applier reattaches the
     engine ha_data to THD, previously saved at XA START.
   */
   const bool need_restore_backup_ha_data =
-      all && thd->is_engine_ha_data_detached() &&
+      all && thd.is_engine_ha_data_detached() &&
       (trn_ctx->xid_state()->get_state() != XID_STATE::XA_NOTR ||
-       thd->killed == THD::KILL_CONNECTION);
+       thd.killed == THD::KILL_CONNECTION);
 
   for (auto &ha_info : ha_list) {
     int err;
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     if ((err = ht->rollback(ht, thd, all))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_ERROR_DURING_ROLLBACK, MYF(0), err,
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
       error = 1;
     }
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_rollback_count++;
-    global_aggregated_stats.get_shard(thd->thread_id()).ha_rollback_count++;
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_rollback_count++;
+    global_aggregated_stats.get_shard(thd.thread_id()).ha_rollback_count++;
     ha_info.reset(); /* keep it conveniently zero-filled */
   }
 
-  if (need_restore_backup_ha_data) thd->rpl_reattach_engine_ha_data();
+  if (need_restore_backup_ha_data) thd.rpl_reattach_engine_ha_data();
   if (ha_list) trn_ctx->reset_scope(trx_scope);
 
   /*
@@ -2112,16 +2112,16 @@ int ha_rollback_low(THD *thd, bool all) {
     when non-zero result code returned by
     Sql_cmd_xa_prepare::process_xa_prepare() is handled.
   */
-  if (all && thd->transaction_rollback_request && thd->is_error())
+  if (all && thd.transaction_rollback_request && thd.is_error())
     trn_ctx->xid_state()->set_error(thd);
 
-  (void)RUN_HOOK(transaction, after_rollback, (thd, all));
+  (void)RUN_HOOK(transaction, after_rollback, (&thd, all));
   return error;
 }
 
-int ha_rollback_trans(THD *thd, bool all) {
+int ha_rollback_trans(THD &thd, bool all) {
   int error = 0;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   const bool is_xa_rollback =
       trn_ctx->xid_state()->has_state(XID_STATE::XA_PREPARED);
 
@@ -2149,7 +2149,7 @@ int ha_rollback_trans(THD *thd, bool all) {
   */
   assert(!trn_ctx->is_active(Transaction_ctx::STMT) || !all);
 
-  if (thd->in_sub_stmt) {
+  if (thd.in_sub_stmt) {
     assert(0);
     /*
       If we are inside stored function or trigger we should not commit or
@@ -2167,19 +2167,19 @@ int ha_rollback_trans(THD *thd, bool all) {
       (autocommit=1) transaction as rolled back
     */
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (all || !thd->in_active_multi_stmt_transaction()) {
-    MYSQL_ROLLBACK_TRANSACTION(thd->m_transaction_psi);
-    thd->m_transaction_psi = nullptr;
+  if (all || !thd.in_active_multi_stmt_transaction()) {
+    MYSQL_ROLLBACK_TRANSACTION(thd.m_transaction_psi);
+    thd.m_transaction_psi = nullptr;
   }
 #endif
 
   /* Always cleanup. Even if nht==0. There may be savepoints. */
   if (is_real_trans) {
     trn_ctx->cleanup();
-    thd->tx_priority = 0;
+    thd.tx_priority = 0;
   }
 
-  if (all) thd->transaction_rollback_request = false;
+  if (all) thd.transaction_rollback_request = false;
 
   /*
     Only call gtid_rollback(THD*), which will purge thd->owned_gtid, if
@@ -2200,7 +2200,7 @@ int ha_rollback_trans(THD *thd, bool all) {
   */
   if (is_real_trans &&
       trn_ctx->cannot_safely_rollback(Transaction_ctx::SESSION) &&
-      !thd->slave_thread && thd->killed != THD::KILL_CONNECTION)
+      !thd.slave_thread && thd.killed != THD::KILL_CONNECTION)
     trn_ctx->push_unsafe_rollback_warnings(thd);
 
   return error;
@@ -2220,13 +2220,13 @@ int ha_rollback_trans(THD *thd, bool all) {
   @retval 0      - Success
   @retval non-0  - Failure
 */
-int ha_commit_attachable(THD *thd) {
+int ha_commit_attachable(THD &thd) {
   int error = 0;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   auto ha_list = trn_ctx->ha_trx_info(Transaction_ctx::STMT);
 
   /* This function only handles attachable transactions. */
-  assert(thd->is_attachable_ro_transaction_active());
+  assert(thd.is_attachable_ro_transaction_active());
   /*
     Since the attachable transaction is AUTOCOMMIT we only need
     to care about statement transaction.
@@ -2238,7 +2238,7 @@ int ha_commit_attachable(THD *thd) {
       /* Attachable transaction is not supposed to modify anything. */
       assert(!ha_info.is_trx_read_write());
 
-      auto ht = ha_info.ht();
+      auto *ht = ha_info.ht();
       if (ht->commit(ht, thd, false)) {
         /*
           In theory this should not happen since attachable transactions
@@ -2249,9 +2249,9 @@ int ha_commit_attachable(THD *thd) {
         assert(false);
         error = 1;
       }
-      assert(!thd->status_var_aggregated);
-      thd->status_var.ha_commit_count++;
-      global_aggregated_stats.get_shard(thd->thread_id()).ha_commit_count++;
+      assert(!thd.status_var_aggregated);
+      thd.status_var.ha_commit_count++;
+      global_aggregated_stats.get_shard(thd.thread_id()).ha_commit_count++;
       ha_info.reset(); /* keep it conveniently zero-filled */
     }
     trn_ctx->reset_scope(Transaction_ctx::STMT);
@@ -2261,9 +2261,9 @@ int ha_commit_attachable(THD *thd) {
     Mark transaction as committed in PSI.
   */
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi != nullptr) {
-    MYSQL_COMMIT_TRANSACTION(thd->m_transaction_psi);
-    thd->m_transaction_psi = nullptr;
+  if (thd.m_transaction_psi != nullptr) {
+    MYSQL_COMMIT_TRANSACTION(thd.m_transaction_psi);
+    thd.m_transaction_psi = nullptr;
   }
 #endif
 
@@ -2283,10 +2283,10 @@ int ha_commit_attachable(THD *thd) {
   @return true  - It is safe to release MDL locks.
           false - If it is not.
 */
-bool ha_rollback_to_savepoint_can_release_mdl(THD *thd) {
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+bool ha_rollback_to_savepoint_can_release_mdl(THD &thd) {
+  auto *trn_ctx = thd.get_transaction();
   const Transaction_ctx::enum_trx_scope trx_scope =
-      thd->in_sub_stmt ? Transaction_ctx::STMT : Transaction_ctx::SESSION;
+      thd.in_sub_stmt ? Transaction_ctx::STMT : Transaction_ctx::SESSION;
 
   DBUG_TRACE;
 
@@ -2295,7 +2295,7 @@ bool ha_rollback_to_savepoint_can_release_mdl(THD *thd) {
     savepoint in all the storage engines that are part of the transaction.
   */
   for (auto const &ha_info : trn_ctx->ha_trx_info(trx_scope)) {
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     assert(ht);
 
     if (ht->savepoint_rollback_can_release_mdl == nullptr ||
@@ -2306,11 +2306,11 @@ bool ha_rollback_to_savepoint_can_release_mdl(THD *thd) {
   return true;
 }
 
-int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
+int ha_rollback_to_savepoint(THD &thd, SAVEPOINT *sv) {
   int error = 0;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   const Transaction_ctx::enum_trx_scope trx_scope =
-      !thd->in_sub_stmt ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
+      !thd.in_sub_stmt ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
 
   DBUG_TRACE;
 
@@ -2323,7 +2323,7 @@ int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
   Ha_trx_info_list ha_list{sv->ha_list};
   for (auto const &ha_info : ha_list) {
     int err;
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     assert(ht);
     assert(ht->savepoint_set != nullptr);
     if ((err = ht->savepoint_rollback(
@@ -2334,9 +2334,9 @@ int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
       error = 1;
     }
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_savepoint_rollback_count++;
-    global_aggregated_stats.get_shard(thd->thread_id())
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_savepoint_rollback_count++;
+    global_aggregated_stats.get_shard(thd.thread_id())
         .ha_savepoint_rollback_count++;
     if (ht->prepare == nullptr) trn_ctx->set_no_2pc(trx_scope, true);
   }
@@ -2348,45 +2348,45 @@ int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
   ha_list = trn_ctx->ha_trx_info(trx_scope);
   for (auto ha_info = ha_list.begin(); ha_info != sv->ha_list; ++ha_info) {
     int err;
-    auto ht = ha_info->ht();
-    if ((err = ht->rollback(ht, thd, !thd->in_sub_stmt))) {  // cannot happen
+    auto *ht = ha_info->ht();
+    if ((err = ht->rollback(ht, thd, !thd.in_sub_stmt))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_ERROR_DURING_ROLLBACK, MYF(0), err,
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
       error = 1;
     }
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_rollback_count++;
-    global_aggregated_stats.get_shard(thd->thread_id()).ha_rollback_count++;
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_rollback_count++;
+    global_aggregated_stats.get_shard(thd.thread_id()).ha_rollback_count++;
     ha_info->reset(); /* keep it conveniently zero-filled */
   }
   trn_ctx->set_ha_trx_info(trx_scope, sv->ha_list);
 
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi != nullptr)
-    MYSQL_INC_TRANSACTION_ROLLBACK_TO_SAVEPOINT(thd->m_transaction_psi, 1);
+  if (thd.m_transaction_psi != nullptr)
+    MYSQL_INC_TRANSACTION_ROLLBACK_TO_SAVEPOINT(thd.m_transaction_psi, 1);
 #endif
 
   return error;
 }
 
-int ha_prepare_low(THD *thd, bool all) {
+int ha_prepare_low(THD &thd, bool all) {
   DBUG_TRACE;
   int error = 0;
   const Transaction_ctx::enum_trx_scope trx_scope =
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
-  auto ha_list = thd->get_transaction()->ha_trx_info(trx_scope);
+  auto ha_list = thd.get_transaction()->ha_trx_info(trx_scope);
 
   if (ha_list) {
     for (auto const &ha_info : ha_list) {
       if (!ha_info.is_trx_read_write() &&  // Do not call two-phase commit if
                                            // transaction is read-only
           !thd_holds_xa_transaction(thd))  // but only if is not an XA
-                                           // transaction
+                                            // transaction
         continue;
 
-      auto ht = ha_info.ht();
-      const int err = ht->prepare(ht, thd, all);
+      auto *ht = ha_info.ht();
+      const auto err = ht->prepare(ht, thd, all);
       if (err) {
         if (!thd_holds_xa_transaction(
                 thd)) {  // If XA PREPARE, let error be handled by caller
@@ -2396,9 +2396,9 @@ int ha_prepare_low(THD *thd, bool all) {
         }
         error = 1;
       }
-      assert(!thd->status_var_aggregated);
-      thd->status_var.ha_prepare_count++;
-      global_aggregated_stats.get_shard(thd->thread_id()).ha_prepare_count++;
+      assert(!thd.status_var_aggregated);
+      thd.status_var.ha_prepare_count++;
+      global_aggregated_stats.get_shard(thd.thread_id()).ha_prepare_count++;
 
       if (error) break;
     }
@@ -2414,17 +2414,17 @@ int ha_prepare_low(THD *thd, bool all) {
   section "4.33.4 SQL-statements and transaction states",
   SAVEPOINT is *not* transaction-initiating SQL-statement
 */
-int ha_savepoint(THD *thd, SAVEPOINT *sv) {
+int ha_savepoint(THD &thd, SAVEPOINT *sv) {
   int error = 0;
   const Transaction_ctx::enum_trx_scope trx_scope =
-      !thd->in_sub_stmt ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
+      !thd.in_sub_stmt ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
 
   DBUG_TRACE;
 
-  auto ha_list = thd->get_transaction()->ha_trx_info(trx_scope);
+  auto ha_list = thd.get_transaction()->ha_trx_info(trx_scope);
   for (auto const &ha_info : ha_list) {
     int err;
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     assert(ht);
     if (!ht->savepoint_set) {
       my_error(ER_CHECK_NOT_IMPLEMENTED, MYF(0), "SAVEPOINT");
@@ -2439,9 +2439,9 @@ int ha_savepoint(THD *thd, SAVEPOINT *sv) {
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
       error = 1;
     }
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_savepoint_count++;
-    global_aggregated_stats.get_shard(thd->thread_id()).ha_savepoint_count++;
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_savepoint_count++;
+    global_aggregated_stats.get_shard(thd.thread_id()).ha_savepoint_count++;
   }
   /*
     Remember the list of registered storage engines. All new
@@ -2450,21 +2450,21 @@ int ha_savepoint(THD *thd, SAVEPOINT *sv) {
   sv->ha_list = ha_list.head();
 
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (!error && thd->m_transaction_psi != nullptr)
-    MYSQL_INC_TRANSACTION_SAVEPOINTS(thd->m_transaction_psi, 1);
+  if (!error && thd.m_transaction_psi != nullptr)
+    MYSQL_INC_TRANSACTION_SAVEPOINTS(thd.m_transaction_psi, 1);
 #endif
 
   return error;
 }
 
-int ha_release_savepoint(THD *thd, SAVEPOINT *sv) {
+int ha_release_savepoint(THD &thd, SAVEPOINT *sv) {
   int error = 0;
   DBUG_TRACE;
 
   const Ha_trx_info_list ha_list{sv->ha_list};
   for (auto const &ha_info : ha_list) {
     int err;
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     /* Savepoint life time is enclosed into transaction life time. */
     assert(ht);
     if (!ht->savepoint_release) continue;
@@ -2483,8 +2483,8 @@ int ha_release_savepoint(THD *thd, SAVEPOINT *sv) {
   });
 
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi != nullptr)
-    MYSQL_INC_TRANSACTION_RELEASE_SAVEPOINT(thd->m_transaction_psi, 1);
+  if (thd.m_transaction_psi != nullptr)
+    MYSQL_INC_TRANSACTION_RELEASE_SAVEPOINT(thd.m_transaction_psi, 1);
 #endif
   return error;
 }
@@ -2498,10 +2498,10 @@ static bool snapshot_handlerton(THD *thd, plugin_ref plugin, void *arg) {
   return false;
 }
 
-int ha_start_consistent_snapshot(THD *thd) {
+int ha_start_consistent_snapshot(THD &thd) {
   bool warn = true;
 
-  plugin_foreach(thd, snapshot_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, &warn);
+  plugin_foreach(&thd, snapshot_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, &warn);
 
   /*
     Same idea as when one wants to CREATE TABLE in one engine which does not
@@ -2575,7 +2575,7 @@ const char *get_canonical_filename(handler *file, const char *path,
 
 class Ha_delete_table_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint, const char *,
+  bool handle_condition(THD &, uint, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     /* Downgrade errors to warnings. */
@@ -2599,7 +2599,7 @@ class Ha_delete_table_error_handler : public Internal_error_handler {
   @return  0 - in case of success, non-0 in case of failure, ENOENT
            if the file doesn't exists.
 */
-int ha_delete_table(THD *thd, handlerton *table_type, const char *path,
+int ha_delete_table(THD &thd, handlerton *table_type, const char *path,
                     const char *db, const char *alias,
                     const dd::Table *table_def, bool generate_warning) {
   handler *file;
@@ -2616,7 +2616,7 @@ int ha_delete_table(THD *thd, handlerton *table_type, const char *path,
       !(file =
             get_new_handler((TABLE_SHARE *)nullptr,
                             table_def->partition_type() != dd::Table::PT_NONE,
-                            thd->mem_root, table_type))) {
+                            thd.mem_root, table_type))) {
     return ENOENT;
   }
 
@@ -2646,10 +2646,10 @@ int ha_delete_table(THD *thd, handlerton *table_type, const char *path,
       XXX: should we convert *all* errors to warnings here?
       What if the error is fatal?
     */
-    thd->push_internal_handler(&ha_delete_table_error_handler);
+    thd.push_internal_handler(&ha_delete_table_error_handler);
     file->print_error(error, 0);
 
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
   }
 
   ::destroy_at(file);
@@ -2724,7 +2724,7 @@ void HA_CREATE_INFO::init_create_options_from_share(const TABLE_SHARE *share,
 
   /* Copy the partitioning information that exists in the table share */
   if (share->m_part_info != nullptr) {
-    part_info = share->m_part_info->get_clone(current_thd);
+    part_info = share->m_part_info->get_clone(*current_thd);
     part_info->part_type = share->m_part_info->part_type;
     /* copy the attribute names on which partitioning takes place */
     part_info->list_of_part_fields = share->m_part_info->list_of_part_fields;
@@ -2779,7 +2779,7 @@ void HA_CREATE_INFO::init_create_options_from_share(const TABLE_SHARE *share,
     secondary_engine_attribute = share->secondary_engine_attribute;
 }
 
-bool HA_CREATE_INFO::set_db_type(THD *thd) {
+bool HA_CREATE_INFO::set_db_type(THD &thd) {
   if ((options & HA_LEX_CREATE_TMP_TABLE) != 0U) {
     /* Temporary tables cannot have secondary engine at this stage. This will
      * later be set if db_type is a secondary engine,
@@ -3896,8 +3896,8 @@ inline ulonglong prev_insert_id(ulonglong nr,
 int handler::update_auto_increment() {
   ulonglong nr, nb_reserved_values = 0;
   bool append = false;
-  THD *thd = table->in_use;
-  struct System_variables *variables = &thd->variables;
+  auto &thd = *table->in_use;
+  auto *const variables = &thd.variables;
   assert(table_share->tmp_table != NO_TMP_TABLE || m_lock_type != F_UNLCK);
   DBUG_TRACE;
 
@@ -3909,12 +3909,12 @@ int handler::update_auto_increment() {
 
   if ((nr = table->next_number_field->val_int()) != 0 ||
       (table->autoinc_field_has_explicit_non_null_value &&
-       thd->variables.sql_mode & MODE_NO_AUTO_VALUE_ON_ZERO)) {
+       thd.variables.sql_mode & MODE_NO_AUTO_VALUE_ON_ZERO)) {
     /*
       First test if the query was aborted due to strict mode constraints.
     */
-    if (thd->is_error() &&
-        thd->get_stmt_da()->mysql_errno() == ER_TRUNCATED_WRONG_VALUE)
+    if (thd.is_error() &&
+        thd.get_stmt_da()->mysql_errno() == ER_TRUNCATED_WRONG_VALUE)
       return HA_ERR_AUTOINC_ERANGE;
 
     /*
@@ -3947,7 +3947,7 @@ int handler::update_auto_increment() {
 
   if ((nr = next_insert_id) >= auto_inc_interval_for_cur_row.maximum()) {
     /* next_insert_id is beyond what is reserved, so we reserve more. */
-    const Discrete_interval *forced = thd->auto_inc_intervals_forced.get_next();
+    const auto *const forced = thd.auto_inc_intervals_forced.get_next();
     if (forced != nullptr) {
       nr = forced->minimum();
       /*
@@ -3981,13 +3981,13 @@ int handler::update_auto_increment() {
       if ((auto_inc_intervals_count == 0) && (estimation_rows_to_insert > 0))
         nb_desired_values = estimation_rows_to_insert;
       else if ((auto_inc_intervals_count == 0) &&
-               (thd->lex->bulk_insert_row_cnt > 0)) {
+               (thd.lex->bulk_insert_row_cnt > 0)) {
         /*
           For multi-row inserts, if the bulk inserts cannot be started, the
           handler::estimation_rows_to_insert will not be set. But we still
           want to reserve the autoinc values.
         */
-        nb_desired_values = thd->lex->bulk_insert_row_cnt;
+        nb_desired_values = thd.lex->bulk_insert_row_cnt;
       } else /* go with the increasing defaults */
       {
         /* avoid overflow in formula, with this if() */
@@ -4038,8 +4038,8 @@ int handler::update_auto_increment() {
     /*
       first test if the query was aborted due to strict mode constraints
     */
-    if (thd->is_error() &&
-        thd->get_stmt_da()->mysql_errno() == ER_WARN_DATA_OUT_OF_RANGE)
+    if (thd.is_error() &&
+        thd.get_stmt_da()->mysql_errno() == ER_WARN_DATA_OUT_OF_RANGE)
       return HA_ERR_AUTOINC_ERANGE;
 
     /*
@@ -4059,8 +4059,8 @@ int handler::update_auto_increment() {
                                           variables->auto_increment_increment);
     auto_inc_intervals_count++;
     /* Row-based replication does not need to store intervals in binlog */
-    if (mysql_bin_log.is_open() && !thd->is_current_stmt_binlog_format_row())
-      thd->auto_inc_intervals_in_cur_stmt_for_binlog.append(
+    if (mysql_bin_log.is_open() && !thd.is_current_stmt_binlog_format_row())
+      thd.auto_inc_intervals_in_cur_stmt_for_binlog.append(
           auto_inc_interval_for_cur_row.minimum(),
           auto_inc_interval_for_cur_row.values(),
           variables->auto_increment_increment);
@@ -4260,7 +4260,7 @@ void print_keydup_error(TABLE *table, KEY *key, const char *msg, myf errflag,
 void print_keydup_error(TABLE *table, KEY *key, myf errflag,
                         const char *org_table_name) {
   print_keydup_error(table, key,
-                     ER_THD(current_thd, ER_DUP_ENTRY_WITH_KEY_NAME), errflag,
+                     ER_THD(*current_thd, ER_DUP_ENTRY_WITH_KEY_NAME), errflag,
                      org_table_name);
 }
 
@@ -4330,7 +4330,7 @@ bool handler::is_fatal_error(int error) {
     - table->alias
 */
 void handler::print_error(int error, myf errflag) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   Foreign_key_error_handler foreign_key_error_handler(thd, this);
 
   DBUG_TRACE;
@@ -4471,12 +4471,12 @@ void handler::print_error(int error, myf errflag) {
         Manipulate the error message while handling the error
         condition based on the access check.
       */
-      thd->push_internal_handler(&foreign_key_error_handler);
+      thd.push_internal_handler(&foreign_key_error_handler);
       get_error_message(error, &str);
       std::string err_msg = str.c_ptr_safe();
       err_msg = " (" + err_msg + ")";
       my_error(ER_ROW_IS_REFERENCED_2, errflag, err_msg.c_str());
-      thd->pop_internal_handler();
+      thd.pop_internal_handler();
       return;
     }
     case HA_ERR_NO_REFERENCED_ROW: {
@@ -4485,12 +4485,12 @@ void handler::print_error(int error, myf errflag) {
         Manipulate the error message while handling the error
         condition based on the access check.
       */
-      thd->push_internal_handler(&foreign_key_error_handler);
+      thd.push_internal_handler(&foreign_key_error_handler);
       get_error_message(error, &str);
       std::string err_msg = str.c_ptr_safe();
       err_msg = " (" + err_msg + ")";
       my_error(ER_NO_REFERENCED_ROW_2, errflag, err_msg.c_str());
-      thd->pop_internal_handler();
+      thd.pop_internal_handler();
       return;
     }
     case HA_ERR_TABLE_DEF_CHANGED:
@@ -4901,8 +4901,8 @@ void handler::mark_trx_read_write() {
       (thd->lex->sql_command != SQLCOM_END) &&
       (thd->lex->m_sql_cmd != nullptr) &&
       (thd->lex->m_sql_cmd->sql_cmd_type() == SQL_CMD_DDL)) {
-    TX_TRACKER_GET(tst);
-    if (tst) tst->add_trx_state(thd, TX_STMT_DDL);
+    TX_TRACKER_GET(*thd, tst);
+    if (tst) tst->add_trx_state(*thd, TX_STMT_DDL);
   }
 }
 
@@ -5271,12 +5271,12 @@ bool handler::ha_get_se_private_data(dd::Table *dd_table, bool reset) {
   starts to commit every now and then automatically.
   This hint can be safely ignored.
 */
-int ha_enable_transaction(THD *thd, bool on) {
+int ha_enable_transaction(THD &thd, bool on) {
   int error = 0;
   DBUG_TRACE;
   DBUG_PRINT("enter", ("on: %d", (int)on));
 
-  if ((thd->get_transaction()->m_flags.enabled = on)) {
+  if ((thd.get_transaction()->m_flags.enabled = on)) {
     /*
       Now all storage engines should have transaction handling enabled.
       But some may have it enabled all the time - "disabling" transactions
@@ -5360,17 +5360,17 @@ int handler::index_next_same(uchar *buf, const uchar *key, uint keylen) {
   @retval
    1  error
 */
-int ha_create_table(THD *thd, const char *path, const char *db,
+int ha_create_table(THD &thd, const char *path, const char *db,
                     const char *table_name, HA_CREATE_INFO *create_info,
                     bool update_create_info, bool is_temp_table,
                     dd::Table *table_def) {
-  int error = 1;
+  auto error = 1;
   TABLE table;
   char name_buff[FN_REFLEN];
   const char *name;
   TABLE_SHARE share;
 #ifdef HAVE_PSI_TABLE_INTERFACE
-  const bool temp_table = is_temp_table ||
+  const auto temp_table = is_temp_table ||
                           (create_info->options & HA_LEX_CREATE_TMP_TABLE) ||
                           (strstr(path, tmp_file_prefix) != nullptr);
 #endif
@@ -5420,7 +5420,7 @@ int ha_create_table(THD *thd, const char *path, const char *db,
     if (!((create_info->options & HA_LEX_CREATE_TMP_TABLE) || is_temp_table ||
           dd::get_dictionary()->is_dd_table_name(db, table_name)) &&
         (table.file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
-      if (thd->dd_client()->update<dd::Table>(table_def)) error = 1;
+      if (thd.dd_client()->update<dd::Table>(table_def)) error = 1;
     }
   }
   (void)closefrm(&table, false);
@@ -5442,7 +5442,7 @@ err:
   @retval
    > 0  Error, table existed but could not be created
 */
-int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
+int ha_create_table_from_engine(THD &thd, const char *db, const char *name) {
   int error;
   uchar *sdi_blob;
   size_t sdi_len;
@@ -5468,9 +5468,9 @@ int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
     if (error) return 2;
   }
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire(db, name, &table_def)) return 3;
+  if (thd.dd_client()->acquire(db, name, &table_def)) return 3;
 
   if (table_def == nullptr) {
     my_error(ER_NO_SUCH_TABLE, MYF(0), db, name);
@@ -5522,7 +5522,7 @@ int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
   @retval false  Success, check *exists
 */
 
-bool ha_check_if_table_exists(THD *thd, const char *db, const char *name,
+bool ha_check_if_table_exists(THD &thd, const char *db, const char *name,
                               bool *exists) {
   uchar *frmblob = nullptr;
   size_t frmlen;
@@ -5705,8 +5705,8 @@ static bool rm_tmp_tables_handlerton(THD *thd, plugin_ref plugin, void *files) {
                          this list.
 */
 
-bool ha_rm_tmp_tables(THD *thd, List<LEX_STRING> *files) {
-  return plugin_foreach(thd, rm_tmp_tables_handlerton,
+bool ha_rm_tmp_tables(THD &thd, List<LEX_STRING> *files) {
+  return plugin_foreach(&thd, rm_tmp_tables_handlerton,
                         MYSQL_STORAGE_ENGINE_PLUGIN, files);
 }
 
@@ -5846,7 +5846,7 @@ static bool discover_handlerton(THD *thd, plugin_ref plugin, void *arg) {
     >0   error.  frmblob and frmlen may not be set
 
 */
-static int ha_discover(THD *thd, const char *db, const char *name,
+static int ha_discover(THD &thd, const char *db, const char *name,
                        uchar **frmblob, size_t *frmlen) {
   int error = -1;  // Table does not exist in any handler
   DBUG_TRACE;
@@ -5856,14 +5856,14 @@ static int ha_discover(THD *thd, const char *db, const char *name,
   if (is_prefix(name, tmp_file_prefix)) /* skip temporary tables */
     return error;
 
-  if (plugin_foreach(thd, discover_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
+  if (plugin_foreach(&thd, discover_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
                      &args))
     error = 0;
 
   if (!error) {
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_discover_count++;
-    global_aggregated_stats.get_shard(thd->thread_id()).ha_discover_count++;
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_discover_count++;
+    global_aggregated_stats.get_shard(thd.thread_id()).ha_discover_count++;
   }
   return error;
 }
@@ -5893,15 +5893,15 @@ static bool find_files_handlerton(THD *thd, plugin_ref plugin, void *arg) {
   return false;
 }
 
-int ha_find_files(THD *thd, const char *db, const char *path, const char *wild,
+int ha_find_files(THD &thd, const char *db, const char *path, const char *wild,
                   bool dir, List<LEX_STRING> *files) {
-  int error = 0;
+  auto error = 0;
   DBUG_TRACE;
   DBUG_PRINT("enter", ("db: '%s'  path: '%s'  wild: '%s'  dir: %d", db, path,
                        wild ? wild : "NULL", dir));
   st_find_files_args args = {db, path, wild, dir, files};
 
-  plugin_foreach(thd, find_files_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
+  plugin_foreach(&thd, find_files_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
                  &args);
   /* The return value is not currently used */
   return error;
@@ -5936,11 +5936,11 @@ static bool table_exists_in_engine_handlerton(THD *thd, plugin_ref plugin,
   return false;
 }
 
-int ha_table_exists_in_engine(THD *thd, const char *db, const char *name) {
+int ha_table_exists_in_engine(THD &thd, const char *db, const char *name) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("db: %s, name: %s", db, name));
   st_table_exists_in_engine_args args = {db, name, HA_ERR_NO_SUCH_TABLE};
-  plugin_foreach(thd, table_exists_in_engine_handlerton,
+  plugin_foreach(&thd, table_exists_in_engine_handlerton,
                  MYSQL_STORAGE_ENGINE_PLUGIN, &args);
   DBUG_PRINT("exit", ("error: %d", args.err));
   return args.err;
@@ -5981,43 +5981,42 @@ static bool binlog_func_list(THD *, plugin_ref plugin, void *arg) {
   return false;
 }
 
-static bool binlog_func_foreach(THD *thd, binlog_func_st *bfn) {
+static bool binlog_func_foreach(THD &thd, binlog_func_st *bfn) {
   hton_list_st hton_list;
   uint i, sz;
 
   hton_list.sz = 0;
-  plugin_foreach(thd, binlog_func_list, MYSQL_STORAGE_ENGINE_PLUGIN,
+  plugin_foreach(&thd, binlog_func_list, MYSQL_STORAGE_ENGINE_PLUGIN,
                  &hton_list);
 
   for (i = 0, sz = hton_list.sz; i < sz; i++)
-    hton_list.hton[i]->binlog_func(hton_list.hton[i], thd, bfn->fn, bfn->arg);
+    hton_list.hton[i]->binlog_func(hton_list.hton[i], &thd, bfn->fn, bfn->arg);
   return false;
 }
 
-int ha_reset_logs(THD *thd) {
+int ha_reset_logs(THD &thd) {
   binlog_func_st bfn = {BFN_RESET_LOGS, nullptr};
   binlog_func_foreach(thd, &bfn);
   return 0;
 }
 
-void ha_reset_slave(THD *thd) {
+void ha_reset_slave(THD &thd) {
   binlog_func_st bfn = {BFN_RESET_SLAVE, nullptr};
   binlog_func_foreach(thd, &bfn);
 }
 
-void ha_binlog_wait(THD *thd) {
+void ha_binlog_wait(THD &thd) {
   binlog_func_st bfn = {BFN_BINLOG_WAIT, nullptr};
   binlog_func_foreach(thd, &bfn);
 }
 
-int ha_binlog_index_purge_file(THD *thd, const char *file) {
+int ha_binlog_index_purge_file(THD &thd, const char *file) {
   binlog_func_st bfn = {BFN_BINLOG_PURGE_FILE, const_cast<char *>(file)};
   binlog_func_foreach(thd, &bfn);
   return 0;
 }
 
-void ha_binlog_index_purge_wait(THD *thd) {
-  assert(thd);
+void ha_binlog_index_purge_wait(THD &thd) {
   binlog_func_st bfn = {BFN_BINLOG_PURGE_WAIT, nullptr};
   binlog_func_foreach(thd, &bfn);
 }
@@ -6045,7 +6044,7 @@ static bool binlog_log_query_handlerton(THD *thd, plugin_ref plugin,
                                       args);
 }
 
-void ha_binlog_log_query(THD *thd, handlerton *hton,
+void ha_binlog_log_query(THD &thd, handlerton *hton,
                          enum_binlog_command binlog_command, const char *query,
                          size_t query_length, const char *db,
                          const char *table_name) {
@@ -6056,13 +6055,13 @@ void ha_binlog_log_query(THD *thd, handlerton *hton,
   b.db = db;
   b.table_name = table_name;
   if (hton == nullptr)
-    plugin_foreach(thd, binlog_log_query_handlerton,
+    plugin_foreach(&thd, binlog_log_query_handlerton,
                    MYSQL_STORAGE_ENGINE_PLUGIN, &b);
   else
-    binlog_log_query_handlerton2(thd, hton, &b);
+    binlog_log_query_handlerton2(&thd, hton, &b);
 }
 
-int ha_binlog_end(THD *thd) {
+int ha_binlog_end(THD &thd) {
   binlog_func_st bfn = {BFN_BINLOG_END, nullptr};
   binlog_func_foreach(thd, &bfn);
   return 0;
@@ -6076,8 +6075,8 @@ static bool acl_notify_handlerton(THD *thd, plugin_ref plugin, void *data) {
   return false;
 }
 
-void ha_acl_notify(THD *thd, class Acl_change_notification *data) {
-  plugin_foreach(thd, acl_notify_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, data);
+void ha_acl_notify(THD &thd, class Acl_change_notification *data) {
+  plugin_foreach(&thd, acl_notify_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, data);
 }
 
 /**
@@ -6356,17 +6355,17 @@ ha_rows handler::multi_range_read_info_const(uint keyno, RANGE_SEQ_IF *seq,
   range_seq_t seq_it;
   ha_rows rows, total_rows = 0;
   uint n_ranges = 0;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   *force_default_mrr = false;
 
   /* Default MRR implementation doesn't need buffer */
   *bufsz = 0;
 
-  DBUG_EXECUTE_IF("bug13822652_2", thd->killed = THD::KILL_QUERY;);
+  DBUG_EXECUTE_IF("bug13822652_2", thd.killed = THD::KILL_QUERY;);
 
   seq_it = seq->init(seq_init_param, n_ranges, *flags);
   while (!seq->next(seq_it, &range)) {
-    if (unlikely(thd->killed != 0)) return HA_POS_ERROR;
+    if (unlikely(thd.killed != 0)) return HA_POS_ERROR;
 
     n_ranges++;
     key_range *min_endp, *max_endp;
@@ -6469,7 +6468,7 @@ ha_rows handler::multi_range_read_info_const(uint keyno, RANGE_SEQ_IF *seq,
 
   // Cost computation.
   assert(cost->is_zero());
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     cost->add_cpu(EstimateIndexRangeScanCost(
         table, keyno, RangeScanType::kMultiRange, n_ranges, total_rows));
   } else {
@@ -6733,7 +6732,7 @@ int DsMrr_impl::dsmrr_init(RANGE_SEQ_IF *seq_funcs, void *seq_init_param,
   DBUG_TRACE;
   THD *const thd = table->in_use;  // current THD
 
-  if (!hint_key_state(thd, table->pos_in_table_list, h->active_index,
+  if (!hint_key_state(*thd, table->pos_in_table_list, h->active_index,
                       MRR_HINT_ENUM, OPTIMIZER_SWITCH_MRR) ||
       mode & (HA_MRR_USE_DEFAULT_IMPL | HA_MRR_SORTED))  // DS-MRR doesn't sort
   {
@@ -6788,7 +6787,7 @@ int DsMrr_impl::dsmrr_init(RANGE_SEQ_IF *seq_funcs, void *seq_init_param,
       @todo Is this still the case? Leave it as it is for now but could
             likely be removed?
     */
-    if (check_stack_overrun(thd, 5 * STACK_MIN_SIZE, (uchar *)&new_h2))
+    if (check_stack_overrun(*thd, 5 * STACK_MIN_SIZE, (uchar *)&new_h2))
       return 1;
 
     if (!(new_h2 = h->clone(table->s->normalized_path.str, thd->mem_root)))
@@ -7148,8 +7147,8 @@ ha_rows DsMrr_impl::dsmrr_info_const(uint keyno, RANGE_SEQ_IF *seq,
 bool DsMrr_impl::choose_mrr_impl(uint keyno, ha_rows rows, uint *flags,
                                  uint *bufsz, Cost_estimate *cost) {
   bool res;
-  THD *thd = current_thd;
-  Table_ref *tl = table->pos_in_table_list;
+  auto &thd = *current_thd;
+  auto *const tl = table->pos_in_table_list;
   const bool mrr_on =
       hint_key_state(thd, tl, keyno, MRR_HINT_ENUM, OPTIMIZER_SWITCH_MRR);
   const bool force_dsmrr_by_hints =
@@ -7177,7 +7176,7 @@ bool DsMrr_impl::choose_mrr_impl(uint keyno, ha_rows rows, uint *flags,
     c) Since there is an initial setup cost of DS-MRR, so it is only
        considered if at least 50 records will be read.
   */
-  if (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_MRR_COST_BASED) &&
+  if (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_MRR_COST_BASED) &&
       !force_dsmrr_by_hints) {
     /*
       If the storage engine has a database buffer we use this as the
@@ -7208,7 +7207,7 @@ bool DsMrr_impl::choose_mrr_impl(uint keyno, ha_rows rows, uint *flags,
   */
   const bool force_dsmrr =
       (force_dsmrr_by_hints ||
-       !thd->optimizer_switch_flag(OPTIMIZER_SWITCH_MRR_COST_BASED));
+       !thd.optimizer_switch_flag(OPTIMIZER_SWITCH_MRR_COST_BASED));
 
   if (force_dsmrr && dsmrr_cost.total_cost() > cost->total_cost())
     dsmrr_cost = *cost;
@@ -7871,31 +7870,31 @@ static bool showstat_handlerton(THD *thd, plugin_ref plugin, void *arg) {
   return false;
 }
 
-bool ha_show_status(THD *thd, handlerton *db_type, enum ha_stat_type stat) {
-  mem_root_deque<Item *> field_list(thd->mem_root);
+bool ha_show_status(THD &thd, handlerton *db_type, enum ha_stat_type stat) {
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Type", 10));
   field_list.push_back(new Item_empty_string("Name", FN_REFLEN));
   field_list.push_back(new Item_empty_string("Status", 10));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   bool result;
   if (db_type == nullptr) {
-    result = plugin_foreach(thd, showstat_handlerton,
+    result = plugin_foreach(&thd, showstat_handlerton,
                             MYSQL_STORAGE_ENGINE_PLUGIN, &stat);
   } else {
     if (db_type->state != SHOW_OPTION_YES) {
-      const LEX_CSTRING *name = &se_plugin_array[db_type->slot]->name;
-      result = stat_print(thd, name->str, name->length, "", 0, "DISABLED", 8)
+      const auto *name = &se_plugin_array[db_type->slot]->name;
+      result = stat_print(&thd, name->str, name->length, "", 0, "DISABLED", 8)
                    ? true
                    : false;
     } else {
       DBUG_EXECUTE_IF("simulate_show_status_failure",
                       DBUG_SET("+d,simulate_net_write_failure"););
       result = db_type->show_status &&
-                       db_type->show_status(db_type, thd, stat_print, stat)
+                       db_type->show_status(db_type, &thd, stat_print, stat)
                    ? true
                    : false;
       DBUG_EXECUTE_IF("simulate_show_status_failure",
@@ -7920,7 +7919,7 @@ bool ha_show_status(THD *thd, handlerton *db_type, enum ha_stat_type stat) {
   - table is not mysql.event
 */
 
-static bool check_table_binlog_row_based(THD *thd, TABLE *table) {
+static bool check_table_binlog_row_based(THD &thd, TABLE *table) {
   if (table->s->cached_row_logging_check == -1) {
     int const check(table->s->tmp_table == NO_TMP_TABLE &&
                     !table->no_replicate &&
@@ -7931,9 +7930,9 @@ static bool check_table_binlog_row_based(THD *thd, TABLE *table) {
   assert(table->s->cached_row_logging_check == 0 ||
          table->s->cached_row_logging_check == 1);
 
-  return (thd->is_current_stmt_binlog_format_row() &&
+  return (thd.is_current_stmt_binlog_format_row() &&
           table->s->cached_row_logging_check &&
-          (thd->variables.option_bits & OPTION_BIN_LOG) &&
+          (thd.variables.option_bits & OPTION_BIN_LOG) &&
           mysql_bin_log.is_open());
 }
 
@@ -7957,20 +7956,20 @@ static bool check_table_binlog_row_based(THD *thd, TABLE *table) {
        THD::lock
 */
 
-static int write_locked_table_maps(THD *thd) {
+static int write_locked_table_maps(THD &thd) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: %p  thd->lock: %p "
-                       "thd->extra_lock: %p",
-                       thd, thd->lock, thd->extra_lock));
+  DBUG_PRINT("enter", ("thd: %p  thd.lock: %p "
+                       "thd.extra_lock: %p",
+                       &thd, thd.lock, thd.extra_lock));
 
   DBUG_PRINT("debug",
-             ("get_binlog_table_maps(): %d", thd->get_binlog_table_maps()));
+             ("get_binlog_table_maps(): %d", thd.get_binlog_table_maps()));
 
-  if (thd->get_binlog_table_maps() == 0) {
-    for (MYSQL_LOCK *lock : {thd->extra_lock, thd->lock}) {
+  if (thd.get_binlog_table_maps() == 0) {
+    for (MYSQL_LOCK *lock : {thd.extra_lock, thd.lock}) {
       if (lock == nullptr) continue;
 
-      bool need_binlog_rows_query = thd->variables.binlog_rows_query_log_events;
+      bool need_binlog_rows_query = thd.variables.binlog_rows_query_log_events;
       TABLE **const end_ptr = lock->table + lock->table_count;
       for (TABLE **table_ptr = lock->table; table_ptr != end_ptr; ++table_ptr) {
         TABLE *const table = *table_ptr;
@@ -7990,10 +7989,10 @@ static int write_locked_table_maps(THD *thd) {
             which calls the current function, we check the type of the table
             of the current row.
           */
-          bool const has_trans = thd->lex->sql_command == SQLCOM_CREATE_TABLE ||
+          bool const has_trans = thd.lex->sql_command == SQLCOM_CREATE_TABLE ||
                                  table->file->has_transactions();
-          int const error = thd->binlog_write_table_map(table, has_trans,
-                                                        need_binlog_rows_query);
+          int const error = thd.binlog_write_table_map(table, has_trans,
+                                                       need_binlog_rows_query);
           /* Binlog Rows_query log event once for one statement which updates
              two or more tables.*/
           if (need_binlog_rows_query) need_binlog_rows_query = false;
@@ -8061,7 +8060,7 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
   bool error = false;
   THD *const thd = table->in_use;
 
-  if (check_table_binlog_row_based(thd, table)) {
+  if (check_table_binlog_row_based(*thd, table)) {
     // Transacction write-set extraction.
     try {
       MY_BITMAP save_read_set;
@@ -8090,7 +8089,7 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
       for (auto rec : records) {
         if (rec != nullptr) {
           assert(rec == table->record[0] || rec == table->record[1]);
-          bool res = add_pke(table, thd, rec);
+          bool res = add_pke(table, *thd, rec);
           if (res) return HA_ERR_RBR_LOGGING_FAILED;
         }
       }
@@ -8109,7 +8108,7 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
       the first row handled in this statement. In that case, we need
       to write table maps for all locked tables to the binary log.
     */
-    if (likely(!(error = write_locked_table_maps(thd)))) {
+    if (likely(!(error = write_locked_table_maps(*thd)))) {
       /*
         We need to have a transactional behavior for SQLCOM_CREATE_TABLE
         (i.e. CREATE TABLE... SELECT * FROM TABLE) in order to keep a
@@ -8477,7 +8476,7 @@ static void copy_blob_data(const TABLE *table, const MY_BITMAP *const fields,
   @return true in case of error, false otherwise.
 */
 
-static bool my_eval_gcolumn_expr_helper(THD *thd, TABLE *table,
+static bool my_eval_gcolumn_expr_helper(THD &thd, TABLE *table,
                                         const MY_BITMAP *const fields,
                                         uchar *record, bool in_purge,
                                         const char **mv_data_ptr,
@@ -8485,7 +8484,7 @@ static bool my_eval_gcolumn_expr_helper(THD *thd, TABLE *table,
                                         bool include_stored_gcols) {
   DBUG_TRACE;
   assert(table && table->vfield);
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   uchar *old_buf = table->record[0];
   repoint_field_to_record(table, old_buf, record);
@@ -8558,7 +8557,7 @@ static bool my_eval_gcolumn_expr_helper(THD *thd, TABLE *table,
 
     const type_conversion_status save_in_field_status =
         field->gcol_info->expr_item->save_in_field(field, false);
-    assert(!thd->is_error() || save_in_field_status != TYPE_OK);
+    assert(!thd.is_error() || save_in_field_status != TYPE_OK);
 
     /*
       save_in_field() may return non-zero if a warning is raised
@@ -8566,7 +8565,7 @@ static bool my_eval_gcolumn_expr_helper(THD *thd, TABLE *table,
       type of the virtual column). We should stop only if the
       non-zero return value was caused by an actual error.
     */
-    if (save_in_field_status != TYPE_OK && thd->is_error()) {
+    if (save_in_field_status != TYPE_OK && thd.is_error()) {
       res = true;
       break;
     }
@@ -8667,7 +8666,7 @@ bool handler::my_eval_gcolumn_expr_with_open(THD *thd, const char *db_name,
   TABLE *table = tblhdl.open(thd, db_name, table_name);
 
   if (table) {
-    retval = my_eval_gcolumn_expr_helper(thd, table, fields, record, true,
+    retval = my_eval_gcolumn_expr_helper(*thd, table, fields, record, true,
                                          mv_data_ptr, mv_length, false);
   }
 
@@ -8681,7 +8680,7 @@ bool handler::my_eval_gcolumn_expr(THD *thd, TABLE *table,
   DBUG_TRACE;
 
   const bool res =
-      my_eval_gcolumn_expr_helper(thd, table, fields, record, false,
+      my_eval_gcolumn_expr_helper(*thd, table, fields, record, false,
                                   mv_data_ptr, mv_length, include_stored_gcols);
   return res;
 }
@@ -8743,7 +8742,7 @@ TABLE *Temp_table_handle::open(THD *thd, const char *db_name,
     if (thd->dd_client()->acquire(db_name, table_name, &tab_obj))
       return nullptr;
     assert(tab_obj);
-    table = open_table_uncached(thd, path, db_name, table_name, false, false,
+    table = open_table_uncached(*thd, path, db_name, table_name, false, false,
                                 *tab_obj);
   }
   return table;
@@ -8825,12 +8824,12 @@ static bool notify_exclusive_mdl_helper(THD *thd, plugin_ref plugin,
           True - if it has failed/lock should not be acquired.
 */
 
-bool ha_notify_exclusive_mdl(THD *thd, const MDL_key *mdl_key,
+bool ha_notify_exclusive_mdl(THD &thd, const MDL_key *mdl_key,
                              ha_notification_type notification_type,
                              bool *victimized) {
   HTON_NOTIFY_PARAMS params(mdl_key, notification_type);
   *victimized = false;
-  if (plugin_foreach(thd, notify_exclusive_mdl_helper,
+  if (plugin_foreach(&thd, notify_exclusive_mdl_helper,
                      MYSQL_STORAGE_ENGINE_PLUGIN, &params)) {
     *victimized = params.victimized;
     /*
@@ -8842,7 +8841,7 @@ bool ha_notify_exclusive_mdl(THD *thd, const MDL_key *mdl_key,
     if (notification_type == HA_NOTIFY_PRE_EVENT &&
         params.some_htons_were_notified) {
       HTON_NOTIFY_PARAMS rollback_params(mdl_key, HA_NOTIFY_POST_EVENT);
-      (void)plugin_foreach(thd, notify_exclusive_mdl_helper,
+      (void)plugin_foreach(&thd, notify_exclusive_mdl_helper,
                            MYSQL_STORAGE_ENGINE_PLUGIN, &rollback_params);
     }
     return true;
@@ -8923,7 +8922,7 @@ static bool notify_table_ddl_helper(THD *thd, plugin_ref plugin, void *arg) {
   @return False - if notification was successful/DDL can proceed.
           True -  if it has failed/DDL should fail.
 */
-bool ha_notify_table_ddl(THD *thd, const MDL_key *mdl_key,
+bool ha_notify_table_ddl(THD &thd, const MDL_key *mdl_key,
                          ha_notification_type notification_type,
                          ha_ddl_type ddl_type, const char *old_db_name,
                          const char *old_table_name, const char *new_db_name,
@@ -8931,14 +8930,14 @@ bool ha_notify_table_ddl(THD *thd, const MDL_key *mdl_key,
   HTON_NOTIFY_PARAMS params(mdl_key, notification_type, ddl_type, old_db_name,
                             old_table_name, new_db_name, new_table_name);
 
-  if (plugin_foreach(thd, notify_table_ddl_helper, MYSQL_STORAGE_ENGINE_PLUGIN,
+  if (plugin_foreach(&thd, notify_table_ddl_helper, MYSQL_STORAGE_ENGINE_PLUGIN,
                      &params)) {
     if (notification_type == HA_NOTIFY_PRE_EVENT &&
         params.some_htons_were_notified) {
       HTON_NOTIFY_PARAMS rollback_params(mdl_key, HA_NOTIFY_POST_EVENT,
                                          ddl_type, old_db_name, old_table_name,
                                          new_db_name, new_table_name);
-      (void)plugin_foreach(thd, notify_table_ddl_helper,
+      (void)plugin_foreach(&thd, notify_table_ddl_helper,
                            MYSQL_STORAGE_ENGINE_PLUGIN, &rollback_params);
     }
     return true;
@@ -8955,19 +8954,20 @@ bool ha_notify_table_ddl(THD *thd, const MDL_key *mdl_key,
   @param one_shot      True if the isolation level should be restored to
                        session default after finishing the transaction.
 */
-bool set_tx_isolation(THD *thd, enum_tx_isolation tx_isolation, bool one_shot) {
-  TX_TRACKER_GET(tst);
+bool set_tx_isolation(THD &thd, enum_tx_isolation tx_isolation, bool one_shot) {
+  auto *tst = static_cast<Transaction_state_tracker *>(
+      thd.session_tracker.get_tracker(TRANSACTION_INFO_TRACKER));
 
-  if (thd->variables.session_track_transaction_info <= TX_TRACK_NONE)
+  if (thd.variables.session_track_transaction_info <= TX_TRACK_NONE)
     tst = nullptr;
 
-  thd->tx_isolation = tx_isolation;
+  thd.tx_isolation = tx_isolation;
 
   if (one_shot) {
-    assert(!thd->in_active_multi_stmt_transaction());
-    assert(!thd->in_sub_stmt);
+    assert(!thd.in_active_multi_stmt_transaction());
+    assert(!thd.in_sub_stmt);
     enum enum_tx_isol_level l;
-    switch (thd->tx_isolation) {
+    switch (thd.tx_isolation) {
       case ISO_READ_UNCOMMITTED:
         l = TX_ISOL_UNCOMMITTED;
         break;
@@ -9011,18 +9011,18 @@ void handler::ha_set_primary_handler(handler *primary_handler) {
   m_primary_handler = primary_handler;
 }
 
-const handlerton *SecondaryEngineHandlerton(const THD *thd) {
-  if (thd->lex->m_sql_cmd == nullptr) {
+const handlerton *SecondaryEngineHandlerton(const THD &thd) {
+  if (thd.lex->m_sql_cmd == nullptr) {
     return nullptr;
   }
-  return thd->lex->m_sql_cmd->secondary_engine();
+  return thd.lex->m_sql_cmd->secondary_engine();
 }
 
 std::atomic<const char *> default_secondary_engine_name;
 
 std::optional<secondary_engine_nrows_t> RetrieveSecondaryEngineNrowsHook(
-    THD *thd) {
-  const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+    THD &thd) {
+  const auto *secondary_engine = SecondaryEngineHandlerton(thd);
   if (secondary_engine == nullptr) {
     secondary_engine = EligibleSecondaryEngineHandlerton(thd, nullptr);
   }
@@ -9046,10 +9046,9 @@ std::optional<secondary_engine_nrows_t> RetrieveSecondaryEngineNrowsHook(
   @retval nullptr       if secondary engine not found.
 */
 const handlerton *EligibleSecondaryEngineHandlerton(
-    THD *thd, const LEX_CSTRING *secondary_engine_in_name) {
+    THD &thd, const LEX_CSTRING *secondary_engine_in_name) {
   // 1st priority - retrieve handlerton cached already in thd.
-  const handlerton *secondary_engine =
-      thd->eligible_secondary_engine_handlerton();
+  const auto *secondary_engine = thd.eligible_secondary_engine_handlerton();
   if (secondary_engine == nullptr) {
     // 2nd priority, if secondary engine name provided, then try to
     // use that  to retrieve handlerton.
@@ -9063,21 +9062,21 @@ const handlerton *EligibleSecondaryEngineHandlerton(
        * default_secondary_engine_name, if available. */
       cur_name = to_lex_cstring(default_secondary_engine_name);
       secondary_engine_name = &cur_name;
-    } else if (secondary_engine_name == nullptr && (thd->lex != nullptr) &&
-               (thd->lex->m_sql_cmd != nullptr)) {
+    } else if (secondary_engine_name == nullptr && (thd.lex != nullptr) &&
+               (thd.lex->m_sql_cmd != nullptr)) {
       /** 4th priority - attempt to retrieve secondary engine name through
        * eligible_secondary_storage_engine function */
       secondary_engine_name =
-          thd->lex->m_sql_cmd->eligible_secondary_storage_engine(thd);
+          thd.lex->m_sql_cmd->eligible_secondary_storage_engine(thd);
     }
     /* if secondary_engine_name found via 2,3 or 4th priority lookups, use the
      * name to retrieve the handlerton */
     if (secondary_engine_name != nullptr) {
-      plugin_ref ref = ha_resolve_by_name(thd, secondary_engine_name, false);
+      auto *ref = ha_resolve_by_name(&thd, secondary_engine_name, false);
       if (ref != nullptr) {
-        thd->set_eligible_secondary_engine_handlerton(
+        thd.set_eligible_secondary_engine_handlerton(
             plugin_data<handlerton *>(ref));
-        secondary_engine = thd->eligible_secondary_engine_handlerton();
+        secondary_engine = thd.eligible_secondary_engine_handlerton();
       }
     }
   }

@@ -235,7 +235,7 @@ TYPELIB binlog_checksum_typelib = {
 #define FMT_G_BUFSIZE(PREC) (3 + (PREC) + 5 + 1)
 
 #if defined(MYSQL_SERVER)
-static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd);
+static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD &thd);
 
 static const char *HA_ERR(int i) {
   /*
@@ -443,7 +443,7 @@ static void inline slave_rows_error_report(enum loglevel level, int ha_error,
   @retval true if the passed db is rewritten.
   @retval false if the passed db is not rewritten.
 */
-static bool set_thd_db(THD *thd, const char *db, size_t db_len) {
+static bool set_thd_db(THD &thd, const char *db, size_t db_len) {
   bool need_increase_counter = false;
   char lcase_db_buf[NAME_LEN + 1];
   LEX_CSTRING new_db;
@@ -456,9 +456,9 @@ static bool set_thd_db(THD *thd, const char *db, size_t db_len) {
     new_db.str = db;
 
   /* This function is called by a slave thread. */
-  assert(thd->rli_slave);
+  assert(thd.rli_slave);
 
-  Rpl_filter *rpl_filter = thd->rli_slave->rpl_filter;
+  auto *const rpl_filter = thd.rli_slave->rpl_filter;
   new_db.str = rpl_filter->get_rewrite_db(new_db.str, &new_db.length);
 
   if (lower_case_table_names) {
@@ -469,7 +469,7 @@ static bool set_thd_db(THD *thd, const char *db, size_t db_len) {
     if (strcmp(db, new_db.str)) need_increase_counter = true;
   }
 
-  thd->set_db(new_db);
+  thd.set_db(new_db);
 
   return need_increase_counter;
 }
@@ -551,9 +551,9 @@ static inline void pretty_print_identifier(IO_CACHE *cache, const char *str,
 
 #if defined(MYSQL_SERVER)
 
-static void clear_all_errors(THD *thd, Relay_log_info *rli) {
-  thd->is_slave_error = false;
-  thd->clear_error();
+static void clear_all_errors(THD &thd, Relay_log_info *rli) {
+  thd.is_slave_error = false;
+  thd.clear_error();
   rli->clear_error();
   if (rli->workers_array_initialized) {
     for (size_t i = 0; i < rli->get_worker_count(); i++) {
@@ -619,13 +619,14 @@ int ignored_error_code(int err_code) {
   mapping is not found, it uses the ER_UNKNOWN_ERROR and prints out a
   warning message.
 */
-static int convert_handler_error(int error, THD *thd, TABLE *table) {
-  uint actual_error = (thd->is_error() ? thd->get_stmt_da()->mysql_errno() : 0);
+static int convert_handler_error(int error, THD &thd, TABLE *table) {
+  auto actual_error =
+      static_cast<uint>(thd.is_error() ? thd.get_stmt_da()->mysql_errno() : 0);
 
   if (actual_error == 0) {
     table->file->print_error(error, MYF(0));
-    actual_error = (thd->is_error() ? thd->get_stmt_da()->mysql_errno()
-                                    : ER_UNKNOWN_ERROR);
+    actual_error = (thd.is_error() ? thd.get_stmt_da()->mysql_errno()
+                                   : ER_UNKNOWN_ERROR);
     if (actual_error == ER_UNKNOWN_ERROR)
       LogErr(WARNING_LEVEL, ER_UNKNOWN_ERROR_DETECTED_IN_SE, error);
   }
@@ -2762,7 +2763,7 @@ Slave_worker *Log_event::get_slave_worker(Relay_log_info *rli) {
             "now SIGNAL signal.rpl_ps_tables_process_before "
             "WAIT_FOR signal.rpl_ps_tables_process_finish";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
       rli->finished_processing();
       DBUG_EXECUTE_IF("rpl_ps_tables", {
@@ -2770,7 +2771,7 @@ Slave_worker *Log_event::get_slave_worker(Relay_log_info *rli) {
             "now SIGNAL signal.rpl_ps_tables_process_after_finish "
             "WAIT_FOR signal.rpl_ps_tables_process_continue";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
     }
 
@@ -2884,7 +2885,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
   DBUG_PRINT("info", ("event_type=%s", get_type_str()));
   bool parallel = false;
   enum enum_mts_event_exec_mode actual_exec_mode = EVENT_EXEC_PARALLEL;
-  THD *rli_thd = rli->info_thd;
+  auto &rli_thd = *rli->info_thd;
 
   worker = rli;
 
@@ -3003,7 +3004,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
               "now SIGNAL signal.rpl_ps_tables_apply_before "
               "WAIT_FOR signal.rpl_ps_tables_apply_finish";
           assert(opt_debug_sync_timeout > 0);
-          assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+          assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
         };);
         rli->finished_processing();
         rli->curr_group_seen_begin = false;
@@ -3012,7 +3013,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
               "now SIGNAL signal.rpl_ps_tables_apply_after_finish "
               "WAIT_FOR signal.rpl_ps_tables_apply_continue";
           assert(opt_debug_sync_timeout > 0);
-          assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+          assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
         };);
       }
     }
@@ -3054,7 +3055,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
                ("Assigning job to worker %lu", rli->last_assigned_worker->id));
 #endif
 
-  if (rli_thd->is_error() || (!worker && rli->abort_slave)) {
+  if (rli_thd.is_error() || (!worker && rli->abort_slave)) {
     assert(!worker);
 
     /*
@@ -3069,7 +3070,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
     rli->curr_group_da.clear();
   }
 
-  return (!(rli_thd->is_error() || (!worker && rli->abort_slave)) ||
+  return (!(rli_thd.is_error() || (!worker && rli->abort_slave)) ||
           DBUG_EVALUATE_IF("fault_injection_get_replica_worker", 1, 0))
              ? 0
              : -1;
@@ -3094,7 +3095,10 @@ int Query_log_event::pack_info(Protocol *protocol) {
   // Add use `DB` to the string if required
   if (!(common_header->flags & LOG_EVENT_SUPPRESS_USE_F) && db && db_len) {
     str_buf.append("use ");
-    append_identifier(this->thd, &str_buf, db, db_len);
+    if (this->thd != nullptr)
+      append_identifier(*this->thd, &str_buf, db, db_len);
+    else
+      append_identifier_with_backtick(&str_buf, db, db_len);
     str_buf.append("; ");
   }
   // Add the query to the string
@@ -3510,8 +3514,8 @@ static bool is_default_table_encryption_needed(const LEX *lex) {
   return false;
 }
 
-bool is_atomic_ddl(THD *thd, bool using_trans_arg) {
-  LEX *lex = thd->lex;
+bool is_atomic_ddl(THD &thd, bool using_trans_arg) {
+  auto *lex = thd.lex;
 
 #ifndef NDEBUG
   enum enum_sql_command cmd = lex->sql_command;
@@ -3538,7 +3542,7 @@ bool is_atomic_ddl(THD *thd, bool using_trans_arg) {
     case SQLCOM_DROP_EVENT:
     case SQLCOM_DROP_VIEW:
 
-      assert(using_trans_arg || thd->slave_thread || lex->drop_if_exists);
+      assert(using_trans_arg || thd.slave_thread || lex->drop_if_exists);
 
       break;
 
@@ -3552,7 +3556,7 @@ bool is_atomic_ddl(THD *thd, bool using_trans_arg) {
         trx cache is *not* used if object already exists and IF NOT EXISTS
         clause is used in the statement or if call is from the slave applier.
       */
-      assert(using_trans_arg || thd->slave_thread ||
+      assert(using_trans_arg || thd.slave_thread ||
              (lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS));
       break;
 
@@ -3808,17 +3812,17 @@ Query_log_event::Query_log_event(THD *thd_arg, const char *query_arg,
         thd->lex->is_mixed_stmt_unsafe(
             thd->in_multi_stmt_transaction_mode(),
             thd->variables.binlog_direct_non_trans_update,
-            trans_has_updated_trans_table(thd), thd->tx_isolation) ||
+            trans_has_updated_trans_table(*thd), thd->tx_isolation) ||
         (!thd->variables.binlog_direct_non_trans_update &&
-         trans_has_updated_trans_table(thd))) {
+         trans_has_updated_trans_table(*thd))) {
       event_logging_type = Log_event::EVENT_NORMAL_LOGGING;
       event_cache_type = Log_event::EVENT_TRANSACTIONAL_CACHE;
     } else {
       event_logging_type = Log_event::EVENT_NORMAL_LOGGING;
       event_cache_type = Log_event::EVENT_STMT_CACHE;
     }
-  } else if (is_atomic_ddl(thd, using_trans)) {
-    assert(stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END));
+  } else if (is_atomic_ddl(*thd, using_trans)) {
+    assert(stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_END));
     /*
       Event creation is normally followed by its logging.
       Todo: add exceptions if any.
@@ -4172,7 +4176,7 @@ void Query_log_event::print(FILE *, PRINT_EVENT_INFO *print_event_info) const {
 void Query_log_event::attach_temp_tables_worker(THD *thd_arg,
                                                 const Relay_log_info *rli) {
   if (!is_skip_temp_tables_handling_by_worker())
-    rli->current_mts_submode->attach_temp_tables(thd_arg, rli, this);
+    rli->current_mts_submode->attach_temp_tables(*thd_arg, rli, this);
 }
 
 /**
@@ -4186,7 +4190,7 @@ void Query_log_event::attach_temp_tables_worker(THD *thd_arg,
 void Query_log_event::detach_temp_tables_worker(THD *thd_arg,
                                                 const Relay_log_info *rli) {
   if (!is_skip_temp_tables_handling_by_worker())
-    rli->current_mts_submode->detach_temp_tables(thd_arg, rli, this);
+    rli->current_mts_submode->detach_temp_tables(*thd_arg, rli, this);
 }
 
 /*
@@ -4203,10 +4207,10 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli) {
   handled silently
 */
 
-static bool is_silent_error(THD *thd) {
+static bool is_silent_error(THD &thd) {
   DBUG_TRACE;
   Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+      thd.get_stmt_da()->sql_conditions();
   const Sql_condition *err;
   while ((err = it++)) {
     DBUG_PRINT("info", ("has condition %d %s", err->mysql_errno(),
@@ -4277,18 +4281,18 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
 
   if (is_invalid_db_name || len_error) {
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                 "Invalid database name in Query event.");
     thd->is_slave_error = true;
     goto end;
   }
 
-  need_inc_rewrite_db_filter_counter = set_thd_db(thd, db, db_len);
+  need_inc_rewrite_db_filter_counter = set_thd_db(*thd, db, db_len);
 
   /*
     Setting the character set and collation of the current database thd->db.
    */
-  if (get_default_db_collation(thd, thd->db().str, &thd->db_charset)) {
+  if (get_default_db_collation(*thd, thd->db().str, &thd->db_charset)) {
     assert(thd->is_error() || thd->killed);
     rli->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(),
                 "Error in get_default_db_collation: %s",
@@ -4309,7 +4313,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     todo: such cleanup should not be specific to Query event and therefore
           is preferable at a common with other event pre-execution point
   */
-  clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+  clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
   thd->get_stmt_da()->reset_diagnostics_area();
   thd->get_stmt_da()->reset_statement_cond_count();
 
@@ -4322,7 +4326,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     int error;
     char llbuff[22];
     if ((error =
-             rows_event_stmt_cleanup(const_cast<Relay_log_info *>(rli), thd))) {
+             rows_event_stmt_cleanup(const_cast<Relay_log_info *>(rli), *thd))) {
       char buff[MAX_SLAVE_ERRMSG]{0};
       const char *buff_end = buff + sizeof(buff);
       char *slider = buff;
@@ -4353,7 +4357,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     const_cast<Relay_log_info *>(rli)->inc_event_relay_log_pos();
     const_cast<Relay_log_info *>(rli)->clear_flag(Relay_log_info::IN_STMT);
   } else {
-    const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(thd);
+    const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(*thd);
   }
 
   {
@@ -4362,7 +4366,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         if (is_normal_transaction_boundary_stmt(thd->lex->sql_command))
           return false;
 
-        Applier_security_context_guard security_context{rli, thd};
+        Applier_security_context_guard security_context{rli, *thd};
         if (!security_context.skip_priv_checks() &&
             !security_context.has_access({SUPER_ACL}) &&
             !security_context.has_access({"SYSTEM_VARIABLES_ADMIN"}) &&
@@ -4444,7 +4448,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
               stop with EE_UNKNOWN_CHARSET in compare_errors (unless set to
               ignore this error).
             */
-            set_slave_thread_default_charset(thd, rli);
+            set_slave_thread_default_charset(*thd, rli);
             goto compare_errors;
           }
           thd->update_charset();  // for the charset change to take effect
@@ -4454,7 +4458,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
           */
           if (!thd->variables.character_set_client->state_maps) {
             rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                        ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                        ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                         "character_set cannot be parsed");
             thd->is_slave_error = true;
             goto end;
@@ -4476,7 +4480,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
       }
       if (time_zone_len) {
         String tmp(time_zone_str, time_zone_len, &my_charset_bin);
-        if (!(thd->variables.time_zone = my_tz_find(thd, &tmp))) {
+        if (!(thd->variables.time_zone = my_tz_find(*thd, &tmp))) {
           my_error(ER_UNKNOWN_TIME_ZONE, MYF(0), tmp.c_ptr());
           thd->variables.time_zone = global_system_variables.time_zone;
           goto compare_errors;
@@ -4523,7 +4527,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
               rli->get_require_table_primary_key_check()) {
         assert(sql_require_primary_key == 0 || sql_require_primary_key == 1);
         auto f = [&]() {
-          Applier_security_context_guard security_context{rli, thd};
+          Applier_security_context_guard security_context{rli, *thd};
           if (!security_context.skip_priv_checks() &&
               !security_context.has_access({SUPER_ACL}) &&
               !security_context.has_access({"SYSTEM_VARIABLES_ADMIN"}) &&
@@ -4545,7 +4549,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         if (thd->variables.default_table_encryption !=
             static_cast<bool>(default_table_encryption)) {
           auto f = [&]() {
-            Applier_security_context_guard security_context{rli, thd};
+            Applier_security_context_guard security_context{rli, *thd};
             if (thd->variables.default_table_encryption !=
                     static_cast<bool>(default_table_encryption) &&
                 !security_context.skip_priv_checks() &&
@@ -4595,7 +4599,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
 
       /* Execute the query (note that we bypass dispatch_command()) */
       Parser_state parser_state;
-      if (!parser_state.init(thd, thd->query().str, thd->query().length)) {
+      if (!parser_state.init(*thd, thd->query().str, thd->query().length)) {
         parser_state.m_input.m_has_digest = true;
         assert(thd->m_digest == nullptr);
         thd->m_digest = &thd->m_digest_state;
@@ -4630,7 +4634,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
               return ignored_error_code(error_code);
             });
 
-        dispatch_sql_command(thd, &parser_state);
+        dispatch_sql_command(*thd, &parser_state);
 
         enum_sql_command command = thd->lex->sql_command;
 
@@ -4658,7 +4662,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
           message.append(thd->query().str);
           message.append("'");
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(thd, ER_REPLICA_FATAL_ERROR), message.c_ptr());
+                      ER_THD(*thd, ER_REPLICA_FATAL_ERROR), message.c_ptr());
           thd->is_slave_error = true;
           goto end;
         }
@@ -4677,7 +4681,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         }
         /* Finalize server status flags after executing a statement. */
         thd->update_slow_query_status();
-        log_slow_statement(thd);
+        log_slow_statement(*thd);
       }
 
       thd->variables.option_bits &= ~OPTION_MASTER_SQL_ERROR;
@@ -4701,12 +4705,12 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         we exit gracefully; otherwise we warn about the bad error and tell DBA
         to check/fix it.
       */
-      if (mysql_test_parse_for_slave(thd))
+      if (mysql_test_parse_for_slave(*thd))
         clear_all_errors(
-            thd, const_cast<Relay_log_info *>(rli)); /* Can ignore query */
+            *thd, const_cast<Relay_log_info *>(rli)); /* Can ignore query */
       else {
         rli->report(ERROR_LEVEL, ER_ERROR_ON_SOURCE,
-                    ER_THD(thd, ER_ERROR_ON_SOURCE), expected_error,
+                    ER_THD(*thd, ER_ERROR_ON_SOURCE), expected_error,
                     thd->query().str);
         thd->is_slave_error = true;
       }
@@ -4724,10 +4728,10 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         parsed statement is the same as the raw one.
       */
       if (opt_general_log_raw || thd->rewritten_query().length() == 0)
-        query_logger.general_log_write(thd, COM_QUERY, thd->query().str,
+        query_logger.general_log_write(*thd, COM_QUERY, thd->query().str,
                                        thd->query().length);
       else
-        query_logger.general_log_write(thd, COM_QUERY,
+        query_logger.general_log_write(*thd, COM_QUERY,
                                        thd->rewritten_query().ptr(),
                                        thd->rewritten_query().length());
     }
@@ -4736,7 +4740,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     /* Parser errors shall be ignored when (GTID) skipping statements */
     if (thd->is_error() &&
         thd->get_stmt_da()->mysql_errno() == ER_PARSE_ERROR &&
-        gtid_pre_statement_checks(thd) == GTID_STATEMENT_SKIP) {
+        gtid_pre_statement_checks(*thd) == GTID_STATEMENT_SKIP) {
       thd->get_stmt_da()->reset_diagnostics_area();
     }
     /*
@@ -4769,7 +4773,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
                                                            // DDL on master
           !thd->rli_slave->ddl_not_atomic &&  // The DDL was considered atomic
                                               // by the slave
-          is_atomic_ddl(thd, true))  // The DDL is atomic for the local server
+          is_atomic_ddl(*thd, true))  // The DDL is atomic for the local server
       {
         thd->get_stmt_da()->reset_diagnostics_area();
         my_error(ER_REPLICA_POSSIBLY_DIVERGED_AFTER_DDL, MYF(0), 0);
@@ -4790,8 +4794,8 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
       if (!ignored_error_code(ER_INCONSISTENT_ERROR)) {
         rli->report(
             ERROR_LEVEL, ER_INCONSISTENT_ERROR,
-            ER_THD(thd, ER_INCONSISTENT_ERROR),
-            ER_THD_NONCONST(thd, expected_error), expected_error,
+            ER_THD(*thd, ER_INCONSISTENT_ERROR),
+            ER_THD_NONCONST(*thd, expected_error), expected_error,
             (actual_error ? thd->get_stmt_da()->message_text() : "no error"),
             actual_error, print_slave_db_safe(db), query_arg);
         thd->is_slave_error = true;
@@ -4804,9 +4808,9 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
             " error is thrown. "
             "The expected error was %s with, Error_code: %d. "
             "The actual error is %s with ",
-            ER_THD_NONCONST(thd, expected_error), expected_error,
+            ER_THD_NONCONST(*thd, expected_error), expected_error,
             thd->get_stmt_da()->message_text());
-        clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+        clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       }
     }
     /*
@@ -4832,14 +4836,14 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
                       get_type_str(), thd->get_stmt_da()->message_text());
       }
       has_ddl_committed = false;  // The same comments as above.
-      clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+      clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       thd->killed = THD::NOT_KILLED;
     }
     /*
       Other cases: mostly we expected no error and get one.
     */
     else if (thd->is_slave_error || thd->is_fatal_error()) {
-      if (!is_silent_error(thd)) {
+      if (!is_silent_error(*thd)) {
         rli->report(ERROR_LEVEL, actual_error,
                     "Error '%s' on query. Default database: '%s'. Query: '%s'",
                     (actual_error ? thd->get_stmt_da()->message_text()
@@ -4922,8 +4926,8 @@ end:
   // execute and hence not open a new transaction.
   if (!thd->is_slave_error &&
       (thd->variables.option_bits & OPTION_BEGIN) == 0 &&
-      !is_already_logged_transaction(thd)) {
-    mysql_bin_log.gtid_end_transaction(thd);
+      !is_already_logged_transaction(*thd)) {
+    mysql_bin_log.gtid_end_transaction(*thd);
   }
 
   if (thd->temporary_tables) detach_temp_tables_worker(thd, rli);
@@ -5317,13 +5321,13 @@ int Format_description_log_event::do_apply_event(Relay_log_info const *rli) {
                 "or ROLLBACK in relay log). A probable cause is that "
                 "the source died while writing the transaction to "
                 "its binary log, thus rolled back too.");
-    const_cast<Relay_log_info *>(rli)->cleanup_context(thd, true);
+    const_cast<Relay_log_info *>(rli)->cleanup_context(*thd, true);
   }
 
   /* If this event comes from ourself, there is no cleaning task to perform. */
   if (server_id != (uint32)::server_id) {
     if (created && !thd->variables.require_row_format) {
-      ret = close_temporary_tables(thd);
+      ret = close_temporary_tables(*thd);
       cleanup_load_tmpdir();
     } else {
       /*
@@ -5517,7 +5521,7 @@ int Rotate_log_event::do_update_pos(Relay_log_info *rli) {
           "now signal signal.reach_pos_4_rotate_event wait_for "
           "signal.rotate_event_continue";
       assert(
-          !debug_sync_set_action(current_thd, action.c_str(), action.size()));
+          !debug_sync_set_action(*current_thd, action.c_str(), action.size()));
     }
   });
 
@@ -5605,8 +5609,8 @@ int Rotate_log_event::do_update_pos(Relay_log_info *rli) {
       (even 5.0.1) we will soon get a Format_desc; if the next master is 4.0
       then the events are in the slave's format (conversion).
     */
-    set_slave_thread_options(thd);
-    set_slave_thread_default_charset(thd, rli);
+    set_slave_thread_options(*thd);
+    set_slave_thread_default_charset(*thd, rli);
     thd->variables.sql_mode = global_system_variables.sql_mode;
     thd->variables.auto_increment_increment =
         thd->variables.auto_increment_offset = 1;
@@ -5875,9 +5879,9 @@ Log_event::enum_skip_reason Rand_log_event::do_shall_skip(Relay_log_info *rli) {
 
    @return false on success, true if a failure in an event applying occurred.
 */
-bool slave_execute_deferred_events(THD *thd) {
+bool slave_execute_deferred_events(THD &thd) {
   bool res = false;
-  Relay_log_info *rli = thd->rli_slave;
+  auto *rli = thd.rli_slave;
 
   assert(rli && (!rli->deferred_events_collecting || rli->deferred_events));
 
@@ -5949,14 +5953,14 @@ void Xid_log_event::print(FILE *, PRINT_EVENT_INFO *print_event_info) const {
            true   as an error
 */
 
-bool Xid_log_event::do_commit(THD *thd_arg) {
+bool Xid_log_event::do_commit(THD &thd_arg) {
   DBUG_EXECUTE_IF("dbug.reached_commit",
                   { DBUG_SET("+d,dbug.enabled_commit"); });
   bool error = trans_commit(thd_arg); /* Automatically rolls back on error. */
   DBUG_EXECUTE_IF("crash_after_apply",
                   sql_print_information("Crashing crash_after_apply.");
                   DBUG_SUICIDE(););
-  thd_arg->mdl_context.release_transactional_locks();
+  thd_arg.mdl_context.release_transactional_locks();
 
   error |= (mysql_bin_log.gtid_end_transaction(thd_arg) != 0);
 
@@ -5973,12 +5977,12 @@ bool Xid_log_event::do_commit(THD *thd_arg) {
     it needs to be restored to the session default value once the current
     transaction has been committed.
   */
-  trans_reset_one_shot_chistics(thd);
+  trans_reset_one_shot_chistics(*thd);
 
   /*
     Increment the global status commit count variable
   */
-  if (!error) thd_arg->status_var.com_stat[SQLCOM_COMMIT]++;
+  if (!error) thd_arg.status_var.com_stat[SQLCOM_COMMIT]++;
 
   return error;
 }
@@ -5995,12 +5999,12 @@ int Xid_apply_log_event::do_apply_event_worker(Slave_worker *w) {
   int error = 0;
   bool skipped_commit_pos = true;
 
-  lex_start(thd);
-  mysql_reset_thd_for_next_command(thd);
+  lex_start(*thd);
+  mysql_reset_thd_for_next_command(*thd);
   Slave_committed_queue *coordinator_gaq = w->c_rli->gaq;
 
   /* For a slave Xid_log_event is COMMIT */
-  query_logger.general_log_print(thd, COM_QUERY,
+  query_logger.general_log_print(*thd, COM_QUERY,
                                  "COMMIT /* implicit, from Xid_log_event */");
 
   DBUG_PRINT(
@@ -6047,7 +6051,7 @@ int Xid_apply_log_event::do_apply_event_worker(Slave_worker *w) {
       sql_print_information("Crashing crash_after_update_pos_before_apply.");
       DBUG_SUICIDE(););
 
-  error = do_commit(thd);
+  error = do_commit(*thd);
   if (error) {
     if (!skipped_commit_pos) w->rollback_positions(ptr_group);
   } else {
@@ -6076,8 +6080,8 @@ int Xid_apply_log_event::do_apply_event(Relay_log_info const *rli) {
   volatile my_off_t new_group_master_log_pos;
   volatile my_off_t new_group_relay_log_pos;
 
-  lex_start(thd);
-  mysql_reset_thd_for_next_command(thd);
+  lex_start(*thd);
+  mysql_reset_thd_for_next_command(*thd);
   /*
     Anonymous GTID ownership may be released here if the last
     statement before XID updated a non-transactional table and was
@@ -6086,11 +6090,11 @@ int Xid_apply_log_event::do_apply_event(Relay_log_info const *rli) {
     binlog_direct_non_transactional_updates=1).  So we need to
     re-acquire anonymous ownership.
   */
-  gtid_reacquire_ownership_if_anonymous(thd);
+  gtid_reacquire_ownership_if_anonymous(*thd);
   Relay_log_info *rli_ptr = const_cast<Relay_log_info *>(rli);
 
   /* For a slave Xid_log_event is COMMIT */
-  query_logger.general_log_print(thd, COM_QUERY,
+  query_logger.general_log_print(*thd, COM_QUERY,
                                  "COMMIT /* implicit, from Xid_log_event */");
 
   mysql_mutex_lock(&rli_ptr->data_lock);
@@ -6191,7 +6195,7 @@ int Xid_apply_log_event::do_apply_event(Relay_log_info const *rli) {
                       rli_ptr->get_group_relay_log_name(),
                       rli_ptr->get_group_relay_log_pos()));
   mysql_mutex_unlock(&rli_ptr->data_lock);
-  error = do_commit(thd);
+  error = do_commit(*thd);
   mysql_mutex_lock(&rli_ptr->data_lock);
   if (error) {
     rli->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(),
@@ -6325,19 +6329,19 @@ void XA_prepare_log_event::print(FILE *,
           true   as an error
 */
 
-bool XA_prepare_log_event::do_commit(THD *thd_arg) {
-  enum_gtid_statement_status state = gtid_pre_statement_checks(thd_arg);
+bool XA_prepare_log_event::do_commit(THD &thd_arg) {
+  auto state = gtid_pre_statement_checks(thd_arg);
   if (state == GTID_STATEMENT_EXECUTE) {
     if (gtid_pre_statement_post_implicit_commit_checks(thd_arg))
       state = GTID_STATEMENT_CANCEL;
   }
   if (state == GTID_STATEMENT_CANCEL) {
-    uint error = thd_arg->get_stmt_da()->mysql_errno();
+    auto error = thd_arg.get_stmt_da()->mysql_errno();
     assert(error != 0);
-    thd_arg->rli_slave->report(ERROR_LEVEL, error,
-                               "Error executing XA PREPARE event: '%s'",
-                               thd_arg->get_stmt_da()->message_text());
-    thd_arg->is_slave_error = true;
+    thd_arg.rli_slave->report(ERROR_LEVEL, error,
+                              "Error executing XA PREPARE event: '%s'",
+                              thd_arg.get_stmt_da()->message_text());
+    thd_arg.is_slave_error = true;
     return true;
   } else if (state == GTID_STATEMENT_SKIP)
     return false;
@@ -6350,14 +6354,14 @@ bool XA_prepare_log_event::do_commit(THD *thd_arg) {
     /*
       This is XA-prepare branch.
     */
-    thd_arg->lex->sql_command = SQLCOM_XA_PREPARE;
-    thd_arg->lex->m_sql_cmd = new (thd_arg->mem_root) Sql_cmd_xa_prepare(&xid);
-    error = thd_arg->lex->m_sql_cmd->execute(thd_arg);
+    thd_arg.lex->sql_command = SQLCOM_XA_PREPARE;
+    thd_arg.lex->m_sql_cmd = new (thd_arg.mem_root) Sql_cmd_xa_prepare(&xid);
+    error = thd_arg.lex->m_sql_cmd->execute(thd_arg);
   } else {
-    thd_arg->lex->sql_command = SQLCOM_XA_COMMIT;
-    thd_arg->lex->m_sql_cmd =
-        new (thd_arg->mem_root) Sql_cmd_xa_commit(&xid, XA_ONE_PHASE);
-    error = thd_arg->lex->m_sql_cmd->execute(thd_arg);
+    thd_arg.lex->sql_command = SQLCOM_XA_COMMIT;
+    thd_arg.lex->m_sql_cmd =
+        new (thd_arg.mem_root) Sql_cmd_xa_commit(&xid, XA_ONE_PHASE);
+    error = thd_arg.lex->m_sql_cmd->execute(thd_arg);
   }
 
   if (!error) error = mysql_bin_log.gtid_end_transaction(thd_arg);
@@ -6655,7 +6659,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
 
   if (!(charset = get_charset(charset_number, MYF(MY_WME)))) {
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                 "Invalid character set for User var event");
     return 1;
   }
@@ -6675,7 +6679,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
       case REAL_RESULT:
         if (val_len != 8) {
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                      ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                       "Invalid variable length at User var event");
           return 1;
         }
@@ -6687,7 +6691,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
       case INT_RESULT:
         if (val_len != 8) {
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                      ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                       "Invalid variable length at User var event");
           return 1;
         }
@@ -6699,7 +6703,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
       case DECIMAL_RESULT: {
         if (val_len < 3) {
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                      ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                       "Invalid variable length at User var event");
           return 1;
         }
@@ -6728,9 +6732,9 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
     crash the server, so if fix fields fails, we just return with an
     error.
   */
-  if (e->fix_fields(thd, nullptr)) return 1;
+  if (e->fix_fields(*thd, nullptr)) return 1;
 
-  if (e->set_entry(thd, true)) return 1;
+  if (e->set_entry(*thd, true)) return 1;
 
   /*
     A variable can just be considered as a table with
@@ -6946,11 +6950,12 @@ int Append_block_log_event::get_create_or_append() const {
   @return false If either row format is required or no FILE privileges and
   therefore file is not to be created.
 */
-static bool is_load_data_file_allowed(THD *thd, Relay_log_info const *rli) {
+static bool is_load_data_file_allowed(THD &thd, Relay_log_info const *rli) {
   Applier_security_context_guard security_context{rli, thd};
-  bool has_file_priv_or_equivalent{security_context.skip_priv_checks() ||
-                                   security_context.has_access({FILE_ACL})};
-  auto does_not_require_row_format{!rli->is_row_format_required()};
+  const bool has_file_priv_or_equivalent{
+      security_context.skip_priv_checks() ||
+      security_context.has_access({FILE_ACL})};
+  const auto does_not_require_row_format{!rli->is_row_format_required()};
 
   return does_not_require_row_format && has_file_priv_or_equivalent;
 }
@@ -6981,7 +6986,7 @@ int Append_block_log_event::do_apply_event(Relay_log_info const *rli) {
       if the table will be filtered-out or not. So we postpone error
       generation until then, and just silently skip writing the file here.
   */
-  if (!is_load_data_file_allowed(thd, rli)) return 0;
+  if (!is_load_data_file_allowed(*thd, rli)) return 0;
 
 #ifndef NDEBUG
   else {  // Let's ensure that we actually skipped the privilege check since the
@@ -6989,7 +6994,7 @@ int Append_block_log_event::do_apply_event(Relay_log_info const *rli) {
           // case. Test scripts should wait on the below signal, if
           // `skip_the_priv_check_in_begin_load` has been set.
     const char act[] = "now SIGNAL skipped_the_priv_check_in_begin_load";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   }
 #endif
 
@@ -7000,8 +7005,8 @@ int Append_block_log_event::do_apply_event(Relay_log_info const *rli) {
       Usually lex_start() is called by dispatch_sql_command(), but we need it
       here as the present method does not call mysql_parse().
     */
-    lex_start(thd);
-    mysql_reset_thd_for_next_command(thd);
+    lex_start(*thd);
+    mysql_reset_thd_for_next_command(*thd);
     /* old copy may exist already */
     mysql_file_delete(key_file_log_event_data, fname, MYF(0));
     DBUG_EXECUTE_IF("simulate_file_create_error_Append_block_event",
@@ -7122,9 +7127,9 @@ int Delete_file_log_event::pack_info(Protocol *protocol) {
 
 int Delete_file_log_event::do_apply_event(Relay_log_info const *rli) {
   char fname[FN_REFLEN + TEMP_FILE_MAX_LEN];
-  lex_start(thd);
+  lex_start(*thd);
 
-  Applier_security_context_guard security_context{rli, thd};
+  Applier_security_context_guard security_context{rli, *thd};
   if (!security_context.skip_priv_checks()) {
     if (!security_context.has_access({FILE_ACL})) {
       rli->report_privilege_check_error(
@@ -7135,7 +7140,7 @@ int Delete_file_log_event::do_apply_event(Relay_log_info const *rli) {
     }
   }
 
-  mysql_reset_thd_for_next_command(thd);
+  mysql_reset_thd_for_next_command(*thd);
   char *ext = slave_load_file_stem(fname, file_id, server_id, ".data");
   mysql_file_delete(key_file_log_event_data, fname, MYF(MY_WME));
   my_stpcpy(ext, ".info");
@@ -7344,7 +7349,7 @@ int Execute_load_query_log_event::do_apply_event(Relay_log_info const *rli) {
   auto post_filters_actions_guard = create_scope_guard(
       [&]() { thd->rpl_thd_ctx.post_filters_actions().clear(); });
 
-  Applier_security_context_guard security_context{rli, thd};
+  Applier_security_context_guard security_context{rli, *thd};
   if (!security_context.skip_priv_checks()) {
     if (!security_context.has_access({FILE_ACL})) {
       auto f = [&]() {
@@ -7369,7 +7374,7 @@ int Execute_load_query_log_event::do_apply_event(Relay_log_info const *rli) {
   /* Replace filename and LOCAL keyword in query before executing it */
   if (buf == nullptr) {
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR), "Not enough memory");
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR), "Not enough memory");
     return 1;
   }
 
@@ -7414,7 +7419,7 @@ int Execute_load_query_log_event::do_apply_event(Relay_log_info const *rli) {
       against trying to delete a non-existing file, by checking the conditions
       under which the file was actually created.
     */
-    if (is_load_data_file_allowed(thd, rli))
+    if (is_load_data_file_allowed(*thd, rli))
       mysql_file_delete(key_file_log_event_data, fname, MYF(MY_WME));
   }
 
@@ -7426,7 +7431,7 @@ int Execute_load_query_log_event::do_apply_event(Relay_log_info const *rli) {
    Load_query_generator is used to generate the LOAD DATA statement for binlog
 ******************************************************************************/
 
-Load_query_generator::Load_query_generator(THD *thd_arg, const sql_exchange *ex,
+Load_query_generator::Load_query_generator(THD &thd_arg, const sql_exchange *ex,
                                            const char *db_arg,
                                            const char *table_name_arg,
                                            bool is_concurrent_arg, bool replace,
@@ -7444,8 +7449,8 @@ Load_query_generator::Load_query_generator(THD *thd_arg, const sql_exchange *ex,
 }
 
 const String *Load_query_generator::generate(size_t *fn_start, size_t *fn_end) {
-  assert(thd->lex->sql_command == SQLCOM_LOAD);
-  auto cmd = down_cast<Sql_cmd_load_table *>(thd->lex->m_sql_cmd);
+  assert(thd.lex->sql_command == SQLCOM_LOAD);
+  auto cmd = down_cast<Sql_cmd_load_table *>(thd.lex->m_sql_cmd);
 
   str.append("LOAD DATA ");
 
@@ -7646,7 +7651,7 @@ Rows_log_event::Rows_log_event(THD *thd_arg, TABLE *tbl_arg,
     set_flags(NO_FOREIGN_KEY_CHECKS_F);
   if (thd_arg->variables.option_bits & OPTION_RELAXED_UNIQUE_CHECKS)
     set_flags(RELAXED_UNIQUE_CHECKS_F);
-  if (is_sql_fk_checks_enabled(thd_arg)) set_flags(USE_SQL_FOREIGN_KEY_F);
+  if (is_sql_fk_checks_enabled(*thd_arg)) set_flags(USE_SQL_FOREIGN_KEY_F);
 #ifndef NDEBUG
   uchar extra_data[255];
   DBUG_EXECUTE_IF("extra_row_ndb_info_set_618",
@@ -8240,7 +8245,7 @@ static uint search_key_in_table(TABLE *table, MY_BITMAP *bi_cols,
         - Skip multi-valued keys as they have only part of value and can't
           fully identify a record
       */
-      if (!(table->s->usable_indexes(current_thd).is_set(key)) ||
+      if (!(table->s->usable_indexes(*current_thd).is_set(key)) ||
           ((keyinfo->flags & (HA_NOSAME | HA_NULL_PART_KEY)) == HA_NOSAME) ||
           !(table->file->index_flags(key, 0, true) & HA_READ_NEXT) ||
           (key == table->s->primary_key) || (keyinfo->is_functional_index()) ||
@@ -8645,7 +8650,7 @@ void Rows_log_event::do_post_row_operations(Relay_log_info const *rli,
         "now SIGNAL signal.rpl_row_apply_progress_updated "
         "WAIT_FOR signal.rpl_row_apply_process_next_row";
     assert(opt_debug_sync_timeout > 0);
-    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
   };);
 #endif /* HAVE_PSI_STAGE_INTERFACE */
 }
@@ -8654,7 +8659,7 @@ int Rows_log_event::handle_idempotent_and_ignored_errors(
     Relay_log_info const *rli, int *err) {
   int error = *err;
   if (error) {
-    int actual_error = convert_handler_error(error, thd, m_table);
+    int actual_error = convert_handler_error(error, *thd, m_table);
     bool idempotent_error = (idempotent_error_code(error) &&
                              (rbr_exec_mode == RBR_EXEC_MODE_IDEMPOTENT));
     bool ignored_error =
@@ -8670,8 +8675,8 @@ int Rows_log_event::handle_idempotent_and_ignored_errors(
           ll, error, rli, thd, m_table, get_type_str(),
           const_cast<Relay_log_info *>(rli)->get_rpl_log_name(),
           (ulong)common_header->log_pos);
-      thd->get_stmt_da()->reset_condition_info(thd);
-      clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+      thd->get_stmt_da()->reset_condition_info(*thd);
+      clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       *err = 0;
       if (idempotent_error == 0) return ignored_error;
     }
@@ -9463,12 +9468,12 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
       call might reset the value of current_stmt_binlog_format, so
       we need to do any changes to that value after this function.
     */
-    lex_start(thd);
-    mysql_reset_thd_for_next_command(thd);
+    lex_start(*thd);
+    mysql_reset_thd_for_next_command(*thd);
 
-    enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
+    enum_gtid_statement_status state = gtid_pre_statement_checks(*thd);
     if (state == GTID_STATEMENT_EXECUTE) {
-      if (gtid_pre_statement_post_implicit_commit_checks(thd))
+      if (gtid_pre_statement_post_implicit_commit_checks(*thd))
         state = GTID_STATEMENT_CANCEL;
     }
 
@@ -9530,7 +9535,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
             "now SIGNAL signal.waiting_on_event_execution "
             "WAIT_FOR signal.can_continue_execution";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       }
     };);
 
@@ -9540,9 +9545,9 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
     DBUG_EXECUTE_IF("rows_log_event_before_open_table", {
       const char action[] =
           "now SIGNAL before_open_table WAIT_FOR go_ahead_sql";
-      assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
+      assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
     };);
-    if (open_and_lock_tables(thd, rli->tables_to_lock, 0)) {
+    if (open_and_lock_tables(*thd, rli->tables_to_lock, 0)) {
       if (thd->is_error()) {
         uint actual_error = thd->get_stmt_da()->mysql_errno();
         if (ignored_error_code(actual_error)) {
@@ -9550,8 +9555,8 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
             rli->report(WARNING_LEVEL, actual_error,
                         "Error executing row event: '%s'",
                         thd->get_stmt_da()->message_text());
-          thd->get_stmt_da()->reset_condition_info(thd);
-          clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+          thd->get_stmt_da()->reset_condition_info(*thd);
+          clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
           error = 0;
           goto end;
         } else {
@@ -9617,18 +9622,18 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
         RPL_Table_ref *ptr = static_cast<RPL_Table_ref *>(table_list_ptr);
         assert(ptr->m_tabledef_valid);
         TABLE *conv_table;
-        if (!ptr->m_tabledef.compatible_with(thd,
+        if (!ptr->m_tabledef.compatible_with(*thd,
                                              const_cast<Relay_log_info *>(rli),
                                              ptr->table, &conv_table)) {
           DBUG_PRINT("debug",
                      ("Table: %s.%s is not compatible with source",
                       ptr->table->s->db.str, ptr->table->s->table_name.str));
           if (thd->is_slave_error) {
-            const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(thd);
+            const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(*thd);
             return ERR_BAD_TABLE_DEF;
           } else {
-            thd->get_stmt_da()->reset_condition_info(thd);
-            clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+            thd->get_stmt_da()->reset_condition_info(*thd);
+            clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
             error = 0;
             goto end;
           }
@@ -9680,15 +9685,15 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
 
       if (thd->slave_thread) {
         rli->report(ERROR_LEVEL, applier_error,
-                    ER_THD_NONCONST(thd, applier_error), buf);
+                    ER_THD_NONCONST(*thd, applier_error), buf);
         thd->is_slave_error = true;
-        const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(thd);
+        const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(*thd);
       } else {
         /*
           For the cases in which a 'BINLOG' statement is set to
           execute in a user session
         */
-        my_printf_error(applier_error, ER_THD_NONCONST(thd, applier_error),
+        my_printf_error(applier_error, ER_THD_NONCONST(*thd, applier_error),
                         MYF(0), buf);
       }
       return applier_error;
@@ -9733,7 +9738,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
       which tested replicate-* rules).
     */
 
-    Applier_security_context_guard security_context{rli, thd};
+    Applier_security_context_guard security_context{rli, *thd};
     const char *privilege_missing = nullptr;
     if (!security_context.skip_priv_checks()) {
       std::vector<std::tuple<Access_bitmask, const TABLE *, Rows_log_event *>>
@@ -9768,7 +9773,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
     }
     if (privilege_missing != nullptr) {
       rli->report(ERROR_LEVEL, ER_TABLEACCESS_DENIED_ERROR,
-                  ER_THD(thd, ER_TABLEACCESS_DENIED_ERROR), privilege_missing,
+                  ER_THD(*thd, ER_TABLEACCESS_DENIED_ERROR), privilege_missing,
                   security_context.get_username().data(),
                   security_context.get_hostname().data(),
                   table->s->table_name.str);
@@ -10054,13 +10059,13 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
     }
 
     if ((error = do_after_row_operations(rli, error)) &&
-        ignored_error_code(convert_handler_error(error, thd, table))) {
+        ignored_error_code(convert_handler_error(error, *thd, table))) {
       slave_rows_error_report(
           INFORMATION_LEVEL, error, rli, thd, table, get_type_str(),
           const_cast<Relay_log_info *>(rli)->get_rpl_log_name(),
           (ulong)common_header->log_pos);
-      thd->get_stmt_da()->reset_condition_info(thd);
-      clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+      thd->get_stmt_da()->reset_condition_info(*thd);
+      clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       error = 0;
     }
 
@@ -10085,7 +10090,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
 
 end:
   if (get_flags(STMT_END_F)) {
-    if ((error = rows_event_stmt_cleanup(rli, thd))) {
+    if ((error = rows_event_stmt_cleanup(rli, *thd))) {
       if (table)
         slave_rows_error_report(
             ERROR_LEVEL, thd->is_error() ? 0 : error, rli, thd, table,
@@ -10141,7 +10146,7 @@ Log_event::enum_skip_reason Rows_log_event::do_shall_skip(Relay_log_info *rli) {
    @retval  non-zero  Error at the commit.
  */
 
-static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd) {
+static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD &thd) {
   DBUG_TRACE;
   DBUG_EXECUTE_IF("simulate_rows_event_cleanup_failure", {
     char errbuf[MYSQL_ERRMSG_SIZE];
@@ -10167,7 +10172,7 @@ static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd) {
       (assume the last master's transaction is ignored by the slave because of
       replicate-ignore rules).
     */
-    error = thd->binlog_flush_pending_rows_event(true);
+    error = thd.binlog_flush_pending_rows_event(true);
 
     /*
       If this event is not in a transaction, the call below will, if some
@@ -10180,7 +10185,7 @@ static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd) {
       If there was a deadlock the transaction should have been rolled back
       already. So there should be no need to rollback the transaction.
     */
-    assert(!thd->transaction_rollback_request);
+    assert(!thd.transaction_rollback_request);
     error |= ((error != 0) ? static_cast<int>(trans_rollback_stmt(thd))
                            : static_cast<int>(trans_commit_stmt(thd)));
 
@@ -10202,14 +10207,14 @@ static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd) {
       seem related to anything that happens here.
       /Sven
     */
-    thd->reset_current_stmt_binlog_format_row();
+    thd.reset_current_stmt_binlog_format_row();
 
     const_cast<Relay_log_info *>(rli)->cleanup_context(thd, false);
 
     /*
       Clean sql_command value
     */
-    thd->lex->sql_command = SQLCOM_END;
+    thd.lex->sql_command = SQLCOM_END;
   }
   return error;
 }
@@ -10231,7 +10236,7 @@ int Rows_log_event::do_update_pos(Relay_log_info *rli) {
   DBUG_PRINT("info", ("flags: %s", get_flags(STMT_END_F) ? "STMT_END_F " : ""));
 
   /* Worker does not execute binlog update position logics */
-  assert(!is_mts_worker(rli->info_thd));
+  assert(!is_mts_worker(*rli->info_thd));
 
   if (get_flags(STMT_END_F)) {
     /*
@@ -10250,7 +10255,7 @@ int Rows_log_event::do_update_pos(Relay_log_info *rli) {
         "signal.after_do_update_pos_waiting "
         "wait_for "
         "signal.after_do_update_pos_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   return error;
@@ -10838,14 +10843,14 @@ int Table_map_log_event::do_apply_event(Relay_log_info const *rli) {
     if (tblmap_status == FILTERED_WITH_XA_ACTIVE) {
       if (thd->slave_thread)
         rli->report(ERROR_LEVEL, ER_XA_REPLICATION_FILTERS, "%s",
-                    ER_THD(thd, ER_XA_REPLICATION_FILTERS));
+                    ER_THD(*thd, ER_XA_REPLICATION_FILTERS));
       else
         /*
           For the cases in which a 'BINLOG' statement is set to
           execute in a user session
          */
         my_printf_error(ER_XA_REPLICATION_FILTERS, "%s", MYF(0),
-                        ER_THD(thd, ER_XA_REPLICATION_FILTERS));
+                        ER_THD(*thd, ER_XA_REPLICATION_FILTERS));
     }
     /*
       If mapped already but with different properties, we raise an
@@ -10872,14 +10877,14 @@ int Table_map_log_event::do_apply_event(Relay_log_info const *rli) {
 
       if (thd->slave_thread)
         rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                    ER_THD(thd, ER_REPLICA_FATAL_ERROR), buf);
+                    ER_THD(*thd, ER_REPLICA_FATAL_ERROR), buf);
       else
         /*
           For the cases in which a 'BINLOG' statement is set to
           execute in a user session
          */
         my_printf_error(ER_BINLOG_FATAL_ERROR,
-                        ER_THD(thd, ER_BINLOG_FATAL_ERROR), MYF(0), buf);
+                        ER_THD(*thd, ER_BINLOG_FATAL_ERROR), MYF(0), buf);
     }
 
     my_free(memory);
@@ -12071,7 +12076,7 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
   }
 
   // Invoke check constraints on the unpacked row.
-  if (invoke_table_check_constraints(thd, table))
+  if (invoke_table_check_constraints(*thd, table))
     return ER_CHECK_CONSTRAINT_VIOLATED;
 
   /*
@@ -12091,9 +12096,9 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
     be the same on all row events of a transaction, thence it is sufficient to
     read it once on Rows_log_event::do_apply_event().
   */
-  if (use_sql_fk_checks_for_table(thd, m_table)) {
+  if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Insert log event on table %s", m_table->alias));
-    if (check_all_parent_fk_ref(thd, m_table, enum_fk_dml_type::FK_INSERT))
+    if (check_all_parent_fk_ref(*thd, m_table, enum_fk_dml_type::FK_INSERT))
       return HA_ERR_NO_REFERENCED_ROW;
   } else {
     DBUG_PRINT("fk", ("SE FK - Insert log event on table %s", m_table->alias));
@@ -12134,7 +12139,7 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
     TODO: Add safety measures against infinite looping.
    */
 
-  m_table->mark_columns_per_binlog_row_image(thd);
+  m_table->mark_columns_per_binlog_row_image(*thd);
 
   while ((error = table->file->ha_write_row(table->record[0]))) {
     if (error == HA_ERR_LOCK_DEADLOCK || error == HA_ERR_LOCK_WAIT_TIMEOUT ||
@@ -12283,11 +12288,11 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
 
       goto error;
     } else {
-      if (use_sql_fk_checks_for_table(thd, table)) {
+      if (use_sql_fk_checks_for_table(*thd, table)) {
         DBUG_PRINT("fk", ("SQL FK - Deleting offending row and trying to write"
                           " new one on table %s",
                           table->alias));
-        if (check_all_child_fk_ref(thd, table,
+        if (check_all_child_fk_ref(*thd, table,
                                    enum_fk_dml_type::FK_DELETE_REPLACE))
           return HA_ERR_ROW_IS_REFERENCED;
       } else {
@@ -12434,16 +12439,16 @@ int Delete_rows_log_event::do_exec_row(const Relay_log_info *const) {
     thd->variables.option_bits &= ~OPTION_NO_FOREIGN_KEY_CHECKS;
   }
 
-  if (use_sql_fk_checks_for_table(thd, m_table)) {
+  if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Delete log event on table %s", m_table->alias));
-    if (check_all_child_fk_ref(thd, m_table, enum_fk_dml_type::FK_DELETE))
+    if (check_all_child_fk_ref(*thd, m_table, enum_fk_dml_type::FK_DELETE))
       return HA_ERR_ROW_IS_REFERENCED;
   } else {
     DBUG_PRINT("fk", ("SE FK - Delete log event on table %s", m_table->alias));
   }
 
   /* m_table->record[0] contains the BI */
-  m_table->mark_columns_per_binlog_row_image(thd);
+  m_table->mark_columns_per_binlog_row_image(*thd);
   error = m_table->file->ha_delete_row(m_table->record[0]);
   m_table->default_column_bitmaps();
   return error;
@@ -12600,7 +12605,7 @@ int Update_rows_log_event::do_exec_row(const Relay_log_info *const rli) {
     return error;
 
   // Invoke check constraints on the unpacked row.
-  if (invoke_table_check_constraints(thd, m_table))
+  if (invoke_table_check_constraints(*thd, m_table))
     return ER_CHECK_CONSTRAINT_VIOLATED;
 
   /*
@@ -12615,12 +12620,12 @@ int Update_rows_log_event::do_exec_row(const Relay_log_info *const rli) {
     thd->variables.option_bits &= ~OPTION_NO_FOREIGN_KEY_CHECKS;
   }
 
-  if (use_sql_fk_checks_for_table(thd, m_table)) {
+  if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Update log event on table %s", m_table->alias));
-    if (check_all_parent_fk_ref(thd, m_table, enum_fk_dml_type::FK_UPDATE))
+    if (check_all_parent_fk_ref(*thd, m_table, enum_fk_dml_type::FK_UPDATE))
       return HA_ERR_NO_REFERENCED_ROW;
 
-    if (check_all_child_fk_ref(thd, m_table, enum_fk_dml_type::FK_UPDATE))
+    if (check_all_child_fk_ref(*thd, m_table, enum_fk_dml_type::FK_UPDATE))
       return HA_ERR_ROW_IS_REFERENCED;
   } else {
     DBUG_PRINT("fk", ("SE FK - Update log event on table %s", m_table->alias));
@@ -12634,7 +12639,7 @@ int Update_rows_log_event::do_exec_row(const Relay_log_info *const rli) {
   DBUG_DUMP("old record", m_table->record[1], m_table->s->reclength);
   DBUG_DUMP("new values", m_table->record[0], m_table->s->reclength);
 
-  m_table->mark_columns_per_binlog_row_image(thd);
+  m_table->mark_columns_per_binlog_row_image(*thd);
   error = m_table->file->ha_update_row(m_table->record[1], m_table->record[0]);
   if (error == HA_ERR_RECORD_IS_THE_SAME) error = 0;
   m_table->default_column_bitmaps();
@@ -12713,13 +12718,13 @@ int Incident_log_event::do_apply_event(Relay_log_info const *rli) {
   */
   if (ignored_error_code(ER_REPLICA_INCIDENT)) {
     DBUG_PRINT("info", ("Ignoring Incident"));
-    mysql_bin_log.gtid_end_transaction(thd);
+    mysql_bin_log.gtid_end_transaction(*thd);
     return 0;
   }
 
-  enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
+  enum_gtid_statement_status state = gtid_pre_statement_checks(*thd);
   if (state == GTID_STATEMENT_EXECUTE) {
-    if (gtid_pre_statement_post_implicit_commit_checks(thd))
+    if (gtid_pre_statement_post_implicit_commit_checks(*thd))
       state = GTID_STATEMENT_CANCEL;
   }
 
@@ -12739,7 +12744,7 @@ int Incident_log_event::do_apply_event(Relay_log_info const *rli) {
   }
 
   rli->report(ERROR_LEVEL, ER_REPLICA_INCIDENT,
-              ER_THD(thd, ER_REPLICA_INCIDENT), description(),
+              ER_THD(*thd, ER_REPLICA_INCIDENT), description(),
               message_length > 0 ? message : "<none>");
   return 1;
 }
@@ -13412,16 +13417,16 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
                   "or ROLLBACK in relay log). A probable cause is partial "
                   "transaction left on relay log because of restarting IO "
                   "thread with auto-positioning protocol.");
-      const_cast<Relay_log_info *>(rli)->cleanup_context(thd, true);
+      const_cast<Relay_log_info *>(rli)->cleanup_context(*thd, true);
     }
-    gtid_state->update_on_rollback(thd);
+    gtid_state->update_on_rollback(*thd);
   }
 
   if (this->is_tagged()) {
-    Applier_security_context_guard security_context{rli, thd};
+    Applier_security_context_guard security_context{rli, *thd};
     if (!security_context.has_access({"TRANSACTION_GTID_TAG"})) {
       rli->report(ERROR_LEVEL, ER_SPECIFIC_ACCESS_DENIED, &spec,
-                  ER_THD(thd, ER_SPECIFIC_ACCESS_DENIED),
+                  ER_THD(*thd, ER_SPECIFIC_ACCESS_DENIED),
                   "the TRANSACTION_GTID_TAG and at least one of the: "
                   "SYSTEM_VARIABLES_ADMIN, SESSION_VARIABLES_ADMIN or "
                   "REPLICATION_APPLIER");
@@ -13449,7 +13454,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
   }
 
   // set_gtid_next releases global_tsid_lock
-  if (set_gtid_next(thd, spec))
+  if (set_gtid_next(*thd, spec))
     // This can happen e.g. if gtid_mode is incompatible with spec.
     return 1;
 
@@ -13457,7 +13462,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
     Set the original_commit_timestamp.
     0 will be used if this event does not contain such information.
   */
-  enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
+  enum_gtid_statement_status state = gtid_pre_statement_checks(*thd);
   thd->variables.original_commit_timestamp = original_commit_timestamp;
   thd->set_original_commit_timestamp_for_slave_thread();
   /**
@@ -13494,12 +13499,12 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
   if (DBUG_EVALUATE_IF(
           "force_trx_as_rbr_only", true,
           !may_have_sbr_stmts && thd->tx_isolation > ISO_READ_COMMITTED &&
-              gtid_pre_statement_checks(thd) != GTID_STATEMENT_SKIP)) {
+              gtid_pre_statement_checks(*thd) != GTID_STATEMENT_SKIP)) {
     assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
     assert(thd->get_transaction()->is_empty(Transaction_ctx::SESSION));
     assert(!thd->lock);
     DBUG_PRINT("info", ("setting tx_isolation to READ COMMITTED"));
-    set_tx_isolation(thd, ISO_READ_COMMITTED, true /*one_shot*/);
+    set_tx_isolation(*thd, ISO_READ_COMMITTED, true /*one_shot*/);
   }
 
   binlog::BgcTicket bgc_group_ticket(this->commit_group_ticket);
@@ -13743,7 +13748,7 @@ Transaction_context_log_event::Transaction_context_log_event(
             "signal.resume_after_set_snapshot_version_on_transaction_context_"
             "log_event";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
 
   common_header->set_is_valid(true);
@@ -14044,12 +14049,12 @@ void View_change_log_event::print(FILE *,
 #if defined(MYSQL_SERVER)
 
 int View_change_log_event::do_apply_event(Relay_log_info const *rli) {
-  enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
+  enum_gtid_statement_status state = gtid_pre_statement_checks(*thd);
   if (state == GTID_STATEMENT_SKIP) return 0;
 
   if (state == GTID_STATEMENT_CANCEL ||
       (state == GTID_STATEMENT_EXECUTE &&
-       gtid_pre_statement_post_implicit_commit_checks(thd))) {
+       gtid_pre_statement_post_implicit_commit_checks(*thd))) {
     uint error = thd->get_stmt_da()->mysql_errno();
     assert(error != 0);
     rli->report(ERROR_LEVEL, error, "Error executing View Change event: '%s'",
@@ -14078,7 +14083,7 @@ int View_change_log_event::do_apply_event(Relay_log_info const *rli) {
     common_header->data_written = original_ev_data_written;
   if (error)
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                 "Could not write the VIEW CHANGE event in the binary log.");
 
   return (error);
@@ -14182,7 +14187,7 @@ int Transaction_payload_log_event::do_apply_event(Relay_log_info const *rli) {
   using Istream_t =
       mysql::binlog::event::compression::Payload_event_buffer_istream;
   Istream_t istream(*this, 0, psi_memory_resource(key_memory_applier));
-  NAMED_THD_STAGE_GUARD(stage_guard, thd, stage_binlog_transaction_decompress);
+  NAMED_THD_STAGE_GUARD(stage_guard, *thd, stage_binlog_transaction_decompress);
   Istream_t::Buffer_ptr_t buffer;
   while (istream >> buffer) {
     stage_guard.set_old_stage();
@@ -14283,7 +14288,7 @@ bool Transaction_payload_log_event::apply_payload_event(
   ev->thd = thd;  // because up to this point, ev->thd == 0
 
   // TODO: HATE THIS
-  if (is_mts_worker(thd)) {
+  if (is_mts_worker(*thd)) {
     auto worker =
         static_cast<Slave_worker *>(const_cast<Relay_log_info *>(rli));
     this->worker = worker;
@@ -14438,7 +14443,7 @@ Heartbeat_log_event_v2::Heartbeat_log_event_v2(
 */
 size_t my_strmov_quoted_identifier(THD *thd, char *buffer,
                                    const char *identifier, size_t length) {
-  int q = thd ? get_quote_char_for_identifier(thd, identifier, length) : '`';
+  int q = thd ? get_quote_char_for_identifier(*thd, identifier, length) : '`';
   return my_strmov_quoted_identifier_helper(q, buffer, identifier, length);
 }
 #else

@@ -145,7 +145,7 @@ void leave_group_on_failure::leave(
               "now signal "
               "signal.group_replication_wait_for_current_events_execution_fail_"
               "applier_add_suspension_packet";
-          assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+          assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
           my_sleep(10 * 1000 * 1000);
         };);
     applier_module->add_suspension_packet();
@@ -170,7 +170,7 @@ void leave_group_on_failure::leave(
   DBUG_EXECUTE_IF(
       "group_replication_applier_thread_wait_kill_pending_transaction", {
         const char act[] = "now wait_for signal.gr_applier_early_failure";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 
   if (!already_locked) shared_plugin_stop_lock->release_write_lock();

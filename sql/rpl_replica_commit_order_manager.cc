@@ -239,7 +239,7 @@ bool Commit_order_manager::wait_on_graph(Slave_worker *worker) {
         */
         if (Commit_stage_manager::get_instance()
                 .is_ticket_on_its_turn_and_back_ticket_incremented(
-                    worker_thd)) {
+                    *worker_thd)) {
           char gtid_buf[Gtid::MAX_TEXT_LENGTH + 1];
           worker_thd->variables.gtid_next.gtid.to_string(global_tsid_map,
                                                          gtid_buf, true);
@@ -295,16 +295,16 @@ bool Commit_order_manager::wait(Slave_worker *worker) {
 
     if (this->wait_on_graph(worker)) return true;
 
-    THD *worker_thd = worker->info_thd;
-    bool rollback_status = m_rollback_trx.load();
+    auto &worker_thd = *worker->info_thd;
+    const auto rollback_status = m_rollback_trx.load();
 
     DBUG_EXECUTE_IF("rpl_fake_commit_order_deadlock_for_timestamp_100", {
-      if (worker_thd->start_time.tv_sec == 100) {
+      if (worker_thd.start_time.tv_sec == 100) {
         my_error(ER_UNKNOWN_ERROR, MYF(0));
         return true;
       }
 
-      if (worker_thd->start_time.tv_sec == 200 && !rollback_status) {
+      if (worker_thd.start_time.tv_sec == 200 && !rollback_status) {
         my_error(ER_UNKNOWN_ERROR, MYF(0));
         return true;
       }
@@ -316,7 +316,7 @@ bool Commit_order_manager::wait(Slave_worker *worker) {
       finish_one(worker);
 
       DBUG_PRINT("info", ("thd has seen an error signal from old thread"));
-      worker_thd->get_stmt_da()->set_overwrite_status(true);
+      worker_thd.get_stmt_da()->set_overwrite_status(true);
       my_error(ER_REPLICA_WORKER_STOPPED_PREVIOUS_THD_ERROR, MYF(0));
     }
     /*
@@ -328,10 +328,10 @@ bool Commit_order_manager::wait(Slave_worker *worker) {
       group commit. The tx_commit_pending and next_to_commit variables are
       reset before thread enters group commit later.
     */
-    else if (worker_thd->is_current_stmt_binlog_disabled()) {
-      worker_thd->durability_property = HA_IGNORE_DURABILITY;
-      worker_thd->tx_commit_pending = true;
-      worker_thd->next_to_commit = nullptr;
+    else if (worker_thd.is_current_stmt_binlog_disabled()) {
+      worker_thd.durability_property = HA_IGNORE_DURABILITY;
+      worker_thd.tx_commit_pending = true;
+      worker_thd.next_to_commit = nullptr;
     }
 
     return rollback_status;
@@ -382,7 +382,7 @@ void Commit_order_manager::flush_engine_and_signal_threads(
   reset_server_status(first);
 
   /* add to @@global.gtid_executed */
-  gtid_state->update_commit_group(first);
+  gtid_state->update_commit_group(*first);
 
   mysql_mutex_unlock(mysql_bin_log.get_commit_lock());
 
@@ -484,12 +484,12 @@ void Commit_order_manager::finish(Slave_worker *worker) {
   }
 }
 
-void Commit_order_manager::check_and_report_deadlock(THD *thd_self,
-                                                     THD *thd_wait_for) {
+void Commit_order_manager::check_and_report_deadlock(THD &thd_self,
+                                                     THD &thd_wait_for) {
   DBUG_TRACE;
 
-  Slave_worker *self_w = get_thd_worker(thd_self);
-  Slave_worker *wait_for_w = get_thd_worker(thd_wait_for);
+  auto *self_w = get_thd_worker(thd_self);
+  auto *wait_for_w = get_thd_worker(thd_wait_for);
   Commit_order_manager *mngr = self_w->get_commit_order_manager();
 
   /* Check if both workers are working for the same channel */
@@ -505,43 +505,41 @@ void Commit_order_manager::report_deadlock(Slave_worker *worker) {
   worker->report_commit_order_deadlock();
   DBUG_EXECUTE_IF("rpl_fake_cod_deadlock", {
     const char act[] = "now signal reported_deadlock";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
   this->m_workers[worker->id].m_mdl_context->m_wait.set_status(
       MDL_wait::VICTIM);
 }
 
-bool Commit_order_manager::wait(THD *thd) {
+bool Commit_order_manager::wait(THD &thd) {
   DBUG_TRACE;
-  assert(thd);
 
   if (has_commit_order_manager(thd)) {
     /*
       We only care about read/write transactions and those that
       have been registered in the commit order manager.
      */
-    Slave_worker *worker = dynamic_cast<Slave_worker *>(thd->rli_slave);
-    Commit_order_manager *mngr = worker->get_commit_order_manager();
+    auto *worker = dynamic_cast<Slave_worker *>(thd.rli_slave);
+    auto *mngr = worker->get_commit_order_manager();
 
     if (mngr->wait(worker)) {
-      thd->commit_error = THD::CE_COMMIT_ERROR;
+      thd.commit_error = THD::CE_COMMIT_ERROR;
       return true;
     }
   }
   return false;
 }
 
-void Commit_order_manager::wait_and_finish(THD *thd, bool error) {
+void Commit_order_manager::wait_and_finish(THD &thd, bool error) {
   DBUG_TRACE;
-  assert(thd);
 
   if (has_commit_order_manager(thd)) {
     /*
       We only care about read/write transactions and those that
       have been registered in the commit order manager.
      */
-    Slave_worker *worker = dynamic_cast<Slave_worker *>(thd->rli_slave);
-    Commit_order_manager *mngr = worker->get_commit_order_manager();
+    auto *worker = dynamic_cast<Slave_worker *>(thd.rli_slave);
+    auto *mngr = worker->get_commit_order_manager();
 
     if (error || worker->found_commit_order_deadlock()) {
       // Error or deadlock: if not retryable, release next worker
@@ -575,32 +573,32 @@ void Commit_order_manager::unset_rollback_status() {
   m_rollback_trx.store(false);
 }
 
-bool Commit_order_manager::get_rollback_status(THD *thd) {
+bool Commit_order_manager::get_rollback_status(THD &thd) {
   DBUG_TRACE;
-  assert(thd);
+
   if (has_commit_order_manager(thd)) {
     /*
       We only care about read/write transactions and those that
       have been registered in the commit order manager.
      */
-    Slave_worker *worker = dynamic_cast<Slave_worker *>(thd->rli_slave);
-    Commit_order_manager *mngr = worker->get_commit_order_manager();
+    auto *worker = dynamic_cast<Slave_worker *>(thd.rli_slave);
+    auto *mngr = worker->get_commit_order_manager();
 
     return mngr->get_rollback_status();
   }
   return false;
 }
 
-void Commit_order_manager::finish_one(THD *thd) {
+void Commit_order_manager::finish_one(THD &thd) {
   DBUG_TRACE;
-  assert(thd);
+
   if (has_commit_order_manager(thd)) {
     /*
       We only care about read/write transactions and those that
       have been registered in the commit order manager.
      */
-    Slave_worker *worker = dynamic_cast<Slave_worker *>(thd->rli_slave);
-    Commit_order_manager *mngr = worker->get_commit_order_manager();
+    auto *worker = dynamic_cast<Slave_worker *>(thd.rli_slave);
+    auto *mngr = worker->get_commit_order_manager();
 
     mngr->finish_one(worker);
   }
@@ -655,13 +653,13 @@ bool Commit_order_manager::visit_lock_graph(
   return false;
 }
 
-bool has_commit_order_manager(const THD *thd) {
+bool has_commit_order_manager(const THD &thd) {
   return is_mts_worker(thd) &&
-         thd->rli_slave->get_commit_order_manager() != nullptr;
+         thd.rli_slave->get_commit_order_manager() != nullptr;
 }
 
-bool Commit_order_manager::wait_for_its_turn_before_flush_stage(THD *thd) {
-  switch (thd->lex->sql_command) {
+bool Commit_order_manager::wait_for_its_turn_before_flush_stage(THD &thd) {
+  switch (thd.lex->sql_command) {
     case SQLCOM_ALTER_TABLE:
     case SQLCOM_ANALYZE:
     case SQLCOM_DROP_DB:

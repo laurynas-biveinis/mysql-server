@@ -34,7 +34,7 @@ class THD;
 namespace dd {
 namespace upgrade {
 
-bool upgrade_tables(THD *thd);
+bool upgrade_tables(THD &thd);
 
 }  // namespace upgrade
 }  // namespace dd

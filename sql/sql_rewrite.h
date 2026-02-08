@@ -100,20 +100,20 @@ class Grant_params : public Rewrite_params {
   It either sets the thd->rewritten_query with a rewritten query,
   or clears it if no rewriting took place.
 */
-void mysql_rewrite_query(THD *thd, Consumer_type type = Consumer_type::TEXTLOG,
+void mysql_rewrite_query(THD &thd, Consumer_type type = Consumer_type::TEXTLOG,
                          const Rewrite_params *params = nullptr);
 /**
   Provides the default interface to rewrite the ACL query.
   If do_ps_instrument, it sets the thd->rewritten_query with
   a rewritten query.
 */
-void mysql_rewrite_acl_query(THD *thd, String &rlb, Consumer_type type,
+void mysql_rewrite_acl_query(THD &thd, String &rlb, Consumer_type type,
                              const Rewrite_params *params = nullptr,
                              bool do_ps_instrument = true);
 /**
   Rewrite query for binary log
 */
-void mysql_rewrite_query_for_binlog(THD *thd);
+void mysql_rewrite_query_for_binlog(THD &thd);
 
 /**
   An abstract base class to enable the implementation of various query
@@ -127,7 +127,7 @@ void mysql_rewrite_query_for_binlog(THD *thd);
 class I_rewriter {
  public:
   /* Constructors and destructors */
-  I_rewriter(THD *thd, Consumer_type type);
+  I_rewriter(THD &thd, Consumer_type type);
   virtual ~I_rewriter();
   /* Prohibit the copy of the object */
   I_rewriter(const I_rewriter &) = delete;
@@ -142,7 +142,7 @@ class I_rewriter {
   virtual bool rewrite(String &rlb) const = 0;
 
  protected:
-  THD *const m_thd;
+  THD &m_thd;
   Consumer_type m_consumer_type;
 };
 /**
@@ -152,7 +152,7 @@ class I_rewriter {
 */
 class Rewriter_user : public I_rewriter {
  protected:
-  Rewriter_user(THD *thd, Consumer_type target_type);
+  Rewriter_user(THD &thd, Consumer_type target_type);
   /*
     Provides the skeleton to rewrite the users. The actual user is  rewritten
     through the concrete implementation of private methods.
@@ -213,7 +213,7 @@ class Rewriter_create_user final : public Rewriter_user {
   using parent = Rewriter_user;
 
  public:
-  Rewriter_create_user(THD *thd, Consumer_type type);
+  Rewriter_create_user(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
   void rewrite_user_application_user_metadata(const LEX *lex,
                                               String *str) const override;
@@ -229,7 +229,7 @@ class Rewriter_alter_user final : public Rewriter_user {
   using parent = Rewriter_user;
 
  public:
-  Rewriter_alter_user(THD *thd, Consumer_type type = Consumer_type::TEXTLOG);
+  Rewriter_alter_user(THD &thd, Consumer_type type = Consumer_type::TEXTLOG);
   bool rewrite(String &rlb) const override;
   void rewrite_user_application_user_metadata(const LEX *lex,
                                               String *str) const override;
@@ -245,7 +245,7 @@ class Rewriter_show_create_user final : public Rewriter_user {
   using parent = Rewriter_user;
 
  public:
-  Rewriter_show_create_user(THD *thd, Consumer_type type,
+  Rewriter_show_create_user(THD &thd, Consumer_type type,
                             const Rewrite_params *params);
   bool rewrite(String &rlb) const override;
   void rewrite_user_application_user_metadata(const LEX *lex,
@@ -266,7 +266,7 @@ class Rewriter_show_create_user final : public Rewriter_user {
 /** Rewrites the SET statement. */
 class Rewriter_set : public I_rewriter {
  public:
-  Rewriter_set(THD *thd, Consumer_type type);
+  Rewriter_set(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 /*
@@ -276,7 +276,7 @@ class Rewriter_set_password final : public Rewriter_set {
   using parent = Rewriter_set;
 
  public:
-  Rewriter_set_password(THD *thd, Consumer_type type,
+  Rewriter_set_password(THD &thd, Consumer_type type,
                         const Rewrite_params *params);
   bool rewrite(String &rlb) const override;
 
@@ -288,7 +288,7 @@ class Rewriter_set_password final : public Rewriter_set {
 /** Rewrites the GRANT statement. */
 class Rewriter_grant final : public I_rewriter {
  public:
-  Rewriter_grant(THD *thd, Consumer_type type, const Rewrite_params *params);
+  Rewriter_grant(THD &thd, Consumer_type type, const Rewrite_params *params);
   bool rewrite(String &rlb) const override;
 
  private:
@@ -299,20 +299,20 @@ class Rewriter_grant final : public I_rewriter {
 /** Rewrites the CHANGE REPLICATION SOURCE statement. */
 class Rewriter_change_replication_source final : public I_rewriter {
  public:
-  Rewriter_change_replication_source(THD *thd, Consumer_type);
+  Rewriter_change_replication_source(THD &thd, Consumer_type);
   bool rewrite(String &rlb) const override;
 };
 
 /** Rewrites the START REPLICA statement. */
 class Rewriter_replica_start final : public I_rewriter {
  public:
-  Rewriter_replica_start(THD *thd, Consumer_type type);
+  Rewriter_replica_start(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 /** Base class for SERVER OPTIONS related statement */
 class Rewriter_server_option : public I_rewriter {
  public:
-  Rewriter_server_option(THD *thd, Consumer_type type);
+  Rewriter_server_option(THD &thd, Consumer_type type);
 
  protected:
   // Append the SERVER OPTIONS clause
@@ -323,7 +323,7 @@ class Rewriter_create_server final : public Rewriter_server_option {
   using parent = Rewriter_server_option;
 
  public:
-  Rewriter_create_server(THD *thd, Consumer_type type);
+  Rewriter_create_server(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 /** Rewrites the ALTER SERVER statement. */
@@ -331,28 +331,28 @@ class Rewriter_alter_server final : public Rewriter_server_option {
   using parent = Rewriter_server_option;
 
  public:
-  Rewriter_alter_server(THD *thd, Consumer_type type);
+  Rewriter_alter_server(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 
 /** Rewrites the PREPARE statement.*/
 class Rewriter_prepare final : public I_rewriter {
  public:
-  Rewriter_prepare(THD *thd, Consumer_type type);
+  Rewriter_prepare(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 
 /** Rewrites CLONE statement.*/
 class Rewriter_clone final : public I_rewriter {
  public:
-  Rewriter_clone(THD *thd, Consumer_type type);
+  Rewriter_clone(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 
 /** Rewrites the START GROUP_REPLICATION command.*/
 class Rewriter_start_group_replication final : public I_rewriter {
  public:
-  Rewriter_start_group_replication(THD *thd, Consumer_type type);
+  Rewriter_start_group_replication(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 
@@ -362,21 +362,21 @@ void redact_external_metadata(String original_query_str, String &rlb);
 /** Rewrites the SELECT statement. */
 class Rewriter_select_query final : public I_rewriter {
  public:
-  Rewriter_select_query(THD *thd, Consumer_type type);
+  Rewriter_select_query(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 
 /** Rewrites the CREATE PROCEDURE or CREATE FUNCTION statement. */
 class Rewriter_create_procedure final : public I_rewriter {
  public:
-  Rewriter_create_procedure(THD *thd, Consumer_type type);
+  Rewriter_create_procedure(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 
 /** Rewrites the CREATE TABLE statement for external tables. */
 class Rewriter_create_table final : public I_rewriter {
  public:
-  Rewriter_create_table(THD *thd, Consumer_type type);
+  Rewriter_create_table(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 
@@ -389,13 +389,13 @@ class Rewriter_create_table final : public I_rewriter {
 */
 class Rewriter_create_external_table : public I_rewriter {
  public:
-  Rewriter_create_external_table(THD *thd, Consumer_type type);
+  Rewriter_create_external_table(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 
 class Rewriter_alter_table : public I_rewriter {
  public:
-  Rewriter_alter_table(THD *thd, Consumer_type type);
+  Rewriter_alter_table(THD &thd, Consumer_type type);
   bool rewrite(String &rlb) const override;
 };
 

@@ -35,7 +35,7 @@ Set_variables_helper::Set_variables_helper(THD *thd) {
   }
   m_lex_save = m_thd->lex;
   m_thd->lex = &m_lex_tmp;
-  lex_start(m_thd);
+  lex_start(*m_thd);
 }
 
 Set_variables_helper::~Set_variables_helper() {
@@ -63,7 +63,7 @@ bool Set_variables_helper::add_variable(
 
 bool Set_variables_helper::execute() {
   return m_sysvar_list.elements > 0 &&
-         sql_set_variables(m_thd, &m_sysvar_list, false);
+         sql_set_variables(*m_thd, &m_sysvar_list, false);
 }
 
 bool Set_variables_helper::check_variable_update_type(const char *prefix,

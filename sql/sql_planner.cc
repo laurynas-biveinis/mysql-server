@@ -123,13 +123,13 @@ static uint cache_record_length(JOIN *join, uint idx) {
   return length;
 }
 
-Optimize_table_order::Optimize_table_order(THD *thd_arg, JOIN *join_arg,
+Optimize_table_order::Optimize_table_order(THD &thd_arg, JOIN *join_arg,
                                            Table_ref *sjm_nest_arg)
     : thd(thd_arg),
       join(join_arg),
-      search_depth(determine_search_depth(thd->variables.optimizer_search_depth,
+      search_depth(determine_search_depth(thd.variables.optimizer_search_depth,
                                           join->tables - join->const_tables)),
-      prune_level(thd->variables.optimizer_prune_level),
+      prune_level(thd.variables.optimizer_prune_level),
       cur_embedding_map(0),
       emb_sjm_nest(sjm_nest_arg),
       excluded_tables(
@@ -141,10 +141,10 @@ Optimize_table_order::Optimize_table_order(THD *thd_arg, JOIN *join_arg,
       found_plan_with_allowed_sj(false),
       got_final_plan(false) {}
 
-double find_cost_for_ref(const THD *thd, TABLE *table, unsigned keyno,
+double find_cost_for_ref(const THD &thd, TABLE *table, unsigned keyno,
                          double num_rows, double worst_seeks) {
   // Limit the number of matched rows
-  num_rows = std::min(num_rows, double(thd->variables.max_seeks_for_key));
+  num_rows = std::min(num_rows, double(thd.variables.max_seeks_for_key));
   //  The costs can be calculated only if the table is materialized.
   if (table->pos_in_table_list->is_derived_unfinished_materialization()) {
     return worst_seeks;
@@ -230,7 +230,7 @@ Key_use *Optimize_table_order::find_best_ref(
   enum idx_type best_found_keytype = NOT_UNIQUE;
 
   TABLE *const table = tab->table();
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
 
   /*
     Guessing the number of distinct values in the table; used to
@@ -785,7 +785,7 @@ double Optimize_table_order::calculate_scan_cost(
     buffering. Consider moving it to the if () block that handles join
     buffering.
   */
-  if (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_COND_FANOUT_FILTER)) {
+  if (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_COND_FANOUT_FILTER)) {
     const float const_cond_filter = calculate_condition_filter(
         tab, nullptr, 0, static_cast<double>(tab->found_records), !disable_jbuf,
         true, *trace_access_scan);
@@ -821,7 +821,7 @@ double Optimize_table_order::calculate_scan_cost(
   */
   if (tab->range_scan()) {
     trace_access_scan->add_alnum("access_type", "range");
-    trace_quick_description(tab->range_scan(), &thd->opt_trace);
+    trace_quick_description(tab->range_scan(), &thd.opt_trace);
     /*
       For each record we:
       - read record range through 'quick'
@@ -886,7 +886,7 @@ double Optimize_table_order::calculate_scan_cost(
       */
       const double buffer_count =
           1.0 + ((double)cache_record_length(join, idx) * prefix_rowcount /
-                 (double)thd->variables.join_buff_size);
+                 (double)thd.variables.join_buff_size);
 
       scan_and_filter_cost =
           buffer_count *
@@ -934,7 +934,7 @@ double Optimize_table_order::lateral_derived_cost(
       // copied and simplified from calculate_materialization_costs()
       Cost_model_server::enum_tmptable_type tmp_table_type;
       if (tab->table()->s->reclength * inner_query_rowcount <
-          thd->variables.max_heap_table_size)
+          thd.variables.max_heap_table_size)
         tmp_table_type = Cost_model_server::MEMORY_TMPTABLE;
       else
         tmp_table_type = Cost_model_server::DISK_TMPTABLE;
@@ -944,7 +944,7 @@ double Optimize_table_order::lateral_derived_cost(
       const double total_mat_cost = mat_times * (inner_query_cost + write_cost);
       // average per read request:
       derived_mat_cost = total_mat_cost / prefix_rowcount;
-      Opt_trace_context *const trace = &thd->opt_trace;
+      Opt_trace_context *const trace = &thd.opt_trace;
       const Opt_trace_object trace_lateral(trace);
       Opt_trace_object trace_details(trace, "lateral_materialization");
       trace_details.add("cost_for_one_run_of_inner_query", inner_query_cost)
@@ -987,13 +987,13 @@ void Optimize_table_order::best_access_path(JOIN_TAB *tab,
                                             POSITION *pos) {
   bool found_condition = false;
   bool best_uses_jbuf = false;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   TABLE *const table = tab->table();
   const Cost_model_server *const cost_model = join->cost_model();
 
   float filter_effect = 1.0;
 
-  thd->m_current_query_partial_plans++;
+  thd.m_current_query_partial_plans++;
 
   /*
     Cannot use join buffering if either
@@ -1005,7 +1005,7 @@ void Optimize_table_order::best_access_path(JOIN_TAB *tab,
   */
   disable_jbuf =
       disable_jbuf || idx == join->const_tables ||  // 1
-      !hint_table_state(join->thd, tab->table_ref,  // 2
+      !hint_table_state(*join->thd, tab->table_ref,  // 2
                         BNL_HINT_ENUM, OPTIMIZER_SWITCH_BNL) ||
       join->deps_of_remaining_lateral_derived_tables & ~remaining_tables;  // 3
 
@@ -1092,7 +1092,7 @@ void Optimize_table_order::best_access_path(JOIN_TAB *tab,
     // "scan" means (full) index scan or (full) table scan.
     if (tab->range_scan()) {
       trace_access_scan.add_alnum("access_type", "range");
-      trace_quick_description(tab->range_scan(), &thd->opt_trace);
+      trace_quick_description(tab->range_scan(), &thd.opt_trace);
     } else
       trace_access_scan.add_alnum("access_type", "scan");
 
@@ -1111,7 +1111,7 @@ void Optimize_table_order::best_access_path(JOIN_TAB *tab,
              tab->range_scan()->type != AccessPath::INDEX_SKIP_SCAN)  // (2)
   {
     trace_access_scan.add_alnum("access_type", "range");
-    trace_quick_description(tab->range_scan(), &thd->opt_trace);
+    trace_quick_description(tab->range_scan(), &thd.opt_trace);
     trace_access_scan.add("chosen", false)
         .add_alnum("cause", "heuristic_index_cheaper");
   } else if ((table->file->ha_table_flags() & HA_TABLE_SCAN_ON_INDEX) &&  //(3)
@@ -1123,7 +1123,7 @@ void Optimize_table_order::best_access_path(JOIN_TAB *tab,
   {
     if (tab->range_scan()) {
       trace_access_scan.add_alnum("access_type", "range");
-      trace_quick_description(tab->range_scan(), &thd->opt_trace);
+      trace_quick_description(tab->range_scan(), &thd.opt_trace);
     } else
       trace_access_scan.add_alnum("access_type", "scan");
 
@@ -1289,11 +1289,11 @@ float calculate_condition_filter(const JOIN_TAB *const tab,
     is lower. This is currently ignored since single table
     optimization performance is so important.
   */
-  const THD *thd = tab->join()->thd;
+  const auto &thd = *tab->join()->thd;
   TABLE *const table = tab->table();
   const table_map remaining_tables =
       ~used_tables & ~tab->table_ref->map() & tab->join()->all_table_map;
-  if (!(thd->optimizer_switch_flag(
+  if (!(thd.optimizer_switch_flag(
             OPTIMIZER_SWITCH_COND_FANOUT_FILTER) &&  // 1)
         (is_join_buffering ||                        // 2a
          remaining_tables != 0 ||                    // 2b
@@ -1303,9 +1303,9 @@ float calculate_condition_filter(const JOIN_TAB *const tab,
          !tab->join()->query_block->sj_nests.empty() ||  // 2d
          ((!tab->join()->order.empty() || !tab->join()->group_list.empty()) &&
           tab->join()->query_expression()->select_limit_cnt !=
-              HA_POS_ERROR) ||                                      // 2e
-         thd->lex->is_explain() ||                                  // 2f
-         !Overlaps(thd->variables.option_bits, OPTION_BIG_SELECTS)  // 2g
+              HA_POS_ERROR) ||                                     // 2e
+         thd.lex->is_explain() ||                                  // 2f
+         !Overlaps(thd.variables.option_bits, OPTION_BIG_SELECTS)  // 2g
          )))
     return COND_FILTER_ALLPASS;
 
@@ -1469,7 +1469,7 @@ float calculate_condition_filter(const JOIN_TAB *const tab,
       based on index statistics and guesstimates.
     */
     filter *= tab->join()->where_cond->get_filtering_effect(
-        tab->join()->thd, tab->table_ref->map(), used_tables, &table->tmp_set,
+        *tab->join()->thd, tab->table_ref->map(), used_tables, &table->tmp_set,
         static_cast<double>(tab->records()));
   }
 
@@ -1612,7 +1612,7 @@ static ulonglong get_bound_sj_equalities(const JOIN_TAB *tab,
 bool Optimize_table_order::semijoin_loosescan_fill_driving_table_position(
     const JOIN_TAB *tab, table_map remaining_tables, uint idx,
     double prefix_rowcount, POSITION *pos) {
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_ls(trace, "searching_loose_scan_index");
 
@@ -2007,7 +2007,7 @@ bool Optimize_table_order::choose_table_order() {
                                    "considered_execution_plans",
                                    Opt_trace_context::GREEDY_SEARCH);
 
-  if (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_COND_FANOUT_FILTER) &&
+  if (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_COND_FANOUT_FILTER) &&
       join->where_cond) {
     for (uint idx = join->const_tables; idx < join->tables; ++idx)
       bitmap_clear_all(&join->best_ref[idx]->table()->cond_set);
@@ -2538,12 +2538,12 @@ bool Optimize_table_order::consider_plan(uint idx,
     join order is considered.
   */
   if (idx + 1 == join->tables) {  // this is a complete join order
-    const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+    const auto *secondary_engine = SecondaryEngineHandlerton(thd);
     if (secondary_engine != nullptr &&
         secondary_engine->compare_secondary_engine_cost != nullptr) {
       double secondary_engine_cost;
       if (secondary_engine->compare_secondary_engine_cost(
-              thd, *join, cost, &use_best_so_far, &cheaper,
+              &thd, *join, cost, &use_best_so_far, &cheaper,
               &secondary_engine_cost))
         return true;
       chosen = cheaper;
@@ -2722,12 +2722,12 @@ bool Optimize_table_order::best_extension_by_limited_search(
     table_map remaining_tables, uint idx, uint current_search_depth) {
   DBUG_TRACE;
 
-  DBUG_EXECUTE_IF("bug13820776_2", thd->killed = THD::KILL_QUERY;);
-  if (thd->killed)  // Abort
+  DBUG_EXECUTE_IF("bug13820776_2", thd.killed = THD::KILL_QUERY;);
+  if (thd.killed)  // Abort
     return true;
 
   const Cost_model_server *const cost_model = join->cost_model();
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
 
   /*
      'join' is a partial plan with lower cost than the best plan so far,
@@ -3077,7 +3077,7 @@ table_map Optimize_table_order::eq_ref_extension_by_limited_search(
     See above description for why we can add these without greedy
     cost analysis.
   */
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   table_map eq_ref_ext(0);
   JOIN_TAB *s;
   JOIN_TAB *saved_refs[MAX_TABLES];
@@ -3368,7 +3368,7 @@ bool Optimize_table_order::fix_semijoin_strategies() {
 
   if (join->query_block->sj_nests.empty()) return false;
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
 
   for (uint tableno = join->tables - 1; tableno != join->const_tables - 1;
        tableno--) {
@@ -3673,7 +3673,7 @@ bool Optimize_table_order::semijoin_firstmatch_loosescan_access_paths(
   double outer_fanout = 1.0;  // Fanout contributed by outer tables in range.
   double inner_fanout = 1.0;  // Fanout contributed by inner tables in range.
   const Cost_model_server *const cost_model = join->cost_model();
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object recalculate(trace,
                                      "recalculate_access_paths_and_cost");
   const Opt_trace_array trace_tables(trace, "tables");
@@ -3712,8 +3712,8 @@ bool Optimize_table_order::semijoin_firstmatch_loosescan_access_paths(
     // FirstMatch: May use join buffering if there is only one inner table.
     // Restriction is lifted for secondary engine.
     if (table_count > 1 &&
-        !(thd->lex->m_sql_cmd != nullptr &&
-          thd->lex->m_sql_cmd->using_secondary_storage_engine())) {
+        !(thd.lex->m_sql_cmd != nullptr &&
+          thd.lex->m_sql_cmd->using_secondary_storage_engine())) {
       no_jbuf_before = last_tab + 1;
     } else {
       no_jbuf_before = first_tab;
@@ -3825,7 +3825,7 @@ void Optimize_table_order::semijoin_mat_scan_access_paths(
   DBUG_TRACE;
 
   const Cost_model_server *const cost_model = join->cost_model();
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object recalculate(trace,
                                      "recalculate_access_paths_and_cost");
   const Opt_trace_array trace_tables(trace, "tables");
@@ -4025,7 +4025,7 @@ void Optimize_table_order::semijoin_dupsweedout_access_paths(uint first_tab,
     - rowcount * inner_fanout * outer_fanout lookups.
   */
   Cost_model_server::enum_tmptable_type tmp_table_type;
-  if (outer_fanout * rowsize < thd->variables.max_heap_table_size)
+  if (outer_fanout * rowsize < thd.variables.max_heap_table_size)
     tmp_table_type = Cost_model_server::MEMORY_TMPTABLE;
   else
     tmp_table_type = Cost_model_server::DISK_TMPTABLE;
@@ -4110,7 +4110,7 @@ void Optimize_table_order::semijoin_dupsweedout_access_paths(uint first_tab,
 void Optimize_table_order::advance_sj_state(table_map remaining_tables,
                                             const JOIN_TAB *new_join_tab,
                                             uint idx) {
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   Table_ref *const emb_sj_nest = new_join_tab->emb_sj_nest;
   POSITION *const pos = join->positions + idx;
   double best_cost = pos->prefix_cost;
@@ -4812,7 +4812,7 @@ static void trace_plan_prefix(JOIN *join, uint idx, table_map excluded_tables) {
     if (!(tr->map() & excluded_tables)) {
       StringBuffer<32> str;
       tr->print(
-          thd, &str,
+          *thd, &str,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                           QT_NO_DEFAULT_DB | QT_DERIVED_TABLE_ONLY_ALIAS));
       plan_prefix.add_utf8(str.ptr(), str.length());

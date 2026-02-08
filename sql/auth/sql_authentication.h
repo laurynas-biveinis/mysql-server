@@ -46,10 +46,10 @@ struct SHOW_VAR;
 /* Classes */
 
 class Thd_charset_adapter {
-  THD *thd;
+  THD &thd;
 
  public:
-  Thd_charset_adapter(THD *thd_arg) : thd(thd_arg) {}
+  explicit Thd_charset_adapter(THD &thd_arg) : thd(thd_arg) {}
   bool init_client_charset(uint cs_number);
 
   const CHARSET_INFO *charset();

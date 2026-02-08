@@ -63,7 +63,7 @@ void JsonSerializationDefaultErrorHandler::InternalError(
 }
 
 bool JsonSerializationDefaultErrorHandler::CheckStack() const {
-  return check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr);
+  return check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr);
 }
 
 void JsonCoercionErrorHandler::operator()(const char *target_type,
@@ -78,15 +78,15 @@ void JsonCoercionWarnHandler::operator()(const char *target_type,
    One argument is no longer used (the empty string), but kept to avoid
    changing error message format.
   */
-  push_warning_printf(current_thd, Sql_condition::SL_WARNING, error_code,
-                      ER_THD_NONCONST(current_thd, error_code), target_type, "",
+  push_warning_printf(*current_thd, Sql_condition::SL_WARNING, error_code,
+                      ER_THD_NONCONST(*current_thd, error_code), target_type, "",
                       m_msgnam,
                       current_thd->get_stmt_da()->current_row_for_condition());
 }
 
 void JsonCoercionDeprecatedDefaultHandler::operator()(
     MYSQL_TIME_STATUS &status) const {
-  check_deprecated_datetime_format(current_thd, &my_charset_utf8mb4_bin,
+  check_deprecated_datetime_format(*current_thd, &my_charset_utf8mb4_bin,
                                    status);
 }
 void JsonSchemaDefaultErrorHandler::InvalidJsonText(size_t arg_no,

@@ -88,23 +88,23 @@ class Dictionary_impl : public Dictionary {
  public:
   static uint get_target_dd_version();
 
-  virtual uint get_actual_dd_version(THD *thd);
+  virtual uint get_actual_dd_version(THD &thd);
 
   static uint get_target_I_S_version();
 
-  virtual uint get_actual_I_S_version(THD *thd);
+  virtual uint get_actual_I_S_version(THD &thd);
 
   static uint get_target_P_S_version();
 
-  virtual uint get_actual_P_S_version(THD *thd);
+  virtual uint get_actual_P_S_version(THD &thd);
 
-  virtual bool get_actual_ndbinfo_schema_version(THD *thd, uint *version);
+  virtual bool get_actual_ndbinfo_schema_version(THD &thd, uint *version);
 
-  uint set_I_S_version(THD *thd, uint version);
+  uint set_I_S_version(THD &thd, uint version);
 
-  uint set_P_S_version(THD *thd, uint version);
+  uint set_P_S_version(THD &thd, uint version);
 
-  uint set_ndbinfo_schema_version(THD *thd, uint version);
+  uint set_ndbinfo_schema_version(THD &thd, uint version);
 
   const Object_table *get_dd_table(
       const String_type &schema_name,

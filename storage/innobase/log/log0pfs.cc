@@ -338,18 +338,18 @@ bool log_pfs_create_tables() {
 
   {
     Disable_autocommit_guard autocommit_guard{thd};
-    Disable_binlog_guard disable_binlog(thd);
+    Disable_binlog_guard disable_binlog(*thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
 
     if (drop_native_table_for_pfs(
             PERFORMANCE_SCHEMA_DB_NAME.str,
             Log_files_pfs_table_share_proxy::TABLE_NAME)) {
-      end_transaction(thd, true);
+      end_transaction(*thd, true);
       pfs_sdi_enable();
       return false;
     }
 
-    end_transaction(thd, false);
+    end_transaction(*thd, false);
   }
 
   {
@@ -359,12 +359,12 @@ bool log_pfs_create_tables() {
     PFS_engine_table_share_proxy *pfs_proxy_tables = &pfs_table_share_proxy;
 
     if (pfs_table->add_tables(&pfs_proxy_tables, 1) != 0) {
-      end_transaction(thd, true);
+      end_transaction(*thd, true);
       pfs_sdi_enable();
       return false;
     }
 
-    end_transaction(thd, false);
+    end_transaction(*thd, false);
   }
 
   pfs_sdi_enable();

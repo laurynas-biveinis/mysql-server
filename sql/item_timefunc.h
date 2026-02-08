@@ -70,7 +70,7 @@ class Item_func_period_add final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "period_add"; }
   enum Functype functype() const override { return PERIODADD_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 };
 
 class Item_func_period_diff final : public Item_int_func {
@@ -80,7 +80,7 @@ class Item_func_period_diff final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "period_diff"; }
   enum Functype functype() const override { return PERIODDIFF_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 };
 
 class Item_func_to_days final : public Item_int_func {
@@ -89,7 +89,7 @@ class Item_func_to_days final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "to_days"; }
   enum Functype functype() const override { return TO_DAYS_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   enum_monotonicity_info get_monotonicity_info() const override;
   longlong val_int_endpoint(bool left_endp, bool *incl_endp) override;
   bool check_partition_func_processor(uchar *) override { return false; }
@@ -104,7 +104,7 @@ class Item_func_to_seconds final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "to_seconds"; }
   enum Functype functype() const override { return TO_SECONDS_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   enum_monotonicity_info get_monotonicity_info() const override;
   longlong val_int_endpoint(bool left_endp, bool *incl_endp) override;
   bool check_partition_func_processor(uchar *) override { return false; }
@@ -130,7 +130,7 @@ class Item_func_dayofmonth final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "dayofmonth"; }
   enum Functype functype() const override { return DAY_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_date_args();
@@ -167,7 +167,7 @@ class Item_func_month final : public Item_func {
   const char *func_name() const override { return "month"; }
   enum Functype functype() const override { return MONTH_FUNC; }
   enum Item_result result_type() const override { return INT_RESULT; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_date_args();
@@ -182,7 +182,7 @@ class Item_func_monthname final : public Item_str_func {
   const char *func_name() const override { return "monthname"; }
   enum Functype functype() const override { return MONTHNAME_FUNC; }
   String *val_str(String *str) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return true; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_date_args();
@@ -195,7 +195,7 @@ class Item_func_dayofyear final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "dayofyear"; }
   enum Functype functype() const override { return DAYOFYEAR_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_date_args();
@@ -208,7 +208,7 @@ class Item_func_hour final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "hour"; }
   enum Functype functype() const override { return HOUR_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_time_args();
@@ -221,7 +221,7 @@ class Item_func_minute final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "minute"; }
   enum Functype functype() const override { return MINUTE_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_time_args();
@@ -234,7 +234,7 @@ class Item_func_quarter final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "quarter"; }
   enum Functype functype() const override { return QUARTER_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_date_args();
@@ -247,7 +247,7 @@ class Item_func_second final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "second"; }
   enum Functype functype() const override { return SECOND_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_time_args();
@@ -266,7 +266,7 @@ class Item_func_week final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "week"; }
   enum Functype functype() const override { return WEEK_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 };
 
 class Item_func_yearweek final : public Item_int_func {
@@ -276,7 +276,7 @@ class Item_func_yearweek final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "yearweek"; }
   enum Functype functype() const override { return YEARWEEK_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_date_args();
@@ -291,7 +291,7 @@ class Item_func_year final : public Item_int_func {
   enum Functype functype() const override { return YEAR_FUNC; }
   enum_monotonicity_info get_monotonicity_info() const override;
   longlong val_int_endpoint(bool left_endp, bool *incl_endp) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_date_args();
@@ -306,8 +306,8 @@ class Item_typecast_year final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "cast_as_year"; }
   enum Functype functype() const override { return TYPECAST_FUNC; }
-  bool resolve_type(THD *thd) override;
-  void print(const THD *thd, String *str,
+  bool resolve_type(THD &thd) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -345,7 +345,7 @@ class Item_func_weekday : public Item_func {
   }
   enum Functype functype() const override { return WEEKDAY_FUNC; }
   enum Item_result result_type() const override { return INT_RESULT; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_date_args();
@@ -374,7 +374,7 @@ class Item_func_dayname final : public Item_func_weekday {
     return get_datetime_from_string(dt, flags);
   }
   enum Item_result result_type() const override { return STRING_RESULT; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return true; }
 };
 
@@ -442,7 +442,7 @@ class Item_func_unix_timestamp final : public Item_timeval_func {
     return 0;
   }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
     if (reject_vector_args()) return true;
     collation.set_numeric();
@@ -476,7 +476,7 @@ class Item_func_time_to_sec final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "time_to_sec"; }
   enum Functype functype() const override { return TIME_TO_SEC_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_time_args();
@@ -529,7 +529,7 @@ class Item_temporal_func : public Item_func {
     assert(fixed);
     return decimals;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -644,7 +644,7 @@ class Item_date_func : public Item_temporal_func {
   double val_real() override { return static_cast<double>(val_int()); }
   const char *func_name() const override { return "date"; }
   enum Functype functype() const override { return DATE_FUNC; }
-  bool resolve_type(THD *) override { return false; }
+  bool resolve_type(THD &) override { return false; }
   my_decimal *val_decimal(my_decimal *decimal_value) override {
     assert(fixed);
     return val_decimal_from_date(decimal_value);
@@ -879,7 +879,7 @@ class Item_date_literal final : public Item_date_func {
     fixed = true;
   }
   const char *func_name() const override { return "date_literal"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   longlong val_date_temporal() override {
@@ -898,7 +898,7 @@ class Item_date_literal final : public Item_date_func {
     assert(fixed);
     return cached_time.val_str(str);
   }
-  bool resolve_type(THD *) override { return false; }
+  bool resolve_type(THD &) override { return false; }
   bool check_partition_func_processor(uchar *) override { return false; }
   bool basic_const_item() const override { return true; }
   table_map used_tables() const override { return 0; }
@@ -924,14 +924,14 @@ class Item_time_literal final : public Item_time_func {
     fixed = true;
   }
   const char *func_name() const override { return "time_literal"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   bool val_time(Time_val *time) override {
     assert(fixed);
     *time = m_time;
     return false;
   }
-  bool resolve_type(THD *) override { return false; }
+  bool resolve_type(THD &) override { return false; }
   bool check_partition_func_processor(uchar *) override { return false; }
   bool basic_const_item() const override { return true; }
   table_map used_tables() const override { return 0; }
@@ -966,7 +966,7 @@ class Item_datetime_literal final : public Item_datetime_func {
   }
   const char *func_name() const override { return "datetime_literal"; }
   enum Functype functype() const override { return DATETIME_LITERAL; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   longlong val_date_temporal() override {
     assert(fixed);
@@ -984,7 +984,7 @@ class Item_datetime_literal final : public Item_datetime_func {
     assert(fixed);
     return cached_time.val_str(str);
   }
-  bool resolve_type(THD *) override { return false; }
+  bool resolve_type(THD &) override { return false; }
   bool check_partition_func_processor(uchar *) override { return false; }
   bool basic_const_item() const override { return true; }
   table_map used_tables() const override { return 0; }
@@ -1019,14 +1019,14 @@ class Item_func_at_time_zone final : public Item_datetime_func {
         m_specifier_string(specifier_string),
         m_is_interval(is_interval) {}
 
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 
   const char *func_name() const override { return "time_zone"; }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
-  bool set_time_zone(THD *thd);
+  bool set_time_zone(THD &thd);
 
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
@@ -1079,7 +1079,7 @@ class Item_func_curtime : public Item_time_func {
     return INNER_TABLE_BIT;
   }
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool val_time(Time_val *time) override;
   bool check_function_as_value_generator(uchar *checker_args) override {
     Check_function_as_value_generator_parameters *func_arg =
@@ -1132,7 +1132,7 @@ class Item_func_curdate : public Item_date_func {
     return INNER_TABLE_BIT;
   }
 
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   longlong val_date_temporal() override;
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
@@ -1196,7 +1196,7 @@ class Item_func_now : public Item_datetime_func {
     return INNER_TABLE_BIT;
   }
 
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   longlong val_date_temporal() override;
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
@@ -1257,7 +1257,7 @@ class Item_func_sysdate_local final : public Item_datetime_func {
     decimals = dec_arg;
   }
   const char *func_name() const override { return "sysdate"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   enum Functype functype() const override { return SYSDATE_FUNC; }
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
@@ -1283,7 +1283,7 @@ class Item_func_from_days final : public Item_date_func {
   bool check_valid_arguments_processor(uchar *) override {
     return has_date_args() || has_time_args();
   }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
     if (reject_vector_args()) return true;
     return Item_date_func::resolve_type(thd);
@@ -1303,7 +1303,7 @@ class Item_func_date_format final : public Item_str_func {
   const char *func_name() const override {
     return is_time_format ? "time_format" : "date_format";
   }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   uint format_length(const String *format);
   bool eq_specific(const Item *item) const override;
 };
@@ -1314,7 +1314,7 @@ class Item_func_from_unixtime final : public Item_datetime_func {
       : Item_datetime_func(pos, a) {}
   const char *func_name() const override { return "from_unixtime"; }
   enum Functype functype() const override { return FROM_UNIXTIME_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
 };
@@ -1344,7 +1344,7 @@ class Item_func_convert_tz final : public Item_datetime_func {
         to_tz_cached(false) {}
   const char *func_name() const override { return "convert_tz"; }
   enum Functype functype() const override { return CONVERT_TZ_FUNC; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   void cleanup() override;
@@ -1354,7 +1354,7 @@ class Item_func_sec_to_time final : public Item_time_func {
  public:
   Item_func_sec_to_time(const POS &pos, Item *item)
       : Item_time_func(pos, item) {}
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
     if (reject_vector_args()) return true;
     set_data_type_time(
@@ -1392,9 +1392,9 @@ class Item_date_add_interval final : public Item_temporal_hybrid_func {
         m_subtract(subtract) {}
   const char *func_name() const override { return "date_add_interval"; }
   enum Functype functype() const override { return DATEADD_FUNC; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   bool eq_specific(const Item *item) const override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   interval_type get_interval_type() const { return m_interval_type; }
   bool is_subtract() const { return m_subtract; }
@@ -1424,9 +1424,9 @@ class Item_extract final : public Item_int_func {
   longlong val_int() override;
   enum Functype functype() const override { return EXTRACT_FUNC; }
   const char *func_name() const override { return "extract"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   bool eq_specific(const Item *item) const override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
@@ -1478,12 +1478,12 @@ class Item_typecast_date final : public Item_date_func {
     set_nullable(true);
   }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (args[0]->propagate_type(thd, MYSQL_TYPE_DATE, false, true)) return true;
     if (reject_vector_args()) return true;
     return Item_date_func::resolve_type(thd);
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_date"; }
   enum Functype functype() const override { return TYPECAST_FUNC; }
@@ -1513,14 +1513,14 @@ class Item_typecast_time final : public Item_time_func {
     detect_precision_from_arg = false;
     decimals = dec_arg;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_time"; }
   enum Functype functype() const override { return TYPECAST_FUNC; }
   bool is_explicit_cast() const { return m_explicit_cast; }
   bool val_time(Time_val *time) override;
   const char *cast_type() const { return "time"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (args[0]->propagate_type(thd, MYSQL_TYPE_DATETIME, false, true))
       return true;
@@ -1552,13 +1552,13 @@ class Item_typecast_datetime final : public Item_datetime_func {
     detect_precision_from_arg = false;
     decimals = dec_arg;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_datetime"; }
   enum Functype functype() const override { return TYPECAST_FUNC; }
   const char *cast_type() const { return "datetime"; }
   bool is_explicit_cast() const { return m_explicit_cast; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (args[0]->propagate_type(thd, MYSQL_TYPE_DATETIME, false, true))
       return true;
@@ -1581,7 +1581,7 @@ class Item_func_makedate final : public Item_date_func {
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   enum Functype functype() const override { return MAKEDATE_FUNC; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
     return Item_date_func::resolve_type(thd);
@@ -1615,8 +1615,8 @@ class Item_func_add_time final : public Item_temporal_hybrid_func {
   Item_func_add_time(const POS &pos, Item *a, Item *b)
       : Item_func_add_time(pos, a, b, false, false) {}
 
-  bool resolve_type(THD *) override;
-  void print(const THD *thd, String *str,
+  bool resolve_type(THD &) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "add_time"; }
   enum Functype functype() const override { return ADDTIME_FUNC; }
@@ -1629,7 +1629,7 @@ class Item_func_timediff final : public Item_time_func {
       : Item_time_func(pos, a, b) {}
   const char *func_name() const override { return "timediff"; }
   enum Functype functype() const override { return TIMEDIFF_FUNC; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     /*
       This function can operate on two TIME, or on two DATETIME (no mix).
@@ -1653,7 +1653,7 @@ class Item_func_maketime final : public Item_time_func {
       : Item_time_func(pos, a, b, c) {
     set_nullable(true);
   }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 2, MYSQL_TYPE_LONGLONG)) return true;
     if (param_type_is_default(thd, 2, 3, MYSQL_TYPE_NEWDECIMAL)) return true;
@@ -1672,7 +1672,7 @@ class Item_func_microsecond final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "microsecond"; }
   enum Functype functype() const override { return MICROSECOND_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool check_partition_func_processor(uchar *) override { return false; }
   bool check_valid_arguments_processor(uchar *) override {
     return !has_time_args();
@@ -1690,13 +1690,13 @@ class Item_func_timestamp_diff final : public Item_int_func {
   enum Functype functype() const override { return TIMESTAMPDIFF_FUNC; }
   interval_type intervaltype() const { return int_type; }
   longlong val_int() override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
     set_nullable(true);
     return false;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -1717,14 +1717,14 @@ class Item_func_get_format final : public Item_str_ascii_func {
   String *val_str_ascii(String *str) override;
   const char *func_name() const override { return "get_format"; }
   enum Functype functype() const override { return GET_FORMAT_FUNC; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, -1)) return true;
     set_nullable(true);
     set_data_type_string(17, default_charset());
     return false;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   enum_mysql_timestamp_type timestamp_type() const { return type; }
@@ -1750,7 +1750,7 @@ class Item_func_str_to_date final : public Item_temporal_hybrid_func {
   Item_func_str_to_date(const POS &pos, Item *a, Item *b)
       : Item_temporal_hybrid_func(pos, a, b) {}
   const char *func_name() const override { return "str_to_date"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 };
 
 class Item_func_last_day final : public Item_date_func {
@@ -1762,7 +1762,7 @@ class Item_func_last_day final : public Item_date_func {
   enum Functype functype() const override { return LAST_DAY_FUNC; }
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
     return Item_date_func::resolve_type(thd);
@@ -1775,7 +1775,7 @@ class Item_func_internal_update_time final : public Item_datetime_func {
       : Item_datetime_func(pos, list) {}
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
   const char *func_name() const override { return "internal_update_time"; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
 };
@@ -1786,7 +1786,7 @@ class Item_func_internal_check_time final : public Item_datetime_func {
       : Item_datetime_func(pos, list) {}
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
   const char *func_name() const override { return "internal_check_time"; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
 };

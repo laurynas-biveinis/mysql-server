@@ -68,23 +68,23 @@ namespace {
 
   @returns true if we can update the statistics, otherwise false.
 */
-inline bool can_persist_I_S_dynamic_statistics(THD *thd,
+inline bool can_persist_I_S_dynamic_statistics(THD &thd,
                                                const char *schema_name,
                                                const char *partition_name) {
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (ddse == nullptr || ddse->is_dict_readonly()) return false;
 
-  return (thd->variables.information_schema_stats_expiry &&
-          !thd->variables.transaction_read_only && !super_read_only &&
-          !thd->in_sub_stmt && !read_only && !partition_name &&
-          !thd->in_multi_stmt_transaction_mode() &&
+  return (thd.variables.information_schema_stats_expiry &&
+          !thd.variables.transaction_read_only && !super_read_only &&
+          !thd.in_sub_stmt && !read_only && !partition_name &&
+          !thd.in_multi_stmt_transaction_mode() &&
           (strcmp(schema_name, "performance_schema") != 0));
 }
 
 inline bool is_persistent_statistics_expired(
-    THD *thd, const ulonglong &cached_timestamp) {
+    THD &thd, const ulonglong &cached_timestamp) {
   // Consider it as expired if timestamp or timeout is ZERO.
-  if (!cached_timestamp || !thd->variables.information_schema_stats_expiry)
+  if (!cached_timestamp || !thd.variables.information_schema_stats_expiry)
     return true;
 
   // Convert longlong time to MYSQL_TIME format
@@ -99,11 +99,11 @@ inline bool is_persistent_statistics_expired(
   my_time_t cached_epoc_secs;
   bool not_used;
   cached_epoc_secs =
-      thd->variables.time_zone->TIME_to_gmt_sec(&cached_mysql_time, &not_used);
-  long curtime = thd->query_start_in_secs();
+      thd.variables.time_zone->TIME_to_gmt_sec(&cached_mysql_time, &not_used);
+  auto curtime = thd.query_start_in_secs();
   ulonglong time_diff = curtime - static_cast<long>(cached_epoc_secs);
 
-  return (time_diff > thd->variables.information_schema_stats_expiry);
+  return (time_diff > thd.variables.information_schema_stats_expiry);
 }
 
 /**
@@ -120,20 +120,20 @@ inline bool is_persistent_statistics_expired(
 
 class Update_I_S_statistics_ctx {
  public:
-  Update_I_S_statistics_ctx(THD *thd) : m_thd(thd) {
-    m_thd->begin_attachable_rw_transaction();
+  Update_I_S_statistics_ctx(THD &thd) : m_thd(thd) {
+    m_thd.begin_attachable_rw_transaction();
     /*
       Turn Autocommit OFF to avoid assert in dictionary write.
       Autocommit was switched ON by Attachable transaction.
     */
-    thd->variables.option_bits &= ~OPTION_AUTOCOMMIT;
-    thd->variables.option_bits |= OPTION_NOT_AUTOCOMMIT;
+    thd.variables.option_bits &= ~OPTION_AUTOCOMMIT;
+    thd.variables.option_bits |= OPTION_NOT_AUTOCOMMIT;
   }
 
-  ~Update_I_S_statistics_ctx() { m_thd->end_attachable_transaction(); }
+  ~Update_I_S_statistics_ctx() { m_thd.end_attachable_transaction(); }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
 };
 
 /**
@@ -141,12 +141,12 @@ class Update_I_S_statistics_ctx {
   mysql.index_stats.
 */
 template <typename T>
-bool store_statistics_record(THD *thd, T *object) {
+bool store_statistics_record(THD &thd, T *object) {
   Update_I_S_statistics_ctx ctx(thd);
   Implicit_substatement_state_guard substatement_guard(thd);
 
   // Store tablespace object in dictionary
-  if (thd->dd_client()->store(object)) {
+  if (thd.dd_client()->store(object)) {
     trans_rollback_stmt(thd);
     trans_rollback(thd);
     /**
@@ -154,8 +154,8 @@ bool store_statistics_record(THD *thd, T *object) {
       that another thread would have updated statistics in high
       concurrent environment. See Bug#29948755 for more information.
     */
-    if (thd->get_stmt_da()->mysql_errno() == ER_DUP_ENTRY) {
-      thd->clear_error();
+    if (thd.get_stmt_da()->mysql_errno() == ER_DUP_ENTRY) {
+      thd.clear_error();
       return false;
     }
     return true;
@@ -169,10 +169,10 @@ bool store_statistics_record(THD *thd, T *object) {
   return trans_commit_stmt(thd, true) || trans_commit(thd, true);
 }
 
-template bool store_statistics_record(THD *thd, dd::Table_stat *);
-template bool store_statistics_record(THD *thd, dd::Index_stat *);
+template bool store_statistics_record(THD &thd, dd::Table_stat *);
+template bool store_statistics_record(THD &thd, dd::Index_stat *);
 
-inline void setup_table_stats_record(THD *thd, dd::Table_stat *obj,
+inline void setup_table_stats_record(THD &thd, dd::Table_stat *obj,
                                      dd::String_type schema_name,
                                      dd::String_type table_name,
                                      const ha_statistics &stats,
@@ -201,10 +201,10 @@ inline void setup_table_stats_record(THD *thd, dd::Table_stat *obj,
 
   // Store statement start time.
   obj->set_cached_time(
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs()));
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs()));
 }
 
-inline void setup_index_stats_record(THD *thd, dd::Index_stat *obj,
+inline void setup_index_stats_record(THD &thd, dd::Index_stat *obj,
                                      dd::String_type schema_name,
                                      dd::String_type table_name,
                                      dd::String_type index_name,
@@ -218,7 +218,7 @@ inline void setup_index_stats_record(THD *thd, dd::Index_stat *obj,
 
   // Calculate time to be stored as cached time.
   obj->set_cached_time(
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs()));
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs()));
 }
 
 /**
@@ -233,7 +233,7 @@ inline void setup_index_stats_record(THD *thd, dd::Index_stat *obj,
 
   @returns false on success, otherwise true.
 */
-static bool persist_i_s_table_stats(THD *thd, const ha_statistics &stats,
+static bool persist_i_s_table_stats(THD &thd, const ha_statistics &stats,
                                     const String &schema_name_ptr,
                                     const String &table_name_ptr,
                                     const ulonglong &checksum) {
@@ -263,7 +263,7 @@ static bool persist_i_s_table_stats(THD *thd, const ha_statistics &stats,
   @returns false on success, otherwise true.
 */
 
-static bool persist_i_s_index_stats(THD *thd, const String &schema_name_ptr,
+static bool persist_i_s_index_stats(THD &thd, const String &schema_name_ptr,
                                     const String &table_name_ptr,
                                     const String &index_name_ptr,
                                     const String &column_name_ptr,
@@ -282,7 +282,7 @@ static bool persist_i_s_index_stats(THD *thd, const String &schema_name_ptr,
   return store_statistics_record(thd, obj.get());
 }
 
-static bool report_error_except_ignore_dup(THD *thd, const char *object_type) {
+static bool report_error_except_ignore_dup(THD &thd, const char *object_type) {
   /*
     If the statistics table is updated concurrently, there is a chance
     that ANALYZE TABLE may fail with "Duplicate key error" if a record
@@ -290,7 +290,7 @@ static bool report_error_except_ignore_dup(THD *thd, const char *object_type) {
     the record and the execution of the insert. This is very rare
     situation. Hence we ignore the error and clear the DA.
    */
-  if (thd->get_stmt_da()->mysql_errno() == ER_DUP_ENTRY) {
+  if (thd.get_stmt_da()->mysql_errno() == ER_DUP_ENTRY) {
     /*
       We cannot push a error handler to ignore the error, because the
       store() call would still return 'true' (failure) and we would not
@@ -302,8 +302,8 @@ static bool report_error_except_ignore_dup(THD *thd, const char *object_type) {
       send_analyze_table_errors(), because send_analyze_table_errors() is
       invoked for more then one purpose.
      */
-    thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd.clear_error();
+    thd.get_stmt_da()->reset_condition_info(thd);
     return false;
   }
 
@@ -315,12 +315,12 @@ static bool report_error_except_ignore_dup(THD *thd, const char *object_type) {
 namespace dd {
 namespace info_schema {
 
-bool update_table_stats(THD *thd, Table_ref *table) {
+bool update_table_stats(THD &thd, Table_ref *table) {
   // Update the object properties
   HA_CREATE_INFO create_info;
 
-  TABLE *analyze_table = table->table;
-  handler *file = analyze_table->file;
+  auto *analyze_table = table->table;
+  auto *file = analyze_table->file;
   if (analyze_table->file->info(HA_STATUS_VARIABLE | HA_STATUS_TIME |
                                 HA_STATUS_VARIABLE_EXTRA | HA_STATUS_AUTO) != 0)
     return true;
@@ -337,14 +337,14 @@ bool update_table_stats(THD *thd, Table_ref *table) {
       analyze_table->found_next_number_field);
 
   // Store the object
-  return thd->dd_client()->store(ts_obj.get()) &&
+  return thd.dd_client()->store(ts_obj.get()) &&
          report_error_except_ignore_dup(thd, "table");
 }
 
-bool update_index_stats(THD *thd, Table_ref *table) {
+bool update_index_stats(THD &thd, Table_ref *table) {
   // Update the object properties
-  TABLE *analyze_table = table->table;
-  KEY *key_info = analyze_table->s->key_info;
+  auto *analyze_table = table->table;
+  auto *key_info = analyze_table->s->key_info;
   if (analyze_table->file->info(HA_STATUS_VARIABLE | HA_STATUS_TIME |
                                 HA_STATUS_VARIABLE_EXTRA | HA_STATUS_AUTO) != 0)
     return true;
@@ -353,13 +353,13 @@ bool update_index_stats(THD *thd, Table_ref *table) {
   std::unique_ptr<Index_stat> obj(create_object<Index_stat>());
 
   for (uint i = 0; i < analyze_table->s->keys; i++, key_info++) {
-    KEY_PART_INFO *key_part = key_info->key_part;
+    auto *key_part = key_info->key_part;
     const char *str;
     ha_rows records;
     for (uint j = 0; j < key_info->user_defined_key_parts; j++, key_part++) {
       str = (key_part->field ? key_part->field->field_name : "?unknown field?");
 
-      KEY *key = analyze_table->key_info + i;
+      auto *key = analyze_table->key_info + i;
       if (key->has_records_per_key(j)) {
         double recs =
             (analyze_table->file->stats.records / key->records_per_key(j));
@@ -374,7 +374,7 @@ bool update_index_stats(THD *thd, Table_ref *table) {
           dd::String_type(str, strlen(str)), records);
 
       // Store the object
-      if (thd->dd_client()->store(obj.get()) &&
+      if (thd.dd_client()->store(obj.get()) &&
           report_error_except_ignore_dup(thd, "index")) {
         return true;
       }
@@ -442,7 +442,7 @@ ulonglong Table_statistics::get_stat(ha_statistics &stat,
 // Read dynamic table statistics from SE by opening the user table
 // provided OR by reading cached statistics from Query_block.
 ulonglong Table_statistics::read_stat(
-    THD *thd, const String &schema_name_ptr, const String &table_name_ptr,
+    THD &thd, const String &schema_name_ptr, const String &table_name_ptr,
     const String &index_name_ptr, const char *partition_name,
     const String &column_name_ptr, uint index_ordinal_position,
     uint column_ordinal_position, const String &engine_name_ptr,
@@ -477,12 +477,12 @@ ulonglong Table_statistics::read_stat(
   // Diagnostics_area, so "useful warnings" get rejected. In order to avoid
   // that problem we create a Diagnostics_area instance, which is capable of
   // storing "unlimited" number of warnings.
-  Diagnostics_area *da = thd->get_stmt_da();
+  auto *da = thd.get_stmt_da();
   Diagnostics_area tmp_da(true);
 
   // Don't copy existing conditions from the old DA so we don't get them twice
   // when we call copy_non_errors_from_da below.
-  thd->push_diagnostics_area(&tmp_da, false);
+  thd.push_diagnostics_area(&tmp_da, false);
 
   /*
     Check if engine supports fetching table statistics.
@@ -490,8 +490,8 @@ ulonglong Table_statistics::read_stat(
     hton->get_table_statistics is not yet implemented to support
     partitioned table.
   */
-  plugin_ref tmp_plugin = ha_resolve_by_name_raw(
-      thd, lex_cstring_handle(dd::String_type(engine_name_ptr.ptr())));
+  auto tmp_plugin = ha_resolve_by_name_raw(
+      &thd, lex_cstring_handle(dd::String_type(engine_name_ptr.ptr())));
   handlerton *hton = nullptr;
   const bool hton_implements_get_statistics =
       (tmp_plugin && (hton = plugin_data<handlerton *>(tmp_plugin)) &&
@@ -508,10 +508,10 @@ ulonglong Table_statistics::read_stat(
         thd, schema_name_ptr, table_name_ptr, index_name_ptr, partition_name,
         column_name_ptr, column_ordinal_position, stype);
 
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   // Pass an error if any.
-  if (!thd->is_error() && tmp_da.is_error()) {
+  if (!thd.is_error() && tmp_da.is_error()) {
     da->set_error_status(tmp_da.mysql_errno(), tmp_da.message_text(),
                          tmp_da.returned_sqlstate());
     da->push_warning(thd, tmp_da.mysql_errno(), tmp_da.returned_sqlstate(),
@@ -529,7 +529,7 @@ ulonglong Table_statistics::read_stat(
 
 // Fetch stats from SE
 ulonglong Table_statistics::read_stat_from_SE(
-    THD *thd, const String &schema_name_ptr, const String &table_name_ptr,
+    THD &thd, const String &schema_name_ptr, const String &table_name_ptr,
     const String &index_name_ptr, const String &column_name_ptr,
     uint index_ordinal_position, uint column_ordinal_position,
     Object_id se_private_id, const char *ts_se_private_data,
@@ -561,14 +561,14 @@ ulonglong Table_statistics::read_stat_from_SE(
   // Push deadlock error handler
   Info_schema_error_handler info_schema_error_handler(thd, &schema_name_ptr,
                                                       &table_name_ptr);
-  thd->push_internal_handler(&info_schema_error_handler);
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout)) {
+  thd.push_internal_handler(&info_schema_error_handler);
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout)) {
     error = -1;
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
-  DEBUG_SYNC(thd, "after_acquiring_mdl_shared_to_fetch_stats");
+  DEBUG_SYNC(&thd, "after_acquiring_mdl_shared_to_fetch_stats");
 
   if (error == 0) {
     error = -1;
@@ -605,7 +605,7 @@ ulonglong Table_statistics::read_stat_from_SE(
     }
 
     // Release the lock we got
-    thd->mdl_context.release_lock(mdl_request.ticket);
+    thd.mdl_context.release_lock(mdl_request.ticket);
   }
 
   // Cache and return the statistics
@@ -642,21 +642,21 @@ ulonglong Table_statistics::read_stat_from_SE(
   }
 
   // If we have a error, push a warning and clear the DA.
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     /*
       Hide error for a non-existing table.
       For example, this error can occur when we use a where condition
       with a db name and table, but the table does not exist.
      */
-    if (!(thd->get_stmt_da()->mysql_errno() == ER_NO_SUCH_TABLE) &&
-        !(thd->get_stmt_da()->mysql_errno() == ER_WRONG_OBJECT))
+    if (!(thd.get_stmt_da()->mysql_errno() == ER_NO_SUCH_TABLE) &&
+        !(thd.get_stmt_da()->mysql_errno() == ER_WRONG_OBJECT))
       push_warning(thd, Sql_condition::SL_WARNING,
-                   thd->get_stmt_da()->mysql_errno(),
-                   thd->get_stmt_da()->message_text());
+                   thd.get_stmt_da()->mysql_errno(),
+                   thd.get_stmt_da()->message_text());
 
     store_error_message(schema_name_ptr, table_name_ptr, nullptr,
-                        thd->get_stmt_da()->message_text());
-    thd->clear_error();
+                        thd.get_stmt_da()->message_text());
+    thd.clear_error();
   }
 
   return error;
@@ -664,7 +664,7 @@ ulonglong Table_statistics::read_stat_from_SE(
 
 // Fetch stats by opening the table.
 ulonglong Table_statistics::read_stat_by_open_table(
-    THD *thd, const String &schema_name_ptr, const String &table_name_ptr,
+    THD &thd, const String &schema_name_ptr, const String &table_name_ptr,
     const String &index_name_ptr, const char *partition_name,
     const String &column_name_ptr, uint column_ordinal_position,
     enum_table_stats_type stype) {
@@ -673,7 +673,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
   ulonglong error = 0;
   ha_statistics ha_stat;
 
-  DEBUG_SYNC(thd, "before_open_in_IS_query");
+  DEBUG_SYNC(&thd, "before_open_in_IS_query");
 
   //
   // Get statistics by opening the table
@@ -682,26 +682,26 @@ ulonglong Table_statistics::read_stat_by_open_table(
   Info_schema_error_handler info_schema_error_handler(thd, &schema_name_ptr,
                                                       &table_name_ptr);
   Open_tables_backup open_tables_state_backup;
-  thd->reset_n_backup_open_tables_state(&open_tables_state_backup, 0);
+  thd.reset_n_backup_open_tables_state(&open_tables_state_backup, 0);
 
-  Query_arena i_s_arena(thd->mem_root, Query_arena::STMT_REGULAR_EXECUTION);
-  Query_arena *old_arena = thd->stmt_arena;
-  thd->stmt_arena = &i_s_arena;
+  Query_arena i_s_arena(thd.mem_root, Query_arena::STMT_REGULAR_EXECUTION);
+  auto *old_arena = thd.stmt_arena;
+  thd.stmt_arena = &i_s_arena;
   Query_arena backup_arena;
-  thd->swap_query_arena(i_s_arena, &backup_arena);
+  thd.swap_query_arena(i_s_arena, &backup_arena);
 
   LEX temp_lex, *lex;
-  LEX *old_lex = thd->lex;
-  thd->lex = lex = &temp_lex;
-  thd->lex->m_IS_table_stats.set_read_stats_by_open(true);
+  auto *old_lex = thd.lex;
+  thd.lex = lex = &temp_lex;
+  thd.lex->m_IS_table_stats.set_read_stats_by_open(true);
 
   lex_start(thd);
   lex->context_analysis_only = CONTEXT_ANALYSIS_ONLY_VIEW;
 
   LEX_CSTRING db_name_lex_cstr, table_name_lex_cstr;
-  if (lex_string_strmake(thd->mem_root, &db_name_lex_cstr,
+  if (lex_string_strmake(thd.mem_root, &db_name_lex_cstr,
                          schema_name_ptr.ptr(), schema_name_ptr.length()) ||
-      lex_string_strmake(thd->mem_root, &table_name_lex_cstr,
+      lex_string_strmake(thd.mem_root, &table_name_lex_cstr,
                          table_name_ptr.ptr(), table_name_ptr.length())) {
     error = -1;
     goto end;
@@ -730,18 +730,18 @@ ulonglong Table_statistics::read_stat_by_open_table(
                   DBUG_SET("+d,kill_query_on_open_table_from_tz_find"););
 
   // Push deadlock error handler.
-  thd->push_internal_handler(&info_schema_error_handler);
+  thd.push_internal_handler(&info_schema_error_handler);
 
   bool open_result;
   open_result = open_tables_for_query(
       thd, table_list,
       MYSQL_OPEN_IGNORE_FLUSH | MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL);
 
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   DBUG_EXECUTE_IF("simulate_kill_query_on_open_table",
                   DBUG_SET("-d,kill_query_on_open_table_from_tz_find"););
-  DEBUG_SYNC(thd, "after_open_table_mdl_shared_to_fetch_stats");
+  DEBUG_SYNC(&thd, "after_open_table_mdl_shared_to_fetch_stats");
 
   if (!open_result && table_list->is_view_or_derived()) {
     open_result = table_list->resolve_derived(thd, false);
@@ -755,29 +755,29 @@ ulonglong Table_statistics::read_stat_by_open_table(
   lex->sql_command = old_lex->sql_command;
 
   if (open_result) {
-    assert(thd->is_error() || thd->is_killed());
+    assert(thd.is_error() || thd.is_killed());
 
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       /*
         Hide error for a non-existing table.
         For example, this error can occur when we use a where condition
         with a db name and table, but the table does not exist.
       */
-      if (!(thd->get_stmt_da()->mysql_errno() == ER_NO_SUCH_TABLE) &&
-          !(thd->get_stmt_da()->mysql_errno() == ER_WRONG_OBJECT))
+      if (!(thd.get_stmt_da()->mysql_errno() == ER_NO_SUCH_TABLE) &&
+          !(thd.get_stmt_da()->mysql_errno() == ER_WRONG_OBJECT))
         push_warning(thd, Sql_condition::SL_WARNING,
-                     thd->get_stmt_da()->mysql_errno(),
-                     thd->get_stmt_da()->message_text());
+                     thd.get_stmt_da()->mysql_errno(),
+                     thd.get_stmt_da()->message_text());
 
       store_error_message(schema_name_ptr, table_name_ptr, partition_name,
-                          thd->get_stmt_da()->message_text());
-      thd->clear_error();
+                          thd.get_stmt_da()->message_text());
+      thd.clear_error();
     } else {
       /*
         Table open fails even when query or connection is killed. In this
         case Diagnostics_area might not be set. So just returning error from
         here. Query is later terminated by call to send_kill_message() when
-        we check thd->killed flag.
+        we check thd.killed flag.
       */
       error = -1;
     }
@@ -788,10 +788,9 @@ ulonglong Table_statistics::read_stat_by_open_table(
     bool have_partition_checksum = false;
 
     // Get statistics for just single partition.
-    Partition_handler *part_handler =
-        table_list->table->file->get_partition_handler();
+    auto *part_handler = table_list->table->file->get_partition_handler();
     if (partition_name && part_handler) {
-      partition_info *part_info = table_list->table->part_info;
+      auto *part_info = table_list->table->part_info;
       assert(part_info);
 
       uint part_id;
@@ -814,14 +813,14 @@ ulonglong Table_statistics::read_stat_by_open_table(
     }
 
     if (error) {
-      if (thd->is_error()) {
+      if (thd.is_error()) {
         push_warning(thd, Sql_condition::SL_WARNING,
-                     thd->get_stmt_da()->mysql_errno(),
-                     thd->get_stmt_da()->message_text());
+                     thd.get_stmt_da()->mysql_errno(),
+                     thd.get_stmt_da()->message_text());
 
         store_error_message(schema_name_ptr, table_name_ptr, partition_name,
-                            thd->get_stmt_da()->message_text());
-        thd->clear_error();
+                            thd.get_stmt_da()->message_text());
+        thd.clear_error();
       } else
         error = -1;
 
@@ -830,7 +829,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
 
     // If we are reading cardinality, just read and do not cache it.
     if (stype == enum_table_stats_type::INDEX_COLUMN_CARDINALITY) {
-      TABLE *table = table_list->table;
+      auto *table = table_list->table;
       uint key_index = 0;
 
       // Search for key with the index name.
@@ -843,7 +842,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
         key_index++;
       }
 
-      KEY *key = table->s->key_info + key_index;
+      auto *key = table->s->key_info + key_index;
 
       // Calculate the cardinality.
       ha_rows records;
@@ -892,11 +891,11 @@ end:
   lex->cleanup(true);
 
   /* Restore original LEX value, statement's arena and THD arena values. */
-  lex_end(thd->lex);
+  lex_end(thd.lex);
 
   // Free items, before restoring backup_arena below.
   assert(i_s_arena.item_list() == nullptr);
-  thd->free_items();
+  thd.free_items();
 
   /*
     For safety reset list of open temporary tables before closing
@@ -907,15 +906,15 @@ end:
     Release metadata lock we might have acquired.
     See comment in fill_schema_table_from_frm() for details.
    */
-  thd->mdl_context.rollback_to_savepoint(
+  thd.mdl_context.rollback_to_savepoint(
       open_tables_state_backup.mdl_system_tables_svp);
 
-  thd->lex = old_lex;
+  thd.lex = old_lex;
 
-  thd->stmt_arena = old_arena;
-  thd->swap_query_arena(backup_arena, &i_s_arena);
+  thd.stmt_arena = old_arena;
+  thd.swap_query_arena(backup_arena, &i_s_arena);
 
-  thd->restore_backup_open_tables_state(&open_tables_state_backup);
+  thd.restore_backup_open_tables_state(&open_tables_state_backup);
 
   /*
     ER_LOCK_DEADLOCK is converted to ER_WARN_I_S_SKIPPED_TABLE by deadlock
@@ -924,8 +923,8 @@ end:
     reset it here.
   */
   if (info_schema_error_handler.is_error_handled() &&
-      thd->transaction_rollback_request)
-    thd->transaction_rollback_request = false;
+      thd.transaction_rollback_request)
+    thd.transaction_rollback_request = false;
 
   return error == 0 ? return_value : error;
 }

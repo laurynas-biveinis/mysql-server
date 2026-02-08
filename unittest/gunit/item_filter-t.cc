@@ -123,7 +123,7 @@ class ItemFilterTest : public ::testing::Test {
     Item *item = create_item(type, fld, val1, val2);
 
     const float filter =
-        item->get_filtering_effect(thd(), m_table_list->map(), used_tables,
+        item->get_filtering_effect(*thd(), m_table_list->map(), used_tables,
                                    fields_to_ignore, rows_in_table);
     EXPECT_FLOAT_EQ(expected_result, filter);
     return item;
@@ -140,10 +140,10 @@ class ItemFilterTest : public ::testing::Test {
     Item_cond_and *and_item = new Item_cond_and(lst);
 
     Item *itm = static_cast<Item *>(and_item);
-    and_item->fix_fields(thd(), &itm);
+    and_item->fix_fields(*thd(), &itm);
 
     const float filter =
-        and_item->get_filtering_effect(thd(), m_table_list->map(), used_tables,
+        and_item->get_filtering_effect(*thd(), m_table_list->map(), used_tables,
                                        fields_to_ignore, rows_in_table);
     EXPECT_FLOAT_EQ(expected_result, filter);
 
@@ -160,10 +160,10 @@ class ItemFilterTest : public ::testing::Test {
     Item_cond_or *or_item = new Item_cond_or(lst);
 
     Item *itm = static_cast<Item *>(or_item);
-    or_item->fix_fields(thd(), &itm);
+    or_item->fix_fields(*thd(), &itm);
 
     const float filter =
-        or_item->get_filtering_effect(thd(), m_table_list->map(), used_tables,
+        or_item->get_filtering_effect(*thd(), m_table_list->map(), used_tables,
                                       fields_to_ignore, rows_in_table);
     EXPECT_FLOAT_EQ(expected_result, filter);
 
@@ -181,14 +181,14 @@ class ItemFilterTest : public ::testing::Test {
     PT_item_list *list = new (thd()->mem_root) PT_item_list(POS());
     list->value = lst;
     Item_func_in *in_item = new Item_func_in(POS(), list, false);
-    Parse_context pc(thd(), thd()->lex->current_query_block());
+    Parse_context pc(*thd(), thd()->lex->current_query_block());
     EXPECT_FALSE(in_item->itemize(&pc, (Item **)&in_item));
 
     Item *itm = static_cast<Item *>(in_item);
-    in_item->fix_fields(thd(), &itm);
+    in_item->fix_fields(*thd(), &itm);
 
     const float filter =
-        in_item->get_filtering_effect(thd(), m_table_list->map(), used_tables,
+        in_item->get_filtering_effect(*thd(), m_table_list->map(), used_tables,
                                       fields_to_ignore, rows_in_table);
     EXPECT_FLOAT_EQ(expected_result, filter);
 
@@ -243,7 +243,7 @@ Item_func *ItemFilterTest::create_item(Item_func::Functype type, Field *fld,
       result = new Item_func_isnotnull(new Item_field(fld));
       break;
     case Item_func::BETWEEN: {
-      Parse_context pc(thd(), thd()->lex->current_query_block());
+      Parse_context pc(*thd(), thd()->lex->current_query_block());
       result =
           new Item_func_between(POS(), new Item_field(fld), new Item_int(val1),
                                 new Item_int(val2), false);
@@ -256,7 +256,7 @@ Item_func *ItemFilterTest::create_item(Item_func::Functype type, Field *fld,
       return result;
   }
   Item *itm = static_cast<Item *>(result);
-  result->fix_fields(thd(), &itm);
+  result->fix_fields(*thd(), &itm);
   return result;
 }
 
@@ -424,7 +424,7 @@ TEST_F(ItemFilterTest, BasicConstAnd) {
   bitmap_set_bit(&ignore_flds, m_field[0]->field_index());
 
   float filter = and_it->get_filtering_effect(
-      thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
+      *thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
   EXPECT_FLOAT_EQ(COND_FILTER_EQUALITY * COND_FILTER_INEQUALITY, filter);
 
   /*
@@ -432,7 +432,7 @@ TEST_F(ItemFilterTest, BasicConstAnd) {
     while ignoring predicates on field0 and field1
   */
   bitmap_set_bit(&ignore_flds, m_field[1]->field_index());
-  filter = and_it->get_filtering_effect(thd(), m_table_list->map(), used_tables,
+  filter = and_it->get_filtering_effect(*thd(), m_table_list->map(), used_tables,
                                         &ignore_flds, rows_in_table);
   EXPECT_FLOAT_EQ(COND_FILTER_INEQUALITY, filter);
 
@@ -441,7 +441,7 @@ TEST_F(ItemFilterTest, BasicConstAnd) {
     while ignoring predicates on field0, field1 and field2
   */
   bitmap_set_bit(&ignore_flds, m_field[2]->field_index());
-  filter = and_it->get_filtering_effect(thd(), m_table_list->map(), used_tables,
+  filter = and_it->get_filtering_effect(*thd(), m_table_list->map(), used_tables,
                                         &ignore_flds, rows_in_table);
   EXPECT_FLOAT_EQ(COND_FILTER_ALLPASS, filter);
 
@@ -507,7 +507,7 @@ TEST_F(ItemFilterTest, BasicConstOr) {
   */
   bitmap_set_bit(&ignore_flds, m_field[0]->field_index());
   const float filt_ign0 = or_it->get_filtering_effect(
-      thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
+      *thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
   EXPECT_FLOAT_EQ(COND_FILTER_ALLPASS, filt_ign0);
 
   /*
@@ -516,7 +516,7 @@ TEST_F(ItemFilterTest, BasicConstOr) {
   */
   bitmap_set_bit(&ignore_flds, m_field[1]->field_index());
   const float filt_ign1 = or_it->get_filtering_effect(
-      thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
+      *thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
   EXPECT_FLOAT_EQ(COND_FILTER_ALLPASS, filt_ign1);
 
   /*
@@ -526,7 +526,7 @@ TEST_F(ItemFilterTest, BasicConstOr) {
   bitmap_clear_all(&ignore_flds);
   bitmap_set_bit(&ignore_flds, m_field[2]->field_index());
   const float filt_ign2 = or_it->get_filtering_effect(
-      thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
+      *thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
   EXPECT_FLOAT_EQ(COND_FILTER_ALLPASS, filt_ign2);
 
   bitmap_free(&ignore_flds);
@@ -595,7 +595,7 @@ TEST_F(ItemFilterTest, InPredicate) {
   */
   bitmap_set_bit(&ignore_flds, m_field[0]->field_index());
   const float filt_ign = in_it->get_filtering_effect(
-      thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
+      *thd(), m_table_list->map(), used_tables, &ignore_flds, rows_in_table);
   EXPECT_FLOAT_EQ(COND_FILTER_ALLPASS, filt_ign);
   bitmap_free(&ignore_flds);
 }

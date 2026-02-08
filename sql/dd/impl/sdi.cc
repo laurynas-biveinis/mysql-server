@@ -207,7 +207,7 @@ const String_type &lookup_tablespace_name(Sdi_wcontext *wctx [[maybe_unused]],
     return empty_;
   }
 
-  if (mdl_lock(wctx->thd(), MDL_key::TABLESPACE, "", tblspc_->name(),
+  if (mdl_lock(*wctx->thd(), MDL_key::TABLESPACE, "", tblspc_->name(),
                MDL_INTENTION_EXCLUSIVE)) {
     wctx->set_error();
     return empty_;
@@ -308,12 +308,8 @@ char *buf_handle(Sdi_rcontext *rctx, size_t sz) {
 }
 
 template <typename T>
-bool generic_lookup_ref(THD *thd, MDL_key::enum_mdl_namespace mdlns,
+bool generic_lookup_ref(THD &thd, MDL_key::enum_mdl_namespace mdlns,
                         const String_type &name, dd::Object_id *idp) {
-  if (thd == nullptr) {
-    return false;
-  }
-
   // Acquire MDL here so that it becomes possible to acquire the
   // tablespace/schema to look up its id in the current DD
   if (mdlns == MDL_key::TABLESPACE) {
@@ -326,7 +322,7 @@ bool generic_lookup_ref(THD *thd, MDL_key::enum_mdl_namespace mdlns,
     }
   }
 
-  dd::cache::Dictionary_client *dc = thd->dd_client();
+  dd::cache::Dictionary_client *dc = thd.dd_client();
   dd::cache::Dictionary_client::Auto_releaser releaser(dc);
 
   const T *p = nullptr;
@@ -347,7 +343,10 @@ bool lookup_schema_ref(Sdi_rcontext *sdictx, const String_type &name,
 
 bool lookup_tablespace_ref(Sdi_rcontext *sdictx, const String_type &name,
                            Object_id *idp) {
-  return generic_lookup_ref<Tablespace>(sdictx->m_thd, MDL_key::TABLESPACE,
+  if (sdictx->m_thd == nullptr) {
+    return false;
+  }
+  return generic_lookup_ref<Tablespace>(*sdictx->m_thd, MDL_key::TABLESPACE,
                                         name, idp);
 }
 
@@ -361,9 +360,9 @@ bool lookup_tablespace_ref(Sdi_rcontext *sdictx, const String_type &name,
   @{
 */
 
-Sdi_type serialize(THD *thd, const Table &table,
+Sdi_type serialize(THD &thd, const Table &table,
                    const String_type &schema_name) {
-  return generic_serialize(thd, STRING_WITH_LEN("Table"), table, &schema_name);
+  return generic_serialize(&thd, STRING_WITH_LEN("Table"), table, &schema_name);
 }
 
 Sdi_type serialize(const Tablespace &tablespace) {
@@ -413,7 +412,7 @@ bool CheckDefaultCompatibility(const RJ_Document &doc) {
 }
 
 template <class Dd_type>
-bool generic_deserialize(THD *thd, const Sdi_type &sdi,
+bool generic_deserialize(THD &thd, const Sdi_type &sdi,
                          const String_type &object_type_name [[maybe_unused]],
                          Dd_type *dst,
                          const SdiCompatibilityChecker &comp_checker,
@@ -431,18 +430,18 @@ bool generic_deserialize(THD *thd, const Sdi_type &sdi,
   }
 
   assert(doc.HasMember("dd_object_type"));
-  RJ_Value &dd_object_type_val = doc["dd_object_type"];
+  auto &dd_object_type_val = doc["dd_object_type"];
   assert(dd_object_type_val.IsString());
   String_type dd_object_type(dd_object_type_val.GetString());
   assert(dd_object_type == object_type_name);
 
   assert(doc.HasMember("dd_object"));
-  RJ_Value &dd_object_val = doc["dd_object"];
+  auto &dd_object_val = doc["dd_object"];
   assert(dd_object_val.IsObject());
 
   assert(doc.HasMember("dd_version"));
   assert(doc.HasMember("sdi_version"));
-  Sdi_rcontext rctx(thd, doc["dd_version"].GetUint(),
+  Sdi_rcontext rctx(&thd, doc["dd_version"].GetUint(),
                     doc["sdi_version"].GetUint());
   if (dst->deserialize(&rctx, dd_object_val)) {
     return checked_return(true);
@@ -472,7 +471,7 @@ bool generic_deserialize(THD *thd, const Sdi_type &sdi,
     @retval false if successful
     @retval true otherwise
 */
-bool deserialize(THD *thd, const Sdi_type &sdi, Table *dst_table,
+bool deserialize(THD &thd, const Sdi_type &sdi, Table *dst_table,
                  SdiCompatibilityChecker comp_checker,
                  String_type *deser_schema_name) {
   return generic_deserialize(thd, sdi, "Table", dst_table, comp_checker,
@@ -496,7 +495,7 @@ bool deserialize(THD *thd, const Sdi_type &sdi, Table *dst_table,
     @retval false if successful
     @retval true otherwise
 */
-bool deserialize(THD *thd, const Sdi_type &sdi, Tablespace *dst_tablespace,
+bool deserialize(THD &thd, const Sdi_type &sdi, Tablespace *dst_tablespace,
                  SdiCompatibilityChecker comp_checker) {
   return generic_deserialize(thd, sdi, "Tablespace", dst_tablespace,
                              comp_checker, nullptr);
@@ -516,8 +515,8 @@ namespace {
 */
 
 template <typename DDT>
-static handlerton *resolve_hton(THD *thd, const DDT &ddt) {
-  plugin_ref pr = ha_resolve_by_name_raw(thd, lex_cstring_handle(ddt.engine()));
+static handlerton *resolve_hton(THD &thd, const DDT &ddt) {
+  const auto pr = ha_resolve_by_name_raw(&thd, lex_cstring_handle(ddt.engine()));
   if (pr) {
     return plugin_data<handlerton *>(pr);
   }
@@ -536,8 +535,8 @@ static handlerton *resolve_hton(THD *thd, const DDT &ddt) {
     @retval true otherwise
  */
 template <class AKT, class CLOS>
-bool with_schema(THD *thd, const AKT &key, CLOS &&clos) {
-  cache::Dictionary_client *dc = thd->dd_client();
+bool with_schema(THD &thd, const AKT &key, CLOS &&clos) {
+  cache::Dictionary_client *dc = thd.dd_client();
   cache::Dictionary_client::Auto_releaser releaser(dc);
 
   const Schema *s = nullptr;
@@ -604,9 +603,9 @@ using AR = dd::cache::Dictionary_client::Auto_releaser;
 
 namespace sdi {
 
-bool store(THD *thd, const Table *tp) {
-  const Table &t = ptr_as_cref(tp);
-  handlerton *hton = resolve_hton(thd, t);
+bool store(THD &thd, const Table *tp) {
+  const auto &t = ptr_as_cref(tp);
+  auto *const hton = resolve_hton(thd, t);
 
   return with_schema(thd, t.schema_id(), [&](const Schema &s) {
     dd::Sdi_type sdi = serialize(thd, t, s.name());
@@ -624,8 +623,8 @@ bool store(THD *thd, const Table *tp) {
   });
 }
 
-bool store(THD *thd, const Tablespace *ts) {
-  handlerton *hton = resolve_hton(thd, *ts);
+bool store(THD &thd, const Tablespace *ts) {
+  auto *const hton = resolve_hton(thd, *ts);
   if (hton->sdi_set == nullptr) {
     return false;  // SDI api not supported
   }
@@ -636,9 +635,9 @@ bool store(THD *thd, const Tablespace *ts) {
   return checked_return(sdi_tablespace::store_tsp_sdi(hton, sdi, *ts));
 }
 
-bool drop(THD *thd, const Table *tp) {
-  const Table &t = ptr_as_cref(tp);
-  const handlerton &hton = ptr_as_cref(resolve_hton(thd, t));
+bool drop(THD &thd, const Table *tp) {
+  const auto &t = ptr_as_cref(tp);
+  const auto &hton = ptr_as_cref(resolve_hton(thd, t));
 
   return with_schema(thd, t.schema_id(), [&](const Schema &s) {
     return checked_return(hton.sdi_delete
@@ -647,9 +646,9 @@ bool drop(THD *thd, const Table *tp) {
   });
 }
 
-bool drop_after_update(THD *thd, const Table *old_tp, const Table *new_tp) {
-  const Table &old_t = ptr_as_cref(old_tp);
-  const Table &new_t = ptr_as_cref(new_tp);
+bool drop_after_update(THD &thd, const Table *old_tp, const Table *new_tp) {
+  const auto &old_t = ptr_as_cref(old_tp);
+  const auto &new_t = ptr_as_cref(new_tp);
 
   if ((old_t.schema_id() == new_t.schema_id() &&
        equal_prefix_chars_name(old_t, new_t, sdi_file::FILENAME_PREFIX_CHARS))
@@ -661,7 +660,7 @@ bool drop_after_update(THD *thd, const Table *old_tp, const Table *new_tp) {
     return false;
   }
 
-  const handlerton &old_hton = ptr_as_cref(resolve_hton(thd, old_t));
+  const auto &old_hton = ptr_as_cref(resolve_hton(thd, old_t));
   if (old_hton.sdi_set) {
     return false;
   }
@@ -673,20 +672,20 @@ bool drop_after_update(THD *thd, const Table *old_tp, const Table *new_tp) {
 
 namespace {
 template <typename DDT>
-bool drop_all_impl(THD *thd, const DDT *tp) {
-  const DDT &t = ptr_as_cref(tp);
-  const handlerton &hton = ptr_as_cref(resolve_hton(thd, t));
+bool drop_all_impl(THD &thd, const DDT *tp) {
+  const auto &t = ptr_as_cref(tp);
+  const auto &hton = ptr_as_cref(resolve_hton(thd, t));
   assert(hton.sdi_get != nullptr && hton.sdi_delete != nullptr);
 
   return checked_return(sdi_tablespace::drop_all_sdi(thd, hton, t));
 }
 }  // namespace
 
-bool drop_all_for_table(THD *thd, const Table *tp) {
+bool drop_all_for_table(THD &thd, const Table *tp) {
   return drop_all_impl(thd, tp);
 }
 
-bool drop_all_for_part(THD *thd, const Partition *pp) {
+bool drop_all_for_part(THD &thd, const Partition *pp) {
   return drop_all_impl(thd, pp);
 }
 }  // namespace sdi

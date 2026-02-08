@@ -41,7 +41,7 @@ struct MEM_ROOT;
 
 class Trigger_creation_ctx : public Stored_program_creation_ctx {
  public:
-  static Trigger_creation_ctx *create(THD *thd, const LEX_CSTRING &db_name,
+  static Trigger_creation_ctx *create(THD &thd, const LEX_CSTRING &db_name,
                                       const LEX_CSTRING &table_name,
                                       const LEX_CSTRING &client_cs_name,
                                       const LEX_CSTRING &connection_cl_name,
@@ -51,12 +51,12 @@ class Trigger_creation_ctx : public Stored_program_creation_ctx {
   Stored_program_creation_ctx *clone(MEM_ROOT *mem_root) override;
 
  protected:
-  Object_creation_ctx *create_backup_ctx(THD *thd) const override;
+  Object_creation_ctx *create_backup_ctx(THD &thd) const override;
 
   void delete_backup_ctx() override;
 
  private:
-  explicit Trigger_creation_ctx(THD *thd) : Stored_program_creation_ctx(thd) {}
+  explicit Trigger_creation_ctx(THD &thd) : Stored_program_creation_ctx(thd) {}
 
   Trigger_creation_ctx(const CHARSET_INFO *client_cs,
                        const CHARSET_INFO *connection_cl,

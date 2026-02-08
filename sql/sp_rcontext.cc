@@ -79,10 +79,10 @@ sp_rcontext::~sp_rcontext() {
   // They are allocated in mem roots and will be freed accordingly.
 }
 
-sp_rcontext *sp_rcontext::create(THD *thd, const sp_pcontext *root_parsing_ctx,
+sp_rcontext *sp_rcontext::create(THD &thd, const sp_pcontext *root_parsing_ctx,
                                  Field *return_value_fld) {
-  sp_rcontext *ctx = new (thd->mem_root)
-      sp_rcontext(root_parsing_ctx, return_value_fld, thd->in_sub_stmt);
+  auto *ctx = new (thd.mem_root)
+      sp_rcontext(root_parsing_ctx, return_value_fld, thd.in_sub_stmt);
 
   if (!ctx) return nullptr;
 
@@ -95,24 +95,24 @@ sp_rcontext *sp_rcontext::create(THD *thd, const sp_pcontext *root_parsing_ctx,
   return ctx;
 }
 
-bool sp_rcontext::alloc_arrays(THD *thd) {
+bool sp_rcontext::alloc_arrays(THD &thd) {
   {
     const size_t n = m_root_parsing_ctx->max_cursor_index();
     m_cstack.reset(
-        static_cast<sp_cursor **>(thd->alloc(n * sizeof(sp_cursor *))), n);
+        static_cast<sp_cursor **>(thd.alloc(n * sizeof(sp_cursor *))), n);
   }
 
   {
     const size_t n = m_root_parsing_ctx->get_num_case_exprs();
     m_case_expr_holders.reset(
-        static_cast<Item_cache **>(thd->mem_calloc(n * sizeof(Item_cache *))),
+        static_cast<Item_cache **>(thd.mem_calloc(n * sizeof(Item_cache *))),
         n);
   }
 
   return !m_cstack.array() || !m_case_expr_holders.array();
 }
 
-bool sp_rcontext::init_var_table(THD *thd) {
+bool sp_rcontext::init_var_table(THD &thd) {
   List<Create_field> field_def_lst;
 
   if (!m_root_parsing_ctx->max_var_index()) return false;
@@ -130,10 +130,10 @@ bool sp_rcontext::init_var_table(THD *thd) {
   return false;
 }
 
-bool sp_rcontext::init_var_items(THD *thd) {
+bool sp_rcontext::init_var_items(THD &thd) {
   const uint num_vars = m_root_parsing_ctx->max_var_index();
 
-  m_var_items.reset(static_cast<Item **>(thd->alloc(num_vars * sizeof(Item *))),
+  m_var_items.reset(static_cast<Item **>(thd.alloc(num_vars * sizeof(Item *))),
                     num_vars);
 
   if (!m_var_items.array()) return true;
@@ -146,7 +146,7 @@ bool sp_rcontext::init_var_items(THD *thd) {
   return false;
 }
 
-bool sp_rcontext::set_return_value(THD *thd, bool standalone,
+bool sp_rcontext::set_return_value(THD &thd, bool standalone,
                                    Item **return_value_item) {
   assert(m_return_value_fld);
 
@@ -214,21 +214,21 @@ void sp_rcontext::pop_handlers(sp_pcontext *current_scope) {
   }
 }
 
-void sp_rcontext::pop_handler_frame(THD *thd) {
-  Handler_call_frame *frame = m_activated_handlers.back();
+void sp_rcontext::pop_handler_frame(THD &thd) {
+  auto *frame = m_activated_handlers.back();
   m_activated_handlers.pop_back();
 
   // Also pop matching DA and copy new conditions.
-  assert(thd->get_stmt_da() == &frame->handler_da);
-  thd->pop_diagnostics_area();
+  assert(thd.get_stmt_da() == &frame->handler_da);
+  thd.pop_diagnostics_area();
   // Out with the old, in with the new!
-  thd->get_stmt_da()->reset_condition_info(thd);
-  thd->get_stmt_da()->copy_new_sql_conditions(thd, &frame->handler_da);
+  thd.get_stmt_da()->reset_condition_info(thd);
+  thd.get_stmt_da()->copy_new_sql_conditions(thd, &frame->handler_da);
 
   delete frame;
 }
 
-void sp_rcontext::exit_handler(THD *thd, sp_pcontext *target_scope) {
+void sp_rcontext::exit_handler(THD &thd, sp_pcontext *target_scope) {
   /*
     The handler has successfully completed. We should now pop the current
     handler frame and pop the diagnostics area which was pushed when the
@@ -254,10 +254,10 @@ void sp_rcontext::exit_handler(THD *thd, sp_pcontext *target_scope) {
     Condition was successfully handled, reset condition count
     so we don't trigger the handler again for the same warning.
   */
-  thd->get_stmt_da()->reset_statement_cond_count();
+  thd.get_stmt_da()->reset_statement_cond_count();
 }
 
-bool sp_rcontext::handle_sql_condition(THD *thd, uint *ip,
+bool sp_rcontext::handle_sql_condition(THD &thd, uint *ip,
                                        const sp_instr *cur_spi) {
   DBUG_TRACE;
 
@@ -267,13 +267,13 @@ bool sp_rcontext::handle_sql_condition(THD *thd, uint *ip,
     handlers from this context are applicable: try to locate one
     in the outer scope.
   */
-  if (thd->is_fatal_sub_stmt_error && m_in_sub_stmt) return false;
+  if (thd.is_fatal_sub_stmt_error && m_in_sub_stmt) return false;
 
-  Diagnostics_area *da = thd->get_stmt_da();
+  auto *da = thd.get_stmt_da();
   const sp_handler *found_handler = nullptr;
   Sql_condition *found_condition = nullptr;
 
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     sp_pcontext *cur_pctx = cur_spi->get_parsing_ctx();
 
     found_handler = cur_pctx->find_handler(
@@ -381,14 +381,14 @@ bool sp_rcontext::handle_sql_condition(THD *thd, uint *ip,
   m_activated_handlers.push_back(frame);
 
   /* End aborted result set. */
-  if (end_partial_result_set) thd->get_protocol()->end_partial_result_set();
+  if (end_partial_result_set) thd.get_protocol()->end_partial_result_set();
 
   /* Reset error state. */
-  thd->clear_error();
-  thd->killed = THD::NOT_KILLED;  // Some errors set thd->killed
-                                  // (e.g. "bad data").
+  thd.clear_error();
+  thd.killed = THD::NOT_KILLED;  // Some errors set thd.killed
+                                 // (e.g. "bad data").
 
-  thd->push_diagnostics_area(&frame->handler_da);
+  thd.push_diagnostics_area(&frame->handler_da);
 
   /*
     Mark current conditions so we later will know which conditions
@@ -403,7 +403,7 @@ bool sp_rcontext::handle_sql_condition(THD *thd, uint *ip,
   return true;
 }
 
-bool sp_rcontext::set_variable(THD *thd, bool standalone, Field *field,
+bool sp_rcontext::set_variable(THD &thd, bool standalone, Field *field,
                                Item **value) {
   if (value == nullptr) {
     field->set_null();
@@ -412,23 +412,23 @@ bool sp_rcontext::set_variable(THD *thd, bool standalone, Field *field,
   return sp_eval_expr(thd, standalone, field, value);
 }
 
-Item_cache *sp_rcontext::create_case_expr_holder(THD *thd,
+Item_cache *sp_rcontext::create_case_expr_holder(THD &thd,
                                                  const Item *item) const {
   Item_cache *holder;
   Query_arena backup_arena;
 
-  thd->swap_query_arena(*thd->sp_runtime_ctx->callers_arena, &backup_arena);
+  thd.swap_query_arena(*thd.sp_runtime_ctx->callers_arena, &backup_arena);
 
   holder = Item_cache::get_cache(item);
 
-  thd->swap_query_arena(backup_arena, thd->sp_runtime_ctx->callers_arena);
+  thd.swap_query_arena(backup_arena, thd.sp_runtime_ctx->callers_arena);
 
   return holder;
 }
 
-bool sp_rcontext::set_case_expr(THD *thd, bool standalone, int case_expr_id,
+bool sp_rcontext::set_case_expr(THD &thd, bool standalone, int case_expr_id,
                                 Item **case_expr_item_ptr) {
-  Item *case_expr_item =
+  auto *const case_expr_item =
       sp_prepare_func_item(thd, standalone, case_expr_item_ptr);
   if (case_expr_item == nullptr) return true;
 
@@ -456,7 +456,7 @@ bool sp_rcontext::set_case_expr(THD *thd, bool standalone, int case_expr_id,
   @return Error status
 */
 
-bool sp_cursor::open(THD *thd) {
+bool sp_cursor::open(THD &thd) {
   if (m_server_side_cursor != nullptr) {
     my_error(ER_SP_CURSOR_ALREADY_OPEN, MYF(0));
     return true;
@@ -498,8 +498,8 @@ bool sp_cursor::fetch(List<sp_variable> *vars) {
 
   DBUG_EXECUTE_IF(
       "bug23032_emit_warning",
-      push_warning(current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
-                   ER_THD(current_thd, ER_UNKNOWN_ERROR)););
+      push_warning(*current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+                   ER_THD(*current_thd, ER_UNKNOWN_ERROR)););
 
   m_result.set_spvar_list(vars);
 
@@ -525,7 +525,7 @@ bool sp_cursor::fetch(List<sp_variable> *vars) {
 ///////////////////////////////////////////////////////////////////////////
 
 bool sp_cursor::Query_fetch_into_spvars::prepare(
-    THD *thd, const mem_root_deque<Item *> &fields, Query_expression *u) {
+    THD &thd, const mem_root_deque<Item *> &fields, Query_expression *u) {
   /*
     Cache the number of columns in the result set in order to easily
     return an error if column count does not match value count.
@@ -535,7 +535,7 @@ bool sp_cursor::Query_fetch_into_spvars::prepare(
 }
 
 bool sp_cursor::Query_fetch_into_spvars::send_data(
-    THD *thd, const mem_root_deque<Item *> &items) {
+    THD &thd, const mem_root_deque<Item *> &items) {
   List_iterator_fast<sp_variable> spvar_iter(*spvar_list);
   auto item_iter = VisibleFields(items).begin();
   sp_variable *spvar;
@@ -549,7 +549,7 @@ bool sp_cursor::Query_fetch_into_spvars::send_data(
   */
   while ((spvar = spvar_iter++)) {
     Item *item = *item_iter++;
-    if (thd->sp_runtime_ctx->set_variable(thd, false, spvar->offset, &item))
+    if (thd.sp_runtime_ctx->set_variable(thd, false, spvar->offset, &item))
       return true;
   }
   return false;

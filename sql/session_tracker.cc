@@ -147,7 +147,7 @@ class Session_sysvars_tracker : public State_tracker {
 
     bool insert(sysvar_node_st *node, const LEX_CSTRING &var);
     void reset();
-    bool update(vars_list *from, THD *thd);
+    bool update(vars_list *from, THD &thd);
     bool parse_var_list(THD *thd, LEX_STRING var_list, bool throw_error,
                         const CHARSET_INFO *char_set, bool session_created);
   };
@@ -184,11 +184,11 @@ class Session_sysvars_tracker : public State_tracker {
   }
 
   void reset();
-  bool enable(THD *thd) override;
-  bool check(THD *thd, set_var *var) override;
-  bool update(THD *thd) override;
-  bool store(THD *thd, String &buf) override;
-  void mark_as_changed(THD *thd, LEX_CSTRING tracked_item_name) override;
+  bool enable(THD &thd) override;
+  bool check(THD &thd, set_var *var) override;
+  bool update(THD &thd) override;
+  bool store(THD &thd, String &buf) override;
+  void mark_as_changed(THD &thd, LEX_CSTRING tracked_item_name) override;
   /* callback */
   static const uchar *sysvars_get_key(const uchar *entry, size_t *length);
 
@@ -214,11 +214,11 @@ class Current_schema_tracker : public State_tracker {
   /** Constructor */
   Current_schema_tracker() { schema_track_inited = false; }
 
-  bool enable(THD *thd) override { return update(thd); }
-  bool check(THD *, set_var *) override { return false; }
-  bool update(THD *thd) override;
-  bool store(THD *thd, String &buf) override;
-  void mark_as_changed(THD *thd, LEX_CSTRING tracked_item_name) override;
+  bool enable(THD &thd) override { return update(thd); }
+  bool check(THD &, set_var *) override { return false; }
+  bool update(THD &thd) override;
+  bool store(THD &thd, String &buf) override;
+  void mark_as_changed(THD &thd, LEX_CSTRING tracked_item_name) override;
 };
 
 /* To be used in expanding the buffer. */
@@ -251,7 +251,7 @@ class Session_gtids_ctx_encoder {
            if the return value is true, then the contents of the buffer is
            undefined.
    */
-  virtual bool encode(THD *thd, String &buf) = 0;
+  virtual bool encode(THD &thd, String &buf) = 0;
 
   /*
    This function SHALL return the encoding specification used in the
@@ -275,8 +275,8 @@ class Session_gtids_ctx_encoder_string : public Session_gtids_ctx_encoder {
 
   ulonglong encoding_specification() override { return 0; }
 
-  bool encode(THD *thd, String &buf) override {
-    const Gtid_set *state = thd->rpl_thd_ctx.session_gtids_ctx().state();
+  bool encode(THD &thd, String &buf) override {
+    const Gtid_set *state = thd.rpl_thd_ctx.session_gtids_ctx().state();
 
     if (!state->is_empty()) {
       /*
@@ -365,15 +365,15 @@ class Session_gtids_tracker
     if (m_encoder) delete m_encoder;
   }
 
-  bool enable(THD *thd) override { return update(thd); }
-  bool check(THD *, set_var *) override { return false; }
-  bool update(THD *thd) override;
-  bool store(THD *thd, String &buf) override;
-  void mark_as_changed(THD *thd, LEX_CSTRING tracked_item_name) override;
+  bool enable(THD &thd) override { return update(thd); }
+  bool check(THD &, set_var *) override { return false; }
+  bool update(THD &thd) override;
+  bool store(THD &thd, String &buf) override;
+  void mark_as_changed(THD &thd, LEX_CSTRING tracked_item_name) override;
 
   // implementation of the Session_gtids_ctx::Ctx_change_listener
   void notify_session_gtids_ctx_change() override {
-    mark_as_changed(nullptr, {});
+    mark_as_changed(*current_thd, {});
   }
 };
 
@@ -396,13 +396,13 @@ void Session_sysvars_tracker::vars_list::reset() {
               Else the value of track_all.
 */
 
-bool Session_sysvars_tracker::vars_list::update(vars_list *from, THD *thd) {
+bool Session_sysvars_tracker::vars_list::update(vars_list *from, THD &thd) {
   reset();
   variables_list = from->variables_list;
   track_all = from->track_all;
   free_hash();
   m_registered_sysvars = std::move(from->m_registered_sysvars);
-  from->init(thd->charset());
+  from->init(thd.charset());
   return m_registered_sysvars->empty() ? track_all : true;
 }
 
@@ -571,7 +571,7 @@ bool Session_sysvars_tracker::vars_list::parse_var_list(
       } else if (throw_error) {
         assert(thd);
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+            *thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
             "%s is not a valid system variable and will be ignored.", token);
       } else {
         return true;
@@ -600,15 +600,15 @@ bool Session_sysvars_tracker::vars_list::parse_var_list(
     false                   Success
 */
 
-bool Session_sysvars_tracker::enable(THD *thd) {
+bool Session_sysvars_tracker::enable(THD &thd) {
   LEX_STRING var_list;
 
-  if (!thd->variables.track_sysvars_ptr) return false;
+  if (!thd.variables.track_sysvars_ptr) return false;
 
-  var_list.str = thd->variables.track_sysvars_ptr;
-  var_list.length = strlen(thd->variables.track_sysvars_ptr);
+  var_list.str = thd.variables.track_sysvars_ptr;
+  var_list.length = strlen(thd.variables.track_sysvars_ptr);
 
-  if (tool_list->parse_var_list(thd, var_list, true, thd->charset(), false) ==
+  if (tool_list->parse_var_list(&thd, var_list, true, thd.charset(), false) ==
       true)
     return true;
 
@@ -637,10 +637,10 @@ bool Session_sysvars_tracker::enable(THD *thd) {
     false                   Success
 */
 
-inline bool Session_sysvars_tracker::check(THD *thd, set_var *var) {
+inline bool Session_sysvars_tracker::check(THD &thd, set_var *var) {
   tool_list->reset();
-  return tool_list->parse_var_list(thd, var->save_result.string_value, true,
-                                   thd->charset(), true);
+  return tool_list->parse_var_list(&thd, var->save_result.string_value, true,
+                                   thd.charset(), true);
 }
 
 /**
@@ -659,8 +659,8 @@ inline bool Session_sysvars_tracker::check(THD *thd, set_var *var) {
     false                   Success
 */
 
-bool Session_sysvars_tracker::update(THD *thd) {
-  if (!thd->variables.track_sysvars_ptr) return false;
+bool Session_sysvars_tracker::update(THD &thd) {
+  if (!thd.variables.track_sysvars_ptr) return false;
   m_enabled = orig_list->update(tool_list, thd);
   return false;
 }
@@ -678,10 +678,10 @@ bool Session_sysvars_tracker::update(THD *thd) {
     true                    Error
 */
 
-bool Session_sysvars_tracker::store(THD *thd, String &buf) {
+bool Session_sysvars_tracker::store(THD &thd, String &buf) {
   SHOW_VAR *show;
 
-  if (!(show = (SHOW_VAR *)thd->alloc(sizeof(SHOW_VAR)))) return true;
+  if (!(show = (SHOW_VAR *)thd.alloc(sizeof(SHOW_VAR)))) return true;
 
   /* As its always system variable. */
   show->type = SHOW_SYS;
@@ -712,8 +712,8 @@ bool Session_sysvars_tracker::store(THD *thd, String &buf) {
       */
       continue;
     }
-    auto f = [thd, &buf, show, node](const System_variable_tracker &,
-                                     sys_var *var) {
+    auto f = [&thd, &buf, show, node](const System_variable_tracker &,
+                                      sys_var *var) {
       show->name = var->name.str;
       show->value = (char *)var;
 
@@ -764,7 +764,7 @@ bool Session_sysvars_tracker::store(THD *thd, String &buf) {
     };
     if (System_variable_tracker::make_tracker(
             to_string_view(node->m_sysvar_name))
-            .access_system_variable(thd, f, Suppress_not_found_error::YES)) {
+            .access_system_variable(&thd, f, Suppress_not_found_error::YES)) {
       continue;
     }
   }
@@ -781,7 +781,7 @@ bool Session_sysvars_tracker::store(THD *thd, String &buf) {
   @param tracked_item_name Name of the system variable which got changed.
 */
 
-void Session_sysvars_tracker::mark_as_changed(THD *thd,
+void Session_sysvars_tracker::mark_as_changed(THD &thd,
                                               LEX_CSTRING tracked_item_name) {
   assert(tracked_item_name.str);
   sysvar_node_st *node = nullptr;
@@ -793,7 +793,7 @@ void Session_sysvars_tracker::mark_as_changed(THD *thd,
     node->m_changed = true;
     m_changed = true;
     /* do not cache the statement when there is change in session state */
-    thd->lex->safe_to_cache_query = false;
+    thd.lex->safe_to_cache_query = false;
   }
 }
 
@@ -838,8 +838,8 @@ void Session_sysvars_tracker::reset() {
     false (always)
 */
 
-bool Current_schema_tracker::update(THD *thd) {
-  m_enabled = (thd->variables.session_track_schema) ? true : false;
+bool Current_schema_tracker::update(THD &thd) {
+  m_enabled = (thd.variables.session_track_schema) ? true : false;
   return false;
 }
 
@@ -857,10 +857,10 @@ bool Current_schema_tracker::update(THD *thd) {
     true                    Error
 */
 
-bool Current_schema_tracker::store(THD *thd, String &buf) {
+bool Current_schema_tracker::store(THD &thd, String &buf) {
   ulonglong db_length, length;
 
-  length = db_length = thd->db().length;
+  length = db_length = thd.db().length;
   length += net_length_size(length);
 
   uchar *to =
@@ -875,7 +875,7 @@ bool Current_schema_tracker::store(THD *thd, String &buf) {
   net_store_length(to, db_length);
 
   /* Current schema name (length-encoded string). */
-  store_lenenc_string(buf, thd->db().str, thd->db().length);
+  store_lenenc_string(buf, thd.db().str, thd.db().length);
 
   reset();
 
@@ -889,11 +889,11 @@ bool Current_schema_tracker::store(THD *thd, String &buf) {
   @param tracked_item_name Always null (unused).
 */
 
-void Current_schema_tracker::mark_as_changed(THD *thd,
+void Current_schema_tracker::mark_as_changed(THD &thd,
                                              LEX_CSTRING tracked_item_name
                                              [[maybe_unused]]) {
   m_changed = true;
-  thd->lex->safe_to_cache_query = false;
+  thd.lex->safe_to_cache_query = false;
 }
 
 /**
@@ -926,8 +926,8 @@ Transaction_state_tracker::Transaction_state_tracker() {
     true if updating the tracking level failed, false otherwise
 */
 
-bool Transaction_state_tracker::update(THD *thd) {
-  if (thd->variables.session_track_transaction_info != TX_TRACK_NONE) {
+bool Transaction_state_tracker::update(THD &thd) {
+  if (thd.variables.session_track_transaction_info != TX_TRACK_NONE) {
     /*
       If we only just turned reporting on (rather than changing between
       state and chistics reporting), start from a defined state.
@@ -937,7 +937,7 @@ bool Transaction_state_tracker::update(THD *thd) {
       tx_changed |= TX_CHG_STATE;
       m_enabled = true;
     }
-    if (thd->variables.session_track_transaction_info == TX_TRACK_CHISTICS)
+    if (thd.variables.session_track_transaction_info == TX_TRACK_CHISTICS)
       tx_changed |= TX_CHG_CHISTICS;
     mark_as_changed(thd, {});
   } else
@@ -960,7 +960,7 @@ bool Transaction_state_tracker::update(THD *thd) {
     true                    Error
 */
 
-bool Transaction_state_tracker::store(THD *thd, String &buf) {
+bool Transaction_state_tracker::store(THD &thd, String &buf) {
   /* STATE */
   if (tx_changed & TX_CHG_STATE) {
     uchar *to = (uchar *)buf.prep_append(11, EXTRA_ALLOC);
@@ -988,10 +988,10 @@ bool Transaction_state_tracker::store(THD *thd, String &buf) {
 
   /* CHARACTERISTICS -- How to restart the transaction */
 
-  if ((thd->variables.session_track_transaction_info == TX_TRACK_CHISTICS) &&
+  if ((thd.variables.session_track_transaction_info == TX_TRACK_CHISTICS) &&
       (tx_changed & TX_CHG_CHISTICS)) {
     const bool is_xa =
-        !thd->get_transaction()->xid_state()->has_state(XID_STATE::XA_NOTR);
+        !thd.get_transaction()->xid_state()->has_state(XID_STATE::XA_NOTR);
 
     // worst case: READ UNCOMMITTED + READ WRITE + CONSISTENT SNAPSHOT
     char buffer[110];
@@ -1157,7 +1157,7 @@ bool Transaction_state_tracker::store(THD *thd, String &buf) {
       }
 
       if ((tx_curr_state & TX_EXPLICIT) && is_xa) {
-        XID *xid = thd->get_transaction()->xid_state()->get_xid();
+        XID *xid = thd.get_transaction()->xid_state()->get_xid();
         long glen, blen;
 
         if (tx.length() > 0) tx.append(STRING_WITH_LEN("; "));
@@ -1224,7 +1224,7 @@ bool Transaction_state_tracker::store(THD *thd, String &buf) {
   Mark the tracker as changed.
 */
 
-void Transaction_state_tracker::mark_as_changed(THD *, LEX_CSTRING) {
+void Transaction_state_tracker::mark_as_changed(THD &, LEX_CSTRING) {
   m_changed = true;
 }
 
@@ -1267,10 +1267,10 @@ enum_tx_state Transaction_state_tracker::calc_trx_state(thr_lock_type l,
 
   @param thd           The thd handle
 */
-void Transaction_state_tracker::end_trx(THD *thd) {
+void Transaction_state_tracker::end_trx(THD &thd) {
   // We no longer test for m_enabled here as we now always track (just don't
   // always report to the client).
-  if (thd->state_flags & Open_tables_state::BACKUPS_AVAIL) return;
+  if (thd.state_flags & Open_tables_state::BACKUPS_AVAIL) return;
 
   if (tx_curr_state != TX_EMPTY) {
     if (tx_curr_state & TX_EXPLICIT) tx_changed |= TX_CHG_CHISTICS;
@@ -1286,8 +1286,8 @@ void Transaction_state_tracker::end_trx(THD *thd) {
   @param thd           The thd handle.
   @param clear           The flags to clear
 */
-void Transaction_state_tracker::clear_trx_state(THD *thd, uint clear) {
-  if (thd->state_flags & Open_tables_state::BACKUPS_AVAIL) return;
+void Transaction_state_tracker::clear_trx_state(THD &thd, uint clear) {
+  if (thd.state_flags & Open_tables_state::BACKUPS_AVAIL) return;
 
   tx_curr_state &= ~clear;
   update_change_flags(thd);
@@ -1301,10 +1301,10 @@ void Transaction_state_tracker::clear_trx_state(THD *thd, uint clear) {
   @param thd           The thd handle.
   @param add           The flags to add
 */
-void Transaction_state_tracker::add_trx_state(THD *thd, uint add) {
+void Transaction_state_tracker::add_trx_state(THD &thd, uint add) {
   // We no longer test for m_enabled here as we now always track (just don't
   // always report to the client).
-  if (thd->state_flags & Open_tables_state::BACKUPS_AVAIL) return;
+  if (thd.state_flags & Open_tables_state::BACKUPS_AVAIL) return;
 
 #ifndef NDEBUG
   /*
@@ -1351,7 +1351,7 @@ void Transaction_state_tracker::add_trx_state(THD *thd, uint add) {
     autocommit==0 and tables are accessed, we flag "implicit transaction."
   */
   else if (!(tx_curr_state & (TX_EXPLICIT | TX_IMPLICIT)) &&
-           (thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT) &&
+           (thd.variables.option_bits & OPTION_NOT_AUTOCOMMIT) &&
            (add &
             (TX_READ_TRX | TX_READ_UNSAFE | TX_WRITE_TRX | TX_WRITE_UNSAFE)))
     tx_curr_state |= TX_IMPLICIT;
@@ -1371,8 +1371,8 @@ void Transaction_state_tracker::add_trx_state(THD *thd, uint add) {
 
   @param thd           The thd handle.
 */
-void Transaction_state_tracker::add_trx_state_from_thd(THD *thd) {
-  if (thd->lex->is_stmt_unsafe()) add_trx_state(thd, TX_STMT_UNSAFE);
+void Transaction_state_tracker::add_trx_state_from_thd(THD &thd) {
+  if (thd.lex->is_stmt_unsafe()) add_trx_state(thd, TX_STMT_UNSAFE);
 }
 
 /**
@@ -1382,7 +1382,7 @@ void Transaction_state_tracker::add_trx_state_from_thd(THD *thd) {
   @param thd           The thd handle.
   @param flags         The flags to set
 */
-void Transaction_state_tracker::set_read_flags(THD *thd,
+void Transaction_state_tracker::set_read_flags(THD &thd,
                                                enum enum_tx_read_flags flags) {
   // We no longer test for m_enabled here as we now always track (just don't
   // always report to the client).
@@ -1399,7 +1399,7 @@ void Transaction_state_tracker::set_read_flags(THD *thd,
   @param thd           The thd handle.
   @param level         The isolation level to set
 */
-void Transaction_state_tracker::set_isol_level(THD *thd,
+void Transaction_state_tracker::set_isol_level(THD &thd,
                                                enum enum_tx_isol_level level) {
   // We no longer test for m_enabled here as we now always track (just don't
   // always report to the client).
@@ -1426,8 +1426,8 @@ Session_state_change_tracker::Session_state_change_tracker() {
 
 **/
 
-bool Session_state_change_tracker::enable(THD *thd) {
-  m_enabled = (thd->variables.session_track_state_change) ? true : false;
+bool Session_state_change_tracker::enable(THD &thd) {
+  m_enabled = (thd.variables.session_track_state_change) ? true : false;
   return false;
 }
 
@@ -1439,7 +1439,7 @@ bool Session_state_change_tracker::enable(THD *thd) {
 
 **/
 
-bool Session_state_change_tracker::update(THD *thd) { return enable(thd); }
+bool Session_state_change_tracker::update(THD &thd) { return enable(thd); }
 
 /**
   @brief Store the 1byte boolean flag in the specified buffer. Once the
@@ -1454,7 +1454,7 @@ bool Session_state_change_tracker::update(THD *thd) { return enable(thd); }
     true                    Error
 **/
 
-bool Session_state_change_tracker::store(THD *, String &buf) {
+bool Session_state_change_tracker::store(THD &, String &buf) {
   /* since its a boolean tracker length is always 1 */
   const ulonglong length = 1;
   /*
@@ -1482,7 +1482,7 @@ bool Session_state_change_tracker::store(THD *, String &buf) {
 */
 
 void Session_state_change_tracker::mark_as_changed(
-    THD *thd, LEX_CSTRING tracked_item_name) {
+    THD &thd, LEX_CSTRING tracked_item_name) {
   /* do not send the boolean flag for the tracker itself
      in the OK packet */
   if (tracked_item_name.str &&
@@ -1491,7 +1491,7 @@ void Session_state_change_tracker::mark_as_changed(
     m_changed = false;
   else {
     m_changed = true;
-    thd->lex->safe_to_cache_query = false;
+    thd.lex->safe_to_cache_query = false;
   }
 }
 
@@ -1518,11 +1518,11 @@ class Session_transaction_state : public State_tracker {
   /** Constructor */
   Session_transaction_state() {}
 
-  bool enable(THD *) override { return false; }
-  bool check(THD *, set_var *) override { return false; }
-  bool update(THD *) override { return false; }
-  bool store(THD *, String &) override { return false; }
-  void mark_as_changed(THD *, LEX_CSTRING) override {}
+  bool enable(THD &) override { return false; }
+  bool check(THD &, set_var *) override { return false; }
+  bool update(THD &) override { return false; }
+  bool store(THD &, String &) override { return false; }
+  void mark_as_changed(THD &, LEX_CSTRING) override {}
 };
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1557,7 +1557,7 @@ void Session_tracker::claim_memory_ownership(bool claim) {
 
   @param thd   The thread handle.
 */
-void Session_tracker::enable(THD *thd) {
+void Session_tracker::enable(THD &thd) {
   for (int i = 0; i <= SESSION_TRACKER_END; i++) m_trackers[i]->enable(thd);
 }
 
@@ -1634,7 +1634,7 @@ bool Session_tracker::changed_any() {
                             change data needs to be written.
 */
 
-void Session_tracker::store(THD *thd, String &buf) {
+void Session_tracker::store(THD &thd, String &buf) {
   /* Temporary buffer to store all the changes. */
   String temp;
   size_t length;
@@ -1684,22 +1684,22 @@ static void store_lenenc_string(String &to, const char *from, size_t length) {
     false (always)
 */
 
-bool Session_gtids_tracker::update(THD *thd) {
+bool Session_gtids_tracker::update(THD &thd) {
   /*
     We are updating this using the previous value. No change needed.
     Bailing out.
   */
   if (m_enabled ==
-      (thd->variables.session_track_gtids != SESSION_TRACK_GTIDS_OFF))
+      (thd.variables.session_track_gtids != SESSION_TRACK_GTIDS_OFF))
     return false;
 
-  m_enabled = thd->variables.session_track_gtids != SESSION_TRACK_GTIDS_OFF &&
+  m_enabled = thd.variables.session_track_gtids != SESSION_TRACK_GTIDS_OFF &&
               /* No need to track GTIDs for system threads. */
-              thd->system_thread == NON_SYSTEM_THREAD;
+              thd.system_thread == NON_SYSTEM_THREAD;
   if (m_enabled) {
     // register to listen to gtids context state changes
-    thd->rpl_thd_ctx.session_gtids_ctx().register_ctx_change_listener(this,
-                                                                      thd);
+    thd.rpl_thd_ctx.session_gtids_ctx().register_ctx_change_listener(this,
+                                                                     thd);
 
     // instantiate the encoder if needed
     if (m_encoder == nullptr) {
@@ -1733,7 +1733,7 @@ bool Session_gtids_tracker::update(THD *thd) {
     true                    Error
 */
 
-bool Session_gtids_tracker::store(THD *thd, String &buf) {
+bool Session_gtids_tracker::store(THD &thd, String &buf) {
   if (m_encoder && m_encoder->encode(thd, buf)) return true;
   reset();
   return false;
@@ -1746,7 +1746,7 @@ bool Session_gtids_tracker::store(THD *thd, String &buf) {
   @param tracked_item_name          Always null.
 */
 
-void Session_gtids_tracker::mark_as_changed(THD *thd [[maybe_unused]],
+void Session_gtids_tracker::mark_as_changed(THD &thd [[maybe_unused]],
                                             LEX_CSTRING tracked_item_name
                                             [[maybe_unused]]) {
   m_changed = true;

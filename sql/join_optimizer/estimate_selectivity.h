@@ -32,7 +32,7 @@ class Item;
   For the given condition, to try estimate its filtering selectivity,
   on a 0..1 scale (where 1.0 lets all records through).
  */
-double EstimateSelectivity(THD *thd, Item *condition,
+double EstimateSelectivity(THD &thd, Item *condition,
                            const CompanionSet &companion_set);
 
 #endif  // SQL_JOIN_OPTIMIZER_ESTIMATE_SELECTIVITY

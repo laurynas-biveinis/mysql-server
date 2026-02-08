@@ -600,7 +600,7 @@ Table_access_impl::Table_access_impl(THD *thd, size_t count)
   m_child_thd = new THD(true);
 
   if (m_parent_thd)
-    m_child_thd->copy_table_access_properties(m_parent_thd);
+    m_child_thd->copy_table_access_properties(*m_parent_thd);
   else {
     void *dummy_p = nullptr;
     m_child_thd->thread_stack = (char *)&dummy_p;
@@ -624,7 +624,7 @@ Table_access_impl::Table_access_impl(THD *thd, size_t count)
     Hence, we add the child THD in the global "session" list,
     so that SHOW PROCESS can actually see it.
   */
-  Global_THD_manager::get_instance()->add_thd(m_child_thd);
+  Global_THD_manager::get_instance()->add_thd(*m_child_thd);
 
   m_table_array = new Table_ref[m_max_count];
   m_table_state_array = new Table_state[m_max_count];
@@ -632,10 +632,10 @@ Table_access_impl::Table_access_impl(THD *thd, size_t count)
 
 Table_access_impl::~Table_access_impl() {
   if (m_in_tx) {
-    trans_rollback_stmt(m_child_thd);
+    trans_rollback_stmt(*m_child_thd);
   }
 
-  close_thread_tables(m_child_thd);
+  close_thread_tables(*m_child_thd);
 
   if (!mysqld_server_started) {
     /*
@@ -649,7 +649,7 @@ Table_access_impl::~Table_access_impl() {
 
   if (m_parent_thd) m_parent_thd->store_globals();
 
-  Global_THD_manager::get_instance()->remove_thd(m_child_thd);
+  Global_THD_manager::get_instance()->remove_thd(*m_child_thd);
 
   delete m_child_thd;
 
@@ -807,7 +807,7 @@ int Table_access_impl::begin() {
       */
       return TA_ERROR_GRL;
     }
-    if (check_readonly(m_parent_thd, false)) {
+    if (check_readonly(*m_parent_thd, false)) {
       /*
         Honor READONLY and SUPER_READONLY.
       */
@@ -815,7 +815,7 @@ int Table_access_impl::begin() {
     }
   }
 
-  if (open_and_lock_tables(m_child_thd, m_table_array,
+  if (open_and_lock_tables(*m_child_thd, m_table_array,
                            MYSQL_LOCK_IGNORE_TIMEOUT)) {
     return TA_ERROR_OPEN;
   }
@@ -859,7 +859,7 @@ void Table_access_impl::binlog_set(bool binlog) {
 int Table_access_impl::commit() {
   assert(m_in_tx);
   m_in_tx = false;
-  if (trans_commit_stmt(m_child_thd)) {
+  if (trans_commit_stmt(*m_child_thd)) {
     return 1;
   }
   return 0;
@@ -868,7 +868,7 @@ int Table_access_impl::commit() {
 int Table_access_impl::rollback() {
   assert(m_in_tx);
   m_in_tx = false;
-  if (trans_rollback_stmt(m_child_thd)) {
+  if (trans_rollback_stmt(*m_child_thd)) {
     return 1;
   }
   return 0;

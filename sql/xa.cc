@@ -95,7 +95,7 @@ static const uint MYSQL_XID_PREFIX_LEN = 8;  // must be a multiple of 8
 static const uint MYSQL_XID_OFFSET = MYSQL_XID_PREFIX_LEN + sizeof(server_id);
 static const uint MYSQL_XID_GTRID_LEN = MYSQL_XID_OFFSET + sizeof(my_xid);
 
-static void attach_native_trx(THD *thd);
+static void attach_native_trx(THD &thd);
 
 my_xid xid_t::get_my_xid() const {
   static_assert(XIDDATASIZE == MYSQL_XIDDATASIZE,
@@ -343,13 +343,13 @@ int ha_recover(Xid_commit_list *commit_list, Xa_state_list *xa_list) {
   return 0;
 }
 
-bool xa_trans_force_rollback(THD *thd) {
+bool xa_trans_force_rollback(THD &thd) {
   /*
     We must reset rm_error before calling ha_rollback(),
     so thd->transaction.xid structure gets reset
     by ha_rollback()/THD::transaction::cleanup().
   */
-  thd->get_transaction()->xid_state()->reset_error();
+  thd.get_transaction()->xid_state()->reset_error();
   if (ha_rollback_trans(thd, true)) {
     my_error(ER_XAER_RMERR, MYF(0));
     return true;
@@ -357,19 +357,19 @@ bool xa_trans_force_rollback(THD *thd) {
   return false;
 }
 
-void cleanup_trans_state(THD *thd) {
-  thd->variables.option_bits &= ~OPTION_BEGIN;
-  thd->server_status &=
+void cleanup_trans_state(THD &thd) {
+  thd.variables.option_bits &= ~OPTION_BEGIN;
+  thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
   DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-  xa::Transaction_cache::remove(thd->get_transaction());
+  xa::Transaction_cache::remove(thd.get_transaction());
 }
 
 std::shared_ptr<Transaction_ctx> find_trn_for_recover_and_check_its_state(
-    THD *thd, xid_t *xid_for_trn_in_recover, XID_STATE *xid_state) {
+    THD &thd, xid_t *xid_for_trn_in_recover, XID_STATE *xid_state) {
   if (!xid_state->has_state(XID_STATE::XA_NOTR) ||
-      thd->in_active_multi_stmt_transaction()) {
+      thd.in_active_multi_stmt_transaction()) {
     DBUG_PRINT("xa", ("Failed to look up tran because it is NOT in XA_NOTR"));
     my_error(ER_XAER_RMFAIL, MYF(0), xid_state->state_name());
     return nullptr;
@@ -378,7 +378,7 @@ std::shared_ptr<Transaction_ctx> find_trn_for_recover_and_check_its_state(
   auto foundit = xa::Transaction_cache::find(
       xid_for_trn_in_recover,
       [&](std::shared_ptr<Transaction_ctx> const &item) -> bool {
-        DEBUG_SYNC(thd, "before_accessing_xid_state");
+        DEBUG_SYNC(&thd, "before_accessing_xid_state");
         return item->xid_state()
             ->is_detached();  // Safe from race condition with `~THD()` after
                               // we verify that no THD owns the transaction
@@ -393,7 +393,7 @@ std::shared_ptr<Transaction_ctx> find_trn_for_recover_and_check_its_state(
   return foundit;
 }
 
-bool acquire_mandatory_metadata_locks(THD *thd, xid_t *detached_xid) {
+bool acquire_mandatory_metadata_locks(THD &thd, xid_t *detached_xid) {
   /*
     Acquire metadata lock which will ensure that XA ROLLBACK is blocked
     by active FLUSH TABLES WITH READ LOCK (and vice versa ROLLBACK in
@@ -403,8 +403,8 @@ bool acquire_mandatory_metadata_locks(THD *thd, xid_t *detached_xid) {
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::COMMIT, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout)) {
     return true;
   }
 
@@ -414,7 +414,7 @@ bool acquire_mandatory_metadata_locks(THD *thd, xid_t *detached_xid) {
   */
 
   if (MDL_context_backup_manager::instance().restore_backup(
-          &thd->mdl_context, detached_xid->key(), detached_xid->key_length())) {
+          &thd.mdl_context, detached_xid->key(), detached_xid->key_length())) {
     return true;
   }
 
@@ -471,8 +471,8 @@ bool XID_STATE::check_in_xa(bool report_error) const {
   return false;
 }
 
-void XID_STATE::set_error(THD *thd) {
-  if (xa_state != XA_NOTR) rm_error = thd->get_stmt_da()->mysql_errno();
+void XID_STATE::set_error(const THD &thd) {
+  if (xa_state != XA_NOTR) rm_error = thd.get_stmt_da()->mysql_errno();
 }
 
 void XID_STATE::store_xid_info(Protocol *protocol,
@@ -548,23 +548,23 @@ char *XID::xid_to_str(char *buf) const {
 
   @param     thd     Thread context
 */
-static void attach_native_trx(THD *thd) {
+static void attach_native_trx(THD &thd) {
   for (auto &ha_info :
-       thd->get_transaction()->ha_trx_info(Transaction_ctx::SESSION)) {
+       thd.get_transaction()->ha_trx_info(Transaction_ctx::SESSION)) {
     ha_info.reset();
   }
-  thd->rpl_reattach_engine_ha_data();
+  thd.rpl_reattach_engine_ha_data();
 }
 
-bool applier_reset_xa_trans(THD *thd) {
+bool applier_reset_xa_trans(THD &thd) {
   DBUG_TRACE;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *const trn_ctx = thd.get_transaction();
 
   if (!is_xa_tran_detached_on_prepare(thd)) {
-    XID_STATE *xid_state = trn_ctx->xid_state();
+    auto *const xid_state = trn_ctx->xid_state();
 
     if (MDL_context_backup_manager::instance().create_backup(
-            &thd->mdl_context, xid_state->get_xid()->key(),
+            &thd.mdl_context, xid_state->get_xid()->key(),
             xid_state->get_xid()->key_length()))
       return true;
 
@@ -573,9 +573,9 @@ bool applier_reset_xa_trans(THD *thd) {
       a slave applier thread similarly to xa_commit logics
       except commit does not run.
     */
-    thd->variables.option_bits &= ~OPTION_BEGIN;
+    thd.variables.option_bits &= ~OPTION_BEGIN;
     trn_ctx->reset_unsafe_rollback_flags(Transaction_ctx::STMT);
-    thd->server_status &= ~SERVER_STATUS_IN_TRANS;
+    thd.server_status &= ~SERVER_STATUS_IN_TRANS;
     /* Server transaction ctx is detached from THD */
     xa::Transaction_cache::detach(trn_ctx);
     xid_state->reset();
@@ -589,9 +589,9 @@ bool applier_reset_xa_trans(THD *thd) {
   trn_ctx->set_no_2pc(Transaction_ctx::SESSION, false);
   trn_ctx->cleanup();
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  thd->m_transaction_psi = nullptr;
+  thd.m_transaction_psi = nullptr;
 #endif
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
   /*
     On client sessions a XA PREPARE will always be followed by a XA COMMIT
     or a XA ROLLBACK, and both statements will reset the tx isolation level
@@ -606,7 +606,7 @@ bool applier_reset_xa_trans(THD *thd) {
   */
   trans_reset_one_shot_chistics(thd);
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -688,15 +688,15 @@ bool disconnect_native_trx(THD *thd, plugin_ref plugin, void *) {
   return false;
 }
 
-bool thd_holds_xa_transaction(THD *thd) {
-  auto xs = thd->get_transaction()->xid_state();
+bool thd_holds_xa_transaction(const THD &thd) {
+  const auto *const xs = thd.get_transaction()->xid_state();
   return xs->get_xid()->get_my_xid() == 0 && !xs->has_state(XID_STATE::XA_NOTR);
 }
 
-bool is_xa_prepare(THD *thd) {
-  return thd->lex->sql_command == SQLCOM_XA_PREPARE;
+bool is_xa_prepare(const THD &thd) {
+  return thd.lex->sql_command == SQLCOM_XA_PREPARE;
 }
 
-bool is_xa_rollback(THD *thd) {
-  return thd->lex->sql_command == SQLCOM_XA_ROLLBACK;
+bool is_xa_rollback(const THD &thd) {
+  return thd.lex->sql_command == SQLCOM_XA_ROLLBACK;
 }

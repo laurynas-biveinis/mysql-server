@@ -48,7 +48,7 @@ class THD;
 */
 
 template <typename Merge_param>
-bool merge_many_buff(THD *thd, Merge_param *param, Sort_buffer sort_buffer,
+bool merge_many_buff(THD &thd, Merge_param *param, Sort_buffer sort_buffer,
                      Merge_chunk_array chunk_array, size_t *p_num_chunks,
                      IO_CACHE *t_file) {
   IO_CACHE t_file2;

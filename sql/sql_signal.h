@@ -108,7 +108,7 @@ class Sql_cmd_common_signal : public Sql_cmd {
     @param level the level to assign
     @param sqlcode the sql code to assign
   */
-  static void assign_defaults(THD *thd, Sql_condition *cond,
+  static void assign_defaults(THD &thd, Sql_condition *cond,
                               bool set_level_code,
                               Sql_condition::enum_severity_level level,
                               int sqlcode);
@@ -119,7 +119,7 @@ class Sql_cmd_common_signal : public Sql_cmd {
     @param thd the current thread.
     @param cond the condition to update.
   */
-  void eval_defaults(THD *thd, Sql_condition *cond);
+  void eval_defaults(THD &thd, Sql_condition *cond);
 
   /**
     Evaluate each signal condition items for this statement.
@@ -127,7 +127,7 @@ class Sql_cmd_common_signal : public Sql_cmd {
     @param cond the condition to update.
     @return 0 on success.
   */
-  int eval_signal_informations(THD *thd, Sql_condition *cond);
+  int eval_signal_informations(THD &thd, Sql_condition *cond);
 
   /**
     The condition to signal or resignal.
@@ -159,7 +159,7 @@ class Sql_cmd_signal : public Sql_cmd_common_signal {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_SIGNAL; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 /**
@@ -179,7 +179,7 @@ class Sql_cmd_resignal : public Sql_cmd_common_signal {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_RESIGNAL; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 #endif

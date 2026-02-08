@@ -434,8 +434,8 @@ static const uint sizeof_trailing_where = sizeof(" WHERE ") - 1;
 /* Static declaration for handerton */
 static handler *federated_create_handler(handlerton *hton, TABLE_SHARE *table,
                                          bool partitioned, MEM_ROOT *mem_root);
-static int federated_commit(handlerton *hton, THD *thd, bool all);
-static int federated_rollback(handlerton *hton, THD *thd, bool all);
+static int federated_commit(handlerton *hton, THD &thd, bool all);
+static int federated_rollback(handlerton *hton, THD &thd, bool all);
 
 /* Federated storage engine handlerton */
 
@@ -1912,11 +1912,11 @@ int ha_federated::end_bulk_insert() {
   thd->insert_id(ID)).
 */
 void ha_federated::update_auto_increment(void) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   DBUG_TRACE;
 
   ha_federated::info(HA_STATUS_AUTO);
-  thd->first_successful_insert_id_in_cur_stmt = stats.auto_increment_value;
+  thd.first_successful_insert_id_in_cur_stmt = stats.auto_increment_value;
   DBUG_PRINT("info", ("last_insert_id: %ld", (long)stats.auto_increment_value));
 }
 
@@ -2905,12 +2905,11 @@ THR_LOCK_DATA **ha_federated::store_lock(THD *thd, THR_LOCK_DATA **to,
 
 int ha_federated::create(const char *, TABLE *table_arg, HA_CREATE_INFO *,
                          dd::Table *) {
-  int retval;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   FEDERATED_SHARE tmp_share;  // Only a temporary share, to test the url
   DBUG_TRACE;
 
-  retval = parse_url(thd->mem_root, &tmp_share, table_arg, 1);
+  const auto retval = parse_url(thd.mem_root, &tmp_share, table_arg, 1);
 
   return retval;
 }
@@ -2999,27 +2998,27 @@ int ha_federated::real_query(const char *query, size_t length) {
   DBUG_EXECUTE_IF("bug33500956_simulate_out_of_order",
                   DBUG_SET("-d,bug33500956_simulate_out_of_order");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_PACKETS_OUT_OF_ORDER);
+                      *current_thd, ER_NET_PACKETS_OUT_OF_ORDER);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
   DBUG_EXECUTE_IF("bug33500956_simulate_read_error",
                   DBUG_SET("-d,bug33500956_simulate_read_error");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_READ_ERROR);
+                      *current_thd, ER_NET_READ_ERROR);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
   DBUG_EXECUTE_IF("bug33500956_simulate_read_interrupted",
                   DBUG_SET("-d,bug33500956_simulate_read_interrupted");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_READ_INTERRUPTED);
+                      *current_thd, ER_NET_READ_INTERRUPTED);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
   DBUG_EXECUTE_IF("bug33500956_simulate_write_error",
                   DBUG_SET("-d,bug33500956_simulate_write_error");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_ERROR_ON_WRITE);
+                      *current_thd, ER_NET_ERROR_ON_WRITE);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
   DBUG_EXECUTE_IF("bug33500956_simulate_write_interrupted",
                   DBUG_SET("-d,bug33500956_simulate_write_interrupted");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_WRITE_INTERRUPTED);
+                      *current_thd, ER_NET_WRITE_INTERRUPTED);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
 
   // reconnect and retry on timeout
@@ -3033,7 +3032,7 @@ int ha_federated::real_query(const char *query, size_t length) {
            err == ER_NET_READ_INTERRUPTED) &&
           mysql->net.last_errno == CR_SERVER_LOST) {
         mysql_free_result(mysql_store_result(mysql));
-        da->reset_condition_info(current_thd);
+        da->reset_condition_info(*current_thd);
         da->reset_diagnostics_area();
         mysql_reconnect(mysql);
         rc = mysql_real_query(mysql, query, static_cast<ulong>(length));
@@ -3113,40 +3112,40 @@ int ha_federated::external_lock(THD *, int) {
   return error;
 }
 
-static int federated_commit(handlerton *hton, THD *thd, bool all) {
-  int return_val = 0;
-  ha_federated *trx = (ha_federated *)thd_get_ha_data(thd, hton);
+static int federated_commit(handlerton *hton, THD &thd, bool all) {
+  auto return_val = 0;
+  auto *trx = static_cast<ha_federated *>(thd_get_ha_data(&thd, hton));
   DBUG_TRACE;
 
   if (all) {
-    int error = 0;
-    ha_federated *ptr, *old = nullptr;
-    for (ptr = trx; ptr; old = ptr, ptr = ptr->trx_next) {
+    auto error = 0;
+    ha_federated *old = nullptr;
+    for (auto *ptr = trx; ptr; old = ptr, ptr = ptr->trx_next) {
       if (old) old->trx_next = nullptr;
       error = ptr->connection_commit();
       if (error && !return_val) return_val = error;
     }
-    thd_set_ha_data(thd, hton, nullptr);
+    thd_set_ha_data(&thd, hton, nullptr);
   }
 
   DBUG_PRINT("info", ("error val: %d", return_val));
   return return_val;
 }
 
-static int federated_rollback(handlerton *hton, THD *thd, bool all) {
-  int return_val = 0;
-  ha_federated *trx = (ha_federated *)thd_get_ha_data(thd, hton);
+static int federated_rollback(handlerton *hton, THD &thd, bool all) {
+  auto return_val = 0;
+  auto *trx = static_cast<ha_federated *>(thd_get_ha_data(&thd, hton));
   DBUG_TRACE;
 
   if (all) {
-    int error = 0;
-    ha_federated *ptr, *old = nullptr;
-    for (ptr = trx; ptr; old = ptr, ptr = ptr->trx_next) {
+    auto error = 0;
+    ha_federated *old = nullptr;
+    for (auto *ptr = trx; ptr; old = ptr, ptr = ptr->trx_next) {
       if (old) old->trx_next = nullptr;
       error = ptr->connection_rollback();
       if (error && !return_val) return_val = error;
     }
-    thd_set_ha_data(thd, hton, nullptr);
+    thd_set_ha_data(&thd, hton, nullptr);
   }
 
   DBUG_PRINT("info", ("error val: %d", return_val));

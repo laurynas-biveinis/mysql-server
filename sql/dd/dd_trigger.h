@@ -53,7 +53,7 @@ class Table;
     @retval false  Success
 */
 
-bool create_trigger(THD *thd, const ::Trigger *new_trigger,
+bool create_trigger(THD &thd, const ::Trigger *new_trigger,
                     enum_trigger_order_type ordering_clause,
                     const LEX_CSTRING &referenced_trigger_name);
 
@@ -73,7 +73,7 @@ bool create_trigger(THD *thd, const ::Trigger *new_trigger,
     @retval false  Success
 */
 
-bool load_triggers(THD *thd, MEM_ROOT *mem_root, const char *schema_name,
+bool load_triggers(THD &thd, MEM_ROOT *mem_root, const char *schema_name,
                    const char *table_name, const dd::Table &table,
                    List<::Trigger> *triggers);
 
@@ -92,7 +92,7 @@ bool load_triggers(THD *thd, MEM_ROOT *mem_root, const char *schema_name,
 
 */
 
-bool table_has_triggers(THD *thd, const char *schema_name,
+bool table_has_triggers(THD &thd, const char *schema_name,
                         const char *table_name, bool *table_has_trigger);
 
 }  // namespace dd

@@ -1772,7 +1772,7 @@ dberr_t trx_undo_assign_undo(
   }
 
   if (trx->mysql_thd && !trx->ddl_operation &&
-      thd_is_dd_update_stmt(trx->mysql_thd)) {
+      thd_is_dd_update_stmt(*trx->mysql_thd)) {
     trx->ddl_operation = true;
   }
 

@@ -44,7 +44,7 @@ enum class Acl_table_operation { OP_INSERT = 0, OP_UPDATE, OP_DELETE, OP_READ };
 class Acl_table {
  public:
   /* Constructor & Destructor */
-  Acl_table(THD *thd, TABLE *table, Acl_table_operation operation)
+  Acl_table(THD &thd, TABLE *table, Acl_table_operation operation)
       : m_thd(thd), m_table(table), m_operation(operation), m_error(0) {
     assert(m_table);
   }
@@ -71,7 +71,7 @@ class Acl_table {
   }
 
   /* Thread handle */
-  THD *m_thd;
+  THD &m_thd;
   /* Table handle */
   TABLE *m_table;
   /* Mode - INSERT/UPDATE/DELETE/READ */

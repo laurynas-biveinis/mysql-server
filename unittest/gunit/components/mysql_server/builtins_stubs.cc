@@ -39,7 +39,7 @@ const char *log_error_dest = "stderr";
 
 void THD::debug_assert_query_locked() const {}
 
-my_thread_id log_get_thread_id(THD *thd [[maybe_unused]]) { return -1; }
+my_thread_id log_get_thread_id(THD &thd [[maybe_unused]]) { return -1; }
 
 void log_write_errstream(const char *buffer [[maybe_unused]],
                          size_t length [[maybe_unused]]) {}

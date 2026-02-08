@@ -97,7 +97,7 @@ std::unique_ptr<Geometry> parse_wkb(THD *thd,
 ///
 /// @retval false Success.
 /// @retval true Error. my_error() has been called.
-bool parse_geometry(THD *thd, const char *func_name, const String *str,
+bool parse_geometry(THD &thd, const char *func_name, const String *str,
                     const dd::Spatial_reference_system **srs,
                     std::unique_ptr<Geometry> *geometry,
                     bool treat_unknown_srid_as_cartesian = false);

@@ -92,7 +92,7 @@ void Item_row::illegal_method_call(const char *method [[maybe_unused]]) const {
   my_error(ER_OPERAND_COLUMNS, MYF(0), 1);
 }
 
-bool Item_row::fix_fields(THD *thd, Item **) {
+bool Item_row::fix_fields(THD &thd, Item **) {
   assert(!fixed);
   null_value = false;
   set_nullable(false);
@@ -107,7 +107,7 @@ bool Item_row::fix_fields(THD *thd, Item **) {
 
     types_assigned &= item->data_type() != MYSQL_TYPE_INVALID;
 
-    if (const_item() && !thd->lex->is_view_context_analysis()) {
+    if (const_item() && !thd.lex->is_view_context_analysis()) {
       if (item->cols() > 1)
         with_null |= item->null_inside();
       else
@@ -115,7 +115,7 @@ bool Item_row::fix_fields(THD *thd, Item **) {
     }
 
     // item->is_null() may have raised an error.
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     set_nullable(is_nullable() || item->is_nullable());
     add_accum_properties(item);
@@ -131,7 +131,7 @@ void Item_row::cleanup() {
   Item::cleanup();
 }
 
-bool Item_row::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_row::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                               mem_root_deque<Item *> *fields) {
   Item **arg, **arg_end;
   for (arg = items, arg_end = items + arg_count; arg != arg_end; arg++) {
@@ -166,7 +166,7 @@ void Item_row::fix_after_pullout(Query_block *parent_query_block,
   }
 }
 
-bool Item_row::propagate_type(THD *thd, const Type_properties &type) {
+bool Item_row::propagate_type(THD &thd, const Type_properties &type) {
   assert(data_type() == MYSQL_TYPE_INVALID);
   for (uint i = 0; i < arg_count; i++) {
     if (items[i]->data_type() == MYSQL_TYPE_INVALID &&
@@ -185,7 +185,7 @@ bool Item_row::check_cols(uint c) {
   return false;
 }
 
-void Item_row::print(const THD *thd, String *str,
+void Item_row::print(const THD &thd, String *str,
                      enum_query_type query_type) const {
   str->append('(');
   for (uint i = 0; i < arg_count; i++) {

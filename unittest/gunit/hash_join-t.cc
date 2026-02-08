@@ -90,7 +90,7 @@ static TableCollection CreateTenTableJoin(
   // Set up a ten-table join. For simplicity, allocate everything on a MEM_ROOT
   // that will take care of releasing allocated memory.
   Query_block *query_block = parse(&initializer, "SELECT * FROM dummy", 0);
-  JOIN join(initializer.thd(), query_block);
+  JOIN join(*initializer.thd(), query_block);
   join.qep_tab = mem_root->ArrayAlloc<QEP_TAB>(kNumTablesInJoin);
   join.tables = kNumTablesInJoin;
   for (int i = 0; i < kNumTablesInJoin; ++i) {
@@ -342,7 +342,7 @@ class HashJoinTestHelper {
     Query_block *query_block =
         parse(&initializer,
               "SELECT * FROM t1 JOIN t2 ON (t1.column1 = t2.column1);", 0);
-    JOIN *join = new (&m_mem_root) JOIN(initializer.thd(), query_block);
+    auto *const join = new (&m_mem_root) JOIN(*initializer.thd(), query_block);
     join->tables = 2;
     join->qep_tab = m_mem_root.ArrayAlloc<QEP_TAB>(join->tables);
 
@@ -429,7 +429,7 @@ TEST(HashJoinTest, InnerJoinIntOneToOneMatch) {
     HashJoinTestHelper test_helper(initializer, vector<optional<int>>{3}, {3});
 
     HashJoinIterator hash_join_iterator(
-        initializer.thd(), std::move(test_helper.left_iterator),
+        *initializer.thd(), std::move(test_helper.left_iterator),
         test_helper.left_tables(), /*estimated_build_rows=*/1000,
         std::move(test_helper.right_iterator), test_helper.right_tables(),
         /*store_rowids=*/false,
@@ -453,7 +453,7 @@ TEST(HashJoinTest, InnerJoinIntNoMatch) {
   HashJoinTestHelper test_helper(initializer, {2, 4}, {3, 5});
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.right_iterator), test_helper.right_tables(),
       /*store_rowids=*/false,
@@ -474,7 +474,7 @@ TEST(HashJoinTest, InnerJoinIntOneToManyMatch) {
   HashJoinTestHelper test_helper(initializer, {2}, {2, 2});
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(),
       /*estimated_build_rows=*/1000, std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*store_rowids=*/false,
@@ -499,7 +499,7 @@ TEST(HashJoinTest, InnerJoinStringOneToOneMatch) {
   HashJoinTestHelper test_helper(initializer, {"abc"}, {"abc"});
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.right_iterator), test_helper.right_tables(),
       /*store_rowids=*/false,
@@ -524,7 +524,7 @@ TEST(HashJoinTest, HashTableCaching) {
 
   uint64_t hash_table_generation = 0;
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.right_iterator), test_helper.right_tables(),
       /*store_rowids=*/false,
@@ -609,7 +609,7 @@ static void BM_HashTableIteratorBuild(size_t num_iterations) {
                                  std::move(right_dataset));
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.right_iterator), test_helper.right_tables(),
       /*store_rowids=*/false,
@@ -629,7 +629,7 @@ BENCHMARK(BM_HashTableIteratorBuild)
 
 static unique_ptr_destroy_only<RowIterator> CreateDummyIterator(THD *thd) {
   return unique_ptr_destroy_only<RowIterator>{
-      new (thd->mem_root) ZeroRowsIterator{thd, /*pruned_tables=*/{}}};
+      new (thd->mem_root) ZeroRowsIterator{*thd, /*pruned_tables=*/{}}};
 }
 
 // Do a benchmark of HashJoinIterator's constructor. It's not terribly important
@@ -649,7 +649,7 @@ static void BM_HashJoinIteratorConstructor(size_t num_iterations) {
   for (size_t i = 0; i < num_iterations; ++i) {
     thd->mem_root->ClearForReuse();
     HashJoinIterator hash_join_iterator{
-        thd,
+        *thd,
         /*build_input=*/CreateDummyIterator(thd),
         /*build_input_tables=*/{},
         /*estimated_build_rows=*/0.0,
@@ -700,7 +700,7 @@ static void BM_HashTableIteratorProbe(size_t num_iterations) {
                                  std::move(right_dataset));
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.right_iterator), test_helper.right_tables(),
       /*store_rowids=*/false,
@@ -752,7 +752,7 @@ static void BM_HashTableIteratorProbeSemiJoin(size_t num_iterations) {
                                  std::move(right_dataset));
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.right_iterator), test_helper.right_tables(),
       /*store_rowids=*/false,
@@ -785,7 +785,7 @@ TEST(HashJoinTest, SemiJoinInt) {
     HashJoinTestHelper test_helper(initializer, {3, 3, 4, 5}, {3, 5, 6});
 
     HashJoinIterator hash_join_iterator(
-        initializer.thd(), std::move(test_helper.left_iterator),
+        *initializer.thd(), std::move(test_helper.left_iterator),
         test_helper.left_tables(), /*estimated_build_rows=*/1000,
         std::move(test_helper.right_iterator), test_helper.right_tables(),
         /*store_rowids=*/false,
@@ -812,7 +812,7 @@ TEST(HashJoinTest, AntiJoinInt) {
   HashJoinTestHelper test_helper(initializer, {3, 3, 4, 5}, {3, 5, 6});
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.right_iterator), test_helper.right_tables(),
       /*store_rowids=*/false,
@@ -850,7 +850,7 @@ TEST(HashJoinTest, AntiJoinIntSpillToDisk) {
   // "SELECT * FROM probe_data WHERE a NOT IN (SELECT b FROM build_data);"
   // We set max_memory_available so low that build_data doesn't fit in the join
   // buffer and spills to disk.
-  HashJoinIterator hash_join_iterator{initializer.thd(),
+  HashJoinIterator hash_join_iterator{*initializer.thd(),
                                       std::move(test_helper.left_iterator),
                                       test_helper.left_tables(),
                                       static_cast<double>(build_data.size()),
@@ -888,7 +888,7 @@ TEST(HashJoinTest, LeftHashJoinInt) {
   HashJoinTestHelper test_helper(initializer, vector<optional<int>>{3}, {});
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.right_iterator),
+      *initializer.thd(), std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.left_iterator), test_helper.left_tables(),
       /*store_rowids=*/false, /*tables_to_get_rowid_for=*/0,
@@ -922,7 +922,7 @@ TEST(HashJoinTest, HashJoinResetNullFlagBeforeBuild) {
   test_helper.right_iterator->SetNullRowFlag(/*is_null_row=*/true);
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.right_iterator),
+      *initializer.thd(), std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*estimated_build_rows=*/1000,
       std::move(test_helper.left_iterator), test_helper.left_tables(),
       /*store_rowids=*/false, /*tables_to_get_rowid_for=*/0,
@@ -959,7 +959,7 @@ TEST(HashJoinTest, HashJoinChunkFiles) {
   HashJoinTestHelper test_helper(initializer, left_dataset, left_dataset);
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(), /*estimated_build_rows=*/dataset_sz,
       std::move(test_helper.right_iterator), test_helper.right_tables(),
       /*store_rowids=*/false,
@@ -999,7 +999,7 @@ TEST(HashJoinTest, InnerJoinIntNullable) {
                                  /*is_nullable=*/true);
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(),
       /*estimated_build_rows=*/1000, std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*store_rowids=*/false,
@@ -1028,7 +1028,7 @@ TEST(HashJoinTest, InnerJoinStringNullable) {
                                  /*is_nullable=*/true);
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(),
       /*estimated_build_rows=*/1000, std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*store_rowids=*/false,
@@ -1057,7 +1057,7 @@ TEST(HashJoinTest, InnerJoinIntNullSafeEqual) {
                                  /*null_safe_equal=*/true);
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(),
       /*estimated_build_rows=*/1000, std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*store_rowids=*/false,
@@ -1086,7 +1086,7 @@ TEST(HashJoinTest, LeftJoinIntNullSafeEqual) {
                                  /*null_safe_equal=*/true);
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(),
       /*estimated_build_rows=*/1000, std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*store_rowids=*/false,
@@ -1133,7 +1133,7 @@ TEST(HashJoinTest, InnerJoinStringNullSafeEqual) {
                                  /*null_safe_equal=*/true);
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(),
       /*estimated_build_rows=*/1000, std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*store_rowids=*/false,
@@ -1164,7 +1164,7 @@ TEST(HashJoinTest, LeftJoinStringNullSafeEqual) {
                                  /*null_safe_equal=*/true);
 
   HashJoinIterator hash_join_iterator(
-      initializer.thd(), std::move(test_helper.left_iterator),
+      *initializer.thd(), std::move(test_helper.left_iterator),
       test_helper.left_tables(),
       /*estimated_build_rows=*/1000, std::move(test_helper.right_iterator),
       test_helper.right_tables(), /*store_rowids=*/false,

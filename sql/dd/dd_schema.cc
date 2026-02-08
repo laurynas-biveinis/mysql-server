@@ -44,22 +44,22 @@
 
 namespace dd {
 
-bool schema_exists(THD *thd, const char *schema_name, bool *exists) {
+bool schema_exists(THD &thd, const char *schema_name, bool *exists) {
   DBUG_TRACE;
 
   // We must make sure the schema is released and unlocked in the right order.
   Schema_MDL_locker mdl_handler(thd);
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *sch = nullptr;
   bool error = mdl_handler.ensure_locked(schema_name) ||
-               thd->dd_client()->acquire(schema_name, &sch);
+               thd.dd_client()->acquire(schema_name, &sch);
   assert(exists);
   *exists = (sch != nullptr);
   // Error has been reported by the dictionary subsystem.
   return error;
 }
 
-bool create_schema(THD *thd, const char *schema_name,
+bool create_schema(THD &thd, const char *schema_name,
                    const CHARSET_INFO *charset_info, bool default_encryption) {
   // Create dd::Schema object.
   std::unique_ptr<dd::Schema> schema(dd::create_object<dd::Schema>());
@@ -71,16 +71,16 @@ bool create_schema(THD *thd, const char *schema_name,
   schema->set_default_encryption(default_encryption);
 
   // Get statement start time.
-  ulonglong ull_curtime = my_time_t_to_ull_datetime(thd->query_start_in_secs());
+  ulonglong ull_curtime = my_time_t_to_ull_datetime(thd.query_start_in_secs());
 
   schema->set_created(ull_curtime);
   schema->set_last_altered(ull_curtime);
 
   // Store the schema. Error will be reported by the dictionary subsystem.
-  return thd->dd_client()->store(schema.get());
+  return thd.dd_client()->store(schema.get());
 }
 
-bool mdl_lock_schema(THD *thd, const char *schema_name,
+bool mdl_lock_schema(THD &thd, const char *schema_name,
                      enum_mdl_duration duration, MDL_ticket **ticket) {
   /*
     Make sure we have at least an IX lock on the schema name.
@@ -98,7 +98,7 @@ bool mdl_lock_schema(THD *thd, const char *schema_name,
   }
 
   // If we do not already have one, acquire a new lock.
-  if (thd->mdl_context.owns_equal_or_stronger_lock(
+  if (thd.mdl_context.owns_equal_or_stronger_lock(
           MDL_key::SCHEMA, converted_name, "", MDL_INTENTION_EXCLUSIVE)) {
     return false;
   }
@@ -112,9 +112,9 @@ bool mdl_lock_schema(THD *thd, const char *schema_name,
     Acquire the lock request created above, and check if
     acquisition fails (e.g. timeout or deadlock).
   */
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout)) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout)) {
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
   if (ticket != nullptr) {
@@ -128,7 +128,7 @@ bool Schema_MDL_locker::ensure_locked(const char *schema_name) {
 }
 
 Schema_MDL_locker::~Schema_MDL_locker() {
-  if (m_ticket) m_thd->mdl_context.release_lock(m_ticket);
+  if (m_ticket) m_thd.mdl_context.release_lock(m_ticket);
 }
 
 }  // namespace dd

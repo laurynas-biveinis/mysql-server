@@ -221,7 +221,7 @@ class Commit_stage_manager {
     @return True if the THD session parameter BGC ticket is active and
             the BGC back ticket was incremented, false otherwise.
   */
-  bool is_ticket_on_its_turn_and_back_ticket_incremented(THD *thd) const;
+  bool is_ticket_on_its_turn_and_back_ticket_incremented(THD &thd) const;
 
   /**
     Waits for the THD session parameter underlying BGC ticket to become
@@ -232,7 +232,7 @@ class Commit_stage_manager {
     as consumed by the session (add session to processed sessions)
     after the ticket is opened for processing.
    */
-  void wait_for_ticket_turn(THD *thd, bool update_ticket_manager = true);
+  void wait_for_ticket_turn(THD &thd, bool update_ticket_manager = true);
 
   /**
     Appends the given THD session object to the given stage queue. It
@@ -244,7 +244,7 @@ class Commit_stage_manager {
 
     @return True if the session is a group leader, false otherwise.
    */
-  bool append_to(StageID stage, THD *thd);
+  bool append_to(StageID stage, THD &thd);
 
   /**
     Enroll a set of sessions for a stage.
@@ -363,7 +363,7 @@ class Commit_stage_manager {
 
     @param thd The THD object to update the BGC context for.
    */
-  void update_session_ticket_state(THD *thd);
+  void update_session_ticket_state(THD &thd);
   /**
     Adds the given session count to the total of processed sessions in the
     ticket manager active window, ends the active window if possible and
@@ -382,7 +382,7 @@ class Commit_stage_manager {
 
     @param thd The THD sessions object to finish the ticket's related work.
    */
-  void finish_session_ticket(THD *thd);
+  void finish_session_ticket(THD &thd);
 
   /**
     This function gets called after transactions are flushed to the engine

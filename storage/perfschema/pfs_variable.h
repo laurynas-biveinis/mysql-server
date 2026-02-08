@@ -246,7 +246,7 @@ class Find_THD_variable : public Find_THD_Impl {
   Find_THD_variable() : m_unsafe_thd(nullptr) {}
   explicit Find_THD_variable(THD *unsafe_thd) : m_unsafe_thd(unsafe_thd) {}
 
-  bool operator()(THD *thd) override;
+  bool operator()(THD &thd) override;
   void set_unsafe_thd(THD *unsafe_thd) { m_unsafe_thd = unsafe_thd; }
 
  private:

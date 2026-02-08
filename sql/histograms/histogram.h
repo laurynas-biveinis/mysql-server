@@ -649,7 +649,7 @@ class Histogram {
 
     @return false on success, true on error.
   */
-  bool store_histogram(THD *thd) const;
+  bool store_histogram(THD &thd) const;
 
   /**
     Get selectivity estimation.
@@ -779,7 +779,7 @@ struct HistogramSetting {
 
   @return False on success, true if an error was encountered.
 */
-bool update_histograms(THD *thd, Table_ref *table,
+bool update_histograms(THD &thd, Table_ref *table,
                        Mem_root_array<HistogramSetting> *settings,
                        results_map &results);
 
@@ -801,7 +801,7 @@ bool update_histograms(THD *thd, Table_ref *table,
   @return False if all automatically updated histograms on the table
   (potentially none) were updated without encountering an error. True otherwise.
 */
-bool auto_update_table_histograms(THD *thd, Table_ref *table);
+bool auto_update_table_histograms(THD &thd, Table_ref *table);
 
 /**
   Retrieve an updated snapshot of the histograms on a table directly from the
@@ -817,7 +817,7 @@ bool auto_update_table_histograms(THD *thd, Table_ref *table);
   @return False on success. Returns true if an error occurred in which case the
   TABLE_SHARE will not have been updated.
 */
-bool update_share_histograms(THD *thd, Table_ref *table);
+bool update_share_histograms(THD &thd, Table_ref *table);
 
 /**
   Updates existing histograms on a table that were specified with the AUTO
@@ -841,7 +841,7 @@ bool update_share_histograms(THD *thd, Table_ref *table);
   @return False on success, true on error.
 */
 bool auto_update_table_histograms_from_background_thread(
-    THD *thd, const std::string &db_name, const std::string &table_name);
+    THD &thd, const std::string &db_name, const std::string &table_name);
 
 /**
   Drop histograms for all columns in a given table.
@@ -856,7 +856,7 @@ bool auto_update_table_histograms_from_background_thread(
 
   @return false on success, true on error.
 */
-bool drop_all_histograms(THD *thd, Table_ref &table,
+bool drop_all_histograms(THD &thd, Table_ref &table,
                          const dd::Table &original_table_def,
                          results_map &results);
 
@@ -878,7 +878,7 @@ bool drop_all_histograms(THD *thd, Table_ref &table,
 
   @return false on success, true on error.
 */
-bool drop_histograms(THD *thd, Table_ref &table, const columns_set &columns,
+bool drop_histograms(THD &thd, Table_ref &table, const columns_set &columns,
                      results_map &results);
 
 /**
@@ -893,11 +893,11 @@ bool drop_histograms(THD *thd, Table_ref &table, const columns_set &columns,
 
   @return false on success, true on error.
 */
-bool rename_histograms(THD *thd, const char *old_schema_name,
+bool rename_histograms(THD &thd, const char *old_schema_name,
                        const char *old_table_name, const char *new_schema_name,
                        const char *new_table_name, results_map &results);
 
-bool find_histogram(THD *thd, const std::string &schema_name,
+bool find_histogram(THD &thd, const std::string &schema_name,
                     const std::string &table_name,
                     const std::string &column_name,
                     const Histogram **histogram);

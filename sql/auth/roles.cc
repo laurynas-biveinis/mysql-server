@@ -50,19 +50,15 @@ namespace Roles {
   @param [in] raise_error Flag to raise error
 */
 Role_activation::Role_activation(
-    THD *thd, Security_context *sctx, role_enum type,
+    THD &thd, Security_context *sctx, role_enum type,
     const List<LEX_USER> *role_list /* = nullptr */,
     bool raise_error /* = false */)
     : m_thd(thd),
-      m_sctx(sctx != nullptr ? sctx : thd->security_context()),
+      m_sctx(sctx != nullptr ? sctx : thd.security_context()),
       m_type(type),
       m_role_list(role_list),
-      m_raise_error(raise_error) {
-  if (!m_thd || (m_type == role_enum::ROLE_NAME && m_role_list == nullptr))
-    m_valid = false;
-  else
-    m_valid = true;
-}
+      m_raise_error(raise_error),
+      m_valid(m_type != role_enum::ROLE_NAME || m_role_list != nullptr) {}
 
 /**
   Activate roles for given session
@@ -119,7 +115,7 @@ bool Role_activation::activate_role_none() {
   */
   const Access_bitmask new_db_access =
       acl_get(m_thd, m_sctx->host().str, m_sctx->ip().str,
-              m_sctx->priv_user().str, m_thd->db().str, false);
+              m_sctx->priv_user().str, m_thd.db().str, false);
   m_sctx->cache_current_db_access(new_db_access);
   return false;
 }
@@ -170,7 +166,7 @@ bool Role_activation::activate_role_default() {
     }
     if (ret == 0) {
       m_sctx->checkout_access_maps();
-      new_db_access = m_sctx->db_acl(m_thd->db(), false);
+      new_db_access = m_sctx->db_acl(m_thd.db(), false);
     } else {
       /*
         Failing to activate all roles will rollback the statement and reset
@@ -187,7 +183,7 @@ bool Role_activation::activate_role_default() {
     m_sctx->checkout_access_maps();
     acl_cache_lock.unlock();
     new_db_access = acl_get(m_thd, m_sctx->host().str, m_sctx->ip().str,
-                            m_sctx->priv_user().str, m_thd->db().str, false);
+                            m_sctx->priv_user().str, m_thd.db().str, false);
   }
   m_sctx->cache_current_db_access(new_db_access);
   /* Old memory in the backup list must now be freed. */
@@ -219,7 +215,7 @@ bool Role_activation::activate_role_all() {
 
   m_sctx->clear_active_roles();
   bool ret = false;
-  LEX_USER *current_user = create_default_definer(m_thd);
+  auto *const current_user = create_default_definer(m_thd);
   std::string authid = create_authid_str_from(current_user);
   Role_index_map::iterator it;
   List_of_granted_roles granted_roles;
@@ -265,7 +261,7 @@ bool Role_activation::activate_role_all() {
       }
       if (ret == 0) {
         m_sctx->checkout_access_maps();
-        const Access_bitmask new_db_access = m_sctx->db_acl(m_thd->db(), false);
+        const Access_bitmask new_db_access = m_sctx->db_acl(m_thd.db(), false);
         m_sctx->cache_current_db_access(new_db_access);
         /* Drop backup */
         for (auto &&ref : backup_active_list) {
@@ -316,7 +312,7 @@ bool Role_activation::activate_role_name() {
 
   if (ret == 0) {
     m_sctx->checkout_access_maps();
-    const Access_bitmask new_db_access = m_sctx->db_acl(m_thd->db(), false);
+    const Access_bitmask new_db_access = m_sctx->db_acl(m_thd.db(), false);
     m_sctx->cache_current_db_access(new_db_access);
     /* Drop backup */
     for (auto &&ref : backup_active_list) {

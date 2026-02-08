@@ -233,7 +233,7 @@ TEST_F(ItemTest, ItemInt) {
   EXPECT_TRUE(item_int->eq(item_int));
 
   String print_val;
-  item_int->print(thd(), &print_val, QT_ORDINARY);
+  item_int->print(*thd(), &print_val, QT_ORDINARY);
   EXPECT_STREQ(stringbuf, print_val.c_ptr_safe());
 
   const uint precision = item_int->decimal_precision();
@@ -445,7 +445,7 @@ TEST_F(ItemTest, ItemEqual) {
       new Item_multi_eq(new Item_string(STRING_WITH_LEN(bar), &my_charset_bin),
                         new Item_field(&mft));
 
-  EXPECT_FALSE(item_equal->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_equal->fix_fields(*thd(), nullptr));
   EXPECT_EQ(1, item_equal->val_int());
   EXPECT_NE(item_equal->hash(), 0);
   EXPECT_EQ(item_equal->hash(), item_equal2->hash());
@@ -662,9 +662,9 @@ TEST_F(ItemTest, ItemFuncExportSet) {
     Item *export_set =
         new Item_func_export_set(POS(), new Item_int(2), on_string, off_string,
                                  sep_string, new Item_int(4));
-    Parse_context pc(thd(), thd()->lex->current_query_block());
+    Parse_context pc(*thd(), thd()->lex->current_query_block());
     EXPECT_FALSE(export_set->itemize(&pc, &export_set));
-    EXPECT_FALSE(export_set->fix_fields(thd(), nullptr));
+    EXPECT_FALSE(export_set->fix_fields(*thd(), nullptr));
     EXPECT_EQ(&str, export_set->val_str(&str));
     EXPECT_STREQ("off,on,off,off", str.c_ptr_safe());
   }
@@ -673,9 +673,9 @@ TEST_F(ItemTest, ItemFuncExportSet) {
     Item *export_set =
         new Item_func_export_set(POS(), new Item_int(2), on_string, off_string,
                                  sep_string, new Item_int(0));
-    Parse_context pc(thd(), thd()->lex->current_query_block());
+    Parse_context pc(*thd(), thd()->lex->current_query_block());
     EXPECT_FALSE(export_set->itemize(&pc, &export_set));
-    EXPECT_FALSE(export_set->fix_fields(thd(), nullptr));
+    EXPECT_FALSE(export_set->fix_fields(*thd(), nullptr));
     EXPECT_EQ(&str, export_set->val_str(&str));
     EXPECT_STREQ("", str.c_ptr_safe());
   }
@@ -697,10 +697,10 @@ TEST_F(ItemTest, ItemFuncExportSet) {
         POS(), new Item_int(0xff),
         new Item_func_repeat(POS(), string_x, item_int_repeat), string_x,
         sep_string);
-    Parse_context pc(thd(), thd()->lex->current_query_block());
+    Parse_context pc(*thd(), thd()->lex->current_query_block());
     SCOPED_TRACE("");
     EXPECT_FALSE(export_set->itemize(&pc, &export_set));
-    EXPECT_FALSE(export_set->fix_fields(thd(), nullptr));
+    EXPECT_FALSE(export_set->fix_fields(*thd(), nullptr));
     EXPECT_EQ(null_string, export_set->val_str(&str));
     EXPECT_STREQ("", str.c_ptr_safe());
     EXPECT_EQ(1, error_handler.handle_called());
@@ -711,10 +711,10 @@ TEST_F(ItemTest, ItemFuncExportSet) {
     Item *export_set = new Item_func_export_set(
         POS(), new Item_int(0xff), string_x,
         new Item_func_repeat(POS(), string_x, item_int_repeat), sep_string);
-    Parse_context pc(thd(), thd()->lex->current_query_block());
+    Parse_context pc(*thd(), thd()->lex->current_query_block());
     SCOPED_TRACE("");
     EXPECT_FALSE(export_set->itemize(&pc, &export_set));
-    EXPECT_FALSE(export_set->fix_fields(thd(), nullptr));
+    EXPECT_FALSE(export_set->fix_fields(*thd(), nullptr));
     EXPECT_EQ(null_string, export_set->val_str(&str));
     EXPECT_STREQ("", str.c_ptr_safe());
     EXPECT_EQ(1, error_handler.handle_called());
@@ -725,10 +725,10 @@ TEST_F(ItemTest, ItemFuncExportSet) {
     Item *export_set = new Item_func_export_set(
         POS(), new Item_int(0xff), string_x, string_x,
         new Item_func_repeat(POS(), string_x, item_int_repeat));
-    Parse_context pc(thd(), thd()->lex->current_query_block());
+    Parse_context pc(*thd(), thd()->lex->current_query_block());
     SCOPED_TRACE("");
     EXPECT_FALSE(export_set->itemize(&pc, &export_set));
-    EXPECT_FALSE(export_set->fix_fields(thd(), nullptr));
+    EXPECT_FALSE(export_set->fix_fields(*thd(), nullptr));
     EXPECT_EQ(null_string, export_set->val_str(&str));
     EXPECT_STREQ("", str.c_ptr_safe());
     EXPECT_EQ(1, error_handler.handle_called());
@@ -747,10 +747,10 @@ TEST_F(ItemTest, ItemFuncExportSet) {
     Item *export_set = new Item_func_export_set(
         POS(), new Item_string(STRING_WITH_LEN("1111111"), &my_charset_bin),
         lpad, new Item_int(1));
-    Parse_context pc(thd(), thd()->lex->current_query_block());
+    Parse_context pc(*thd(), thd()->lex->current_query_block());
     SCOPED_TRACE("");
     EXPECT_FALSE(export_set->itemize(&pc, &export_set));
-    EXPECT_FALSE(export_set->fix_fields(thd(), nullptr));
+    EXPECT_FALSE(export_set->fix_fields(*thd(), nullptr));
     EXPECT_EQ(null_string, export_set->val_str(&str));
     EXPECT_STREQ("", str.c_ptr_safe());
     EXPECT_EQ(1, error_handler.handle_called());
@@ -767,7 +767,7 @@ TEST_F(ItemTest, ItemFuncIntDivOverflow) {
   Item_func_div_int *quotient = new Item_func_div_int(dividend, divisor);
 
   Mock_error_handler error_handler(thd(), ER_TRUNCATED_WRONG_VALUE);
-  EXPECT_FALSE(quotient->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(quotient->fix_fields(*thd(), nullptr));
   initializer.set_expected_error(ER_DATA_OUT_OF_RANGE);
   quotient->val_int();
 }
@@ -781,7 +781,7 @@ TEST_F(ItemTest, ItemFuncIntDivUnderflow) {
   Item_func_div_int *quotient = new Item_func_div_int(dividend, divisor);
 
   Mock_error_handler error_handler(thd(), ER_TRUNCATED_WRONG_VALUE);
-  EXPECT_FALSE(quotient->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(quotient->fix_fields(*thd(), nullptr));
   EXPECT_EQ(0, quotient->val_int());
 }
 
@@ -790,7 +790,7 @@ TEST_F(ItemTest, ItemFuncNegLongLongMin) {
   const longlong longlong_min = LLONG_MIN;
   Item_func_neg *item_neg = new Item_func_neg(new Item_int(longlong_min));
 
-  EXPECT_FALSE(item_neg->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_neg->fix_fields(*thd(), nullptr));
   initializer.set_expected_error(ER_DATA_OUT_OF_RANGE);
   EXPECT_EQ(0, item_neg->int_op());
 }
@@ -832,9 +832,9 @@ TEST_F(ItemTest, ItemFuncSetUserVar) {
       new Item_user_var_as_out_param(p, Name_string(STRING_WITH_LEN("JSON")));
   Item_user_var_as_out_param *user_var_out3 =
       new Item_user_var_as_out_param(p, Name_string(STRING_WITH_LEN("JSON2")));
-  EXPECT_FALSE(user_var->set_entry(thd(), true));
-  EXPECT_FALSE(user_var->fix_fields(thd(), nullptr));
-  EXPECT_FALSE(user_var2->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(user_var->set_entry(*thd(), true));
+  EXPECT_FALSE(user_var->fix_fields(*thd(), nullptr));
+  EXPECT_FALSE(user_var2->fix_fields(*thd(), nullptr));
   EXPECT_EQ(val1, user_var->val_int());
   EXPECT_NE(user_var->hash(), 0);
   EXPECT_EQ(user_var->hash(), user_var3->hash());
@@ -886,7 +886,7 @@ TEST_F(ItemTest, ItemFuncXor) {
 
   Item_func_xor *item_xor = new Item_func_xor(item_zero, item_one_a);
 
-  EXPECT_FALSE(item_xor->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_xor->fix_fields(*thd(), nullptr));
   EXPECT_EQ(1, item_xor->val_int());
   EXPECT_EQ(1U, item_xor->decimal_precision());
 
@@ -894,28 +894,28 @@ TEST_F(ItemTest, ItemFuncXor) {
 
   Item_func_xor *item_xor_same = new Item_func_xor(item_one_a, item_one_b);
 
-  EXPECT_FALSE(item_xor_same->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_xor_same->fix_fields(*thd(), nullptr));
   EXPECT_EQ(0, item_xor_same->val_int());
   EXPECT_FALSE(item_xor_same->val_bool());
   EXPECT_FALSE(item_xor_same->is_null());
 
   String print_buffer;
-  item_xor->print(thd(), &print_buffer, QT_ORDINARY);
+  item_xor->print(*thd(), &print_buffer, QT_ORDINARY);
   EXPECT_STREQ("(0 xor 1)", print_buffer.c_ptr_safe());
 
-  Item *neg_xor = item_xor->truth_transformer(thd(), Item::BOOL_NEGATED);
-  EXPECT_FALSE(neg_xor->fix_fields(thd(), nullptr));
+  Item *neg_xor = item_xor->truth_transformer(*thd(), Item::BOOL_NEGATED);
+  EXPECT_FALSE(neg_xor->fix_fields(*thd(), nullptr));
   EXPECT_EQ(0, neg_xor->val_int());
   EXPECT_DOUBLE_EQ(0.0, neg_xor->val_real());
   EXPECT_FALSE(neg_xor->val_bool());
   EXPECT_FALSE(neg_xor->is_null());
 
   print_buffer = String();
-  neg_xor->print(thd(), &print_buffer, QT_ORDINARY);
+  neg_xor->print(*thd(), &print_buffer, QT_ORDINARY);
   EXPECT_STREQ("((not(0)) xor 1)", print_buffer.c_ptr_safe());
 
   Item_func_xor *item_xor_null = new Item_func_xor(item_zero, new Item_null());
-  EXPECT_FALSE(item_xor_null->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_xor_null->fix_fields(*thd(), nullptr));
 
   EXPECT_EQ(0, item_xor_null->val_int());
   EXPECT_TRUE(item_xor_null->is_null());
@@ -1051,9 +1051,9 @@ TEST_F(ItemTest, ItemFuncConvIntMin) {
   Item *item_conv = new Item_func_conv(POS(), new Item_string("5", 1, &charset),
                                        new Item_int(INT_MIN),   // from_base
                                        new Item_int(INT_MIN));  // to_base
-  Parse_context pc(thd(), thd()->lex->current_query_block());
+  Parse_context pc(*thd(), thd()->lex->current_query_block());
   EXPECT_FALSE(item_conv->itemize(&pc, &item_conv));
-  EXPECT_FALSE(item_conv->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_conv->fix_fields(*thd(), nullptr));
   const String *null_string = nullptr;
   String str;
   EXPECT_EQ(null_string, item_conv->val_str(&str));
@@ -1071,7 +1071,7 @@ TEST_F(ItemTest, ItemDecimalTypecast) {
 
   {
     initializer.set_expected_error(ER_TOO_BIG_PRECISION);
-    EXPECT_EQ(nullptr, create_func_cast(thd(), pos, nullptr, type, false));
+    EXPECT_EQ(nullptr, create_func_cast(*thd(), pos, nullptr, type, false));
   }
 
   {
@@ -1080,14 +1080,14 @@ TEST_F(ItemTest, ItemDecimalTypecast) {
     type.length = buff;
     type.dec = nullptr;
     initializer.set_expected_error(ER_TOO_BIG_PRECISION);
-    EXPECT_EQ(nullptr, create_func_cast(thd(), pos, nullptr, type, false));
+    EXPECT_EQ(nullptr, create_func_cast(*thd(), pos, nullptr, type, false));
   }
 
   {
     type.length = nullptr;
     type.dec = "123456789012345678901234567890";
     initializer.set_expected_error(ER_TOO_BIG_SCALE);
-    EXPECT_EQ(nullptr, create_func_cast(thd(), pos, nullptr, type, false));
+    EXPECT_EQ(nullptr, create_func_cast(*thd(), pos, nullptr, type, false));
   }
 
   {
@@ -1096,7 +1096,7 @@ TEST_F(ItemTest, ItemDecimalTypecast) {
     type.length = buff;
     type.dec = buff;
     initializer.set_expected_error(ER_TOO_BIG_SCALE);
-    EXPECT_EQ(nullptr, create_func_cast(thd(), pos, nullptr, type, false));
+    EXPECT_EQ(nullptr, create_func_cast(*thd(), pos, nullptr, type, false));
   }
 }
 
@@ -1104,12 +1104,12 @@ TEST_F(ItemTest, NormalizedPrint) {
   Item_null *item_null = new Item_null;
   {
     String s;
-    item_null->print(thd(), &s, QT_ORDINARY);
+    item_null->print(*thd(), &s, QT_ORDINARY);
     EXPECT_STREQ("NULL", s.c_ptr());
   }
   {
     String s;
-    item_null->print(thd(), &s, QT_NORMALIZED_FORMAT);
+    item_null->print(*thd(), &s, QT_NORMALIZED_FORMAT);
     EXPECT_STREQ("?", s.c_ptr());
   }
 }
@@ -1118,8 +1118,8 @@ TEST_F(ItemTest, CompareEmptyStrings) {
   Item *item1 = new Item_string(nullptr, 0, &my_charset_bin);
   Item *item2 = new Item_string(nullptr, 0, &my_charset_bin);
   Item_func *owner = new Item_func_le(item1, item2);
-  EXPECT_FALSE(item1->fix_fields(thd(), nullptr));
-  EXPECT_FALSE(item2->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item1->fix_fields(*thd(), nullptr));
+  EXPECT_FALSE(item2->fix_fields(*thd(), nullptr));
 
   Arg_comparator comparator(&item1, &item2);
   comparator.set_cmp_func(owner, &item1, &item2, false);

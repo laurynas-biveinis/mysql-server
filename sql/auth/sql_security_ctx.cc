@@ -53,8 +53,11 @@
 
 extern bool initialized;
 
-Security_context::Security_context(THD *thd /*= nullptr */)
-    : m_restrictions(), m_thd(thd) {
+Security_context::Security_context() : m_restrictions(), m_thd(nullptr) {
+  init();
+}
+
+Security_context::Security_context(THD &thd) : m_restrictions(), m_thd(&thd) {
   init();
 }
 
@@ -279,7 +282,7 @@ void Security_context::copy_security_ctx(const Security_context &src_sctx) {
 */
 
 bool Security_context::change_security_context(
-    THD *thd, const LEX_CSTRING &definer_user, const LEX_CSTRING &definer_host,
+    THD &thd, const LEX_CSTRING &definer_user, const LEX_CSTRING &definer_host,
     const char *db, Security_context **backup, bool force) {
   bool needs_change;
 
@@ -289,25 +292,25 @@ bool Security_context::change_security_context(
 
   *backup = nullptr;
   needs_change =
-      (strcmp(definer_user.str, thd->security_context()->priv_user().str) ||
+      (strcmp(definer_user.str, thd.security_context()->priv_user().str) ||
        my_strcasecmp(system_charset_info, definer_host.str,
-                     thd->security_context()->priv_host().str));
+                     thd.security_context()->priv_host().str));
   if (needs_change || force) {
     if (acl_getroot(thd, this, definer_user.str, definer_host.str,
                     definer_host.str, db)) {
       my_error(ER_NO_SUCH_USER, MYF(0), definer_user.str, definer_host.str);
       return true;
     }
-    *backup = thd->security_context();
-    thd->set_security_context(this);
+    *backup = thd.security_context();
+    thd.set_security_context(this);
   }
 
   return false;
 }
 
-void Security_context::restore_security_context(THD *thd,
+void Security_context::restore_security_context(THD &thd,
                                                 Security_context *backup) {
-  if (backup) thd->set_security_context(backup);
+  if (backup) thd.set_security_context(backup);
 }
 
 bool Security_context::user_matches(Security_context *them) {
@@ -321,7 +324,7 @@ bool Security_context::user_matches(Security_context *them) {
 
 bool Security_context::check_access(Access_bitmask want_access,
                                     const std::string &db_name /* = "" */,
-                                    bool match_any) {
+                                    bool match_any) const {
   DBUG_TRACE;
   if ((want_access & DB_ACLS) &&
       (is_access_restricted_on_db(want_access, db_name))) {
@@ -456,7 +459,7 @@ size_t Security_context::get_num_active_roles(void) const {
   @param [in]  thd  For mem_root
   @param [out] list List of active roles
 */
-void Security_context::get_active_roles(THD *thd, List<LEX_USER> &list) {
+void Security_context::get_active_roles(THD &thd, List<LEX_USER> &list) {
   List_of_granted_roles roles;
   for (const auto &role : m_active_roles) {
     roles.push_back(std::make_pair(Role_id(role.first, role.second), false));
@@ -464,13 +467,13 @@ void Security_context::get_active_roles(THD *thd, List<LEX_USER> &list) {
   if (roles.size()) std::sort(roles.begin(), roles.end());
   for (const auto &role : roles) {
     LEX_STRING user, host;
-    user.str = strmake_root(thd->mem_root, role.first.user().c_str(),
+    user.str = strmake_root(thd.mem_root, role.first.user().c_str(),
                             role.first.user().length());
     user.length = role.first.user().length();
-    host.str = strmake_root(thd->mem_root, role.first.host().c_str(),
+    host.str = strmake_root(thd.mem_root, role.first.host().c_str(),
                             role.first.host().length());
     host.length = role.first.host().length();
-    LEX_USER *user_lex = LEX_USER::alloc(thd, &user, &host);
+    auto *user_lex = LEX_USER::alloc(thd, &user, &host);
     list.push_back(user_lex);
   }
 }
@@ -552,7 +555,7 @@ Access_bitmask Security_context::db_acl(LEX_CSTRING db,
 */
 
 Access_bitmask Security_context::check_db_level_access(
-    THD *thd, const Security_context *sctx, const char *host, const char *ip,
+    THD &thd, const Security_context *sctx, const char *host, const char *ip,
     const char *user, const char *db, size_t db_len, bool db_is_pattern) {
   Access_bitmask db_access;
   if (sctx && sctx->get_num_active_roles()) {
@@ -579,7 +582,7 @@ Access_bitmask Security_context::check_db_level_access(
 */
 
 Access_bitmask Security_context::check_db_level_access(
-    THD *thd, const char *db, size_t db_len, bool db_is_pattern) const {
+    THD &thd, const char *db, size_t db_len, bool db_is_pattern) const {
   return check_db_level_access(thd, this, m_host.ptr(), m_ip.ptr(), m_priv_user,
                                db, db_len, db_is_pattern);
 }
@@ -715,7 +718,7 @@ bool Security_context::any_table_acl(const LEX_CSTRING &db) {
     @retval "<false, false>" does not have the required privilege
 */
 std::pair<bool, bool> Security_context::has_global_grant(const char *priv,
-                                                         size_t priv_len) {
+                                                         size_t priv_len) const {
   /* server started with --skip-grant-tables */
   if (!initialized || m_is_skip_grants_user) return std::make_pair(true, true);
 
@@ -728,7 +731,7 @@ std::pair<bool, bool> Security_context::has_global_grant(const char *priv,
                            " probe grants.\n"));
       return {false, false};
     }
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
     if (!acl_cache_lock.lock(false)) return std::make_pair(false, false);
     const Role_id key(&m_priv_user[0], m_priv_user_length, &m_priv_host[0],
                       m_priv_host_length);
@@ -769,9 +772,9 @@ std::pair<bool, bool> Security_context::has_global_grant(const char *priv,
 */
 std::pair<bool, bool> Security_context::has_global_grant(
     const Auth_id &auth_id, const std::string &privilege,
-    bool cumulative /*= false*/) {
+    bool cumulative /*= false*/) const {
   std::pair<bool, bool> has_privilege{false, false};
-  Acl_cache_lock_guard acl_cache_lock(current_thd,
+  Acl_cache_lock_guard acl_cache_lock(*current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return has_privilege;
 
@@ -814,7 +817,7 @@ bool Security_context::can_operate_with(const Auth_id &auth_id,
                                         bool ignore_if_nonextant /*= true */,
                                         bool throw_error /* = true */) {
   DBUG_TRACE;
-  Acl_cache_lock_guard acl_cache_lock(current_thd,
+  Acl_cache_lock_guard acl_cache_lock(*current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) {
     DBUG_PRINT("error", ("Could not check for the SYSTEM_USER privilege. "
@@ -1225,8 +1228,8 @@ Access_bitmask Security_context::filter_access(
 */
 std::pair<bool, bool> Security_context::fetch_global_grant(
     const ACL_USER &acl_user, const std::string &privilege,
-    bool cumulative /*= false */) {
-  assert(assert_acl_cache_read_lock(current_thd));
+    bool cumulative /*= false */) const {
+  assert(assert_acl_cache_read_lock(*current_thd));
   std::pair<bool, bool> has_privilege{false, false};
   Security_context sctx;
 
@@ -1281,12 +1284,12 @@ bool Security_context::has_table_access(Access_bitmask priv,
     if (priv & acls) return true;
   } else {
     /* Global and DB priv check */
-    if (::check_access(m_thd, priv, db.str, &acls, nullptr, false, true))
+    if (::check_access(*m_thd, priv, db.str, &acls, nullptr, false, true))
       return false;
 
     if (priv & acls) return true;
 
-    if (::check_grant(m_thd, priv, tables, false, 1, true)) return false;
+    if (::check_grant(*m_thd, priv, tables, false, 1, true)) return false;
     return true;
   }
   return false;
@@ -1362,7 +1365,7 @@ bool Security_context::has_column_access(Access_bitmask priv,
 
   // Try to get info about table specific grants
   {
-    Acl_cache_lock_guard acl_cache_lock{this->m_thd,
+    Acl_cache_lock_guard acl_cache_lock{*this->m_thd,
                                         Acl_cache_lock_mode::READ_MODE};
     if (!acl_cache_lock.lock()) return false;
 
@@ -1377,7 +1380,7 @@ bool Security_context::has_column_access(Access_bitmask priv,
   }
 
   for (auto column : columns) {
-    if (check_column_grant_in_table_ref(m_thd, &tables, column.data(),
+    if (check_column_grant_in_table_ref(*m_thd, &tables, column.data(),
                                         column.length(), priv))
       return false;
   }

@@ -48,7 +48,7 @@ namespace info_schema {
   @returns false on success.
            true on failure.
 */
-bool update_table_stats(THD *thd, Table_ref *table);
+bool update_table_stats(THD &thd, Table_ref *table);
 
 /**
   Get dynamic index statistics of a table and store them into
@@ -60,7 +60,7 @@ bool update_table_stats(THD *thd, Table_ref *table);
   @returns false on success.
            true on failure.
 */
-bool update_index_stats(THD *thd, Table_ref *table);
+bool update_index_stats(THD &thd, Table_ref *table);
 
 /**
   If the db is 'information_schema' then convert 'db' to
@@ -190,7 +190,7 @@ class Table_statistics {
     @return ulonglong representing value for the status being read.
   */
   ulonglong read_stat(
-      THD *thd, const String &schema_name_ptr, const String &table_name_ptr,
+      THD &thd, const String &schema_name_ptr, const String &table_name_ptr,
       const String &index_name_ptr, const char *partition_name,
       const String &column_name_ptr, uint index_ordinal_position,
       uint column_ordinal_position, const String &engine_name_ptr,
@@ -200,7 +200,7 @@ class Table_statistics {
 
   // Fetch table stats. Invokes the above method.
   ulonglong read_stat(
-      THD *thd, const String &schema_name_ptr, const String &table_name_ptr,
+      THD &thd, const String &schema_name_ptr, const String &table_name_ptr,
       const String &engine_name_ptr, const char *partition_name,
       dd::Object_id se_private_id, const char *ts_se_private_data,
       const char *tbl_se_private_data, const ulonglong &table_stat_data,
@@ -291,7 +291,7 @@ class Table_statistics {
     @return ulonglong representing value for the status being read.
   */
   ulonglong read_stat_from_SE(
-      THD *thd, const String &schema_name_ptr, const String &table_name_ptr,
+      THD &thd, const String &schema_name_ptr, const String &table_name_ptr,
       const String &index_name_ptr, const String &column_name_ptr,
       uint index_ordinal_position, uint column_ordinal_position,
       dd::Object_id se_private_id, const char *ts_se_private_data,
@@ -314,7 +314,7 @@ class Table_statistics {
 
     @return ulonglong representing value for the status being read.
   */
-  ulonglong read_stat_by_open_table(THD *thd, const String &schema_name_ptr,
+  ulonglong read_stat_by_open_table(THD &thd, const String &schema_name_ptr,
                                     const String &table_name_ptr,
                                     const String &index_name_ptr,
                                     const char *partition_name,

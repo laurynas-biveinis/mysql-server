@@ -56,7 +56,7 @@
 
 using std::max;
 
-bool Sql_cmd_call::precheck(THD *thd) {
+bool Sql_cmd_call::precheck(THD &thd) {
   // Check execute privilege on stored procedure
   if (check_routine_access(thd, EXECUTE_ACL, proc_name->m_db.str,
                            proc_name->m_name.str, Acl_type::PROCEDURE, false))
@@ -69,7 +69,7 @@ bool Sql_cmd_call::precheck(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_call::check_privileges(THD *thd) {
+bool Sql_cmd_call::check_privileges(THD &thd) {
   if (check_routine_access(thd, EXECUTE_ACL, proc_name->m_db.str,
                            proc_name->m_name.str, Acl_type::PROCEDURE, false))
     return true;
@@ -78,14 +78,14 @@ bool Sql_cmd_call::check_privileges(THD *thd) {
     return true;
   }
 
-  sp_head *sp = sp_find_routine(thd, enum_sp_type::PROCEDURE, proc_name,
-                                &thd->sp_proc_cache, true);
+  auto *const sp = sp_find_routine(thd, enum_sp_type::PROCEDURE, proc_name,
+                                   &thd.sp_proc_cache, true);
   if (sp == nullptr) {
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "PROCEDURE", proc_name->m_qname.str);
     return true;
   }
 
-  sp_pcontext *root_parsing_context = sp->get_root_parsing_context();
+  auto *const root_parsing_context = sp->get_root_parsing_context();
 
   if (proc_args != nullptr) {
     int arg_no = 0;
@@ -99,12 +99,12 @@ bool Sql_cmd_call::check_privileges(THD *thd) {
                                                    : SELECT_ACL | UPDATE_ACL);
       }
       if (arg->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                    pointer_cast<uchar *>(thd)))
+                    pointer_cast<uchar *>(&thd)))
         return true;
       arg_no++;
     }
   }
-  thd->want_privilege = SELECT_ACL;
+  thd.want_privilege = SELECT_ACL;
   if (lex->query_block->check_privileges_for_subqueries(thd)) {
     return true;
   }
@@ -112,13 +112,13 @@ bool Sql_cmd_call::check_privileges(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_call::prepare_inner(THD *thd) {
+bool Sql_cmd_call::prepare_inner(THD &thd) {
   // All required SPs should be in cache so no need to look into DB.
 
-  Query_block *const select = lex->query_block;
+  auto *const select = lex->query_block;
 
-  sp_head *sp = sp_find_routine(thd, enum_sp_type::PROCEDURE, proc_name,
-                                &thd->sp_proc_cache, true);
+  auto *const sp = sp_find_routine(thd, enum_sp_type::PROCEDURE, proc_name,
+                                   &thd.sp_proc_cache, true);
   if (sp == nullptr) {
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "PROCEDURE", proc_name->m_qname.str);
     return true;
@@ -180,11 +180,11 @@ bool Sql_cmd_call::prepare_inner(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_call::execute_inner(THD *thd) {
+bool Sql_cmd_call::execute_inner(THD &thd) {
   // All required SPs should be in cache so no need to look into DB.
 
-  sp_head *sp = sp_setup_routine(thd, enum_sp_type::PROCEDURE, proc_name,
-                                 &thd->sp_proc_cache);
+  auto *const sp = sp_setup_routine(thd, enum_sp_type::PROCEDURE, proc_name,
+                                    &thd.sp_proc_cache);
   if (sp == nullptr) {
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "PROCEDURE", proc_name->m_qname.str);
     return true;
@@ -195,14 +195,14 @@ bool Sql_cmd_call::execute_inner(THD *thd) {
     return result sets: such stored procedures can't be called from
     a function or trigger.
   */
-  if (thd->in_sub_stmt) {
+  if (thd.in_sub_stmt) {
     const char *where =
-        (thd->in_sub_stmt & SUB_STMT_TRIGGER ? "trigger" : "function");
+        (thd.in_sub_stmt & SUB_STMT_TRIGGER ? "trigger" : "function");
     if (sp->is_not_allowed_in_function(where)) return true;
   }
 
   if (mysql_event_tracking_stored_program_notify(
-          thd, AUDIT_EVENT(EVENT_TRACKING_STORED_PROGRAM_EXECUTE),
+          &thd, AUDIT_EVENT(EVENT_TRACKING_STORED_PROGRAM_EXECUTE),
           proc_name->m_db.str, proc_name->m_name.str, nullptr))
     return true;
 
@@ -210,18 +210,18 @@ bool Sql_cmd_call::execute_inner(THD *thd) {
     If sp_head::MULTI_RESULTS is set, then set SERVER_MORE_RESULTS_EXISTS if
     not set already and remember that it should be cleared.
   */
-  uint bits_to_be_cleared = (~thd->server_status & SERVER_MORE_RESULTS_EXISTS);
+  uint bits_to_be_cleared = (~thd.server_status & SERVER_MORE_RESULTS_EXISTS);
   if (sp->m_flags & sp_head::MULTI_RESULTS) {
-    if (!thd->get_protocol()->has_client_capability(CLIENT_MULTI_RESULTS)) {
+    if (!thd.get_protocol()->has_client_capability(CLIENT_MULTI_RESULTS)) {
       // Client does not support multiple result sets
       my_error(ER_SP_BADSELECT, MYF(0), sp->m_qname.str);
       return true;
     }
-    thd->server_status |= SERVER_MORE_RESULTS_EXISTS;
+    thd.server_status |= SERVER_MORE_RESULTS_EXISTS;
   }
 
-  const ha_rows select_limit = thd->variables.select_limit;
-  thd->variables.select_limit = HA_POS_ERROR;
+  const ha_rows select_limit = thd.variables.select_limit;
+  thd.variables.select_limit = HA_POS_ERROR;
 
   /*
     Never write CALL statements into binlog:
@@ -230,18 +230,18 @@ bool Sql_cmd_call::execute_inner(THD *thd) {
       into binlog.
     So just execute the statement.
   */
-  const bool result = sp->execute_procedure(thd, proc_args);
+  const auto result = sp->execute_procedure(thd, proc_args);
 
-  thd->variables.select_limit = select_limit;
+  thd.variables.select_limit = select_limit;
 
-  thd->server_status &= ~bits_to_be_cleared;
+  thd.server_status &= ~bits_to_be_cleared;
 
   if (result) {
-    assert(thd->is_error() || thd->killed);
+    assert(thd.is_error() || thd.killed);
     return true;  // Substatement should already have sent error
   }
 
-  my_ok(thd, max(thd->get_row_count_func(), 0LL));
+  my_ok(thd, max(thd.get_row_count_func(), 0LL));
 
   return false;
 }

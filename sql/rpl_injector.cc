@@ -34,9 +34,9 @@
   injector::transaction - member definitions
 */
 
-injector::transaction::transaction(THD *thd, bool calc_writeset_hash)
+injector::transaction::transaction(THD &thd, bool calc_writeset_hash)
     : m_state(START_STATE),
-      m_thd(thd),
+      m_thd(&thd),
       m_calc_writeset_hash(calc_writeset_hash) {
   // Remember position where transaction started
   Log_info log_info;
@@ -62,7 +62,7 @@ injector::transaction::transaction(THD *thd, bool calc_writeset_hash)
   */
   m_thd->clear_next_event_pos();
 
-  trans_begin(m_thd);
+  trans_begin(*m_thd);
 }
 
 /**
@@ -91,9 +91,9 @@ int injector::transaction::commit() {
     is committed by committing the statement transaction
     explicitly.
   */
-  trans_commit_stmt(m_thd);
-  if (!trans_commit(m_thd)) {
-    close_thread_tables(m_thd);
+  trans_commit_stmt(*m_thd);
+  if (!trans_commit(*m_thd)) {
+    close_thread_tables(*m_thd);
     m_thd->mdl_context.release_transactional_locks();
   }
 
@@ -114,9 +114,9 @@ int injector::transaction::commit() {
 
 int injector::transaction::rollback() {
   DBUG_TRACE;
-  trans_rollback_stmt(m_thd);
-  if (!trans_rollback(m_thd)) {
-    close_thread_tables(m_thd);
+  trans_rollback_stmt(*m_thd);
+  if (!trans_rollback(*m_thd)) {
+    close_thread_tables(*m_thd);
     if (!m_thd->locked_tables_mode)
       m_thd->mdl_context.release_transactional_locks();
   }
@@ -125,15 +125,15 @@ int injector::transaction::rollback() {
 
 // Utility class for changing THD::server_id in a limited scope
 class Change_server_id_scope {
-  THD *const m_thd;
+  THD &m_thd;
   const uint32 m_save_id;
 
  public:
-  Change_server_id_scope(THD *thd, int32 new_server_id)
-      : m_thd(thd), m_save_id(thd->server_id) {
-    m_thd->set_server_id(new_server_id);
+  Change_server_id_scope(THD &thd, int32 new_server_id)
+      : m_thd(thd), m_save_id(thd.server_id) {
+    m_thd.set_server_id(new_server_id);
   }
-  ~Change_server_id_scope() { m_thd->set_server_id(m_save_id); }
+  ~Change_server_id_scope() { m_thd.set_server_id(m_save_id); }
 };
 
 int injector::transaction::use_table(server_id_type sid, table tbl) {
@@ -143,7 +143,7 @@ int injector::transaction::use_table(server_id_type sid, table tbl) {
 
   if ((error = check_state(TABLE_STATE))) return error;
 
-  Change_server_id_scope save_id(m_thd, sid);
+  Change_server_id_scope save_id(*m_thd, sid);
   return m_thd->binlog_write_table_map(tbl.get_table(), tbl.is_transactional(),
                                        false);
 }
@@ -156,12 +156,12 @@ int injector::transaction::write_row(server_id_type sid, table tbl,
   int error = check_state(ROW_STATE);
   if (error) return error;
 
-  Change_server_id_scope save_id(m_thd, sid);
+  Change_server_id_scope save_id(*m_thd, sid);
   table::save_sets saveset(tbl, cols, cols);
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
     try {
-      if (add_pke(tbl.get_table(), m_thd, record)) {
+      if (add_pke(tbl.get_table(), *m_thd,record)) {
         return HA_ERR_RBR_LOGGING_FAILED;
       }
     } catch (const std::bad_alloc &) {
@@ -181,12 +181,12 @@ int injector::transaction::delete_row(server_id_type sid, table tbl,
   int error = check_state(ROW_STATE);
   if (error) return error;
 
-  Change_server_id_scope save_id(m_thd, sid);
+  Change_server_id_scope save_id(*m_thd, sid);
   table::save_sets saveset(tbl, cols, cols);
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
     try {
-      if (add_pke(tbl.get_table(), m_thd, record)) {
+      if (add_pke(tbl.get_table(), *m_thd,record)) {
         return HA_ERR_RBR_LOGGING_FAILED;
       }
     } catch (const std::bad_alloc &) {
@@ -208,15 +208,15 @@ int injector::transaction::update_row(server_id_type sid, table tbl,
   int error = check_state(ROW_STATE);
   if (error) return error;
 
-  Change_server_id_scope save_id(m_thd, sid);
+  Change_server_id_scope save_id(*m_thd, sid);
   table::save_sets saveset(tbl, before_cols, after_cols);
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
     try {
-      if (add_pke(tbl.get_table(), m_thd, before)) {
+      if (add_pke(tbl.get_table(), *m_thd,before)) {
         return HA_ERR_RBR_LOGGING_FAILED;
       }
-      if (add_pke(tbl.get_table(), m_thd, after)) {
+      if (add_pke(tbl.get_table(), *m_thd,after)) {
         return HA_ERR_RBR_LOGGING_FAILED;
       }
     } catch (const std::bad_alloc &) {
@@ -260,5 +260,5 @@ void injector::free_instance() {
 }
 
 int injector::record_incident(THD *thd, std::string_view message) {
-  return mysql_bin_log.write_incident_commit(thd, message);
+  return mysql_bin_log.write_incident_commit(*thd, message);
 }

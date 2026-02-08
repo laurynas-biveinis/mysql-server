@@ -129,8 +129,8 @@ static inline bool persist_resource_group(
 
   Disable_autocommit_guard autocommit_guard(thd);
   dd::String_type name(resource_group.name().c_str());
-  bool res = update ? dd::update_resource_group(thd, name, resource_group)
-                    : dd::create_resource_group(thd, resource_group);
+  bool res = update ? dd::update_resource_group(*thd, name, resource_group)
+                    : dd::create_resource_group(*thd, resource_group);
 
   if (res) {
     LogErr(ERROR_LEVEL, ER_FAILED_TO_PERSIST_RESOURCE_GROUP_METADATA,
@@ -141,20 +141,20 @@ static inline bool persist_resource_group(
   return false;
 }
 
-static bool deserialize_resource_groups(THD *thd) {
+static bool deserialize_resource_groups(THD &thd) {
   DBUG_TRACE;
 
   /*
     Associate flag SYSTEM_THREAD_DD_INITIALIZE with THD context.
     This ensures we need not acquire MDL locks during initialization phase.
   */
-  thd->system_thread = SYSTEM_THREAD_DD_INITIALIZE;
+  thd.system_thread = SYSTEM_THREAD_DD_INITIALIZE;
   std::vector<const dd::Resource_group *> resource_group_vec;
   std::vector<resourcegroups::Resource_group *> resource_group_ptr_vec;
 
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  if (thd->dd_client()->fetch_global_components(&resource_group_vec))
+  if (thd.dd_client()->fetch_global_components(&resource_group_vec))
     return true;
 
   bool usr_default_in_dd = false;
@@ -189,7 +189,7 @@ static bool deserialize_resource_groups(THD *thd) {
     if (thr_res_ctrl->validate(resource_group_ptr->type())) {
       resource_group_ptr->set_enabled(false);
       // Update the resource group on-disk.
-      Disable_autocommit_guard autocommit_guard(thd);
+      Disable_autocommit_guard autocommit_guard(&thd);
       if (dd::update_resource_group(thd, resource_group_ptr->name().c_str(),
                                     *resource_group_ptr)) {
         LogErr(WARNING_LEVEL, ER_FAILED_TO_UPDATE_RESOURCE_GROUP,
@@ -202,11 +202,11 @@ static bool deserialize_resource_groups(THD *thd) {
     }
   }
 
-  if (persist_resource_group(thd, *res_grp_mgr->usr_default_resource_group(),
+  if (persist_resource_group(&thd, *res_grp_mgr->usr_default_resource_group(),
                              usr_default_in_dd))
     return true;
 
-  if (persist_resource_group(thd, *res_grp_mgr->sys_default_resource_group(),
+  if (persist_resource_group(&thd, *res_grp_mgr->sys_default_resource_group(),
                              sys_default_in_dd))
     return true;
 
@@ -252,7 +252,7 @@ Resource_group *Resource_group_mgr::deserialize_resource_group(
 }
 
 bool Resource_group_mgr::acquire_shared_mdl_for_resource_group(
-    THD *thd, const char *res_grp_name, enum_mdl_duration lock_duration,
+    THD &thd, const char *res_grp_name, enum_mdl_duration lock_duration,
     MDL_ticket **ticket, bool try_acquire) {
   DBUG_TRACE;
 
@@ -263,9 +263,9 @@ bool Resource_group_mgr::acquire_shared_mdl_for_resource_group(
   MDL_REQUEST_INIT_BY_KEY(&mdl_request, &mdl_key, MDL_INTENTION_EXCLUSIVE,
                           lock_duration);
 
-  bool res = try_acquire ? thd->mdl_context.acquire_lock(&mdl_request, 0)
-                         : thd->mdl_context.acquire_lock(
-                               &mdl_request, thd->variables.lock_wait_timeout);
+  bool res = try_acquire ? thd.mdl_context.acquire_lock(&mdl_request, 0)
+                         : thd.mdl_context.acquire_lock(
+                               &mdl_request, thd.variables.lock_wait_timeout);
   if (!res && ticket != nullptr) *ticket = mdl_request.ticket;
 
   return res;
@@ -305,7 +305,7 @@ bool Resource_group_mgr::post_init() {
   thd->variables.transaction_read_only = false;
   thd->tx_read_only = false;
 
-  bool res = deserialize_resource_groups(thd.get());
+  bool res = deserialize_resource_groups(*thd);
 
   return res;
 }
@@ -545,7 +545,7 @@ bool Resource_group_mgr::switch_resource_group_if_needed(
         resourcegroups::Resource_group_mgr::instance();
 
     if (mgr_instance->acquire_shared_mdl_for_resource_group(
-            thd, res_grp_name, MDL_EXPLICIT, ticket, false)) {
+            *thd, res_grp_name, MDL_EXPLICIT, ticket, false)) {
       LogErr(WARNING_LEVEL, ER_FAILED_TO_ACQUIRE_LOCK_ON_RESOURCE_GROUP,
              res_grp_name);
       res_grp_name[0] = '\0';
@@ -587,7 +587,7 @@ bool Resource_group_mgr::switch_resource_group_if_needed(
 
     if (src_res_grp_str != nullptr &&
         mgr_instance->acquire_shared_mdl_for_resource_group(
-            thd, src_res_grp_str, MDL_EXPLICIT, cur_ticket, true)) {
+            *thd, src_res_grp_str, MDL_EXPLICIT, cur_ticket, true)) {
       LogErr(WARNING_LEVEL, ER_FAILED_TO_ACQUIRE_LOCK_ON_RESOURCE_GROUP,
              src_res_grp_str);
       mysql_mutex_unlock(&thd->LOCK_thd_data);
@@ -601,7 +601,7 @@ bool Resource_group_mgr::switch_resource_group_if_needed(
       const char act[] =
           "now SIGNAL execute_pfs_select "
           "WAIT_FOR signal_to_continue";
-      assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
     };);
   }
 

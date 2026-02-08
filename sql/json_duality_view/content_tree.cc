@@ -163,20 +163,20 @@ bool Key_column_info::is_generated_column() const {
  * @return     true       On failure.
  * @return     false      On success.
  */
-[[nodiscard]] static bool prepare_join_condition(THD *thd, Query_block *sl,
+[[nodiscard]] static bool prepare_join_condition(THD &thd, Query_block *sl,
                                                  Content_tree_node *node) {
   assert(!node->is_root_object() && sl->where_cond() != nullptr);
 
-  Item_func *item = down_cast<Item_func *>(sl->where_cond());
+  auto *item = down_cast<Item_func *>(sl->where_cond());
 
-  Item_ident *lhs_ident = down_cast<Item_ident *>(item->get_arg(0));
-  Item_ident *rhs_ident = down_cast<Item_ident *>(item->get_arg(1));
+  auto *lhs_ident = down_cast<Item_ident *>(item->get_arg(0));
+  auto *rhs_ident = down_cast<Item_ident *>(item->get_arg(1));
 
   // If LHS operand is not on sub-object's table column, then swap.
-  bool alias_mismatch =
+  const auto alias_mismatch =
       my_strcasecmp(table_alias_charset, lhs_ident->table_name,
                     node->table_ref()->alias) != 0;
-  if (thd->lex->create_view_type != enum_view_type::JSON_DUALITY_VIEW) {
+  if (thd.lex->create_view_type != enum_view_type::JSON_DUALITY_VIEW) {
     if (alias_mismatch) {
       std::swap(rhs_ident, lhs_ident);
     }
@@ -188,7 +188,7 @@ bool Key_column_info::is_generated_column() const {
     }
   }
 
-  if ((thd->lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW) &&
+  if ((thd.lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW) &&
       (my_strcasecmp(table_alias_charset, lhs_ident->original_db_name(),
                      node->table_ref()->get_db_name()) ||
        my_strcasecmp(table_alias_charset, lhs_ident->original_table_name(),
@@ -211,17 +211,17 @@ bool Key_column_info::is_generated_column() const {
 
 static thread_local uint next_id = 0;
 
-[[nodiscard]] static bool prepare_content_tree_node(THD *thd,
+[[nodiscard]] static bool prepare_content_tree_node(THD &thd,
                                                     Content_tree_node *node) {
   // Increment usage counter, this will also count failures.
   ++option_tracker_json_duality_view_usage_count;
 
   DBUG_EXECUTE_IF("simulate_context_prepare_fail", return true;);
 
-  Query_block *sl = node->query_expression()->query_term()->query_block();
+  auto *sl = node->query_expression()->query_term()->query_block();
   assert(node->query_expression()->is_simple());
 
-  Table_ref *table_ref = sl->m_table_list.first;
+  auto *table_ref = sl->m_table_list.first;
   if (!table_ref->is_base_table()) {
     my_error(ER_JDV_INVALID_DEFINITION_NON_BASE_TABLE_NOT_SUPPORTED, MYF(0),
              table_ref->get_db_name(), table_ref->get_table_name());
@@ -234,7 +234,7 @@ static thread_local uint next_id = 0;
   std::string qname(node->table_ref()->get_db_name());
   qname.append(".");
   qname.append(node->table_ref()->get_table_name());
-  char *qn = strmake_root(thd->mem_root, qname.c_str(), qname.length());
+  auto *qn = strmake_root(thd.mem_root, qname.c_str(), qname.length());
   if (qn == nullptr) return true;
   node->set_qualified_table_name(qn);
 
@@ -277,8 +277,8 @@ static thread_local uint next_id = 0;
       i = i + 2;
 
       if (value_arg_item->type() == Item::SUBQUERY_ITEM) {
-        Content_tree_node *child_node =
-            new (thd->mem_root) Content_tree_node(thd->mem_root);
+        auto *child_node =
+            new (thd.mem_root) Content_tree_node(thd.mem_root);
 
         child_node->set_name(name_str->ptr());
         child_node->set_parent(node);
@@ -369,9 +369,8 @@ static thread_local uint next_id = 0;
   return false;
 }
 
-Content_tree_node *prepare_content_tree(THD *thd, LEX *view_lex) {
-  Content_tree_node *root =
-      new (thd->mem_root) Content_tree_node(thd->mem_root);
+Content_tree_node *prepare_content_tree(THD &thd, LEX *view_lex) {
+  auto *root = new (thd.mem_root) Content_tree_node(thd.mem_root);
   root->set_type(Content_tree_node::Type::ROOT);
   root->set_name("Root Node");
   root->set_query_expression(view_lex->unit);

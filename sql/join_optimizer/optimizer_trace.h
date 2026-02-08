@@ -167,14 +167,14 @@ class UnstructuredTrace final {
 // Shorthand functions.
 
 /// Fetch the ostream that we write optimizer trace into.
-inline std::ostream &Trace(THD *thd) {
-  return thd->opt_trace.unstructured_trace()->stream();
+inline std::ostream &Trace(THD &thd) {
+  return thd.opt_trace.unstructured_trace()->stream();
 }
 
 /// @returns 'true' if unstructured optimizer trace (as used by Hypergraph)
 /// is started.
-inline bool TraceStarted(THD *thd) {
-  return thd->opt_trace.is_started() &&
-         thd->opt_trace.unstructured_trace() != nullptr;
+inline bool TraceStarted(THD &thd) {
+  return thd.opt_trace.is_started() &&
+         thd.opt_trace.unstructured_trace() != nullptr;
 }
 #endif

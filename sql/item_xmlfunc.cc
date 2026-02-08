@@ -183,7 +183,7 @@ class Item_nodeset_func : public Item_str_func {
     return str;
   }
   enum Item_result result_type() const override { return STRING_RESULT; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     if (reject_vector_args()) return true;
     set_data_type_string(uint32{MAX_BLOB_WIDTH});
     // To avoid premature evaluation, mark all nodeset functions as non-const.
@@ -419,7 +419,7 @@ class Item_func_xpath_position : public Item_int_func {
  public:
   explicit Item_func_xpath_position(Item *a) : Item_int_func(a) {}
   const char *func_name() const override { return "xpath_position"; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     if (reject_vector_args()) return true;
     set_data_type_string(10U);
     return false;
@@ -437,7 +437,7 @@ class Item_func_xpath_count : public Item_int_func {
  public:
   explicit Item_func_xpath_count(Item *a) : Item_int_func(a) {}
   const char *func_name() const override { return "xpath_count"; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     if (reject_vector_args()) return true;
     set_data_type_string(10U);
     return false;
@@ -1809,7 +1809,7 @@ static int my_xpath_parse_FilterExpr(MY_XPATH *xpath) {
     0 - failure
 */
 static int my_xpath_parse_OrExpr(MY_XPATH *xpath) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   uchar stack_top;
 
   if (check_stack_overrun(thd, STACK_MIN_SIZE, &stack_top)) return 1;
@@ -2061,7 +2061,7 @@ static int my_xpath_parse_MultiplicativeExpr(MY_XPATH *xpath) {
     0 - failure
 */
 static int my_xpath_parse_UnaryExpr(MY_XPATH *xpath) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   uchar stack_top;
 
   if (check_stack_overrun(thd, STACK_MIN_SIZE, &stack_top)) return 0;
@@ -2282,7 +2282,7 @@ static int my_xpath_parse(MY_XPATH *xpath, const char *str,
          my_xpath_parse_term(xpath, MY_XPATH_LEX_EOF);
 }
 
-bool Item_xml_str_func::resolve_type(THD *thd) {
+bool Item_xml_str_func::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
   if (param_type_is_default(thd, 0, -1)) return true;
 
@@ -2335,7 +2335,7 @@ bool Item_xml_str_func::parse_xpath(Item *xpath_expr) {
 
   assert(nodeset_func == nullptr);
   nodeset_func = xpath.item;
-  if (nodeset_func && nodeset_func->fix_fields(current_thd, &nodeset_func))
+  if (nodeset_func && nodeset_func->fix_fields(*current_thd, &nodeset_func))
     return true;
 
   return false;
@@ -2474,8 +2474,8 @@ static bool parse_xml(String *raw_xml, ParsedXML *parsed_xml_buf) {
              my_xml_error_lineno(&p) + 1,
              static_cast<ulong>(my_xml_error_pos(&p)) + 1,
              my_xml_error_string(&p));
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE,
-                        ER_THD(current_thd, ER_WRONG_VALUE), "XML", buf);
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE,
+                        ER_THD(*current_thd, ER_WRONG_VALUE), "XML", buf);
   }
   my_xml_parser_free(&p);
 

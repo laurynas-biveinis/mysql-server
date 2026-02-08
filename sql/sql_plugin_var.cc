@@ -243,7 +243,7 @@ uchar *intern_sys_var_ptr(THD *thd, int offset, bool global_lock) {
       (uint)offset > thd->variables.dynamic_variables_head) {
     /* Current THD only. Don't trigger resync on remote THD. */
     if (current_thd == thd)
-      alloc_and_copy_thd_dynamic_variables(thd, global_lock);
+      alloc_and_copy_thd_dynamic_variables(*thd, global_lock);
     else
       return (uchar *)global_system_variables.dynamic_variables_ptr + offset;
   }
@@ -356,12 +356,12 @@ uchar *sys_var_pluginvar::do_value_ptr(THD *running_thd, THD *target_thd,
     result = pointer_cast<uchar *>(const_cast<char *>(
         get_type(plugin_var_typelib(), *pointer_cast<ulong *>(result))));
   else if ((plugin_var->flags & PLUGIN_VAR_TYPEMASK) == PLUGIN_VAR_SET)
-    result = (uchar *)set_to_string(running_thd, nullptr, *(ulonglong *)result,
+    result = (uchar *)set_to_string(*running_thd, nullptr, *(ulonglong *)result,
                                     plugin_var_typelib()->type_names);
   return result;
 }
 
-bool sys_var_pluginvar::do_check(THD *thd, set_var *var) {
+bool sys_var_pluginvar::do_check(THD &thd, set_var *var) {
   st_item_value_holder value;
   assert(plugin_var->check);
 
@@ -372,50 +372,50 @@ bool sys_var_pluginvar::do_check(THD *thd, set_var *var) {
   value.is_unsigned = item_is_unsigned;
   value.item = var->value;
 
-  return plugin_var->check(thd, plugin_var, &var->save_result, &value);
+  return plugin_var->check(&thd, plugin_var, &var->save_result, &value);
 }
 
-bool sys_var_pluginvar::session_update(THD *thd, set_var *var) {
+bool sys_var_pluginvar::session_update(THD &thd, set_var *var) {
   bool rc = false;
   assert(!is_readonly());
   assert(plugin_var->flags & PLUGIN_VAR_THDLOCAL);
-  assert(thd == current_thd);
+  assert(&thd == current_thd);
 
   mysql_mutex_lock(&LOCK_global_system_variables);
-  void *tgt = real_value_ptr(thd, var->type);
+  void *tgt = real_value_ptr(&thd, var->type);
   const void *src = var->value ? (void *)&var->save_result
-                               : (void *)real_value_ptr(thd, OPT_GLOBAL);
+                               : (void *)real_value_ptr(&thd, OPT_GLOBAL);
   mysql_mutex_unlock(&LOCK_global_system_variables);
 
   if ((plugin_var->flags & PLUGIN_VAR_TYPEMASK) == PLUGIN_VAR_STR &&
       plugin_var->flags & PLUGIN_VAR_MEMALLOC)
-    rc = plugin_var_memalloc_session_update(thd, plugin_var,
+    rc = plugin_var_memalloc_session_update(&thd, plugin_var,
                                             static_cast<char **>(tgt),
                                             *static_cast<char *const *>(src));
   else
-    plugin_var->update(thd, plugin_var, tgt, src);
+    plugin_var->update(&thd, plugin_var, tgt, src);
 
   return rc;
 }
 
-bool sys_var_pluginvar::global_update(THD *thd, set_var *var) {
+bool sys_var_pluginvar::global_update(THD &thd, set_var *var) {
   bool rc = false;
   assert(!is_readonly());
   mysql_mutex_assert_owner(&LOCK_global_system_variables);
 
-  void *tgt = real_value_ptr(thd, var->type);
+  void *tgt = real_value_ptr(&thd, var->type);
   const void *src = &var->save_result;
 
   if (!var->value) src = pluginvar_default_value(plugin_var);
 
   if ((plugin_var->flags & PLUGIN_VAR_TYPEMASK) == PLUGIN_VAR_STR &&
       plugin_var->flags & PLUGIN_VAR_MEMALLOC) {
-    rc = plugin_var_memalloc_global_update(thd, plugin_var,
+    rc = plugin_var_memalloc_global_update(&thd, plugin_var,
                                            static_cast<char **>(tgt),
                                            *static_cast<char *const *>(src));
   } else {
-    plugin_var->update(thd, plugin_var, tgt, src);
-    return (thd->is_error() ? 1 : 0);
+    plugin_var->update(&thd, plugin_var, tgt, src);
+    return (thd.is_error() ? 1 : 0);
   }
 
   return rc;
@@ -497,7 +497,7 @@ bool sys_var_pluginvar::on_check_pluginvar(sys_var *self [[maybe_unused]],
   return (!var->value);
 }
 
-void sys_var_pluginvar::saved_value_to_string(THD *, set_var *var,
+void sys_var_pluginvar::saved_value_to_string(THD &, set_var *var,
                                               char *def_val) {
   if (!var->value) {
     switch (plugin_var->flags & (PLUGIN_VAR_TYPEMASK | PLUGIN_VAR_THDLOCAL)) {
@@ -622,7 +622,7 @@ int check_func_int(THD *thd, SYS_VAR *var, void *save, st_mysql_value *value) {
     *(int *)save = (int)getopt_ll_limit_value(val, &options, &fixed2);
   }
 
-  return throw_bounds_warning(thd, var->name, fixed1 || fixed2,
+  return throw_bounds_warning(*thd, var->name, fixed1 || fixed2,
                               value->is_unsigned(value), orig);
 }
 
@@ -643,7 +643,7 @@ int check_func_long(THD *thd, SYS_VAR *var, void *save, st_mysql_value *value) {
     *(long *)save = (long)getopt_ll_limit_value(val, &options, &fixed2);
   }
 
-  return throw_bounds_warning(thd, var->name, fixed1 || fixed2,
+  return throw_bounds_warning(*thd, var->name, fixed1 || fixed2,
                               value->is_unsigned(value), orig);
 }
 
@@ -665,7 +665,7 @@ int check_func_longlong(THD *thd, SYS_VAR *var, void *save,
     *(longlong *)save = getopt_ll_limit_value(val, &options, &fixed2);
   }
 
-  return throw_bounds_warning(thd, var->name, fixed1 || fixed2,
+  return throw_bounds_warning(*thd, var->name, fixed1 || fixed2,
                               value->is_unsigned(value), orig);
 }
 
@@ -753,7 +753,7 @@ int check_func_double(THD *thd, SYS_VAR *var, void *save,
   plugin_opt_set_limits(&option, var);
   *(double *)save = getopt_double_limit_value(v, &option, &fixed);
 
-  return throw_bounds_warning(thd, var->name, fixed, v);
+  return throw_bounds_warning(*thd, var->name, fixed, v);
 }
 
 void update_func_bool(THD *, SYS_VAR *, void *tgt, const void *save) {

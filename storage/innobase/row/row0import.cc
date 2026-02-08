@@ -4731,7 +4731,7 @@ dberr_t row_import_for_mysql(dict_table_t *table, dd::Table *table_def,
 
   /* Set the autoextend_size attribute. */
   {
-    auto dc = dd::get_dd_client(trx->mysql_thd);
+    auto dc = dd::get_dd_client(*trx->mysql_thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(dc);
     uint64_t autoextend_size{};
     if (!dd_get_tablespace_size_option(dc, table->dd_space_id,

@@ -219,8 +219,8 @@ class thd_scheduler {
   ~thd_scheduler() = default;
 };
 
-PSI_thread *thd_get_psi(THD *thd);
-void thd_set_psi(THD *thd, PSI_thread *psi);
+PSI_thread *thd_get_psi(THD &thd);
+void thd_set_psi(THD &thd, PSI_thread *psi);
 
 /**
   Return @@session.terminology_use_previous for the current THD.
@@ -848,8 +848,8 @@ class Global_read_lock {
         m_mdl_global_shared_lock(nullptr),
         m_mdl_blocks_commits_lock(nullptr) {}
 
-  bool lock_global_read_lock(THD *thd);
-  void unlock_global_read_lock(THD *thd);
+  bool lock_global_read_lock(THD &thd);
+  void unlock_global_read_lock(THD &thd);
 
   /**
     Check if this connection can acquire protection against GRL and
@@ -862,9 +862,9 @@ class Global_read_lock {
     }
     return false;
   }
-  bool make_global_read_lock_block_commit(THD *thd);
+  bool make_global_read_lock_block_commit(THD &thd);
   bool is_acquired() const { return m_state != GRL_NONE; }
-  void set_explicit_lock_duration(THD *thd);
+  void set_explicit_lock_duration(THD &thd);
 
  private:
   enum_grl_state m_state;
@@ -890,9 +890,7 @@ extern "C" void my_message_sql(uint error, const char *str, myf MyFlags);
 */
 class Transactional_ddl_context {
  public:
-  explicit Transactional_ddl_context(THD *thd) : m_thd(thd) {
-    assert(m_thd != nullptr);
-  }
+  explicit Transactional_ddl_context(THD &thd) : m_thd(thd) {}
 
   ~Transactional_ddl_context() {
     assert(!m_hton);
@@ -910,7 +908,7 @@ class Transactional_ddl_context {
 
  private:
   // The current thread.
-  THD *m_thd{nullptr};
+  THD &m_thd;
 
   // Handlerton pointer to table's engine begin created.
   const handlerton *m_hton{nullptr};
@@ -1456,13 +1454,12 @@ class THD : public MDL_context_owner,
         ;
 #endif
 
-    explicit Query_plan(THD *thd_arg)
-        : thd(thd_arg),
+    explicit Query_plan(THD &thd_arg)
+        : thd(&thd_arg),
           sql_command(SQLCOM_END),
           lex(nullptr),
           modification_plan(nullptr),
-          is_ps(false) {
-    }
+          is_ps(false) {}
 
     /**
       Set query plan.
@@ -1544,8 +1541,8 @@ class THD : public MDL_context_owner,
 
     @return The "proc_info", also known as "stage", of this thread.
   */
-  const char *proc_info_session(THD *invoking_thd) const {
-    return proc_info(invoking_thd->variables);
+  const char *proc_info_session(THD &invoking_thd) const {
+    return proc_info(invoking_thd.variables);
   }
   void set_proc_info(const char *proc_info) { m_proc_info = proc_info; }
   PSI_stage_key get_current_stage_key() const { return m_current_stage_key; }
@@ -2036,8 +2033,8 @@ class THD : public MDL_context_owner,
   struct Transaction_state {
     Transaction_state();
     ~Transaction_state();
-    void backup(THD *thd);
-    void restore(THD *thd);
+    void backup(THD &thd);
+    void restore(THD &thd);
 
     /// SQL-command.
     enum_sql_command m_sql_command;
@@ -2109,7 +2106,7 @@ class THD : public MDL_context_owner,
   */
   class Attachable_trx {
    public:
-    Attachable_trx(THD *thd, Attachable_trx *prev_trx);
+    Attachable_trx(THD &thd, Attachable_trx *prev_trx);
     virtual ~Attachable_trx();
     Attachable_trx *get_prev_attachable_trx() const {
       return m_prev_attachable_trx;
@@ -2153,7 +2150,7 @@ class THD : public MDL_context_owner,
   class Attachable_trx_rw : public Attachable_trx {
    public:
     bool is_read_only() const override { return false; }
-    explicit Attachable_trx_rw(THD *thd);
+    explicit Attachable_trx_rw(THD &thd);
 
    private:
     Attachable_trx_rw(const Attachable_trx_rw &);
@@ -3399,7 +3396,7 @@ class THD : public MDL_context_owner,
   */
   void push_diagnostics_area(Diagnostics_area *da,
                              bool copy_conditions = true) {
-    get_stmt_da()->push_diagnostics_area(this, da, copy_conditions);
+    get_stmt_da()->push_diagnostics_area(*this, da, copy_conditions);
     m_stmt_da = da;
   }
 
@@ -4206,7 +4203,7 @@ class THD : public MDL_context_owner,
   friend class Sql_cmd_common_signal;
   friend class Sql_cmd_signal;
   friend class Sql_cmd_resignal;
-  friend void push_warning(THD *thd,
+  friend void push_warning(THD &thd,
                            Sql_condition::enum_severity_level severity,
                            uint code, const char *message_text);
   friend void my_message_sql(uint, const char *, myf);
@@ -4819,7 +4816,7 @@ class THD : public MDL_context_owner,
   void set_connection_admin(bool connection_admin_flag);
 
  public:
-  Transactional_ddl_context m_transactional_ddl{this};
+  Transactional_ddl_context m_transactional_ddl{*this};
 
   /**
     Flag to indicate this thread is executing
@@ -4860,7 +4857,7 @@ class THD : public MDL_context_owner,
 
     @param thd parent session
   */
-  void copy_table_access_properties(THD *thd);
+  void copy_table_access_properties(const THD &thd);
   mysql_mutex_t LOCK_group_replication_connection_mutex;
   mysql_cond_t COND_group_replication_connection_cond_var;
 
@@ -4967,13 +4964,13 @@ inline bool secondary_engine_lock_tables_mode(const THD &cthd) {
 }
 
 /** A short cut for thd->get_stmt_da()->set_ok_status(). */
-void my_ok(THD *thd, ulonglong affected_rows = 0, ulonglong id = 0,
+void my_ok(THD &thd, ulonglong affected_rows = 0, ulonglong id = 0,
            const char *message = nullptr);
 
 /** A short cut for thd->get_stmt_da()->set_eof_status(). */
-void my_eof(THD *thd);
+void my_eof(THD &thd);
 
-bool add_item_to_list(THD *thd, Item *item);
+bool add_item_to_list(THD &thd, Item *item);
 
 /*************************************************************************/
 
@@ -4985,8 +4982,8 @@ bool add_item_to_list(THD *thd, Item *item);
   @retval            false otherwise
 */
 
-inline bool is_engine_substitution_allowed(const THD *thd) {
-  return !(thd->variables.sql_mode & MODE_NO_ENGINE_SUBSTITUTION);
+inline bool is_engine_substitution_allowed(const THD &thd) {
+  return !(thd.variables.sql_mode & MODE_NO_ENGINE_SUBSTITUTION);
 }
 
 /**
@@ -5030,8 +5027,8 @@ inline void THD::set_connection_admin(bool connection_admin_flag) {
 /**
   Returns true if xa transactions are detached as part of executing XA PREPARE.
 */
-inline bool is_xa_tran_detached_on_prepare(const THD *thd) {
-  return thd->variables.xa_detach_on_prepare;
+inline bool is_xa_tran_detached_on_prepare(const THD &thd) {
+  return thd.variables.xa_detach_on_prepare;
 }
 
 /**
@@ -5042,10 +5039,10 @@ inline bool is_xa_tran_detached_on_prepare(const THD *thd) {
    @retval true     if source version is older
    @retval false    otherwise
  */
-inline bool is_rpl_source_older(const THD *thd, uint version) {
-  return thd->is_applier_thread() &&
-         (thd->variables.original_server_version == UNDEFINED_SERVER_VERSION ||
-          thd->variables.original_server_version < version);
+inline bool is_rpl_source_older(const THD &thd, uint version) {
+  return thd.is_applier_thread() &&
+         (thd.variables.original_server_version == UNDEFINED_SERVER_VERSION ||
+          thd.variables.original_server_version < version);
 }
 
 /**
@@ -5056,11 +5053,10 @@ inline bool is_rpl_source_older(const THD *thd, uint version) {
  * @return true      If enabled.
  * @return false     Otherwise.
  */
-inline bool is_sql_fk_checks_enabled(THD *thd) {
+inline bool is_sql_fk_checks_enabled(const THD &thd) {
   DBUG_EXECUTE_IF("force_innodb_fk", return false;);
   DBUG_EXECUTE_IF("force_sql_fk", return true;);
-  assert(thd != nullptr);
-  return thd->variables.option_bits & OPTION_USE_SQL_FOREIGN_KEY_HANDLING;
+  return thd.variables.option_bits & OPTION_USE_SQL_FOREIGN_KEY_HANDLING;
 }
 
 /**
@@ -5072,5 +5068,5 @@ inline bool is_sql_fk_checks_enabled(THD *thd) {
  * @return true            if SQL FK checks supported for SE.
  * @return false           Otherwise.
  */
-bool use_sql_fk_checks_for_table(THD *thd, TABLE *table);
+bool use_sql_fk_checks_for_table(const THD &thd, TABLE *table);
 #endif /* SQL_CLASS_INCLUDED */

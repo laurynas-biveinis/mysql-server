@@ -1895,25 +1895,24 @@ ulong sql_rnd_with_mutex() {
   return tmp;
 }
 
-struct System_status_var *get_thd_status_var(THD *thd, bool *aggregated) {
-  assert(thd != nullptr);
+struct System_status_var *get_thd_status_var(THD &thd, bool *aggregated) {
   assert(aggregated != nullptr);
-  *aggregated = thd->status_var_aggregated;
-  return &thd->status_var;
+  *aggregated = thd.status_var_aggregated;
+  return &thd.status_var;
 }
 
 #ifndef NDEBUG
-void thd_mem_cnt_alloc(THD *thd, size_t size, const char *key_name) {
-  thd->current_key_name = key_name;
-  thd->m_mem_cnt.alloc_cnt(size);
+void thd_mem_cnt_alloc(THD &thd, size_t size, const char *key_name) {
+  thd.current_key_name = key_name;
+  thd.m_mem_cnt.alloc_cnt(size);
 }
 #else
-void thd_mem_cnt_alloc(THD *thd, size_t size) {
-  thd->m_mem_cnt.alloc_cnt(size);
+void thd_mem_cnt_alloc(THD &thd, size_t size) {
+  thd.m_mem_cnt.alloc_cnt(size);
 }
 #endif
 
-void thd_mem_cnt_free(THD *thd, size_t size) { thd->m_mem_cnt.free_cnt(size); }
+void thd_mem_cnt_free(THD &thd, size_t size) { thd.m_mem_cnt.free_cnt(size); }
 
 static void option_error_reporter(enum loglevel level, uint ecode, ...) {
   va_list args;
@@ -2175,13 +2174,13 @@ static bool mysql_component_infrastructure_init() {
 
   if (persistent_dynamic_loader_init(thd.thd)) {
     LogErr(ERROR_LEVEL, ER_COMPONENTS_PERSIST_LOADER_BOOTSTRAP);
-    trans_rollback_stmt(thd.thd);
+    trans_rollback_stmt(*thd.thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(thd.thd);
+    trans_rollback(*thd.thd);
     sysd::notify("STATUS=Components initialization unsuccessful\n");
     return true;
   }
-  bool ret = trans_commit_stmt(thd.thd) || trans_commit(thd.thd);
+  bool ret = trans_commit_stmt(*thd.thd) || trans_commit(*thd.thd);
   sysd::notify("STATUS=Components initialization ",
                ret ? "unsuccessful" : "successful", "\n");
   return ret;
@@ -2316,26 +2315,26 @@ class Set_kill_conn : public Do_THD_Impl {
 
   uint get_dump_thread_count() const { return m_dump_thread_count; }
 
-  void operator()(THD *killing_thd) override {
+  void operator()(THD &killing_thd) override {
     DBUG_PRINT("quit", ("Informing thread %u that it's time to die",
-                        killing_thd->thread_id()));
+                        killing_thd.thread_id()));
     if (!m_kill_dump_threads_flag) {
       // We skip slave threads & scheduler on this first loop through.
-      if (killing_thd->slave_thread) return;
+      if (killing_thd.slave_thread) return;
 
-      if (killing_thd->get_command() == COM_BINLOG_DUMP ||
-          killing_thd->get_command() == COM_BINLOG_DUMP_GTID) {
+      if (killing_thd.get_command() == COM_BINLOG_DUMP ||
+          killing_thd.get_command() == COM_BINLOG_DUMP_GTID) {
         ++m_dump_thread_count;
         return;
       }
       DBUG_EXECUTE_IF("Check_dump_thread_is_alive", {
-        assert(killing_thd->get_command() != COM_BINLOG_DUMP &&
-               killing_thd->get_command() != COM_BINLOG_DUMP_GTID);
+        assert(killing_thd.get_command() != COM_BINLOG_DUMP &&
+               killing_thd.get_command() != COM_BINLOG_DUMP_GTID);
       };);
     }
-    mysql_mutex_lock(&killing_thd->LOCK_thd_data);
+    mysql_mutex_lock(&killing_thd.LOCK_thd_data);
 
-    if (killing_thd->kill_immunizer) {
+    if (killing_thd.kill_immunizer) {
       /*
         If killing_thd is in kill immune mode (i.e. operation on new DD tables
         is in progress) then just save state_to_set with THD::kill_immunizer
@@ -2344,24 +2343,24 @@ class Set_kill_conn : public Do_THD_Impl {
         While exiting kill immune mode, awake() is called again with the killed
         state saved in THD::kill_immunizer object.
       */
-      killing_thd->kill_immunizer->save_killed_state(THD::KILL_CONNECTION);
+      killing_thd.kill_immunizer->save_killed_state(THD::KILL_CONNECTION);
     } else {
-      killing_thd->killed = THD::KILL_CONNECTION;
+      killing_thd.killed = THD::KILL_CONNECTION;
 
       MYSQL_CALLBACK(Connection_handler_manager::event_functions,
-                     post_kill_notification, (killing_thd));
+                     post_kill_notification, (&killing_thd));
     }
 
-    if (killing_thd->is_killable && killing_thd->kill_immunizer == nullptr) {
-      mysql_mutex_lock(&killing_thd->LOCK_current_cond);
-      if (killing_thd->current_cond.load()) {
-        mysql_mutex_lock(killing_thd->current_mutex);
-        mysql_cond_broadcast(killing_thd->current_cond);
-        mysql_mutex_unlock(killing_thd->current_mutex);
+    if (killing_thd.is_killable && killing_thd.kill_immunizer == nullptr) {
+      mysql_mutex_lock(&killing_thd.LOCK_current_cond);
+      if (killing_thd.current_cond.load()) {
+        mysql_mutex_lock(killing_thd.current_mutex);
+        mysql_cond_broadcast(killing_thd.current_cond);
+        mysql_mutex_unlock(killing_thd.current_mutex);
       }
-      mysql_mutex_unlock(&killing_thd->LOCK_current_cond);
+      mysql_mutex_unlock(&killing_thd.LOCK_current_cond);
     }
-    mysql_mutex_unlock(&killing_thd->LOCK_thd_data);
+    mysql_mutex_unlock(&killing_thd.LOCK_thd_data);
   }
 };
 
@@ -2373,11 +2372,11 @@ class Call_close_conn : public Do_THD_Impl {
  public:
   Call_close_conn(bool server_shutdown) : is_server_shutdown(server_shutdown) {}
 
-  void operator()(THD *closing_thd) override {
-    if (closing_thd->get_protocol()->connection_alive()) {
-      LEX_CSTRING main_sctx_user = closing_thd->m_main_security_ctx.user();
+  void operator()(THD &closing_thd) override {
+    if (closing_thd.get_protocol()->connection_alive()) {
+      LEX_CSTRING main_sctx_user = closing_thd.m_main_security_ctx.user();
       LogErr(WARNING_LEVEL, ER_FORCE_CLOSE_THREAD, my_progname,
-             (long)closing_thd->thread_id(),
+             (long)closing_thd.thread_id(),
              (main_sctx_user.length ? main_sctx_user.str : ""));
       /*
         Do not generate EVENT_TRACKING_CONNECTION_DISCONNECT event, when closing
@@ -2398,10 +2397,10 @@ class Call_close_conn : public Do_THD_Impl {
  */
 class Log_alive_individual_thread : public Do_THD_Impl {
  public:
-  void operator()(THD *closing_thd) override {
-    if (closing_thd->get_protocol()->connection_alive()) {
+  void operator()(THD &closing_thd) override {
+    if (closing_thd.get_protocol()->connection_alive()) {
       LogErr(INFORMATION_LEVEL, ER_THREAD_STILL_ALIVE,
-             static_cast<long>(closing_thd->thread_id()));
+             static_cast<long>(closing_thd.thread_id()));
     }
   }
 };
@@ -2799,7 +2798,7 @@ static void clean_up(bool print_message) {
   */
   if (print_message && (!is_help_or_validate_option() || opt_verbose))
     LogErr(INFORMATION_LEVEL, ER_BINLOG_END);
-  ha_binlog_end(current_thd);
+  if (current_thd) ha_binlog_end(*current_thd);
 
   injector::free_instance();
   mysql_bin_log.cleanup();
@@ -4172,7 +4171,7 @@ static int check_enough_stack_size(int recurse_level) {
 
   THD *my_thd = current_thd;
   if (my_thd != nullptr)
-    return check_stack_overrun(my_thd, STACK_MIN_SIZE * 4, &stack_top);
+    return check_stack_overrun(*my_thd, STACK_MIN_SIZE * 4, &stack_top);
   return 0;
 }
 }  // extern "C"
@@ -6974,7 +6973,7 @@ int init_common_variables() {
              default_character_set_name);
       return 1;
     }
-    warn_on_deprecated_charset(nullptr, default_charset_info,
+    warn_on_deprecated_charset(default_charset_info,
                                default_character_set_name,
                                "--character-set-server");
   }
@@ -6992,8 +6991,7 @@ int init_common_variables() {
              default_collation_name, default_charset_info->csname);
       return 1;
     }
-    warn_on_deprecated_collation(nullptr, default_collation,
-                                 "--collation-server");
+    warn_on_deprecated_collation(default_collation, "--collation-server");
     default_charset_info = default_collation;
   }
   /* Set collactions that depends on the default collation */
@@ -7020,7 +7018,7 @@ int init_common_variables() {
            character_set_filesystem_name);
     return 1;
   }
-  warn_on_deprecated_charset(nullptr, character_set_filesystem,
+  warn_on_deprecated_charset(character_set_filesystem,
                              character_set_filesystem_name,
                              "--character-set-filesystem");
   global_system_variables.character_set_filesystem = character_set_filesystem;
@@ -7364,7 +7362,7 @@ static int generate_server_uuid() {
   server_start_time += ((ulonglong)current_pid << 48) + current_pid;
   thd->status_var.bytes_sent = (ulonglong)thd;
 
-  lex_start(thd);
+  lex_start(*thd);
   func_uuid = new (thd->mem_root) Item_func_uuid();
   func_uuid->fixed = true;
   func_uuid->val_str(&uuid);
@@ -13883,12 +13881,12 @@ enum_server_operational_state get_server_state() {
 class Reset_thd_status : public Do_THD_Impl {
  public:
   Reset_thd_status() = default;
-  void operator()(THD *thd) override {
+  void operator()(THD &thd) override {
     /* Update the global status if not done so already. */
-    if (!thd->status_var_aggregated) {
-      add_to_status(&global_status_var, &thd->status_var);
+    if (!thd.status_var_aggregated) {
+      add_to_status(&global_status_var, &thd.status_var);
     }
-    reset_system_status_vars(&thd->status_var);
+    reset_system_status_vars(&thd.status_var);
   }
 };
 
@@ -13925,9 +13923,9 @@ void refresh_status() {
 class Do_THD_reset_status : public Do_THD_Impl {
  public:
   Do_THD_reset_status() {}
-  void operator()(THD *thd [[maybe_unused]]) override {
+  void operator()(THD &thd [[maybe_unused]]) override {
 #ifdef HAVE_PSI_THREAD_INTERFACE
-    PSI_thread *thread = thd->get_psi();
+    PSI_thread *thread = thd.get_psi();
     if (thread != nullptr) {
       /*
         During this call,
@@ -14676,9 +14674,9 @@ bool do_create_native_table_for_pfs(THD *thd, const Plugin_table *t) {
     return true;
   }
 
-  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, schema_name, table_name, false);
+  tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, schema_name, table_name, false);
 
-  if (dd::create_native_table(thd, t)) {
+  if (dd::create_native_table(*thd, t)) {
     /* Error, failed to create DD table. */
     return true;
   }
@@ -14690,9 +14688,8 @@ bool create_native_table_for_pfs(const Plugin_table *t) {
   /* If InnoDB is not initialized yet, return error */
   if (!is_builtin_and_core_se_initialized()) return true;
 
-  THD *thd = current_thd;
-  assert(thd);
-  return do_create_native_table_for_pfs(thd, t);
+  auto &thd = *current_thd;
+  return do_create_native_table_for_pfs(&thd, t);
 }
 
 static bool do_drop_native_table_for_pfs(THD *thd, const char *schema_name,
@@ -14707,9 +14704,9 @@ static bool do_drop_native_table_for_pfs(THD *thd, const char *schema_name,
     return true;
   }
 
-  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, schema_name, table_name, false);
+  tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, schema_name, table_name, false);
 
-  if (dd::drop_native_table(thd, schema_name, table_name)) {
+  if (dd::drop_native_table(*thd, schema_name, table_name)) {
     /* Error, failed to destroy DD table. */
     return true;
   }
@@ -14779,7 +14776,7 @@ void set_mysqld_partial_revokes(bool value) {
     @retval true  Parital revokes exists; updated the global variables.
     @retval false Partial revokes does not exist.
 */
-bool check_and_update_partial_revokes_sysvar(THD *thd) {
+bool check_and_update_partial_revokes_sysvar(THD &thd) {
   if (is_partial_revoke_exists(thd)) {
     MUTEX_LOCK(lock, &LOCK_partial_revokes);
     set_mysqld_partial_revokes(true);

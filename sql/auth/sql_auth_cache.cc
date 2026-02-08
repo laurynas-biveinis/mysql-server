@@ -421,7 +421,7 @@ void ACL_USER::Password_locked_state::set_parameters(
   @retval false account not locked
   @retval true account locked
 */
-bool ACL_USER::Password_locked_state::update(THD *thd, bool successful_login,
+bool ACL_USER::Password_locked_state::update(THD &thd, bool successful_login,
                                              long *ret_days_remaining) {
   /* stop if the user is not tracking failed logins */
   if (!is_active()) return false;
@@ -443,7 +443,7 @@ bool ACL_USER::Password_locked_state::update(THD *thd, bool successful_login,
   long now_day;
   /* fetch the current day */
   MYSQL_TIME tm_now;
-  thd->time_zone()->gmt_sec_to_TIME(&tm_now, thd->query_start_timeval_trunc(6));
+  thd.time_zone()->gmt_sec_to_TIME(&tm_now, thd.query_start_timeval_trunc(6));
   now_day = calc_daynr(tm_now.year, tm_now.month, tm_now.day);
 
   DBUG_EXECUTE_IF("account_lock_daynr_add_one", { now_day += 1; });
@@ -637,7 +637,7 @@ bool ACL_PROXY_USER::pk_equals(ACL_PROXY_USER *grant) {
                              grant->proxied_host.get_host());
 }
 
-void ACL_PROXY_USER::print_grant(THD *thd, String *str) {
+void ACL_PROXY_USER::print_grant(THD &thd, String *str) {
   str->append(STRING_WITH_LEN("GRANT PROXY ON "));
   append_auth_id_string(thd, proxied_user, get_proxied_user_length(),
                         proxied_host.get_host(), proxied_host.get_host_len(),
@@ -725,8 +725,7 @@ void ACL_DB::set_host(MEM_ROOT *mem, const char *host_arg) {
   @param [in]       acl_user ACL User to retrieve the user information
   @param [in, out]  str      The string in which authID is suffixed
 */
-void append_auth_id(const THD *thd, ACL_USER *acl_user, String *str) {
-  assert(thd);
+void append_auth_id(const THD &thd, ACL_USER *acl_user, String *str) {
   append_auth_id_string(thd, acl_user->user, acl_user->get_username_length(),
                         acl_user->host.get_host(),
                         acl_user->host.get_host_len(), str);
@@ -742,9 +741,8 @@ void append_auth_id(const THD *thd, ACL_USER *acl_user, String *str) {
   @param [in]       host_len Length of hostname
   @param [in, out]  str      The string in which authID is suffixed
 */
-void append_auth_id_string(const THD *thd, const char *user, size_t user_len,
+void append_auth_id_string(const THD &thd, const char *user, size_t user_len,
                            const char *host, size_t host_len, String *str) {
-  assert(thd);
   append_identifier(thd, str, user, user_len);
   str->append(STRING_WITH_LEN("@"));
   append_identifier(thd, str, host, host_len);
@@ -1130,7 +1128,7 @@ void rebuild_cached_acl_users_for_name(void) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("acl_users size: %zu", acl_users->size()));
 
-  assert(!current_thd || assert_acl_cache_write_lock(current_thd));
+  assert(!current_thd || assert_acl_cache_write_lock(*current_thd));
 
   if (name_to_userlist) {
     name_to_userlist->clear();
@@ -1180,7 +1178,7 @@ Acl_user_ptr_list *cached_acl_users_for_name(const char *name) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name: '%s'", name));
 
-  assert(!current_thd || assert_acl_cache_read_lock(current_thd));
+  assert(!current_thd || assert_acl_cache_read_lock(*current_thd));
 
   std::string user_name = name ? name : "";
 
@@ -1201,7 +1199,7 @@ ACL_USER *find_acl_user(const char *host, const char *user, bool exact) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("host: '%s'  user: '%s'", host, user));
 
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
 
   if (likely(acl_users)) {
     Acl_user_ptr_list *list = cached_acl_users_for_name(user);
@@ -1243,7 +1241,7 @@ ACL_USER *find_acl_user(const char *host, const char *user, bool exact) {
    true   there are such user
 */
 
-bool is_acl_user(THD *thd, const char *host, const char *user) {
+bool is_acl_user(THD &thd, const char *host, const char *user) {
   bool res = true;
 
   /* --skip-grants */
@@ -1335,10 +1333,11 @@ void clear_and_init_db_cache() { db_cache.clear(); }
   @param [in] entry  Entry to be inserted in db_cache
 */
 
-static void insert_entry_in_db_cache(THD *thd, acl_entry *entry) {
+static void insert_entry_in_db_cache(THD &thd, acl_entry *entry) {
   DBUG_TRACE;
   /* Either have WRITE lock or none at all */
-  assert(assert_acl_cache_write_lock(thd) || !assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_write_lock(thd) ||
+         !assert_acl_cache_read_lock(thd));
 
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
@@ -1375,7 +1374,7 @@ static void insert_entry_in_db_cache(THD *thd, acl_entry *entry) {
   @return Database ACL
 */
 
-Access_bitmask acl_get(THD *thd, const char *host, const char *ip,
+Access_bitmask acl_get(THD &thd, const char *host, const char *ip,
                        const char *user, const char *db, bool db_is_pattern) {
   Access_bitmask host_access = ~(Access_bitmask)0, db_access = 0;
   size_t key_length, copy_length;
@@ -1530,7 +1529,7 @@ void rebuild_check_host(void) {
     true   Error
 */
 
-bool acl_getroot(THD *thd, Security_context *sctx, const char *user,
+bool acl_getroot(THD &thd, Security_context *sctx, const char *user,
                  const char *host, const char *ip, const char *db) {
   int res = 1;
   ACL_USER *acl_user = nullptr;
@@ -1716,9 +1715,9 @@ static void validate_user_plugin_records() {
   @param [in] thd Handle to THD
 */
 
-void notify_flush_event(THD *thd) {
+void notify_flush_event(THD &thd) {
   mysql_event_tracking_authentication_notify(
-      thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_FLUSH), 0, nullptr,
+      &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_FLUSH), 0, nullptr,
       nullptr, nullptr, false, nullptr, nullptr);
 }
 
@@ -1736,11 +1735,11 @@ void notify_flush_event(THD *thd) {
     @retval false Success
     @retval true failure
 */
-static bool reload_roles_cache(THD *thd, Table_ref *tablelst) {
+static bool reload_roles_cache(THD &thd, Table_ref *tablelst) {
   DBUG_TRACE;
   assert(tablelst);
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
-  thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+  const auto old_sql_mode = thd.variables.sql_mode;
+  thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
   /*
     Attempt to reload the role cache only if the role_edges and
@@ -1748,11 +1747,11 @@ static bool reload_roles_cache(THD *thd, Table_ref *tablelst) {
   */
   if ((tablelst[0].table) && (tablelst[1].table) &&
       populate_roles_caches(thd, tablelst)) {
-    thd->variables.sql_mode = old_sql_mode;
+    thd.variables.sql_mode = old_sql_mode;
     return true;
   }
 
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   return false;
 }
 
@@ -1811,28 +1810,28 @@ bool acl_init(bool dont_read_acl_tables) {
     statements do their own checks and refuse to operate if privilege
     tables are using unsupported SE.
   */
-  return_val = check_engine_type_for_acl_table(thd, false);
+  return_val = check_engine_type_for_acl_table(*thd, false);
 
   /*
     Check all the ACL tables are intact and output warning message in
     case any of the ACL tables are corrupted.
   */
-  check_acl_tables_intact(thd, false);
+  check_acl_tables_intact(*thd, false);
 
   /*
     It is safe to call acl_reload() since acl_* arrays and hashes which
     will be freed there are global static objects and thus are initialized
     by zeros at startup.
   */
-  return_val |= acl_reload(thd, false, false, nullptr);
-  notify_flush_event(thd);
+  return_val |= acl_reload(*thd, false, false, nullptr);
+  notify_flush_event(*thd);
   /*
     Turn ON the system variable '@@partial_revokes' during server
     start in case there exist at least one restrictions instance.
     Don't log warning in case partial_revokes is already ON.
   */
   if (mysqld_partial_revokes() == false &&
-      check_and_update_partial_revokes_sysvar(thd)) {
+      check_and_update_partial_revokes_sysvar(*thd)) {
     LogErr(WARNING_LEVEL, ER_TURNING_ON_PARTIAL_REVOKES);
   }
   thd->release_resources();
@@ -1862,28 +1861,28 @@ void clean_user_cache() {
     true   Error
 */
 
-static bool acl_load(THD *thd, Table_ref *tables) {
+static bool acl_load(THD &thd, Table_ref *tables) {
   TABLE *table;
   unique_ptr_destroy_only<RowIterator> iterator;
-  bool return_val = true;
-  const bool check_no_resolve = specialflag & SPECIAL_NO_RESOLVE;
+  auto return_val = true;
+  const auto check_no_resolve = specialflag & SPECIAL_NO_RESOLVE;
   char tmp_name[NAME_LEN + 1];
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const auto old_sql_mode = thd.variables.sql_mode;
   DBUG_TRACE;
 
   DBUG_EXECUTE_IF(
       "wl_9262_set_max_length_hostname",
-      thd->security_context()->assign_priv_host("oh_my_gosh_this_is_a_long_"
-                                                "hostname_look_at_it_it_has_60"
-                                                "_char",
-                                                60);
-      thd->security_context()->assign_host("oh_my_gosh_this_is_a_long_"
-                                           "hostname_look_at_it_it_has_60"
-                                           "_char",
-                                           60);
-      thd->security_context()->set_host_or_ip_ptr(););
+      thd.security_context()->assign_priv_host("oh_my_gosh_this_is_a_long_"
+                                               "hostname_look_at_it_it_has_60"
+                                               "_char",
+                                               60);
+      thd.security_context()->assign_host("oh_my_gosh_this_is_a_long_"
+                                          "hostname_look_at_it_it_has_60"
+                                          "_char",
+                                          60);
+      thd.security_context()->set_host_or_ip_ptr(););
 
-  thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+  thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
   grant_version++; /* Privileges updated */
 
@@ -1991,7 +1990,7 @@ static bool acl_load(THD *thd, Table_ref *tables) {
   return_val = false;
 
 end:
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   DBUG_EXECUTE_IF("induce_acl_load_failure", return_val = true;);
   return return_val;
 }
@@ -2036,7 +2035,7 @@ void acl_free(bool end /*= false*/) {
   global_acl_memory.Clear();
 }
 
-bool check_engine_type_for_acl_table(THD *thd, bool mdl_locked) {
+bool check_engine_type_for_acl_table(THD &thd, bool mdl_locked) {
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   const uint flags = mdl_locked
                          ? MYSQL_OPEN_HAS_MDL_LOCK | MYSQL_LOCK_IGNORE_TIMEOUT |
@@ -2070,7 +2069,7 @@ bool check_engine_type_for_acl_table(THD *thd, bool mdl_locked) {
 */
 class Acl_ignore_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     switch (sql_errno) {
@@ -2098,7 +2097,7 @@ class Acl_ignore_error_handler : public Internal_error_handler {
     false       OK.
     true        Error.
 */
-bool check_acl_tables_intact(THD *thd, Table_ref *tables) {
+bool check_acl_tables_intact(THD &thd, Table_ref *tables) {
   Acl_table_intact table_intact(thd, WARNING_LEVEL);
   bool result_acl = false;
 
@@ -2132,7 +2131,7 @@ bool check_acl_tables_intact(THD *thd, Table_ref *tables) {
     false       OK.
     true        Unable to open the table(s).
 */
-bool check_acl_tables_intact(THD *thd, bool mdl_locked) {
+bool check_acl_tables_intact(THD &thd, bool mdl_locked) {
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   Acl_ignore_error_handler acl_ignore_handler;
   const uint flags = mdl_locked
@@ -2143,7 +2142,7 @@ bool check_acl_tables_intact(THD *thd, bool mdl_locked) {
   acl_tables_setup_for_read(tables);
   const bool result_acl = open_and_lock_tables(thd, tables, flags);
 
-  thd->push_internal_handler(&acl_ignore_handler);
+  thd.push_internal_handler(&acl_ignore_handler);
   if (!result_acl) {
     check_acl_tables_intact(thd, tables);
     if (!mdl_locked)
@@ -2151,7 +2150,7 @@ bool check_acl_tables_intact(THD *thd, bool mdl_locked) {
     else
       close_thread_tables(thd);
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   return result_acl;
 }
@@ -2162,10 +2161,10 @@ bool check_acl_tables_intact(THD *thd, bool mdl_locked) {
   log (because this is expected or temporary condition).
 */
 
-bool is_expected_or_transient_error(THD *thd) {
-  return !thd->get_stmt_da()->is_error() ||  // Interrupted/no error condition.
-         thd->get_stmt_da()->mysql_errno() == ER_TABLE_NOT_LOCKED ||
-         thd->get_stmt_da()->mysql_errno() == ER_LOCK_DEADLOCK;
+bool is_expected_or_transient_error(THD &thd) {
+  return !thd.get_stmt_da()->is_error() ||  // Interrupted/no error condition.
+         thd.get_stmt_da()->mysql_errno() == ER_TABLE_NOT_LOCKED ||
+         thd.get_stmt_da()->mysql_errno() == ER_LOCK_DEADLOCK;
 }
 
 ACL_temporary_lock_state::ACL_temporary_lock_state(
@@ -2178,7 +2177,7 @@ ACL_temporary_lock_state::ACL_temporary_lock_state(
 
 bool ACL_temporary_lock_state::is_modified(ACL_USER *acl_user) {
   assert(acl_user != nullptr);
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   return (!acl_user->password_locked_state.is_default() &&
           !acl_user->account_locked);
 }
@@ -2197,7 +2196,7 @@ bool ACL_temporary_lock_state::is_modified(ACL_USER *acl_user) {
 */
 ACL_USER *ACL_temporary_lock_state::preserve_user_lock_state(
     const char *host, const char *user, Lock_state_list &user_list) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   ACL_USER *acl_user;
   if ((acl_user = find_acl_user(host, user, true))) {
     if (ACL_temporary_lock_state::is_modified(acl_user)) {
@@ -2226,7 +2225,7 @@ ACL_USER *ACL_temporary_lock_state::preserve_user_lock_state(
 void ACL_temporary_lock_state::restore_user_lock_state(
     const char *host, const char *user, uint remaining_login_attempts,
     long daynr_locked) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   ACL_USER *acl_user;
   if ((acl_user = find_acl_user(host, user, true))) {
     acl_user->password_locked_state.set_temporary_lock_state_parameters(
@@ -2248,7 +2247,7 @@ void ACL_temporary_lock_state::restore_user_lock_state(
 void ACL_temporary_lock_state::restore_temporary_account_locking(
     Prealloced_array<ACL_USER, ACL_PREALLOC_SIZE> *old_acl_users,
     Lock_state_list *modified_user_lock_state_list) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   if (old_acl_users) {
     for (ACL_USER *old_acl_user = old_acl_users->begin();
          old_acl_user != old_acl_users->end(); ++old_acl_user) {
@@ -2290,7 +2289,7 @@ void ACL_temporary_lock_state::restore_temporary_account_locking(
     true   Failure
 */
 
-bool acl_reload(THD *thd, bool mdl_locked,
+bool acl_reload(THD &thd, bool mdl_locked,
                 bool preserve_temporary_account_locking,
                 Lock_state_list *modified_user_lock_state_list) {
   assert(preserve_temporary_account_locking || !modified_user_lock_state_list);
@@ -2369,7 +2368,7 @@ bool acl_reload(THD *thd, bool mdl_locked,
     */
     if (!is_expected_or_transient_error(thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
-             thd->get_stmt_da()->message_text());
+             thd.get_stmt_da()->message_text());
     }
     goto end;
   }
@@ -2451,13 +2450,13 @@ end:
   else
     close_thread_tables(thd);
   get_global_acl_cache()->increase_version();
-  DEBUG_SYNC(thd, "after_acl_reload");
+  DEBUG_SYNC(&thd, "after_acl_reload");
   return return_val;
 }
 
 void acl_insert_proxy_user(ACL_PROXY_USER *new_value) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   auto upper_bound =
       std::upper_bound(acl_proxy_users->begin(), acl_proxy_users->end(),
                        *new_value, ACL_compare());
@@ -2498,14 +2497,14 @@ bool grant_init(bool skip_grant_tables) {
   thd->thread_stack = (char *)&thd;
   thd->store_globals();
 
-  return_val = grant_reload(thd, false);
+  return_val = grant_reload(*thd, false);
 
   if (return_val && thd->get_stmt_da()->is_error())
     LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_INIT_GRANT_SUBSYSTEM,
            thd->get_stmt_da()->message_text());
 
   if (opt_mandatory_roles.length > 0) {
-    return_val |= check_authorization_id_string(thd, opt_mandatory_roles);
+    return_val |= check_authorization_id_string(*thd, opt_mandatory_roles);
   }
 
   thd->release_resources();
@@ -2645,15 +2644,15 @@ end_unlock:
     @retval true Error
 */
 
-static bool grant_load(THD *thd, Table_ref *tables) {
-  bool return_val = true;
+static bool grant_load(THD &thd, Table_ref *tables) {
+  auto return_val = true;
   int error;
   TABLE *t_table = nullptr, *c_table = nullptr;
-  const bool check_no_resolve = specialflag & SPECIAL_NO_RESOLVE;
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const auto check_no_resolve = specialflag & SPECIAL_NO_RESOLVE;
+  const auto old_sql_mode = thd.variables.sql_mode;
   DBUG_TRACE;
 
-  thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+  thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
   column_priv_hash.reset(
       new malloc_unordered_multimap<string,
@@ -2684,7 +2683,7 @@ static bool grant_load(THD *thd, Table_ref *tables) {
   } else {
     const Swap_mem_root_guard guard(thd, &memex);
     do {
-      GRANT_TABLE *mem_check = new (thd->mem_root) GRANT_TABLE(t_table);
+      auto *const mem_check = new (thd.mem_root) GRANT_TABLE(t_table);
 
       if (!mem_check) {
         /* This could only happen if we are out memory */
@@ -2730,7 +2729,7 @@ static bool grant_load(THD *thd, Table_ref *tables) {
 end_unlock:
   t_table->file->ha_index_end();
 end_index_init:
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   if (!return_val) initialized = true;
   return return_val;
 }
@@ -2791,9 +2790,9 @@ static bool grant_reload_procs_priv(Table_ref *table) {
     @retval true  Error
 */
 
-bool grant_reload(THD *thd, bool mdl_locked) {
+bool grant_reload(THD &thd, bool mdl_locked) {
   DBUG_EXECUTE_IF("enable_debug_sync_before_grant_reload",
-                  { DEBUG_SYNC(thd, "before_grant_reload"); };);
+                  { DEBUG_SYNC(&thd, "before_grant_reload"); };);
   MEM_ROOT old_mem;
   bool return_val = true;
   const uint flags = mdl_locked
@@ -2801,11 +2800,11 @@ bool grant_reload(THD *thd, bool mdl_locked) {
                                MYSQL_OPEN_IGNORE_FLUSH
                          : MYSQL_LOCK_IGNORE_TIMEOUT;
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const sql_mode_t old_sql_mode = thd.variables.sql_mode;
 
   DBUG_TRACE;
 
-  thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+  thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
   Table_ref tables[3] = {
 
@@ -2827,7 +2826,7 @@ bool grant_reload(THD *thd, bool mdl_locked) {
   if (open_and_lock_tables(thd, tables, flags)) {
     if (!is_expected_or_transient_error(thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
-             thd->get_stmt_da()->message_text());
+             thd.get_stmt_da()->message_text());
     }
     goto end;
   }
@@ -2866,7 +2865,7 @@ bool grant_reload(THD *thd, bool mdl_locked) {
   }
 
 end:
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   if (!mdl_locked)
     commit_and_close_mysql_tables(thd);
   else
@@ -2885,7 +2884,7 @@ void acl_update_user(const char *user, const char *host, enum SSL_type ssl_type,
                      uint failed_login_attempts, int password_lock_time,
                      const I_multi_factor_auth *mfa) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   for (ACL_USER *acl_user = acl_users->begin(); acl_user != acl_users->end();
        ++acl_user) {
     if ((!acl_user->user && !user[0]) ||
@@ -3045,7 +3044,7 @@ void acl_users_add_one(const char *user, const char *host,
                        const LEX_ALTER &password_life, bool add_role_vertex,
                        Restrictions &restrictions, uint failed_login_attempts,
                        int password_lock_time, const I_multi_factor_auth *mfa,
-                       THD *thd [[maybe_unused]]) {
+                       THD &thd [[maybe_unused]]) {
   DBUG_TRACE;
   ACL_USER acl_user;
 
@@ -3148,7 +3147,7 @@ void acl_users_add_one(const char *user, const char *host,
   }
 }
 
-void acl_insert_user(THD *thd [[maybe_unused]], const char *user,
+void acl_insert_user(THD &thd [[maybe_unused]], const char *user,
                      const char *host, enum SSL_type ssl_type,
                      const char *ssl_cipher, const char *x509_issuer,
                      const char *x509_subject, USER_RESOURCES *mqh,
@@ -3179,7 +3178,7 @@ void acl_insert_user(THD *thd [[maybe_unused]], const char *user,
 
 void acl_update_proxy_user(ACL_PROXY_USER *new_value, bool is_revoke) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   for (ACL_PROXY_USER *acl_user = acl_proxy_users->begin();
        acl_user != acl_proxy_users->end(); ++acl_user) {
     if (acl_user->pk_equals(new_value)) {
@@ -3197,7 +3196,7 @@ void acl_update_proxy_user(ACL_PROXY_USER *new_value, bool is_revoke) {
 
 void acl_update_db(const char *user, const char *host, const char *db,
                    Access_bitmask privileges) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
 
   for (ACL_DB *acl_db = acl_dbs->begin(); acl_db < acl_dbs->end();) {
     if ((!acl_db->user && !user[0]) ||
@@ -3237,7 +3236,7 @@ void acl_update_db(const char *user, const char *host, const char *db,
 void acl_insert_db(const char *user, const char *host, const char *db,
                    Access_bitmask privileges) {
   ACL_DB acl_db;
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   acl_db.set_user(&global_acl_memory, user);
   acl_db.set_host(&global_acl_memory, host);
   acl_db.db = strdup_root(&global_acl_memory, db);
@@ -3248,10 +3247,10 @@ void acl_insert_db(const char *user, const char *host, const char *db,
   acl_dbs->insert(upper_bound, acl_db);
 }
 
-void get_mqh(THD *thd, const char *user, const char *host, USER_CONN *uc) {
-  ACL_USER *acl_user;
+void get_mqh(THD &thd, const char *user, const char *host, USER_CONN *uc) {
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
 
+  ACL_USER *acl_user;
   if (initialized && acl_cache_lock.lock(false) &&
       (acl_user = find_acl_user(host, user, false)))
     uc->user_resources = acl_user->user_resource;
@@ -3390,7 +3389,7 @@ Acl_cache::~Acl_cache() {
 Acl_map::Acl_map(Security_context *sctx, uint64 ver)
     : m_reference_count(0), m_version(ver), m_restrictions() {
   DBUG_TRACE;
-  Acl_cache_lock_guard acl_cache_lock(current_thd,
+  Acl_cache_lock_guard acl_cache_lock(*current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) {
     DBUG_PRINT("error", ("Acl_map could not be constructed for user %s@%s => "
@@ -3527,9 +3526,9 @@ Acl_map *Acl_cache::checkout_acl_map(Security_context *sctx, Auth_id_ref &uid,
       return checkout_acl_map(sctx, uid, active_roles);
     }
     DBUG_EXECUTE_IF("test_acl_race_condition", {
-      if (sctx->get_thd()->get_command() == COM_CONNECT) {
+      if (sctx->get_thd().get_command() == COM_CONNECT) {
         const char act[] = "now SIGNAL map_inserted WAIT_FOR map_removed";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       }
     });
     lf_hash_put_pins(pins);
@@ -3693,7 +3692,7 @@ class Acl_cache_error_handler : public Internal_error_handler {
     @param [in] msg           Message string. Unused.
   */
 
-  bool handle_condition(THD *thd [[maybe_unused]], uint sql_errno,
+  bool handle_condition(THD &thd [[maybe_unused]], uint sql_errno,
                         const char *sqlstate [[maybe_unused]],
                         Sql_condition::enum_severity_level *level
                         [[maybe_unused]],
@@ -3734,10 +3733,8 @@ class Release_acl_cache_locks : public MDL_release_locks_visitor {
 
 */
 
-Acl_cache_lock_guard::Acl_cache_lock_guard(THD *thd, Acl_cache_lock_mode mode)
-    : m_thd(thd), m_mode(mode), m_locked(false) {
-  assert(thd);
-}
+Acl_cache_lock_guard::Acl_cache_lock_guard(THD &thd, Acl_cache_lock_mode mode)
+    : m_thd(thd), m_mode(mode), m_locked(false) {}
 
 /**
   Explicitly take lock on Acl_cache_lock_cache object.
@@ -3765,10 +3762,10 @@ bool Acl_cache_lock_guard::lock(bool raise_error) /* = true */
       m_mode == Acl_cache_lock_mode::READ_MODE ? MDL_SHARED : MDL_EXCLUSIVE,
       MDL_EXPLICIT);
   Acl_cache_error_handler handler;
-  m_thd->push_internal_handler(&handler);
+  m_thd.push_internal_handler(&handler);
   m_locked =
-      !m_thd->mdl_context.acquire_lock(&lock_request, ACL_CACHE_LOCK_TIMEOUT);
-  m_thd->pop_internal_handler();
+      !m_thd.mdl_context.acquire_lock(&lock_request, ACL_CACHE_LOCK_TIMEOUT);
+  m_thd.pop_internal_handler();
 
   if (!m_locked && raise_error)
     my_error(ER_CANNOT_LOCK_USER_MANAGEMENT_CACHES, MYF(0));
@@ -3799,7 +3796,7 @@ void Acl_cache_lock_guard::unlock() {
   */
   if (m_locked) {
     Release_acl_cache_locks lock_visitor;
-    m_thd->mdl_context.release_locks(&lock_visitor);
+    m_thd.mdl_context.release_locks(&lock_visitor);
     m_locked = false;
   }
 }
@@ -3813,7 +3810,7 @@ void Acl_cache_lock_guard::unlock() {
 */
 
 bool Acl_cache_lock_guard::already_locked() {
-  return m_thd->mdl_context.owns_equal_or_stronger_lock(
+  return m_thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::ACL_CACHE, "", "",
       m_mode == Acl_cache_lock_mode::READ_MODE ? MDL_SHARED : MDL_EXCLUSIVE);
 }
@@ -3828,9 +3825,9 @@ bool Acl_cache_lock_guard::already_locked() {
     @retval false   Thread does not own lock
 */
 
-bool assert_acl_cache_read_lock(THD *thd) {
-  return thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::ACL_CACHE, "",
-                                                      "", MDL_SHARED);
+bool assert_acl_cache_read_lock(THD &thd) {
+  return thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::ACL_CACHE, "",
+                                                     "", MDL_SHARED);
 }
 
 /**
@@ -3843,9 +3840,9 @@ bool assert_acl_cache_read_lock(THD *thd) {
     @retval false   Thread does not own lock
 */
 
-bool assert_acl_cache_write_lock(THD *thd) {
-  return thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::ACL_CACHE, "",
-                                                      "", MDL_EXCLUSIVE);
+bool assert_acl_cache_write_lock(THD &thd) {
+  return thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::ACL_CACHE, "",
+                                                     "", MDL_EXCLUSIVE);
 }
 
 /** Global sysvar: the number of old passwords to check in the history. */
@@ -3874,7 +3871,7 @@ uint32 global_password_reuse_interval = 0;
     @retval true Error
 */
 
-bool reload_acl_caches(THD *thd, bool mdl_locked,
+bool reload_acl_caches(THD &thd, bool mdl_locked,
                        bool preserve_temporary_account_locking,
                        Lock_state_list *modified_user_lock_state_list) {
   DBUG_TRACE;
@@ -3883,7 +3880,7 @@ bool reload_acl_caches(THD *thd, bool mdl_locked,
   uint flags = MYSQL_LOCK_IGNORE_TIMEOUT;
 
   DBUG_EXECUTE_IF("wl14084_simulate_flush_privileges_timeout", flags = 0;);
-  DEBUG_SYNC(thd, "wl14084_flush_privileges_before_table_locks");
+  DEBUG_SYNC(&thd, "wl14084_flush_privileges_before_table_locks");
   /*
     If mdl_locked is false, it implies we are here as a part
     of FLUSH PRIVILEGES. In such situation, it is useful to
@@ -3915,7 +3912,7 @@ bool reload_acl_caches(THD *thd, bool mdl_locked,
       return result;
     }
     mdl_locked = true;
-    DEBUG_SYNC(thd, "wl14084_flush_privileges_after_table_locks");
+    DEBUG_SYNC(&thd, "wl14084_flush_privileges_after_table_locks");
   }
 
   if (check_engine_type_for_acl_table(thd, mdl_locked) ||
@@ -4021,7 +4018,7 @@ Acl_restrictions::Acl_restrictions() : m_restrictions_map(key_memory_acl_mem) {}
   @param [in] acl_user The ACL_USER for whom to remove the Restrictions
 */
 void Acl_restrictions::remove_restrictions(const ACL_USER *acl_user) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   const Auth_id auth_id(acl_user);
   auto itr = m_restrictions_map.find(auth_id.auth_str());
   if (itr != m_restrictions_map.end()) m_restrictions_map.erase(itr);
@@ -4042,7 +4039,7 @@ void Acl_restrictions::remove_restrictions(const ACL_USER *acl_user) {
 */
 void Acl_restrictions::upsert_restrictions(const ACL_USER *acl_user,
                                            const Restrictions &restrictions) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   const Auth_id auth_id(acl_user);
   const std::string auth_str = auth_id.auth_str();
   auto restrictions_itr = m_restrictions_map.find(auth_str);
@@ -4069,7 +4066,7 @@ void Acl_restrictions::upsert_restrictions(const ACL_USER *acl_user,
 */
 Restrictions Acl_restrictions::find_restrictions(
     const ACL_USER *acl_user) const {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   const Auth_id auth_id(acl_user);
   auto restrictions_itr = m_restrictions_map.find(auth_id.auth_str());
   if (restrictions_itr != m_restrictions_map.end())
@@ -4093,9 +4090,8 @@ size_t Acl_restrictions::size() const { return m_restrictions_map.size(); }
   @retval  true  Partial revokes exists
   @retval  false Otherwise
 */
-bool is_partial_revoke_exists(THD *thd) {
+bool is_partial_revoke_exists(THD &thd) {
   bool partial_revoke = false;
-  assert(thd);
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   // In case of failure assume that partial revokes exists to be on safe side.
   if (!acl_cache_lock.lock(false)) {
@@ -4112,7 +4108,7 @@ bool is_partial_revoke_exists(THD *thd) {
 bool is_acl_inited() { return acl_cache_initialized; }
 
 size_t acl_users_size() {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
 
   size_t size = (acl_users != nullptr) ? acl_users->size() : 0;
 
@@ -4120,7 +4116,7 @@ size_t acl_users_size() {
 }
 
 void acl_users_accept(ACL_USER_visitor *visitor) {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
 
   if (acl_users != nullptr) {
     for (ACL_USER *acl_user = acl_users->begin(); acl_user != acl_users->end();

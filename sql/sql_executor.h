@@ -155,7 +155,7 @@ class Semijoin_mat_exec {
 
 void setup_tmptable_write_func(QEP_TAB *tab, Opt_trace_object *trace);
 
-[[nodiscard]] bool copy_fields(Temp_table_param *param, const THD *thd,
+[[nodiscard]] bool copy_fields(Temp_table_param *param, const THD &thd,
                                bool reverse_copy = false);
 
 enum Copy_func_type : int {
@@ -207,7 +207,7 @@ enum Copy_func_type : int {
   CFT_FIELDS,
 };
 
-bool copy_funcs(Temp_table_param *, const THD *thd,
+bool copy_funcs(Temp_table_param *, const THD &thd,
                 Copy_func_type type = CFT_ALL);
 
 /**
@@ -220,32 +220,32 @@ bool copy_funcs(Temp_table_param *, const THD *thd,
   @retval false ref key copied successfully
   @retval true  error detected during copying of key
 */
-bool construct_lookup(THD *thd, TABLE *table, Index_lookup *ref);
+bool construct_lookup(THD &thd, TABLE *table, Index_lookup *ref);
 
 /** Help function when we get some an error from the table handler. */
 int report_handler_error(TABLE *table, int error);
 
 int join_read_const_table(JOIN_TAB *tab, POSITION *pos);
 
-int do_sj_dups_weedout(THD *thd, SJ_TMP_TABLE *sjtbl);
+int do_sj_dups_weedout(THD &thd, SJ_TMP_TABLE *sjtbl);
 int update_item_cache_if_changed(List<Cached_item> &list);
 size_t compute_ria_idx(const mem_root_deque<Item *> &fields, size_t i,
                        size_t added_non_hidden_fields, size_t border);
 
 // Create list for using with temporary table
-bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
+bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD &thd,
                               Ref_item_array ref_item_array,
                               mem_root_deque<Item *> *res_fields,
                               size_t added_non_hidden_fields,
                               bool windowing = false);
 // Create list for using with temporary table
 bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
-                                          THD *thd, Query_block *select,
+                                          THD &thd, Query_block *select,
                                           Ref_item_array ref_item_array,
                                           mem_root_deque<Item *> *res_fields,
                                           size_t added_non_hidden_fields);
 bool prepare_sum_aggregators(Item_sum **func_ptr, bool need_distinct);
-bool setup_sum_funcs(THD *thd, Item_sum **func_ptr);
+bool setup_sum_funcs(THD &thd, Item_sum **func_ptr);
 bool make_group_fields(JOIN *main_join, JOIN *curr_join);
 bool check_unique_fields(TABLE *table);
 ulonglong calc_row_hash(TABLE *table);
@@ -543,11 +543,11 @@ void SplitConditions(Item *condition, QEP_TAB *current_table,
   @returns The new root of the set of AccessPaths formed by 'path' and its
   descendants.
  */
-AccessPath *MoveCompositeIteratorsFromTablePath(THD *thd, AccessPath *path,
+AccessPath *MoveCompositeIteratorsFromTablePath(THD &thd, AccessPath *path,
                                                 const Query_block &query_block);
 
 AccessPath *GetAccessPathForDerivedTable(
-    THD *thd, Table_ref *table_ref, TABLE *table, bool rematerialize,
+    THD &thd, Table_ref *table_ref, TABLE *table, bool rematerialize,
     Mem_root_array<const AccessPath *> *invalidators, bool need_rowid,
     AccessPath *table_path);
 
@@ -567,7 +567,7 @@ bool MaterializeIsDoingDeduplication(TABLE *table);
 bool ExtractConditions(Item *condition,
                        Mem_root_array<Item *> *condition_parts);
 
-AccessPath *create_table_access_path(THD *thd, TABLE *table,
+AccessPath *create_table_access_path(THD &thd, TABLE *table,
                                      AccessPath *range_scan,
                                      Table_ref *table_ref, POSITION *position,
                                      bool count_examined_rows);
@@ -579,7 +579,7 @@ AccessPath *create_table_access_path(THD *thd, TABLE *table,
   Returns nullptr on failure.
  */
 unique_ptr_destroy_only<RowIterator> init_table_iterator(
-    THD *thd, TABLE *table, AccessPath *range_scan, Table_ref *table_ref,
+    THD &thd, TABLE *table, AccessPath *range_scan, Table_ref *table_ref,
     POSITION *position, bool ignore_not_found_rows, bool count_examined_rows);
 
 /**
@@ -588,14 +588,14 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
   prefer just instantiating an iterator yourself -- this is for legacy use only.
  */
 inline unique_ptr_destroy_only<RowIterator> init_table_iterator(
-    THD *thd, TABLE *table, bool ignore_not_found_rows,
+    THD &thd, TABLE *table, bool ignore_not_found_rows,
     bool count_examined_rows) {
   return init_table_iterator(thd, table, nullptr, nullptr, nullptr,
                              ignore_not_found_rows, count_examined_rows);
 }
 
 AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
-                         plan_idx last_idx, QEP_TAB *qep_tabs, THD *thd,
+                         plan_idx last_idx, QEP_TAB *qep_tabs, THD &thd,
                          CallingContext calling_context,
                          std::vector<PendingCondition> *pending_conditions,
                          std::vector<PendingInvalidator> *pending_invalidators,

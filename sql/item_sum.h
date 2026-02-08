@@ -124,7 +124,7 @@ class Aggregator {
     Allocates and sets up the internal aggregation structures used,
     e.g. the Unique instance used to calculate distinct.
   */
-  virtual bool setup(THD *) = 0;
+  virtual bool setup(THD &) = 0;
 
   /**
     Called when we need to wipe out all the data from the aggregator:
@@ -513,7 +513,7 @@ class Item_sum : public Item_func {
   /// true if the function is determined to be NULL at start of execution
   bool m_null_executed{false};
 
-  static ulonglong ram_limitation(THD *thd);
+  static ulonglong ram_limitation(THD &thd);
 
  public:
   void mark_as_sum_func();
@@ -536,7 +536,7 @@ class Item_sum : public Item_func {
   Item_sum(const POS &pos, PT_item_list *opt_list, PT_window *w);
 
   /// Copy constructor, need to perform subqueries with temporary tables
-  Item_sum(THD *thd, const Item_sum *item);
+  Item_sum(THD &thd, const Item_sum *item);
 
   ~Item_sum() override { assert(aggr == nullptr); }
 
@@ -573,7 +573,7 @@ class Item_sum : public Item_func {
   */
   virtual void update_field() = 0;
   virtual bool keep_field_type() const { return false; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   virtual Item *result_item(Field *field) {
     Item_field *item = new Item_field(field);
     if (item == nullptr) return nullptr;
@@ -598,7 +598,7 @@ class Item_sum : public Item_func {
     // "forced_const" will make used_tables() return zero for this object
     forced_const = true;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool eq(const Item *item) const override;
@@ -648,14 +648,14 @@ class Item_sum : public Item_func {
   bool aggregate_check_group(uchar *arg) override;
   bool aggregate_check_distinct(uchar *arg) override;
   bool has_aggregate_ref_in_group_by(uchar *arg) override;
-  bool init_sum_func_check(THD *thd);
-  bool check_sum_func(THD *thd, Item **ref);
+  bool init_sum_func_check(THD &thd);
+  bool check_sum_func(THD &thd, Item **ref);
 
-  Item *set_arg(THD *thd, uint i, Item *new_val) override;
+  Item *set_arg(THD &thd, uint i, Item *new_val) override;
   /// @todo delete this when we no longer support temporary transformations
   Item **get_arg_ptr(uint i) { return &args[i]; }
 
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
 
   /**
     Signal to the function that its arguments may have changed,
@@ -667,13 +667,13 @@ class Item_sum : public Item_func {
     have been materialized into temporary tables, or that they
     should read their values from the framebuffer.
   */
-  virtual void update_after_wf_arguments_changed(THD *) {}
+  virtual void update_after_wf_arguments_changed(THD &) {}
 
   /**
     Called to initialize the aggregator.
   */
 
-  virtual bool aggregator_setup(THD *thd) { return aggr->setup(thd); }
+  virtual bool aggregator_setup(THD &thd) { return aggr->setup(thd); }
 
   /**
     Called to cleanup the aggregator.
@@ -703,7 +703,7 @@ class Item_sum : public Item_func {
 
   virtual void clear() = 0;
   virtual bool add() = 0;
-  virtual bool setup(THD *) { return false; }
+  virtual bool setup(THD &) { return false; }
 
   /**
     Only relevant for aggregates qua window functions. Checks semantics after
@@ -716,7 +716,7 @@ class Item_sum : public Item_func {
 
     @returns true if error
    */
-  virtual bool check_wf_semantics1(THD *thd, Query_block *select,
+  virtual bool check_wf_semantics1(THD &thd, Query_block *select,
                                    Window_evaluation_requirements *reqs);
 
   /**
@@ -730,7 +730,7 @@ class Item_sum : public Item_func {
     return false;
   }
 
-  bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
+  bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
 
   void cleanup() override;
@@ -912,7 +912,7 @@ class Aggregator_distinct : public Aggregator {
   ~Aggregator_distinct() override;
   Aggregator_type Aggrtype() override { return DISTINCT_AGGREGATOR; }
 
-  bool setup(THD *) override;
+  bool setup(THD &) override;
   void clear() override;
   bool add() override;
   void endup() override;
@@ -934,7 +934,7 @@ class Aggregator_simple : public Aggregator {
   Aggregator_simple(Item_sum *sum) : Aggregator(sum) {}
   Aggregator_type Aggrtype() override { return Aggregator::SIMPLE_AGGREGATOR; }
 
-  bool setup(THD *thd) override { return item_sum->setup(thd); }
+  bool setup(THD &thd) override { return item_sum->setup(thd); }
   void clear() override { item_sum->clear(); }
   bool add() override { return item_sum->add(); }
   void endup() override {}
@@ -962,7 +962,7 @@ class Item_sum_num : public Item_sum {
   Item_sum_num(const POS &pos, PT_item_list *list, PT_window *w)
       : Item_sum(pos, list, w), is_evaluated(false) {}
 
-  Item_sum_num(THD *thd, Item_sum_num *item)
+  Item_sum_num(THD &thd, Item_sum_num *item)
       : Item_sum(thd, item), is_evaluated(item->is_evaluated) {}
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_DOUBLE;
@@ -970,7 +970,7 @@ class Item_sum_num : public Item_sum {
 
   Item_sum_num(Item *item_par) : Item_sum(item_par), is_evaluated(false) {}
 
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   longlong val_int() override {
     assert(fixed);
     return llrint_with_overflow_check(val_real()); /* Real as default */
@@ -1001,7 +1001,7 @@ class Item_sum_int : public Item_sum_num {
     set_data_type_longlong();
   }
 
-  Item_sum_int(THD *thd, Item_sum_int *item) : Item_sum_num(thd, item) {
+  Item_sum_int(THD &thd, Item_sum_int *item) : Item_sum_num(thd, item) {
     set_data_type_longlong();
   }
 
@@ -1031,7 +1031,7 @@ class Item_sum_sum : public Item_sum_num {
   double sum;
   my_decimal dec_buffs[2];
   uint curr_dec_buff;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   /**
     Execution state: this is for counting rows entering and leaving the window
     frame, see #m_frame_null_count.
@@ -1060,7 +1060,7 @@ class Item_sum_sum : public Item_sum_num {
         m_count(0),
         m_frame_null_count(0) {}
 
-  Item_sum_sum(THD *thd, Item_sum_sum *item);
+  Item_sum_sum(THD &thd, Item_sum_sum *item);
   enum Sumfunctype sum_func() const override {
     return has_with_distinct() ? SUM_DISTINCT_FUNC : SUM_FUNC;
   }
@@ -1071,13 +1071,13 @@ class Item_sum_sum : public Item_sum_num {
   String *val_str(String *str) override;
   my_decimal *val_decimal(my_decimal *) override;
   enum Item_result result_type() const override { return hybrid_type; }
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   void no_rows_in_result() override;
   void reset_field() override;
   void update_field() override;
   const char *func_name() const override { return "sum"; }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 class Item_sum_count : public Item_sum_int {
@@ -1109,12 +1109,12 @@ class Item_sum_count : public Item_sum_int {
       : Item_sum_int(pos, list, w), count(0) {
     set_distinct(true);
   }
-  Item_sum_count(THD *thd, Item_sum_count *item)
+  Item_sum_count(THD &thd, Item_sum_count *item)
       : Item_sum_int(thd, item), count(item->count) {}
   enum Sumfunctype sum_func() const override {
     return has_with_distinct() ? COUNT_DISTINCT_FUNC : COUNT_FUNC;
   }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1)) return true;
     set_nullable(false);
     null_value = false;
@@ -1129,7 +1129,7 @@ class Item_sum_count : public Item_sum_int {
   void reset_field() override;
   void update_field() override;
   const char *func_name() const override { return "count"; }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 /* Item to get the value of a stored sum function */
@@ -1160,7 +1160,7 @@ class Item_aggregate_field : public Item_result_field {
  public:
   enum Item_result result_type() const override { return m_result_type; }
   // resolve_type is not used for these classes, but is needed bc it is virtual
-  bool resolve_type(THD *) override { return false; }
+  bool resolve_type(THD &) override { return false; }
   bool mark_field_in_map(uchar *arg) override {
     /*
       Filesort (find_all_keys) over a temporary table collects the columns it
@@ -1267,7 +1267,7 @@ class Item_sum_json : public Item_sum {
 
  public:
   ~Item_sum_json() override;
-  bool fix_fields(THD *thd, Item **pItem) override;
+  bool fix_fields(THD &thd, Item **pItem) override;
   Item_result result_type() const override { return STRING_RESULT; }
 
   bool do_itemize(Parse_context *pc, Item **res) override;
@@ -1283,10 +1283,10 @@ class Item_sum_json : public Item_sum {
   void reset_field() override;
   void update_field() override;
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
-  bool check_wf_semantics1(THD *, Query_block *,
+  bool check_wf_semantics1(THD &, Query_block *,
                            Window_evaluation_requirements *) override;
 };
 
@@ -1296,7 +1296,7 @@ class Item_sum_json_array final : public Item_sum_json {
   unique_ptr_destroy_only<Json_array> m_json_array;
 
  public:
-  Item_sum_json_array(THD *thd, Item_sum *item,
+  Item_sum_json_array(THD &thd, Item_sum *item,
                       unique_ptr_destroy_only<Json_wrapper> wrapper,
                       unique_ptr_destroy_only<Json_array> array);
   Item_sum_json_array(const POS &pos, Item *a,
@@ -1309,7 +1309,7 @@ class Item_sum_json_array final : public Item_sum_json {
   enum Sumfunctype sum_func() const override { return JSON_ARRAYAGG_FUNC; }
   void clear() override;
   bool add() override;
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 /// Implements aggregation of values into an object.
@@ -1335,7 +1335,7 @@ class Item_sum_json_object final : public Item_sum_json {
   bool m_optimize{false};
 
  public:
-  Item_sum_json_object(THD *thd, Item_sum *item,
+  Item_sum_json_object(THD &thd, Item_sum *item,
                        unique_ptr_destroy_only<Json_wrapper> wrapper,
                        unique_ptr_destroy_only<Json_object> object);
   Item_sum_json_object(const POS &pos, Item *a, Item *b, PT_window *w,
@@ -1346,8 +1346,8 @@ class Item_sum_json_object final : public Item_sum_json {
   enum Sumfunctype sum_func() const override { return JSON_OBJECTAGG_FUNC; }
   void clear() override;
   bool add() override;
-  Item *copy_or_same(THD *thd) override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  Item *copy_or_same(THD &thd) override;
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
 };
 
@@ -1362,10 +1362,10 @@ class Item_sum_avg final : public Item_sum_sum {
   Item_sum_avg(const POS &pos, Item *item_par, bool distinct, PT_window *w)
       : Item_sum_sum(pos, item_par, distinct, w) {}
 
-  Item_sum_avg(THD *thd, Item_sum_avg *item)
+  Item_sum_avg(THD &thd, Item_sum_avg *item)
       : Item_sum_sum(thd, item), prec_increment(item->prec_increment) {}
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   enum Sumfunctype sum_func() const override {
     return has_with_distinct() ? AVG_DISTINCT_FUNC : AVG_FUNC;
   }
@@ -1380,7 +1380,7 @@ class Item_sum_avg final : public Item_sum_sum {
   void update_field() override;
   Item *result_item(Field *) override { return new Item_aggr_avg_field(this); }
   const char *func_name() const override { return "avg"; }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
   Field *create_tmp_field(bool group, TABLE *table) override;
   void cleanup() override {
     m_count = 0;
@@ -1469,7 +1469,7 @@ class Item_aggr_variance_field : public Item_aggr_numeric_field {
 */
 
 class Item_sum_variance : public Item_sum_num {
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 
  public:
   Item_result hybrid_type;
@@ -1497,7 +1497,7 @@ class Item_sum_variance : public Item_sum_num {
         sample(sample_arg),
         optimize(false) {}
 
-  Item_sum_variance(THD *thd, Item_sum_variance *item);
+  Item_sum_variance(THD &thd, Item_sum_variance *item);
   enum Sumfunctype sum_func() const override { return VARIANCE_FUNC; }
   void clear() override;
   bool add() override;
@@ -1512,14 +1512,14 @@ class Item_sum_variance : public Item_sum_num {
   const char *func_name() const override {
     return sample ? "var_samp" : "variance";
   }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
   Field *create_tmp_field(bool group, TABLE *table) override;
   enum Item_result result_type() const override { return REAL_RESULT; }
   void cleanup() override {
     count = 0;
     Item_sum_num::cleanup();
   }
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
 };
 
@@ -1549,14 +1549,14 @@ class Item_sum_std : public Item_sum_variance {
   Item_sum_std(const POS &pos, Item *item_par, uint sample_arg, PT_window *w)
       : Item_sum_variance(pos, item_par, sample_arg, w) {}
 
-  Item_sum_std(THD *thd, Item_sum_std *item) : Item_sum_variance(thd, item) {}
+  Item_sum_std(THD &thd, Item_sum_std *item) : Item_sum_variance(thd, item) {}
   enum Sumfunctype sum_func() const override { return STD_FUNC; }
   double val_real() override;
   Item *result_item(Field *) override { return new Item_aggr_std_field(this); }
   const char *func_name() const override {
     return sample ? "stddev_samp" : "std";
   }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
   enum Item_result result_type() const override { return REAL_RESULT; }
 };
 
@@ -1642,7 +1642,7 @@ class Item_sum_hybrid : public Item_sum {
   bool setup_hybrid(Item *item, Item *value_arg);
 
   /** Create a clone of this object. */
-  virtual Item_sum_hybrid *clone_hybrid(THD *thd) const = 0;
+  virtual Item_sum_hybrid *clone_hybrid(THD &thd) const = 0;
 
  protected:
   Item_sum_hybrid(Item *item_par, bool is_min)
@@ -1677,7 +1677,7 @@ class Item_sum_hybrid : public Item_sum {
     collation.set(&my_charset_bin);
   }
 
-  Item_sum_hybrid(THD *thd, const Item_sum_hybrid *item)
+  Item_sum_hybrid(THD &thd, const Item_sum_hybrid *item)
       : Item_sum(thd, item),
         m_is_min(item->m_is_min),
         value(item->value),
@@ -1691,10 +1691,10 @@ class Item_sum_hybrid : public Item_sum {
         m_saved_last_value_at(0) {}
 
  public:
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void clear() override;
-  void update_after_wf_arguments_changed(THD *thd) override;
-  bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
+  void update_after_wf_arguments_changed(THD &thd) override;
+  bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
   double val_real() override;
   longlong val_int() override;
@@ -1719,8 +1719,8 @@ class Item_sum_hybrid : public Item_sum {
   Field *create_tmp_field(bool group, TABLE *table) override;
   bool uses_only_one_row() const override { return m_optimize; }
   bool add() override;
-  Item *copy_or_same(THD *thd) override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  Item *copy_or_same(THD &thd) override;
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *r) override;
 
  private:
@@ -1743,13 +1743,13 @@ class Item_sum_min final : public Item_sum_hybrid {
   Item_sum_min(Item *item_par) : Item_sum_hybrid(item_par, true) {}
   Item_sum_min(const POS &pos, Item *item_par, PT_window *w)
       : Item_sum_hybrid(pos, item_par, true, w) {}
-  Item_sum_min(THD *thd, const Item_sum_min *item)
+  Item_sum_min(THD &thd, const Item_sum_min *item)
       : Item_sum_hybrid(thd, item) {}
   enum Sumfunctype sum_func() const override { return MIN_FUNC; }
   const char *func_name() const override { return "min"; }
 
  private:
-  Item_sum_min *clone_hybrid(THD *thd) const override;
+  Item_sum_min *clone_hybrid(THD &thd) const override;
 };
 
 class Item_sum_max final : public Item_sum_hybrid {
@@ -1757,13 +1757,13 @@ class Item_sum_max final : public Item_sum_hybrid {
   Item_sum_max(Item *item_par) : Item_sum_hybrid(item_par, false) {}
   Item_sum_max(const POS &pos, Item *item_par, PT_window *w)
       : Item_sum_hybrid(pos, item_par, false, w) {}
-  Item_sum_max(THD *thd, const Item_sum_max *item)
+  Item_sum_max(THD &thd, const Item_sum_max *item)
       : Item_sum_hybrid(thd, item) {}
   enum Sumfunctype sum_func() const override { return MAX_FUNC; }
   const char *func_name() const override { return "max"; }
 
  private:
-  Item_sum_max *clone_hybrid(THD *thd) const override;
+  Item_sum_max *clone_hybrid(THD &thd) const override;
 };
 
 /**
@@ -1844,7 +1844,7 @@ class Item_sum_bit : public Item_sum {
         m_is_xor(false) {}
 
   /// Copy constructor, used for executing subqueries with temporary tables
-  Item_sum_bit(THD *thd, Item_sum_bit *item)
+  Item_sum_bit(THD &thd, Item_sum_bit *item)
       : Item_sum(thd, item),
         reset_bits(item->reset_bits),
         bits(item->bits),
@@ -1879,8 +1879,8 @@ class Item_sum_bit : public Item_sum {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   void reset_field() override;
   void update_field() override;
-  bool resolve_type(THD *) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool resolve_type(THD &) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void cleanup() override {
     bits = reset_bits;
     // At end of one execution of statement, free buffer to reclaim memory:
@@ -1936,9 +1936,9 @@ class Item_sum_or final : public Item_sum_bit {
   Item_sum_or(const POS &pos, Item *item_par, PT_window *w)
       : Item_sum_bit(pos, item_par, 0LL, w) {}
 
-  Item_sum_or(THD *thd, Item_sum_or *item) : Item_sum_bit(thd, item) {}
+  Item_sum_or(THD &thd, Item_sum_or *item) : Item_sum_bit(thd, item) {}
   const char *func_name() const override { return "bit_or"; }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 class Item_sum_and final : public Item_sum_bit {
@@ -1946,9 +1946,9 @@ class Item_sum_and final : public Item_sum_bit {
   Item_sum_and(const POS &pos, Item *item_par, PT_window *w)
       : Item_sum_bit(pos, item_par, ULLONG_MAX, w) {}
 
-  Item_sum_and(THD *thd, Item_sum_and *item) : Item_sum_bit(thd, item) {}
+  Item_sum_and(THD &thd, Item_sum_and *item) : Item_sum_bit(thd, item) {}
   const char *func_name() const override { return "bit_and"; }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 class Item_sum_xor final : public Item_sum_bit {
@@ -1958,9 +1958,9 @@ class Item_sum_xor final : public Item_sum_bit {
     m_is_xor = true;
   }
 
-  Item_sum_xor(THD *thd, Item_sum_xor *item) : Item_sum_bit(thd, item) {}
+  Item_sum_xor(THD &thd, Item_sum_xor *item) : Item_sum_bit(thd, item) {}
   const char *func_name() const override { return "bit_xor"; }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 /*
@@ -1978,7 +1978,7 @@ class Item_udf_sum : public Item_sum {
       : Item_sum(pos, opt_list, nullptr), udf(udf_arg) {
     allow_group_via_temp_table = false;
   }
-  Item_udf_sum(THD *thd, Item_udf_sum *item)
+  Item_udf_sum(THD &thd, Item_udf_sum *item)
       : Item_sum(thd, item), udf(item->udf) {
     udf.m_original = false;
   }
@@ -1988,13 +1988,13 @@ class Item_udf_sum : public Item_sum {
 
   bool do_itemize(Parse_context *pc, Item **res) override;
   const char *func_name() const override { return udf.name(); }
-  bool fix_fields(THD *thd, Item **ref) override {
+  bool fix_fields(THD &thd, Item **ref) override {
     assert(!fixed);
 
     if (init_sum_func_check(thd)) return true;
 
     fixed = true;
-    if (udf.fix_fields(thd, this, this->arg_count, this->args)) return true;
+    if (udf.fix_fields(&thd, this, this->arg_count, this->args)) return true;
 
     return check_sum_func(thd, ref);
   }
@@ -2005,7 +2005,7 @@ class Item_udf_sum : public Item_sum {
   void reset_field() override {}
   void update_field() override {}
   void cleanup() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
 };
@@ -2014,7 +2014,7 @@ class Item_sum_udf_float final : public Item_udf_sum {
  public:
   Item_sum_udf_float(const POS &pos, udf_func *udf_arg, PT_item_list *opt_list)
       : Item_udf_sum(pos, udf_arg, opt_list) {}
-  Item_sum_udf_float(THD *thd, Item_sum_udf_float *item)
+  Item_sum_udf_float(THD &thd, Item_sum_udf_float *item)
       : Item_udf_sum(thd, item) {}
   longlong val_int() override {
     assert(fixed);
@@ -2030,19 +2030,19 @@ class Item_sum_udf_float final : public Item_udf_sum {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override {
     return get_datetime_from_real(dt, flags);
   }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type(MYSQL_TYPE_DOUBLE);
     fix_num_length_and_dec();
     return false;
   }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 class Item_sum_udf_int final : public Item_udf_sum {
  public:
   Item_sum_udf_int(const POS &pos, udf_func *udf_arg, PT_item_list *opt_list)
       : Item_udf_sum(pos, udf_arg, opt_list) {}
-  Item_sum_udf_int(THD *thd, Item_sum_udf_int *item)
+  Item_sum_udf_int(THD &thd, Item_sum_udf_int *item)
       : Item_udf_sum(thd, item) {}
   longlong val_int() override;
   double val_real() override {
@@ -2059,18 +2059,18 @@ class Item_sum_udf_int final : public Item_udf_sum {
     return get_datetime_from_int(dt, flags);
   }
   enum Item_result result_type() const override { return INT_RESULT; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_longlong();
     return false;
   }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 class Item_sum_udf_str final : public Item_udf_sum {
  public:
   Item_sum_udf_str(const POS &pos, udf_func *udf_arg, PT_item_list *opt_list)
       : Item_udf_sum(pos, udf_arg, opt_list) {}
-  Item_sum_udf_str(THD *thd, Item_sum_udf_str *item)
+  Item_sum_udf_str(THD &thd, Item_sum_udf_str *item)
       : Item_udf_sum(thd, item) {}
   String *val_str(String *) override;
   double val_real() override {
@@ -2101,8 +2101,8 @@ class Item_sum_udf_str final : public Item_udf_sum {
     return get_datetime_from_string(dt, flags);
   }
   enum Item_result result_type() const override { return STRING_RESULT; }
-  bool resolve_type(THD *) override;
-  Item *copy_or_same(THD *thd) override;
+  bool resolve_type(THD &) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 class Item_sum_udf_decimal final : public Item_udf_sum {
@@ -2110,7 +2110,7 @@ class Item_sum_udf_decimal final : public Item_udf_sum {
   Item_sum_udf_decimal(const POS &pos, udf_func *udf_arg,
                        PT_item_list *opt_list)
       : Item_udf_sum(pos, udf_arg, opt_list) {}
-  Item_sum_udf_decimal(THD *thd, Item_sum_udf_decimal *item)
+  Item_sum_udf_decimal(THD &thd, Item_sum_udf_decimal *item)
       : Item_udf_sum(thd, item) {}
   String *val_str(String *) override;
   double val_real() override;
@@ -2124,12 +2124,12 @@ class Item_sum_udf_decimal final : public Item_udf_sum {
     return get_datetime_from_decimal(dt, flags);
   }
   enum Item_result result_type() const override { return DECIMAL_RESULT; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type(MYSQL_TYPE_NEWDECIMAL);
     fix_num_length_and_dec();
     return false;
   }
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 };
 
 int group_concat_key_cmp_with_distinct(const void *arg, const void *key1,
@@ -2199,7 +2199,7 @@ class Item_func_group_concat final : public Item_sum {
                          PT_order_list *opt_order_list, String *separator,
                          PT_window *w);
 
-  Item_func_group_concat(THD *thd, Item_func_group_concat *item);
+  Item_func_group_concat(THD &thd, Item_func_group_concat *item);
   ~Item_func_group_concat() override {
     assert(original != nullptr || unique_filter == nullptr);
   }
@@ -2215,8 +2215,8 @@ class Item_func_group_concat final : public Item_sum {
   bool add() override;
   void reset_field() override { assert(0); }   // not used
   void update_field() override { assert(0); }  // not used
-  bool fix_fields(THD *, Item **) override;
-  bool setup(THD *thd) override;
+  bool fix_fields(THD &, Item **) override;
+  bool setup(THD &thd) override;
   void make_unique() override;
   double val_real() override;
   longlong val_int() override {
@@ -2247,9 +2247,9 @@ class Item_func_group_concat final : public Item_sum {
   }
 
   String *val_str(String *str) override;
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
   void no_rows_in_result() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool change_context_processor(uchar *arg) override {
@@ -2257,7 +2257,7 @@ class Item_func_group_concat final : public Item_sum {
     return false;
   }
 
-  bool check_wf_semantics1(THD *, Query_block *,
+  bool check_wf_semantics1(THD &, Query_block *,
                            Window_evaluation_requirements *) override {
     unsupported_as_wf();
     return true;
@@ -2282,7 +2282,7 @@ class Item_non_framing_wf : public Item_sum {
       : Item_sum(pos, a, w) {}
   Item_non_framing_wf(const POS &pos, PT_item_list *opt_list, PT_window *w)
       : Item_sum(pos, opt_list, w) {}
-  Item_non_framing_wf(THD *thd, Item_non_framing_wf *i) : Item_sum(thd, i) {}
+  Item_non_framing_wf(THD &thd, Item_non_framing_wf *i) : Item_sum(thd, i) {}
 
   bool val_date(Date_val *date, my_time_flags_t flags) override {
     return get_date_from_numeric(date, flags);
@@ -2298,7 +2298,7 @@ class Item_non_framing_wf : public Item_sum {
     return false;
   }
 
-  bool fix_fields(THD *thd, Item **items) override;
+  bool fix_fields(THD &thd, Item **items) override;
 
   bool framing() const override { return false; }
 };
@@ -2319,7 +2319,7 @@ class Item_row_number : public Item_non_framing_wf {
   const char *func_name() const override { return "row_number"; }
   enum Sumfunctype sum_func() const override { return ROW_NUMBER_FUNC; }
 
-  bool resolve_type(THD *thd [[maybe_unused]]) override {
+  bool resolve_type(THD &thd [[maybe_unused]]) override {
     set_data_type_longlong();
     return false;
   }
@@ -2333,7 +2333,7 @@ class Item_row_number : public Item_non_framing_wf {
 
   Item_result result_type() const override { return INT_RESULT; }
 
-  bool check_wf_semantics1(THD *, Query_block *,
+  bool check_wf_semantics1(THD &, Query_block *,
                            Window_evaluation_requirements *) override {
     return false;
   }
@@ -2371,7 +2371,7 @@ class Item_rank : public Item_non_framing_wf {
     return m_dense ? DENSE_RANK_FUNC : RANK_FUNC;
   }
 
-  bool resolve_type(THD *thd [[maybe_unused]]) override {
+  bool resolve_type(THD &thd [[maybe_unused]]) override {
     set_data_type_longlong();
     return false;
   }
@@ -2381,8 +2381,8 @@ class Item_rank : public Item_non_framing_wf {
   my_decimal *val_decimal(my_decimal *buff) override;
   String *val_str(String *) override;
 
-  void update_after_wf_arguments_changed(THD *thd) override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  void update_after_wf_arguments_changed(THD &thd) override;
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   /**
     Clear state for a new partition
@@ -2403,12 +2403,12 @@ class Item_cume_dist : public Item_non_framing_wf {
   const char *func_name() const override { return "cume_dist"; }
   enum Sumfunctype sum_func() const override { return CUME_DIST_FUNC; }
 
-  bool resolve_type(THD *thd [[maybe_unused]]) override {
+  bool resolve_type(THD &thd [[maybe_unused]]) override {
     set_data_type_double();
     return false;
   }
 
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
 
   bool needs_partition_cardinality() const override { return true; }
@@ -2444,12 +2444,12 @@ class Item_percent_rank : public Item_non_framing_wf {
   const char *func_name() const override { return "percent_rank"; }
   enum Sumfunctype sum_func() const override { return PERCENT_RANK_FUNC; }
 
-  bool resolve_type(THD *thd [[maybe_unused]]) override {
+  bool resolve_type(THD &thd [[maybe_unused]]) override {
     set_data_type_double();
     return false;
   }
 
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   bool needs_partition_cardinality() const override { return true; }
 
@@ -2477,20 +2477,20 @@ class Item_ntile : public Item_non_framing_wf {
   const char *func_name() const override { return "ntile"; }
   enum Sumfunctype sum_func() const override { return NTILE_FUNC; }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true)) return true;
     set_data_type_longlong();
     return false;
   }
 
-  bool fix_fields(THD *thd, Item **items) override;
+  bool fix_fields(THD &thd, Item **items) override;
 
   longlong val_int() override;
   double val_real() override;
   my_decimal *val_decimal(my_decimal *buff) override;
   String *val_str(String *) override;
 
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   bool check_wf_semantics2(Window_evaluation_requirements *reqs) override;
   Item_result result_type() const override { return INT_RESULT; }
@@ -2540,12 +2540,12 @@ class Item_lead_lag final : public Item_non_framing_wf {
   }
   enum Sumfunctype sum_func() const override { return LEAD_LAG_FUNC; }
 
-  bool resolve_type(THD *thd) override;
-  bool fix_fields(THD *thd, Item **items) override;
+  bool resolve_type(THD &thd) override;
+  bool fix_fields(THD &thd, Item **items) override;
   TYPELIB *get_typelib() const override;
-  void update_after_wf_arguments_changed(THD *thd) override;
+  void update_after_wf_arguments_changed(THD &thd) override;
   void clear() override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   bool check_wf_semantics2(Window_evaluation_requirements *reqs) override;
   enum Item_result result_type() const override { return m_hybrid_type; }
@@ -2572,7 +2572,7 @@ class Item_lead_lag final : public Item_non_framing_wf {
     return true;
   }
 
-  bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
+  bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
 
   void set_has_value(bool value) { m_has_value = value; }
@@ -2619,11 +2619,11 @@ class Item_first_last_value : public Item_sum {
 
   enum Sumfunctype sum_func() const override { return FIRST_LAST_VALUE_FUNC; }
 
-  bool resolve_type(THD *thd) override;
-  bool fix_fields(THD *thd, Item **items) override;
-  void update_after_wf_arguments_changed(THD *thd) override;
+  bool resolve_type(THD &thd) override;
+  bool fix_fields(THD &thd, Item **items) override;
+  void update_after_wf_arguments_changed(THD &thd) override;
   void clear() override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   enum Item_result result_type() const override { return m_hybrid_type; }
 
@@ -2644,7 +2644,7 @@ class Item_first_last_value : public Item_sum {
     return false;
   }
 
-  bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
+  bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
   bool uses_only_one_row() const override { return true; }
 
@@ -2687,13 +2687,13 @@ class Item_nth_value : public Item_sum {
   const char *func_name() const override { return "nth_value"; }
   enum Sumfunctype sum_func() const override { return NTH_VALUE_FUNC; }
 
-  bool resolve_type(THD *thd) override;
-  bool fix_fields(THD *thd, Item **items) override;
-  void update_after_wf_arguments_changed(THD *thd) override;
+  bool resolve_type(THD &thd) override;
+  bool fix_fields(THD &thd, Item **items) override;
+  void update_after_wf_arguments_changed(THD &thd) override;
   bool setup_nth();
   void clear() override;
 
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   bool check_wf_semantics2(Window_evaluation_requirements *reqs) override;
 
@@ -2716,7 +2716,7 @@ class Item_nth_value : public Item_sum {
     return false;
   }
 
-  bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
+  bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
   bool uses_only_one_row() const override { return true; }
 
@@ -2747,7 +2747,7 @@ class Item_func_grouping : public Item_int_func {
   enum Functype functype() const override { return GROUPING_FUNC; }
   longlong val_int() override;
   bool aggregate_check_group(uchar *arg) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void update_used_tables() override;
   bool aggregate_check_distinct(uchar *arg) override;
   bool check_args_found_in_group_by() const;
@@ -2794,11 +2794,11 @@ class Item_rollup_sum_switcher final : public Item_sum {
   const char *func_name() const override { return "rollup_sum_switcher"; }
   table_map used_tables() const override { return master()->used_tables(); }
   Item_result result_type() const override { return master()->result_type(); }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_from_item(master());
     return false;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   Field *create_tmp_field(bool group, TABLE *table) override;
 
@@ -2823,7 +2823,7 @@ class Item_rollup_sum_switcher final : public Item_sum {
   bool reset_and_add_for_rollup(int last_unchanged_group_item_idx);
 
   int set_aggregator(Aggregator::Aggregator_type aggregator) override;
-  bool aggregator_setup(THD *thd) override;
+  bool aggregator_setup(THD &thd) override;
   inline bool aggregator_add_all() {
     for (int i = 0; i < m_num_levels; ++i) {
       if (child(i)->aggregator_add()) {
@@ -2837,7 +2837,7 @@ class Item_rollup_sum_switcher final : public Item_sum {
   // functions to a later stage in the query processing.
   Item *get_arg(uint i) override { return master()->get_arg(i); }
   const Item *get_arg(uint i) const override { return master()->get_arg(i); }
-  Item *set_arg(THD *thd, uint i, Item *new_val) override {
+  Item *set_arg(THD &thd, uint i, Item *new_val) override {
     Item *ret = nullptr;
     for (int j = 0; j < m_num_levels; ++j) {
       ret = child(j)->set_arg(thd, i, new_val);
@@ -2874,7 +2874,7 @@ class Item_sum_collect : public Item_sum {
 
  public:
   using Super = Item_sum;
-  Item_sum_collect(THD *thd, Item_sum *item) : Item_sum(thd, item) {
+  Item_sum_collect(THD &thd, Item_sum *item) : Item_sum(thd, item) {
     set_data_type_geometry();
   }
   Item_sum_collect(const POS &pos, Item *a, PT_window *w, bool distinct)
@@ -2905,15 +2905,15 @@ class Item_sum_collect : public Item_sum {
     return aggr ? false : true;
   }
 
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   /*
      We need to override check_wf_semantics1 because it reports an error when
      with_distinct is set.
      */
-  bool check_wf_semantics1(THD *thd, Query_block *,
+  bool check_wf_semantics1(THD &thd, Query_block *,
                            Window_evaluation_requirements *r) override;
 
-  Item *copy_or_same(THD *thd) override;
+  Item *copy_or_same(THD &thd) override;
 
   void update_field() override;
   void reset_field() override;

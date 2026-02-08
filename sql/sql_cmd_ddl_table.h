@@ -74,10 +74,10 @@ class Sql_cmd_create_table final : public Sql_cmd_ddl_table {
   bool are_dynamic_parameters_allowed() const override { return true; }
 
   const MYSQL_LEX_CSTRING *eligible_secondary_storage_engine(
-      THD *thd) const override;
+      THD &thd) const override;
 
-  bool execute(THD *thd) override;
-  bool prepare(THD *thd) override;
+  bool execute(THD &thd) override;
+  bool prepare(THD &thd) override;
   bool reprepare_on_execute_required() const override;
 
  private:
@@ -90,7 +90,7 @@ class Sql_cmd_create_or_drop_index_base : public Sql_cmd_ddl_table {
 
   ~Sql_cmd_create_or_drop_index_base() override = 0;  // force abstract class
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 inline Sql_cmd_create_or_drop_index_base::~Sql_cmd_create_or_drop_index_base() =
@@ -112,7 +112,7 @@ class Sql_cmd_drop_table final : public Sql_cmd_ddl {
     return SQLCOM_DROP_TABLE;
   }
 
-  bool execute(THD *thd [[maybe_unused]]) override { return false; }
+  bool execute(THD &thd [[maybe_unused]]) override { return false; }
 };
 
 class Sql_cmd_drop_index final : public Sql_cmd_create_or_drop_index_base {
@@ -133,10 +133,10 @@ class Sql_cmd_cache_index final : public Sql_cmd_ddl_table {
     return SQLCOM_ASSIGN_TO_KEYCACHE;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
-  bool assign_to_keycache(THD *thd, Table_ref *tables);
+  bool assign_to_keycache(THD &thd, Table_ref *tables);
 
  private:
   const LEX_CSTRING m_key_cache_name;
@@ -150,10 +150,10 @@ class Sql_cmd_load_index final : public Sql_cmd_ddl_table {
     return SQLCOM_PRELOAD_KEYS;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
-  bool preload_keys(THD *thd, Table_ref *tables);
+  bool preload_keys(THD &thd, Table_ref *tables);
 };
 
 #endif /* SQL_CMD_CREATE_TABLE_INCLUDED */

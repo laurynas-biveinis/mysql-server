@@ -41,7 +41,7 @@
  */
 class ReverseIndexRangeScanIterator final : public TableRowIterator {
  public:
-  ReverseIndexRangeScanIterator(THD *thd, TABLE *table, ha_rows *examined_rows,
+  ReverseIndexRangeScanIterator(THD &thd, TABLE *table, ha_rows *examined_rows,
                                 double expected_rows, uint index,
                                 MEM_ROOT *return_mem_root, uint mrr_flags,
                                 Bounds_checked_array<QUICK_RANGE *> ranges,

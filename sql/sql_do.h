@@ -42,7 +42,7 @@ class Sql_cmd_do final : public Sql_cmd_select {
   enum_sql_command sql_command_code() const override { return SQLCOM_DO; }
 
   const MYSQL_LEX_CSTRING *eligible_secondary_storage_engine(
-      THD *) const override {
+      THD &) const override {
     return nullptr;
   }
 };
@@ -50,14 +50,14 @@ class Sql_cmd_do final : public Sql_cmd_select {
 class Query_result_do final : public Query_result {
  public:
   Query_result_do() : Query_result() {}
-  bool send_result_set_metadata(THD *, const mem_root_deque<Item *> &,
+  bool send_result_set_metadata(THD &, const mem_root_deque<Item *> &,
                                 uint) override {
     return false;
   }
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  bool send_eof(THD *thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  bool send_eof(THD &thd) override;
   bool check_supports_cursor() const override { return false; }
-  void abort_result_set(THD *) override {}
+  void abort_result_set(THD &) override {}
   void cleanup() override {}
 };
 

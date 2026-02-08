@@ -2075,7 +2075,7 @@ void Fixup_data::fix_objects(THD *thd, const DD_Objs_Iter<T> &begin,
 
   /* Destroy thread if newly spawned task */
   if (thread_created) {
-    destroy_internal_thd(thd);
+    destroy_internal_thd(*thd);
   }
 }
 
@@ -2104,7 +2104,7 @@ bool Fixup_data::fix_one_object(THD *thd, const dd::Table *table,
     auto sg = Scope_guard{[&]() { thd->system_thread = saved_thread_type; }};
     thd->system_thread = SYSTEM_THREAD_DD_INITIALIZE;
 
-    auto *dc = dd::get_dd_client(thd);
+    auto *dc = dd::get_dd_client(*thd);
     Releaser releaser(dc);
 
     const dd::Schema *table_schema = nullptr;
@@ -2115,7 +2115,7 @@ bool Fixup_data::fix_one_object(THD *thd, const dd::Table *table,
 
     /* For performance schema drop the SDI table. */
     if (is_drop() && is_performance_schema(table_schema->name().c_str())) {
-      dd::sdi::drop(thd, table);
+      dd::sdi::drop(*thd, table);
     }
 
     /* Copy the schema name so that it will outlive the dd::Schema object */
@@ -2258,7 +2258,7 @@ bool fix_cloned_tables(THD *thd) {
     return (false);
   }
 
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
   Releaser releaser(dc);
 
   Fixup_data clone_fixup(true, false);
@@ -2293,7 +2293,7 @@ static bool clone_execute_query(THD *thd, const char *sql_stmt,
   thd->set_query_id(next_query_id());
 
   /* We use the code from dd::excute_query here to capture the error. */
-  Ed_connection con(thd);
+  Ed_connection con(*thd);
   std::string query(sql_stmt);
 
   LEX_STRING str;
@@ -2328,7 +2328,7 @@ static bool clone_execute_query(THD *thd, const char *sql_stmt,
     if (da != nullptr) {
       da->set_overwrite_status(true);
       da->set_error_status(sql_errno, sql_errmsg, sql_state);
-      da->push_warning(thd, sql_errno, sql_state, Sql_condition::SL_ERROR,
+      da->push_warning(*thd, sql_errno, sql_state, Sql_condition::SL_ERROR,
                        sql_errmsg);
       da->set_overwrite_status(false);
     }
@@ -2382,7 +2382,7 @@ static int clone_drop_user_data(THD *thd, bool allow_threads) {
   ib::warn(ER_IB_CLONE_USER_DATA, "Started");
   Clone_handler::set_drop_data();
 
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
   Releaser releaser(dc);
   Fixup_data clone_fixup(allow_threads, true);
 
@@ -2447,7 +2447,7 @@ static void clone_init_compression(THD *thd) {
 
   ib::info(ER_IB_CLONE_SQL) << "Clone: Started initializing compressed tables";
 
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
   Releaser releaser(dc);
 
   std::vector<dd::Object_id> dd_table_ids;
@@ -2594,7 +2594,7 @@ Clone_notify::Clone_notify(Type type, space_id_t space, bool no_wait)
     auto thd = thd_get_current_thd();
     if (thd != nullptr) {
       thd->clear_error();
-      thd->get_stmt_da()->reset_condition_info(thd);
+      thd->get_stmt_da()->reset_condition_info(*thd);
     }
 
     clone_sys->mark_abort(true);
@@ -2707,14 +2707,14 @@ static int clone_init_tablespaces(THD *thd) {
   if clone has already acquired backup lock. */
   auto timeout = static_cast<ulong>(get_ddl_timeout(thd));
 
-  if (acquire_exclusive_backup_lock(thd, timeout, false)) {
+  if (acquire_exclusive_backup_lock(*thd, timeout, false)) {
     /* Timeout on backup lock. */
     my_error(ER_LOCK_WAIT_TIMEOUT, MYF(0));
     return ER_LOCK_WAIT_TIMEOUT;
   }
 
   ib::info(ER_IB_CLONE_SQL) << "Clone: Started loading tablespaces";
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
   Releaser releaser(dc);
 
   DD_Objs<dd::Tablespace> dd_spaces;
@@ -2723,7 +2723,7 @@ static int clone_init_tablespaces(THD *thd) {
     my_error(ER_INTERNAL_ERROR, MYF(0),
              "Innodb Clone failed to load tablespaces");
 
-    release_backup_lock(thd);
+    release_backup_lock(*thd);
     ut_d(ut_error);
     ut_o(return ER_INTERNAL_ERROR);
   }
@@ -2797,7 +2797,7 @@ static int clone_init_tablespaces(THD *thd) {
   clone_sys->set_space_initialized();
   ib::info(ER_IB_CLONE_SQL) << "Clone: Finished loading tablespaces";
 
-  release_backup_lock(thd);
+  release_backup_lock(*thd);
   return 0;
 }
 

@@ -132,18 +132,18 @@ class Item_row : public Item {
     illegal_method_call("val_datetime");
     return true;
   }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  bool propagate_type(THD *thd, const Type_properties &type) override;
+  bool propagate_type(THD &thd, const Type_properties &type) override;
   void cleanup() override;
-  bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
+  bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
   table_map used_tables() const override { return used_tables_cache; }
   enum Item_result result_type() const override { return ROW_RESULT; }
   void update_used_tables() override;
   table_map not_null_tables() const override { return not_null_tables_cache; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;

@@ -35,7 +35,7 @@ namespace jdv {
  * @return  true           If JDV prepare should be performed.
  * @return  false          Otherwise.
  */
-bool is_prepare_required(THD *thd, Table_ref *table_ref);
+bool is_prepare_required(THD &thd, Table_ref *table_ref);
 
 /**
    Performs Syntax validation, parepares metadata tree and performs Semantic
@@ -46,5 +46,5 @@ bool is_prepare_required(THD *thd, Table_ref *table_ref);
 
    @retval false in case of success, true in case of failure
 */
-bool prepare(THD *thd, Table_ref *table_ref);
+bool prepare(THD &thd, Table_ref *table_ref);
 }  // namespace jdv

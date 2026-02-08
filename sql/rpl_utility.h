@@ -451,7 +451,7 @@ class table_def {
     @retval 1  if the table definition is not compatible with @c table
     @retval 0  if the table definition is compatible with @c table
   */
-  bool compatible_with(THD *thd, Relay_log_info *rli, TABLE *table,
+  bool compatible_with(THD &thd, Relay_log_info *rli, TABLE *table,
                        TABLE **conv_table_var);
 
   /**
@@ -477,7 +477,7 @@ class table_def {
    @return A pointer to a temporary table with memory allocated in the
    thread's memroot, NULL if the table could not be created
    */
-  TABLE *create_conversion_table(THD *thd, Relay_log_info *rli,
+  TABLE *create_conversion_table(THD &thd, Relay_log_info *rli,
                                  TABLE *target_table,
                                  bool replica_has_gipk) const;
 
@@ -688,7 +688,7 @@ std::string replace_all_in_str(std::string from, std::string find,
   @return true if it violates any restrictions
           false otherwise
  */
-bool is_require_row_format_violation(const THD *thd);
+bool is_require_row_format_violation(const THD &thd);
 
 /**
   Checks if the immediate_server_version supports GIPKs or not

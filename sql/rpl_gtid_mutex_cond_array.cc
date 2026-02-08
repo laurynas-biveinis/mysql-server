@@ -63,11 +63,11 @@ Mutex_cond_array::~Mutex_cond_array() {
   global_lock->unlock();
 }
 
-void Mutex_cond_array::enter_cond(THD *thd, int n, PSI_stage_info *stage,
+void Mutex_cond_array::enter_cond(THD &thd, int n, PSI_stage_info *stage,
                                   PSI_stage_info *old_stage) const {
   DBUG_TRACE;
   Mutex_cond *mutex_cond = get_mutex_cond(n);
-  thd->ENTER_COND(&mutex_cond->cond, &mutex_cond->mutex, stage, old_stage);
+  thd.ENTER_COND(&mutex_cond->cond, &mutex_cond->mutex, stage, old_stage);
 }
 
 enum_return_status Mutex_cond_array::ensure_index(int n) {
@@ -93,6 +93,6 @@ error:
   RETURN_REPORTED_ERROR;
 }
 
-bool Mutex_cond_array::is_thd_killed(const THD *thd) const {
-  return thd->killed;
+bool Mutex_cond_array::is_thd_killed(const THD &thd) const {
+  return thd.killed;
 }

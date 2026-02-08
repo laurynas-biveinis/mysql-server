@@ -789,13 +789,13 @@ int ndb_to_mysql_error(const NdbError *ndberr) {
       - Used by replication to see if the error was temporary
     */
     if (ndberr->status == NdbError::TemporaryError)
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_GET_TEMPORARY_ERRMSG,
-                          ER_THD(current_thd, ER_GET_TEMPORARY_ERRMSG),
+                          ER_THD(*current_thd, ER_GET_TEMPORARY_ERRMSG),
                           ndberr->code, ndberr->message, "NDB");
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
-                          ER_THD(current_thd, ER_GET_ERRMSG), ndberr->code,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
+                          ER_THD(*current_thd, ER_GET_ERRMSG), ndberr->code,
                           ndberr->message, "NDB");
   }
   return error;
@@ -917,7 +917,7 @@ static inline int check_completed_operations_pre_commit(
         thd_ndb->push_ndb_error_warning(nonMaskedError);
         thd_ndb->push_warning(
             ER_EXCEPTIONS_WRITE_ERROR,
-            ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR),
+            ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR),
             "Failed executing extra operations for conflict handling");
         /* Slave will stop replication. */
         return ER_EXCEPTIONS_WRITE_ERROR;
@@ -1166,7 +1166,7 @@ void ha_ndbcluster::set_rec_per_key(THD *thd) {
                 err != NdbIndexStat::MyHasError &&
                 /* stats thread aborted request */
                 err != NdbIndexStat::MyAbortReq) {
-              push_warning_printf(thd, Sql_condition::SL_WARNING,
+              push_warning_printf(*thd, Sql_condition::SL_WARNING,
                                   ER_CANT_GET_STAT,
                                   "index stats (RPK) for key %s:"
                                   " unexpected error %d",
@@ -1507,7 +1507,7 @@ int ha_ndbcluster::get_ndb_blobs_value_hook(NdbBlob *ndb_blob, void *arg) {
 
           // push a warning
           push_warning_printf(
-              current_thd, Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
+              *current_thd, Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
               "Truncated value from TEXT field \'%s\'", field_blob->field_name);
         }
 
@@ -3514,9 +3514,9 @@ int ha_ndbcluster::log_exclusive_read(const NdbRecord *key_rec,
         "Error logging exclusive reads, failed creating markingOp, %u, %s\n",
         m_thd_ndb->trans->getNdbError().code,
         m_thd_ndb->trans->getNdbError().message);
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_EXCEPTIONS_WRITE_ERROR,
-                        ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
+                        ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
     /*
       By returning -1 the caller (pk_unique_index_read_key) will return
       NULL and error on transaction object will be returned.
@@ -3550,9 +3550,9 @@ int ha_ndbcluster::scan_log_exclusive_read(NdbScanOperation *cursor,
              "markingOp, %u, %s\n",
              m_thd_ndb->trans->getNdbError().code,
              m_thd_ndb->trans->getNdbError().message);
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_EXCEPTIONS_WRITE_ERROR,
-                        ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
+                        ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
     return -1;
   }
 
@@ -5365,9 +5365,9 @@ static int handle_row_conflict(
                      "has Blobs which cannot be refreshed.",
                      handling_type, table_name);
 
-            push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+            push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                                 ER_EXCEPTIONS_WRITE_ERROR,
-                                ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR),
+                                ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR),
                                 msg);
 
             return ER_EXCEPTIONS_WRITE_ERROR;
@@ -5378,8 +5378,8 @@ static int handle_row_conflict(
                    "on table %s hit Ndb error %d '%s'",
                    table_name, err.code, err.message);
           push_warning_printf(
-              current_thd, Sql_condition::SL_WARNING, ER_EXCEPTIONS_WRITE_ERROR,
-              ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
+              *current_thd, Sql_condition::SL_WARNING, ER_EXCEPTIONS_WRITE_ERROR,
+              ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
           /* Slave will stop replication. */
           return ER_EXCEPTIONS_WRITE_ERROR;
         }
@@ -5410,8 +5410,8 @@ static int handle_row_conflict(
                    "on table %s hit Ndb error %d '%s'",
                    handling_type, table_name, err.code, err.message);
           push_warning_printf(
-              current_thd, Sql_condition::SL_WARNING, ER_EXCEPTIONS_WRITE_ERROR,
-              ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
+              *current_thd, Sql_condition::SL_WARNING, ER_EXCEPTIONS_WRITE_ERROR,
+              ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
           /* Slave will stop replication. */
           return ER_EXCEPTIONS_WRITE_ERROR;
         }
@@ -7835,18 +7835,18 @@ static int ndbcluster_print_error(NdbTransaction *trans,
   Commit a transaction started in NDB.
 */
 
-int ndbcluster_commit(handlerton *, THD *thd, bool all) {
-  int res = 0;
-  Thd_ndb *thd_ndb = get_thd_ndb(thd);
-  Ndb *ndb = thd_ndb->ndb;
-  NdbTransaction *trans = thd_ndb->trans;
-  bool retry_slave_trans = false;
+int ndbcluster_commit(handlerton *, THD &thd, bool all) {
+  auto res = 0;
+  auto *thd_ndb = get_thd_ndb(&thd);
+  auto *ndb = thd_ndb->ndb;
+  auto *trans = thd_ndb->trans;
+  auto retry_slave_trans = false;
 
   DBUG_TRACE;
   assert(ndb);
   DBUG_PRINT("enter", ("Commit %s", (all ? "all" : "stmt")));
 
-  Ndb_DDL_transaction_ctx *ddl_ctx = thd_ndb->get_ddl_transaction_ctx();
+  auto *ddl_ctx = thd_ndb->get_ddl_transaction_ctx();
   if (all && ddl_ctx != nullptr && ddl_ctx->has_uncommitted_schema_changes()) {
     /* There is an ongoing DDL transaction that needs to be committed.
        Call commit on the DDL transaction context. */
@@ -7861,9 +7861,9 @@ int ndbcluster_commit(handlerton *, THD *thd, bool all) {
     return 0;
   }
 
-  Ndb_applier *const applier = thd_ndb->get_applier();
+  auto *const applier = thd_ndb->get_applier();
 
-  if (!all && thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
+  if (!all && thd_test_options(&thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
     /*
       An odditity in the handler interface is that commit on handlerton
       is called to indicate end of statement only in cases where
@@ -7952,9 +7952,9 @@ int ndbcluster_commit(handlerton *, THD *thd, bool all) {
           break;
       }
     } else {
-      const bool ignore_error = applying_binlog(thd);
-      res =
-          execute_commit(thd_ndb, trans, THDVAR(thd, force_send), ignore_error);
+      const auto ignore_error = applying_binlog(&thd);
+      res = execute_commit(thd_ndb, trans, THDVAR(&thd, force_send),
+                           ignore_error);
     }
   }
 
@@ -8006,11 +8006,11 @@ static void ndbcluster_rollback_ddl(Thd_ndb *thd_ndb) {
   Rollback a transaction started in NDB.
 */
 
-static int ndbcluster_rollback(handlerton *, THD *thd, bool all) {
-  int res = 0;
-  Thd_ndb *thd_ndb = get_thd_ndb(thd);
-  Ndb *ndb = thd_ndb->ndb;
-  NdbTransaction *trans = thd_ndb->trans;
+static int ndbcluster_rollback(handlerton *, THD &thd, bool all) {
+  auto res = 0;
+  auto *thd_ndb = get_thd_ndb(&thd);
+  auto *ndb = thd_ndb->ndb;
+  auto *trans = thd_ndb->trans;
 
   DBUG_TRACE;
   DBUG_PRINT("enter", ("all: %d  thd_ndb->save_point_count: %d", all,
@@ -8028,7 +8028,7 @@ static int ndbcluster_rollback(handlerton *, THD *thd, bool all) {
     if (all) ndbcluster_rollback_ddl(thd_ndb);
     return 0;
   }
-  if (!all && thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN) &&
+  if (!all && thd_test_options(&thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN) &&
       (thd_ndb->save_point_count > 0)) {
     /*
       Ignore end-of-statement until real rollback or commit is called
@@ -8037,7 +8037,7 @@ static int ndbcluster_rollback(handlerton *, THD *thd, bool all) {
       of the transaction
     */
     DBUG_PRINT("info", ("Rollback before start or end-of-statement only"));
-    thd_mark_transaction_to_rollback(thd, 1);
+    thd_mark_transaction_to_rollback(&thd, 1);
     my_error(ER_WARN_ENGINE_TRANSACTION_ROLLBACK, MYF(0), "NDB");
     return 0;
   }
@@ -8155,7 +8155,7 @@ static bool ndb_column_is_dynamic(THD *thd, Field *field,
       dynamic = false;
     }
     if (thd && field->column_format() == COLUMN_FORMAT_TYPE_DYNAMIC) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_ILLEGAL_HA_CREATE_OPTION,
                           "DYNAMIC column %s with "
                           "STORAGE DISK is not supported, "
@@ -8167,7 +8167,7 @@ static bool ndb_column_is_dynamic(THD *thd, Field *field,
   switch (create_info->row_type) {
     case ROW_TYPE_FIXED:
       if (thd && (dynamic || field_type_forces_var_part(field->type()))) {
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING,
                             ER_ILLEGAL_HA_CREATE_OPTION,
                             "Row format FIXED incompatible with "
                             "dynamic attribute %s",
@@ -8222,7 +8222,7 @@ static int create_ndb_column(THD *thd, NDBCOL &col, Field *field,
                                  ndb_column_modifiers);
   if (column_modifiers.loadComment(field->comment.str, field->comment.length) ==
       -1) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING,
                         ER_ILLEGAL_HA_CREATE_OPTION, "%s",
                         column_modifiers.getErrMsg());
     my_error(ER_ILLEGAL_HA_CREATE_OPTION, MYF(0), ndbcluster_hton_name,
@@ -8946,7 +8946,7 @@ int ha_ndbcluster::get_old_table_comment_items(THD *thd,
   NDB_Modifiers table_modifiers(ndb_table_modifier_prefix, ndb_table_modifiers);
 
   if (table_modifiers.loadComment(comment_str, comment_len) == -1) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING,
                         ER_ILLEGAL_HA_CREATE_OPTION, "%s",
                         table_modifiers.getErrMsg());
     my_error(ER_ILLEGAL_HA_CREATE_OPTION, MYF(0), ndbcluster_hton_name,
@@ -9004,7 +9004,7 @@ void ha_ndbcluster::update_comment_info(THD *thd, HA_CREATE_INFO *create_info,
   unsigned comment_len = create_info->comment.length;
 
   if (table_modifiers.loadComment(comment_str, comment_len) == -1) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING,
                         ER_ILLEGAL_HA_CREATE_OPTION, "%s",
                         table_modifiers.getErrMsg());
     my_error(ER_ILLEGAL_HA_CREATE_OPTION, MYF(0), ndbcluster_hton_name,
@@ -9277,7 +9277,7 @@ static bool parsePartitionBalance(
      * recognize, we will print warning about this and will
      * not change the comment string.
      */
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
                         ER_THD(thd, ER_GET_ERRMSG), 4500,
                         "Comment contains non-supported fragment"
                         " count type",
@@ -10094,7 +10094,7 @@ int ha_ndbcluster::create(const char *path [[maybe_unused]],
     uint no_fragments = get_no_fragments(rows);
     uint reported_frags = no_fragments;
     if (adjusted_frag_count(ndb, no_fragments, reported_frags)) {
-      push_warning(current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+      push_warning(*current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                    "Ndb might have problems storing the max amount "
                    "of rows specified");
     }
@@ -10419,7 +10419,7 @@ int ha_ndbcluster::create_index_in_NDB(THD *thd, const char *name,
   if (!unique && key_store_length > MAX_INDEX_SIZE_STAT) {
     // The ordered index size exceeds the maximum size supported by NDB. Allow
     // the index to be created with a warning
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
                         "Specified key '%s' was too long (max = %d bytes); "
                         "statistics will not be generated",
                         index_name, MAX_INDEX_SIZE_STAT);
@@ -12043,12 +12043,12 @@ int ha_ndbcluster::check_ndb_connection(THD *thd) const {
   return 0;
 }
 
-static int ndbcluster_close_connection(handlerton *, THD *thd) {
-  Thd_ndb *thd_ndb = get_thd_ndb(thd);
+static int ndbcluster_close_connection(handlerton *, THD &thd) {
+  auto *thd_ndb = get_thd_ndb(&thd);
   DBUG_TRACE;
   if (thd_ndb) {
     Thd_ndb::release(thd_ndb);
-    thd_set_thd_ndb(thd, nullptr);
+    thd_set_thd_ndb(&thd, nullptr);
   }
   return 0;
 }
@@ -12083,7 +12083,7 @@ static int ndbcluster_discover(handlerton *, THD *thd, const char *db,
 
   Ndb *ndb = check_ndb_in_thd(thd);
   if (ndb == nullptr) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
                         "Failed to discover table '%s' from NDB, could not "
                         "connect to storage engine",
                         name);
@@ -13070,7 +13070,7 @@ ha_rows ha_ndbcluster::records_in_range(uint inx, key_range *min_key,
           err != NdbIndexStat::MyHasError &&
           /* stats thread aborted request */
           err != NdbIndexStat::MyAbortReq) {
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING,
                             ER_CANT_GET_STAT, /* pun? */
                             "index stats (RIR) for key %s:"
                             " unexpected error %d",
@@ -15129,9 +15129,9 @@ static int create_table_set_up_partition_info(partition_info *part_info,
     };
 
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING,
+        *current_thd, Sql_condition::SL_WARNING,
         ER_WARN_DEPRECATED_ENGINE_SYNTAX_NO_REPLACEMENT,
-        ER_THD(current_thd, ER_WARN_DEPRECATED_ENGINE_SYNTAX_NO_REPLACEMENT),
+        ER_THD(*current_thd, ER_WARN_DEPRECATED_ENGINE_SYNTAX_NO_REPLACEMENT),
         partition_type_description(part_info->part_type), ndbcluster_hton_name);
 
     /*
@@ -15350,7 +15350,7 @@ static void inplace_check_implicit_column_format_change(
       }
       if (!dropped && !modified_explicitly) {
         // push a warning of COLUMN_FORMAT change
-        push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                             ER_ALTER_INFO,
                             "check_if_supported_inplace_alter: "
                             "field %s has default COLUMN_FORMAT fixed "
@@ -15938,7 +15938,7 @@ enum_alter_inplace_result ha_ndbcluster::check_inplace_alter_supported(
   if (alter_flags & not_supported) {
     if (alter_info->requested_algorithm ==
         Alter_info::ALTER_TABLE_ALGORITHM_INPLACE)
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
                           "Detected unsupported change: "
                           "HA_ALTER_FLAGS = 0x%llx",
                           alter_flags & not_supported);
@@ -16071,7 +16071,7 @@ enum_alter_inplace_result ha_ndbcluster::check_inplace_alter_supported(
       uint no_fragments = get_no_fragments(rows);
       uint reported_frags = no_fragments;
       if (adjusted_frag_count(ndb, no_fragments, reported_frags)) {
-        push_warning(current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+        push_warning(*current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                      "Ndb might have problems storing the max amount "
                      "of rows specified");
       }
@@ -16480,7 +16480,7 @@ bool ha_ndbcluster::prepare_inplace_alter_table(
       */
       if (field->column_format() == COLUMN_FORMAT_TYPE_DEFAULT &&
           create_info->row_type == ROW_TYPE_DEFAULT && col.getDynamic()) {
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING,
                             ER_ILLEGAL_HA_CREATE_OPTION,
                             "Converted FIXED field '%s' to DYNAMIC "
                             "to enable online ADD COLUMN",
@@ -18183,7 +18183,7 @@ static int ndb_log_orig_check(THD *thd, SYS_VAR *sys_var, void *save,
   int r = check_func_bool(thd, sys_var, save, value);
   if (r == 0) {
     if (!opt_log_replica_updates) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_WRONG_VALUE_FOR_VAR,
                           "Variable 'ndb_log_orig' can't be changed when "
                           "'log_replica_updates' is OFF");
@@ -18691,7 +18691,7 @@ static void applier_conflict_role_update_func(THD *, SYS_VAR *, void *tgt,
  */
 static void slave_conflict_role_update_func(THD *thd, SYS_VAR *, void *tgt,
                                             const void *save) {
-  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
+  push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
                       ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX),
                       "ndb_slave_conflict_role", "ndb_applier_conflict_role");
   *(long *)tgt = *static_cast<const long *>(save);

@@ -212,12 +212,12 @@ class Query_fetch_protocol_binary final : public Query_result_send {
   Protocol_binary protocol;
 
  public:
-  explicit Query_fetch_protocol_binary(THD *thd)
+  explicit Query_fetch_protocol_binary(THD &thd)
       : Query_result_send(), protocol(thd) {}
-  bool send_result_set_metadata(THD *thd, const mem_root_deque<Item *> &list,
+  bool send_result_set_metadata(THD &thd, const mem_root_deque<Item *> &list,
                                 uint flags) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  bool send_eof(THD *thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  bool send_eof(THD &thd) override;
   bool use_protocol_adapter() const override { return false; }
 };
 
@@ -236,13 +236,13 @@ class Query_fetch_protocol_binary final : public Query_result_send {
 
   @param thd                thread handle
 */
-void rewrite_query(THD *thd) {
+void rewrite_query(THD &thd) {
   /*
     thd->m_rewritten_query may already contain "PREPARE stmt FROM ..."
     at this point, so we reset it here so mysql_rewrite_query()
     won't complain.
   */
-  thd->reset_rewritten_query();
+  thd.reset_rewritten_query();
   /*
     Now replace the "PREPARE ..." with the obfuscated version of the
     actual query were prepare.
@@ -259,22 +259,22 @@ void rewrite_query(THD *thd) {
 
   @param thd                thread handle
 */
-void log_execute_line(THD *thd) {
+void log_execute_line(THD &thd) {
   /*
     Do not print anything if this is an SQL prepared statement and
     we're inside a stored procedure (also called Dynamic SQL) --
     sub-statements inside stored procedures are not logged into
     the general log.
   */
-  if (thd->sp_runtime_ctx != nullptr) return;
+  if (thd.sp_runtime_ctx != nullptr) return;
 
-  if (thd->rewritten_query().length())
+  if (thd.rewritten_query().length())
     query_logger.general_log_write(thd, COM_STMT_EXECUTE,
-                                   thd->rewritten_query().ptr(),
-                                   thd->rewritten_query().length());
+                                   thd.rewritten_query().ptr(),
+                                   thd.rewritten_query().length());
   else
-    query_logger.general_log_write(thd, COM_STMT_EXECUTE, thd->query().str,
-                                   thd->query().length);
+    query_logger.general_log_write(thd, COM_STMT_EXECUTE, thd.query().str,
+                                   thd.query().length);
 }
 
 class Statement_backup {
@@ -290,22 +290,22 @@ class Statement_backup {
     Prepared the THD to execute the prepared statement.
     Save the current THD statement state.
   */
-  void set_thd_to_ps(THD *thd, Prepared_statement *stmt) {
+  void set_thd_to_ps(THD &thd, Prepared_statement *stmt) {
     DBUG_TRACE;
 
-    mysql_mutex_lock(&thd->LOCK_thd_data);
-    m_lex = thd->lex;
-    thd->lex = stmt->m_lex;
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+    mysql_mutex_lock(&thd.LOCK_thd_data);
+    m_lex = thd.lex;
+    thd.lex = stmt->m_lex;
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
 
-    m_query_string = thd->query();
-    thd->set_query(stmt->m_query_string);
+    m_query_string = thd.query();
+    thd.set_query(stmt->m_query_string);
 
-    m_safe_to_display = thd->safe_to_display();
+    m_safe_to_display = thd.safe_to_display();
 
     /* Keep the current behaviour of displaying prepared statements always by
     default. This can be changed in future if required. */
-    thd->set_safe_display(true);
+    thd.set_safe_display(true);
 
     return;
   }
@@ -314,32 +314,32 @@ class Statement_backup {
     Restore the THD statement state after the prepared
     statement has finished executing.
   */
-  void restore_thd(THD *thd, Prepared_statement *stmt) {
+  void restore_thd(THD &thd, Prepared_statement *stmt) {
     DBUG_TRACE;
 
-    mysql_mutex_lock(&thd->LOCK_thd_data);
-    stmt->m_lex = thd->lex;
-    thd->lex = m_lex;
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+    mysql_mutex_lock(&thd.LOCK_thd_data);
+    stmt->m_lex = thd.lex;
+    thd.lex = m_lex;
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
 
-    thd->set_safe_display(m_safe_to_display);
+    thd.set_safe_display(m_safe_to_display);
 
-    stmt->m_query_string = thd->query();
-    thd->set_query(m_query_string);
+    stmt->m_query_string = thd.query();
+    thd.set_query(m_query_string);
   }
 
   /**
     Save the current rewritten query prior to
     rewriting the prepared statement.
   */
-  void save_rlb(THD *thd) {
+  void save_rlb(THD &thd) {
     DBUG_TRACE;
 
-    if (thd->rewritten_query().length() > 0) {
+    if (thd.rewritten_query().length() > 0) {
       /* Duplicate the original rewritten query. */
-      m_rewritten_query.copy(thd->rewritten_query());
+      m_rewritten_query.copy(thd.rewritten_query());
       /* Swap the duplicate with the original. */
-      thd->swap_rewritten_query(m_rewritten_query);
+      thd.swap_rewritten_query(m_rewritten_query);
     }
 
     return;
@@ -349,12 +349,12 @@ class Statement_backup {
     Restore the rewritten query after the prepared
     statement has finished executing.
   */
-  void restore_rlb(THD *thd) {
+  void restore_rlb(THD &thd) {
     DBUG_TRACE;
 
     if (m_rewritten_query.length() > 0) {
       /* Restore with swap() instead of '='. */
-      thd->swap_rewritten_query(m_rewritten_query);
+      thd.swap_rewritten_query(m_rewritten_query);
       /* Free the rewritten prepared statement. */
       m_rewritten_query.mem_free();
     }
@@ -664,7 +664,7 @@ inline bool is_param_long_data_type(Item_param *param) {
 */
 
 bool Prepared_statement::insert_parameters(
-    THD *thd, String *query, bool has_new_types, PS_PARAM *parameters,
+    THD &thd, String *query, bool has_new_types, PS_PARAM *parameters,
     enum enum_param_pack_type pack_type) {
   DBUG_TRACE;
 
@@ -681,7 +681,7 @@ bool Prepared_statement::insert_parameters(
 
     if (has_new_types) {
       set_parameter_type(param, parameters[i].type, parameters[i].unsigned_type,
-                         thd->variables.character_set_client);
+                         thd.variables.character_set_client);
       // Client may have provided invalid metadata:
       if (param->data_type_source() == MYSQL_TYPE_INVALID) {
         my_error(ER_WRONG_ARGUMENTS, MYF(0), "mysqld_stmt_execute");
@@ -735,7 +735,7 @@ bool Prepared_statement::insert_parameters(
         if (param->data_type() == MYSQL_TYPE_LONGLONG) {
           if (param->data_type_actual() == MYSQL_TYPE_VARCHAR) {
             const longlong val = param->val_int();
-            if (thd->is_error()) return true;
+            if (thd.is_error()) return true;
             if (param->unsigned_flag)
               param->set_int((ulonglong)val);
             else
@@ -757,7 +757,7 @@ bool Prepared_statement::insert_parameters(
               param->data_type_actual() == MYSQL_TYPE_LONGLONG) {
             my_decimal val;
             my_decimal *v = param->val_decimal(&val);
-            if (thd->is_error()) return true;
+            if (thd.is_error()) return true;
             param->set_decimal(v);
           } else if (param->data_type_actual() != MYSQL_TYPE_NEWDECIMAL) {
             my_error(ER_WRONG_ARGUMENTS, MYF(0), "mysqld_stmt_execute");
@@ -768,7 +768,7 @@ bool Prepared_statement::insert_parameters(
               param->data_type_actual() == MYSQL_TYPE_LONGLONG ||
               param->data_type_actual() == MYSQL_TYPE_NEWDECIMAL) {
             const double val = param->val_real();
-            if (thd->is_error()) return true;
+            if (thd.is_error()) return true;
             param->set_double(val);
           } else if (param->data_type_actual() != MYSQL_TYPE_DOUBLE) {
             my_error(ER_WRONG_ARGUMENTS, MYF(0), "mysqld_stmt_execute");
@@ -883,7 +883,7 @@ static void swap_parameter_array(Item_param **param_array_dst,
   @returns false if success, true if error
 */
 
-bool Prepared_statement::insert_parameters_from_vars(THD *thd,
+bool Prepared_statement::insert_parameters_from_vars(THD &thd,
                                                      List<LEX_STRING> &varnames,
                                                      String *query) {
   Item_param **end = m_param_array + m_param_count;
@@ -896,15 +896,15 @@ bool Prepared_statement::insert_parameters_from_vars(THD *thd,
   // Reserve an extra space of 32 bytes for each placeholder parameter.
   if (m_with_log) query->reserve(m_query_string.length + 32 * m_param_count);
 
-  // Protects thd->user_vars
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  // Protects thd.user_vars
+  mysql_mutex_lock(&thd.LOCK_thd_data);
 
   for (Item_param **it = m_param_array; it < end; ++it) {
     Item_param *const param = *it;
     LEX_STRING *const varname = var_it++;
 
     user_var_entry *entry =
-        find_or_nullptr(thd->user_vars, to_string(*varname));
+        find_or_nullptr(thd.user_vars, to_string(*varname));
     if (m_with_log) {
       if (entry != nullptr) {
         set_parameter_type(param, Item::result_to_type(entry->type()),
@@ -947,28 +947,28 @@ bool Prepared_statement::insert_parameters_from_vars(THD *thd,
                                   m_query_string.length - length))
     goto error;
 
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return false;
 
 error:
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return true;
 }
 
-static bool send_statement(THD *thd, const Prepared_statement *stmt,
+static bool send_statement(THD &thd, const Prepared_statement *stmt,
                            uint no_columns, Query_result *result,
                            const mem_root_deque<Item *> *types) {
   // Send the statement status(id, no_columns, no_params, error_count);
-  bool rc = thd->get_protocol()->store_ps_status(
+  bool rc = thd.get_protocol()->store_ps_status(
       stmt->id(), no_columns, stmt->m_param_count,
-      thd->get_stmt_da()->current_statement_cond_count());
+      thd.get_stmt_da()->current_statement_cond_count());
   if (!rc && stmt->m_param_count != 0) {
     // Send the list of parameters
-    mem_root_deque<Item *> param_list(thd->mem_root);
+    mem_root_deque<Item *> param_list(thd.mem_root);
     for (Item_param &item : stmt->m_lex->param_list) {
       param_list.push_back(&item);
     }
-    rc |= thd->send_result_metadata(param_list, Protocol::SEND_EOF);
+    rc |= thd.send_result_metadata(param_list, Protocol::SEND_EOF);
     assert(CountVisibleFields(param_list) == stmt->m_param_count);
   }
   if (rc) return true; /* purecov: inspected */
@@ -979,13 +979,13 @@ static bool send_statement(THD *thd, const Prepared_statement *stmt,
     return true; /* purecov: inspected */
 
   // Flag that a response has already been sent
-  thd->get_stmt_da()->disable_status();
+  thd.get_stmt_da()->disable_status();
 
   // Flush the result only if previous statements succeeded.
   if (!rc) {
-    thd->get_stmt_da()->set_overwrite_status(true);
-    rc |= thd->get_protocol()->flush();
-    thd->get_stmt_da()->set_overwrite_status(false);
+    thd.get_stmt_da()->set_overwrite_status(true);
+    rc |= thd.get_protocol()->flush();
+    thd.get_stmt_da()->set_overwrite_status(false);
   }
 
   return rc;
@@ -1002,7 +1002,7 @@ static bool send_statement(THD *thd, const Prepared_statement *stmt,
   @returns false if success, true if error
 */
 
-static bool mysql_test_set_fields(THD *thd,
+static bool mysql_test_set_fields(THD &thd,
                                   Prepared_statement *stmt [[maybe_unused]],
                                   Table_ref *tables,
                                   List<set_var_base> *var_list) {
@@ -1018,8 +1018,8 @@ static bool mysql_test_set_fields(THD *thd,
   if (open_tables_for_query(thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL))
     return true; /* purecov: inspected */
 
-  thd->lex->set_using_hypergraph_optimizer(
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+  thd.lex->set_using_hypergraph_optimizer(
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
   const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
@@ -1028,9 +1028,9 @@ static bool mysql_test_set_fields(THD *thd,
     var->cleanup();
   }
 
-  thd->lex->unit->set_prepared();
-  thd->lex->save_cmd_properties(thd);
-  thd->lex->cleanup(false);
+  thd.lex->unit->set_prepared();
+  thd.lex->save_cmd_properties(thd);
+  thd.lex->cleanup(false);
 
   return false;
 }
@@ -1043,10 +1043,10 @@ static bool mysql_test_set_fields(THD *thd,
   @returns false if success, true if error
 */
 
-static bool select_like_stmt_test(THD *thd, Query_result *result,
+static bool select_like_stmt_test(THD &thd, Query_result *result,
                                   ulonglong added_options) {
   DBUG_TRACE;
-  LEX *const lex = thd->lex;
+  auto *const lex = thd.lex;
 
   lex->query_block->context.resolve_in_select_list = true;
 
@@ -1066,8 +1066,8 @@ static bool select_like_stmt_test(THD *thd, Query_result *result,
   @returns false if success, true if error
 */
 
-bool Sql_cmd_create_table::prepare(THD *thd) {
-  LEX *const lex = thd->lex;
+bool Sql_cmd_create_table::prepare(THD &thd) {
+  LEX *const lex = thd.lex;
   Query_block *query_block = lex->query_block;
   Table_ref *create_table = lex->query_tables;
   DBUG_TRACE;
@@ -1090,11 +1090,11 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
     query_block->context.resolve_in_select_list = true;
 
     lex->set_using_hypergraph_optimizer(
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
-    Query_result *result = new (thd->mem_root)
+    Query_result *result = new (thd.mem_root)
         Query_result_create(create_table, &query_block->fields, lex->duplicates,
                             query_expression_tables);
     if (result == nullptr) return true;
@@ -1116,7 +1116,7 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
       return true;
 
     lex->set_using_hypergraph_optimizer(
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
   }
 
   set_prepared();
@@ -1137,17 +1137,17 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
   @retval true An error occurred.
 */
 
-static bool mysql_test_create_view(THD *thd, Prepared_statement *stmt) {
+static bool mysql_test_create_view(THD &thd, Prepared_statement *stmt) {
   DBUG_TRACE;
   assert(stmt->m_arena.is_stmt_prepare());
 
-  LEX *lex = stmt->m_lex;
-  Query_block *const select = lex->query_block;
+  auto *const lex = stmt->m_lex;
+  auto *const select = lex->query_block;
   bool res = true;
   /* Skip first table, which is the view we are creating */
   bool link_to_local;
-  Table_ref *view = lex->unlink_first_table(&link_to_local);
-  Table_ref *tables = lex->query_tables;
+  auto *const view = lex->unlink_first_table(&link_to_local);
+  auto *const tables = lex->query_tables;
 
   if (create_view_precheck(thd, tables, view, lex->create_view_mode)) goto err;
 
@@ -1213,9 +1213,9 @@ err:
   @retval true  error, error message is set in THD (but not sent)
 */
 
-bool Prepared_statement::prepare_query(THD *thd) {
+bool Prepared_statement::prepare_query(THD &thd) {
   DBUG_TRACE;
-  assert(m_lex == thd->lex);  // set_n_backup_active_arena() guarantees that
+  assert(m_lex == thd.lex);  // set_n_backup_active_arena() guarantees that
   Query_block *query_block = m_lex->query_block;
   enum enum_sql_command sql_command = m_lex->sql_command;
   int res = 0;
@@ -1234,11 +1234,11 @@ bool Prepared_statement::prepare_query(THD *thd) {
     of what is done at statement execution (in mysql_execute_command()).
   */
   Opt_trace_start ots(thd, tables, sql_command, &m_lex->var_list,
-                      thd->query().str, thd->query().length, nullptr,
-                      thd->variables.character_set_client);
+                      thd.query().str, thd.query().length, nullptr,
+                      thd.variables.character_set_client);
 
-  const Opt_trace_object trace_command(&thd->opt_trace);
-  const Opt_trace_array trace_command_steps(&thd->opt_trace, "steps");
+  const Opt_trace_object trace_command(&thd.opt_trace);
+  const Opt_trace_array trace_command_steps(&thd.opt_trace, "steps");
 
   if ((m_lex->keep_diagnostics == DA_KEEP_COUNTS) ||
       (m_lex->keep_diagnostics == DA_KEEP_DIAGNOSTICS &&
@@ -1440,10 +1440,10 @@ bool Prepared_statement::prepare_query(THD *thd) {
 
 const char *fieldtype2str(enum enum_field_types type);
 
-void Prepared_statement::trace_parameter_types(THD *thd) {
+void Prepared_statement::trace_parameter_types(THD &thd) {
   if (m_param_count == 0) return;
-  const Opt_trace_object anon(&thd->opt_trace);
-  Opt_trace_array typ(&thd->opt_trace, "statement_parameters");
+  const Opt_trace_object anon(&thd.opt_trace);
+  Opt_trace_array typ(&thd.opt_trace, "statement_parameters");
   Item_param **end = m_param_array + m_param_count;
   char buf[50];
 
@@ -1468,8 +1468,8 @@ void Prepared_statement::trace_parameter_types(THD *thd) {
   This is to avoid using malloc/realloc in the parser.
 */
 
-static bool init_param_array(THD *thd, Prepared_statement *stmt) {
-  LEX *lex = stmt->m_lex;
+static bool init_param_array(THD &thd, Prepared_statement *stmt) {
+  auto *const lex = stmt->m_lex;
   if ((stmt->m_param_count = lex->param_list.elements)) {
     if (stmt->m_param_count > static_cast<uint>(UINT_MAX16)) {
       /* Error code to be defined in 5.0 */
@@ -1479,9 +1479,9 @@ static bool init_param_array(THD *thd, Prepared_statement *stmt) {
 
     Item_param **to;
     List_iterator<Item_param> param_iterator(lex->param_list);
-    /* Use thd->mem_root as it points at statement mem_root */
+    /* Use thd.mem_root as it points at statement mem_root */
     stmt->m_param_array =
-        thd->mem_root->ArrayAlloc<Item_param *>(stmt->m_param_count);
+        thd.mem_root->ArrayAlloc<Item_param *>(stmt->m_param_count);
     if (stmt->m_param_array == nullptr) return true;
     for (to = stmt->m_param_array;
          to < stmt->m_param_array + stmt->m_param_count; ++to) {
@@ -1518,48 +1518,48 @@ static bool init_param_array(THD *thd, Prepared_statement *stmt) {
     queries to be re-executed without re-parsing during execute.
 */
 
-void mysqld_stmt_prepare(THD *thd, const char *query, uint length,
+void mysqld_stmt_prepare(THD &thd, const char *query, uint length,
                          Prepared_statement *stmt) {
   DBUG_TRACE;
   DBUG_PRINT("prep_query", ("%s", query));
   assert(stmt != nullptr);
 
-  assert(thd->m_digest == nullptr);
-  thd->m_digest = &thd->m_digest_state;
-  thd->m_digest->reset(thd->m_token_array, max_digest_length);
+  assert(thd.m_digest == nullptr);
+  thd.m_digest = &thd.m_digest_state;
+  thd.m_digest->reset(thd.m_token_array, max_digest_length);
 
-  const bool switch_protocol = thd->is_classic_protocol();
+  const bool switch_protocol = thd.is_classic_protocol();
   if (switch_protocol) {
     // set the current client capabilities before switching the protocol
-    thd->protocol_binary->set_client_capabilities(
-        thd->get_protocol()->get_client_capabilities());
-    thd->push_protocol(thd->protocol_binary);
+    thd.protocol_binary->set_client_capabilities(
+        thd.get_protocol()->get_client_capabilities());
+    thd.push_protocol(thd.protocol_binary);
   }
 
   // Initially, optimize the statement for the primary storage engine.
   // If an eligible secondary storage engine is found, the statement
   // may be reprepared for the secondary storage engine later.
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_TENTATIVELY);
 
   /* Create PS table entry, set query text after rewrite. */
   stmt->m_prepared_stmt =
-      MYSQL_CREATE_PS(stmt, stmt->m_id, thd->m_statement_psi, stmt->name().str,
+      MYSQL_CREATE_PS(stmt, stmt->m_id, thd.m_statement_psi, stmt->name().str,
                       stmt->name().length, nullptr, 0);
 
   if (stmt->prepare(thd, query, length, nullptr)) {
     /* Delete this stmt stats from PS table. */
     MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
     /* Statement map deletes statement on erase */
-    thd->stmt_map.erase(stmt);
+    thd.stmt_map.erase(stmt);
   }
 
-  if (switch_protocol) thd->pop_protocol();
+  if (switch_protocol) thd.pop_protocol();
 
-  sp_cache_enforce_limit(thd->sp_proc_cache, stored_program_cache_size);
-  sp_cache_enforce_limit(thd->sp_func_cache, stored_program_cache_size);
+  sp_cache_enforce_limit(thd.sp_proc_cache, stored_program_cache_size);
+  sp_cache_enforce_limit(thd.sp_func_cache, stored_program_cache_size);
 
-  thd->m_digest = nullptr;
+  thd.m_digest = nullptr;
 
   // Prepared_statement::prepare_query() sends metadata packet if success
 }
@@ -1573,7 +1573,7 @@ void mysqld_stmt_prepare(THD *thd, const char *query, uint length,
   @param stmt [out]         pointer to Prepared_statement to store it if found
 */
 
-bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
+bool mysql_stmt_precheck(THD &thd, const COM_DATA *com_data,
                          enum enum_server_command cmd,
                          Prepared_statement **stmt) {
   *stmt = nullptr;
@@ -1582,15 +1582,15 @@ bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
   switch (cmd) {
     case COM_STMT_FETCH:
       stmt_id = com_data->com_stmt_fetch.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto not_found;
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto not_found;
       break;
     case COM_STMT_CLOSE:
       stmt_id = com_data->com_stmt_close.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto silent_error;
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto silent_error;
       break;
     case COM_STMT_RESET: {
       stmt_id = com_data->com_stmt_reset.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto not_found;
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto not_found;
       break;
     }
     case COM_STMT_PREPARE: {
@@ -1598,7 +1598,7 @@ bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
         // out of memory: error is set in MEM_ROOT
         goto silent_error; /* purecov: inspected */
 
-      if (thd->stmt_map.insert(*stmt))
+      if (thd.stmt_map.insert(*stmt))
         /*
           The error is set in the insert. The statement itself
           will be also deleted there (this is how the hash works).
@@ -1608,7 +1608,7 @@ bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
     }
     case COM_STMT_SEND_LONG_DATA: {
       stmt_id = com_data->com_stmt_send_long_data.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto silent_error;
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto silent_error;
       if (com_data->com_stmt_send_long_data.param_number >=
           (*stmt)->m_param_count) {
         /* Error will be sent in execute call */
@@ -1622,8 +1622,8 @@ bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
     }
     case COM_STMT_EXECUTE: {
       stmt_id = com_data->com_stmt_execute.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto not_found;
-      if (thd->get_protocol()->has_client_capability(CLIENT_QUERY_ATTRIBUTES)) {
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto not_found;
+      if (thd.get_protocol()->has_client_capability(CLIENT_QUERY_ATTRIBUTES)) {
         /*
           For client supporting query attributes it's perfectly fine to send
           more parameter values than the prepared statement has. The prepared
@@ -1680,34 +1680,34 @@ silent_error:
 */
 
 static const char *get_dynamic_sql_string(LEX *lex, size_t *query_len) {
-  THD *thd = lex->thd;
+  auto &thd = *lex->thd;
   char *query_str = nullptr;
 
   if (lex->prepared_stmt_code_is_varref) {
     /* This is PREPARE stmt FROM or EXECUTE IMMEDIATE @var. */
     String str;
-    const CHARSET_INFO *to_cs = thd->variables.collation_connection;
+    const CHARSET_INFO *to_cs = thd.variables.collation_connection;
     bool needs_conversion;
     String *var_value = &str;
     size_t unused;
     size_t len;
 
-    /* Protects thd->user_vars */
-    mysql_mutex_lock(&thd->LOCK_thd_data);
+    /* Protects thd.user_vars */
+    mysql_mutex_lock(&thd.LOCK_thd_data);
 
-    const auto it = thd->user_vars.find(to_string(lex->prepared_stmt_code));
+    const auto it = thd.user_vars.find(to_string(lex->prepared_stmt_code));
 
     /*
       Convert @var contents to string in connection character set. Although
       it is known that int/real/NULL value cannot be a valid query we still
       convert it for error messages to be uniform.
     */
-    if (it != thd->user_vars.end() && it->second->ptr()) {
+    if (it != thd.user_vars.end() && it->second->ptr()) {
       user_var_entry *entry = it->second.get();
       bool is_var_null;
       var_value = entry->val_str(&is_var_null, &str, DECIMAL_NOT_SPECIFIED);
 
-      mysql_mutex_unlock(&thd->LOCK_thd_data);
+      mysql_mutex_unlock(&thd.LOCK_thd_data);
 
       /*
         NULL value of variable checked early as entry->value so here
@@ -1716,7 +1716,7 @@ static const char *get_dynamic_sql_string(LEX *lex, size_t *query_len) {
       assert(!is_var_null);
       if (!var_value) goto end;
     } else {
-      mysql_mutex_unlock(&thd->LOCK_thd_data);
+      mysql_mutex_unlock(&thd.LOCK_thd_data);
 
       /*
         variable absent or equal to NULL, so we need to set variable to
@@ -1730,7 +1730,8 @@ static const char *get_dynamic_sql_string(LEX *lex, size_t *query_len) {
 
     len = (needs_conversion ? var_value->length() * to_cs->mbmaxlen
                             : var_value->length());
-    if (!(query_str = (char *)thd->mem_root->Alloc(len + 1))) goto end;
+    if (!(query_str = static_cast<char *>(thd.mem_root->Alloc(len + 1))))
+      goto end;
 
     if (needs_conversion) {
       uint dummy_errors;
@@ -1762,12 +1763,12 @@ end:
   @param thd     thread handle
 */
 
-void mysql_sql_stmt_prepare(THD *thd) {
-  LEX *lex = thd->lex;
+void mysql_sql_stmt_prepare(THD &thd) {
+  auto *lex = thd.lex;
   const LEX_CSTRING &name = lex->prepared_stmt_name;
   DBUG_TRACE;
 
-  Prepared_statement *stmt = thd->stmt_map.find_by_name(name);
+  auto *stmt = thd.stmt_map.find_by_name(name);
   if (stmt != nullptr) {
     /*
       If there is a statement with the same name, remove it. It is ok to
@@ -1797,27 +1798,27 @@ void mysql_sql_stmt_prepare(THD *thd) {
     return;
   }
 
-  if (thd->stmt_map.insert(stmt)) {
+  if (thd.stmt_map.insert(stmt)) {
     /* The statement is deleted and an error is set if insert fails */
     return;
   }
 
   /* Create PS table entry, set query text after rewrite. */
   stmt->m_prepared_stmt =
-      MYSQL_CREATE_PS(stmt, stmt->id(), thd->m_statement_psi, stmt->name().str,
+      MYSQL_CREATE_PS(stmt, stmt->id(), thd.m_statement_psi, stmt->name().str,
                       stmt->name().length, nullptr, 0);
 
   if (stmt->prepare(thd, query, query_len, nullptr)) {
     /* Delete this stmt stats from PS table. */
     MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
     /* Statement map deletes the statement on erase */
-    thd->stmt_map.erase(stmt);
+    thd.stmt_map.erase(stmt);
   } else {
     /* send the boolean tracker in the OK packet when
        @@session_track_state_change is set to ON */
-    if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+    if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
             ->is_enabled())
-      thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+      thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->mark_as_changed(thd, {});
     my_ok(thd, 0L, 0L, "Statement prepared");
   }
@@ -1857,38 +1858,38 @@ void reset_stmt_parameters(Prepared_statement *stmt) {
   @param parameters     prepared statement's parsed parameters
 */
 
-void mysqld_stmt_execute(THD *thd, Prepared_statement *stmt, bool has_new_types,
+void mysqld_stmt_execute(THD &thd, Prepared_statement *stmt, bool has_new_types,
                          ulong execute_flags, PS_PARAM *parameters) {
   DBUG_TRACE;
   statement_id_to_session(thd);
 #if defined(ENABLED_PROFILING)
-  thd->profiling->set_query_source(stmt->m_query_string.str,
-                                   stmt->m_query_string.length);
+  thd.profiling->set_query_source(stmt->m_query_string.str,
+                                  stmt->m_query_string.length);
 #endif
   DBUG_PRINT("info", ("stmt: %p", stmt));
 
-  assert(thd->m_digest == nullptr);
-  thd->m_digest = &thd->m_digest_state;
-  thd->m_digest->reset(thd->m_token_array, max_digest_length);
+  assert(thd.m_digest == nullptr);
+  thd.m_digest = &thd.m_digest_state;
+  thd.m_digest->reset(thd.m_token_array, max_digest_length);
 
   stmt->psi_instrumentation(thd, EXECUTE_SYM, false);
 
-  thd->m_digest = nullptr;
+  thd.m_digest = nullptr;
 
-  const bool switch_protocol = thd->is_classic_protocol();
+  const bool switch_protocol = thd.is_classic_protocol();
   if (switch_protocol) {
     // set the current client capabilities before switching the protocol
-    thd->protocol_binary->set_client_capabilities(
-        thd->get_protocol()->get_client_capabilities());
-    thd->push_protocol(thd->protocol_binary);
+    thd.protocol_binary->set_client_capabilities(
+        thd.get_protocol()->get_client_capabilities());
+    thd.push_protocol(thd.protocol_binary);
   }
 
-  MYSQL_EXECUTE_PS(thd->m_statement_psi, stmt->m_prepared_stmt);
+  MYSQL_EXECUTE_PS(thd.m_statement_psi, stmt->m_prepared_stmt);
 
   // Initially, optimize the statement for the primary storage engine.
   // If an eligible secondary storage engine is found, the statement
   // may be reprepared for the secondary storage engine later.
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_TENTATIVELY);
 
   MYSQL_SET_PS_SECONDARY_ENGINE(stmt->m_prepared_stmt, false);
@@ -1902,14 +1903,14 @@ void mysqld_stmt_execute(THD *thd, Prepared_statement *stmt, bool has_new_types,
     stmt->execute_loop(thd, &expanded_query, open_cursor);
   }
 
-  if (switch_protocol) thd->pop_protocol();
+  if (switch_protocol) thd.pop_protocol();
 
-  sp_cache_enforce_limit(thd->sp_proc_cache, stored_program_cache_size);
-  sp_cache_enforce_limit(thd->sp_func_cache, stored_program_cache_size);
+  sp_cache_enforce_limit(thd.sp_proc_cache, stored_program_cache_size);
+  sp_cache_enforce_limit(thd.sp_func_cache, stored_program_cache_size);
 
   /* Close connection socket; for use with client testing (Bug#43560). */
   DBUG_EXECUTE_IF("close_conn_after_stmt_execute",
-                  thd->get_protocol()->shutdown(););
+                  thd.get_protocol()->shutdown(););
 }
 
 /**
@@ -1928,13 +1929,13 @@ void mysqld_stmt_execute(THD *thd, Prepared_statement *stmt, bool has_new_types,
   @param thd                thread handle
 */
 
-void mysql_sql_stmt_execute(THD *thd) {
-  LEX *lex = thd->lex;
+void mysql_sql_stmt_execute(THD &thd) {
+  auto *lex = thd.lex;
   const LEX_CSTRING &name = lex->prepared_stmt_name;
   DBUG_TRACE;
   DBUG_PRINT("info", ("EXECUTE: %.*s\n", (int)name.length, name.str));
 
-  Prepared_statement *stmt = thd->stmt_map.find_by_name(name);
+  auto *stmt = thd.stmt_map.find_by_name(name);
   if (stmt == nullptr) {
     my_error(ER_UNKNOWN_STMT_HANDLER, MYF(0), static_cast<int>(name.length),
              name.str, "EXECUTE");
@@ -1949,7 +1950,7 @@ void mysql_sql_stmt_execute(THD *thd) {
   }
 
   DBUG_PRINT("info", ("stmt: %p", stmt));
-  MYSQL_EXECUTE_PS(thd->m_statement_psi, stmt->m_prepared_stmt);
+  MYSQL_EXECUTE_PS(thd.m_statement_psi, stmt->m_prepared_stmt);
 
   // Query text for binary, general or slow log, if any of them is open
   String expanded_query;
@@ -1966,18 +1967,18 @@ void mysql_sql_stmt_execute(THD *thd) {
   @param num_rows           Number of rows to fetch.
 */
 
-void mysqld_stmt_fetch(THD *thd, Prepared_statement *stmt, ulong num_rows) {
+void mysqld_stmt_fetch(THD &thd, Prepared_statement *stmt, ulong num_rows) {
   DBUG_TRACE;
-  thd->status_var.com_stmt_fetch++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_fetch++;
+  thd.status_var.com_stmt_fetch++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_fetch++;
 
-  Server_side_cursor *cursor = stmt->m_cursor;
+  auto *cursor = stmt->m_cursor;
   if (cursor == nullptr || !cursor->is_open()) {
     my_error(ER_STMT_HAS_NO_OPEN_CURSOR, MYF(0), stmt->m_id);
     return;
   }
 
-  thd->stmt_arena = &stmt->m_arena;
+  thd.stmt_arena = &stmt->m_arena;
   Statement_backup stmt_backup;
   stmt_backup.set_thd_to_ps(thd, stmt);
 
@@ -1986,7 +1987,7 @@ void mysqld_stmt_fetch(THD *thd, Prepared_statement *stmt, ulong num_rows) {
   if (!cursor->is_open()) reset_stmt_parameters(stmt);
 
   stmt_backup.restore_thd(thd, stmt);
-  thd->stmt_arena = thd;
+  thd.stmt_arena = &thd;
 }
 
 /**
@@ -2005,11 +2006,11 @@ void mysqld_stmt_fetch(THD *thd, Prepared_statement *stmt, ulong num_rows) {
   @param stmt               Pointer to the Prepared_statement
 */
 
-void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt) {
+void mysqld_stmt_reset(THD &thd, Prepared_statement *stmt) {
   DBUG_TRACE;
 
-  thd->status_var.com_stmt_reset++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_reset++;
+  thd.status_var.com_stmt_reset++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_reset++;
   stmt->close_cursor();
 
   /*
@@ -2020,7 +2021,7 @@ void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt) {
 
   stmt->m_arena.set_state(Query_arena::STMT_PREPARED);
 
-  query_logger.general_log_print(thd, thd->get_command(), NullS);
+  query_logger.general_log_print(thd, thd.get_command(), NullS);
 
   my_ok(thd);
 }
@@ -2032,7 +2033,7 @@ void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt) {
     we don't send any reply to this command.
 */
 
-void mysqld_stmt_close(THD *thd, Prepared_statement *stmt) {
+void mysqld_stmt_close(THD &thd, Prepared_statement *stmt) {
   DBUG_TRACE;
   /*
     The only way currently a statement can be deallocated when it's
@@ -2040,17 +2041,17 @@ void mysqld_stmt_close(THD *thd, Prepared_statement *stmt) {
   */
   assert(!stmt->is_in_use());
 
-  assert(thd->m_digest == nullptr);
-  thd->m_digest = &thd->m_digest_state;
-  thd->m_digest->reset(thd->m_token_array, max_digest_length);
+  assert(thd.m_digest == nullptr);
+  thd.m_digest = &thd.m_digest_state;
+  thd.m_digest->reset(thd.m_token_array, max_digest_length);
 
   stmt->psi_instrumentation(thd, DEALLOCATE_SYM, true);
 
   MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
   stmt->deallocate(thd);
-  query_logger.general_log_print(thd, thd->get_command(), NullS);
+  query_logger.general_log_print(thd, thd.get_command(), NullS);
 
-  thd->m_digest = nullptr;
+  thd.m_digest = nullptr;
 }
 
 /**
@@ -2064,12 +2065,12 @@ void mysqld_stmt_close(THD *thd, Prepared_statement *stmt) {
     message is set in THD.
 */
 
-void mysql_sql_stmt_close(THD *thd) {
-  const LEX_CSTRING &name = thd->lex->prepared_stmt_name;
+void mysql_sql_stmt_close(THD &thd) {
+  const LEX_CSTRING &name = thd.lex->prepared_stmt_name;
   DBUG_PRINT("info",
              ("DEALLOCATE PREPARE: %.*s\n", (int)name.length, name.str));
 
-  Prepared_statement *stmt = thd->stmt_map.find_by_name(name);
+  auto *stmt = thd.stmt_map.find_by_name(name);
   if (stmt == nullptr) {
     my_error(ER_UNKNOWN_STMT_HANDLER, MYF(0), static_cast<int>(name.length),
              name.str, "DEALLOCATE PREPARE");
@@ -2085,9 +2086,8 @@ void mysql_sql_stmt_close(THD *thd) {
 
   MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
   stmt->deallocate(thd);
-  if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-          ->is_enabled())
-    thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+  if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)->is_enabled())
+    thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
         ->mark_as_changed(thd, {});
   my_ok(thd);
 }
@@ -2108,26 +2108,26 @@ void mysql_sql_stmt_close(THD *thd) {
   @param length             Length of string (including end \\0)
 */
 
-void mysql_stmt_get_longdata(THD *thd, Prepared_statement *stmt,
+void mysql_stmt_get_longdata(THD &thd, Prepared_statement *stmt,
                              uint param_number, uchar *str, ulong length) {
   DBUG_TRACE;
 
-  thd->status_var.com_stmt_send_long_data++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_send_long_data++;
+  thd.status_var.com_stmt_send_long_data++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_send_long_data++;
   Diagnostics_area new_stmt_da(false);
-  thd->push_diagnostics_area(&new_stmt_da);
+  thd.push_diagnostics_area(&new_stmt_da);
 
-  Item_param *param = stmt->m_param_array[param_number];
+  auto *param = stmt->m_param_array[param_number];
   param->set_longdata((char *)str, length);
-  if (thd->get_stmt_da()->is_error()) {
+  if (thd.get_stmt_da()->is_error()) {
     stmt->m_arena.set_state(Query_arena::STMT_ERROR);
-    stmt->m_last_errno = thd->get_stmt_da()->mysql_errno();
+    stmt->m_last_errno = thd.get_stmt_da()->mysql_errno();
     snprintf(stmt->m_last_error, sizeof(stmt->m_last_error), "%.*s",
-             MYSQL_ERRMSG_SIZE - 1, thd->get_stmt_da()->message_text());
+             MYSQL_ERRMSG_SIZE - 1, thd.get_stmt_da()->message_text());
   }
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
-  query_logger.general_log_print(thd, thd->get_command(), NullS);
+  query_logger.general_log_print(thd, thd.get_command(), NullS);
 }
 
 /***************************************************************************
@@ -2137,45 +2137,45 @@ void mysql_stmt_get_longdata(THD *thd, Prepared_statement *stmt,
 namespace {
 
 bool Query_fetch_protocol_binary::send_result_set_metadata(
-    THD *thd, const mem_root_deque<Item *> &list, uint flags) {
+    THD &thd, const mem_root_deque<Item *> &list, uint flags) {
   bool rc;
 
   protocol.set_client_capabilities(
-      thd->get_protocol()->get_client_capabilities());
+      thd.get_protocol()->get_client_capabilities());
   /*
     Protocol::send_result_set_metadata caches the information about column
     types: this information is later used to send data. Therefore, the same
     dedicated Protocol object must be used for all operations with
     a cursor.
   */
-  thd->push_protocol(&protocol);
+  thd.push_protocol(&protocol);
   rc = Query_result_send::send_result_set_metadata(thd, list, flags);
-  thd->pop_protocol();
+  thd.pop_protocol();
 
   return rc;
 }
 
-bool Query_fetch_protocol_binary::send_eof(THD *thd) {
+bool Query_fetch_protocol_binary::send_eof(THD &thd) {
   /*
     Don't send EOF if we're in error condition (which implies we've already
     sent or are sending an error)
   */
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   ::my_eof(thd);
   return false;
 }
 
 bool Query_fetch_protocol_binary::send_data(
-    THD *thd, const mem_root_deque<Item *> &fields) {
+    THD &thd, const mem_root_deque<Item *> &fields) {
   bool rc;
 
   // set the current client capabilities before switching the protocol
   protocol.set_client_capabilities(
-      thd->get_protocol()->get_client_capabilities());
-  thd->push_protocol(&protocol);
+      thd.get_protocol()->get_client_capabilities());
+  thd.push_protocol(&protocol);
   rc = Query_result_send::send_data(thd, fields);
-  thd->pop_protocol();
+  thd.pop_protocol();
 
   return rc;
 }
@@ -2187,7 +2187,7 @@ bool Query_fetch_protocol_binary::send_data(
  *******************************************************************/
 /** Push an error to the error stack and return true for now. */
 
-bool Reprepare_observer::report_error(THD *thd) {
+bool Reprepare_observer::report_error(THD &thd) {
   /*
     This 'error' is purely internal to the server:
     - No exception handler is invoked,
@@ -2200,8 +2200,8 @@ bool Reprepare_observer::report_error(THD *thd) {
     reset the previous statement's result status first.
     Test with rpl_sp_effects and friends.
   */
-  thd->get_stmt_da()->reset_diagnostics_area();
-  thd->get_stmt_da()->set_error_status(thd, ER_NEED_REPREPARE);
+  thd.get_stmt_da()->reset_diagnostics_area();
+  thd.get_stmt_da()->set_error_status(thd, ER_NEED_REPREPARE);
   m_invalidated = true;
   m_attempt++;
 
@@ -2212,10 +2212,10 @@ bool Reprepare_observer::report_error(THD *thd) {
   Requests for repreparation of statement.
   @returns true if request has been placed.
 */
-bool ask_to_reprepare(THD *thd) {
-  Reprepare_observer *reprepare_observer = thd->get_reprepare_observer();
+bool ask_to_reprepare(THD &thd) {
+  auto *reprepare_observer = thd.get_reprepare_observer();
   if (reprepare_observer != nullptr && reprepare_observer->report_error(thd)) {
-    assert(thd->is_error());
+    assert(thd.is_error());
     return true;
   }
   return false;
@@ -2225,11 +2225,11 @@ bool ask_to_reprepare(THD *thd) {
  Prepared_statement
 ****************************************************************************/
 
-Prepared_statement::Prepared_statement(THD *thd_arg)
+Prepared_statement::Prepared_statement(THD &thd_arg)
     : m_arena(&m_mem_root, Query_arena::STMT_INITIALIZED),
-      m_id(++thd_arg->statement_id_counter),
+      m_id(++thd_arg.statement_id_counter),
       m_mem_root(key_memory_prepared_statement_main_mem_root,
-                 thd_arg->variables.query_alloc_block_size) {
+                 thd_arg.variables.query_alloc_block_size) {
   *m_last_error = '\0';
   m_digest.reset(nullptr, 0);
 }
@@ -2240,7 +2240,7 @@ void Prepared_statement::close_cursor() {
   m_used_as_cursor = false;
 }
 
-void Prepared_statement::setup_stmt_logging(THD *thd) {
+void Prepared_statement::setup_stmt_logging(THD &thd) {
   DBUG_EXECUTE_IF("bug16617026_simulate_audit_log_ps",
                   { m_lex->safe_to_cache_query = 0; });
   /*
@@ -2249,7 +2249,7 @@ void Prepared_statement::setup_stmt_logging(THD *thd) {
     We don't have to substitute the params when bin-logging DML in RBL.
   */
   if ((mysql_bin_log.is_open() && is_update_query(m_lex->sql_command) &&
-       (!thd->is_current_stmt_binlog_format_row() ||
+       (!thd.is_current_stmt_binlog_format_row() ||
         ((sql_command_flags[m_lex->sql_command] & CF_AUTO_COMMIT_TRANS) ==
          CF_AUTO_COMMIT_TRANS))) ||
       opt_general_log || opt_slow_log ||
@@ -2324,12 +2324,12 @@ Prepared_statement::~Prepared_statement() {
   }
 }
 
-void Prepared_statement::cleanup_stmt(THD *thd) {
+void Prepared_statement::cleanup_stmt(THD &thd) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("stmt: %p", this));
 
   cleanup_items(m_arena.item_list());
-  thd->cleanup_after_query();
+  thd.cleanup_after_query();
 }
 
 void Prepared_statement::set_display_query_string(
@@ -2437,15 +2437,15 @@ bool Prepared_statement::set_db(const LEX_CSTRING &db_arg) {
     thd->mem_root contains unused memory allocated during validation.
 */
 
-bool Prepared_statement::prepare(THD *thd, const char *query_str,
+bool Prepared_statement::prepare(THD &thd, const char *query_str,
                                  size_t query_length,
                                  Item_param **orig_param_array) {
   bool error;
   bool parse_error = true;
   Query_arena arena_backup;
   Query_arena *old_stmt_arena;
-  sql_digest_state *parent_digest = thd->m_digest;
-  PSI_statement_locker *parent_locker = thd->m_statement_psi;
+  sql_digest_state *parent_digest = thd.m_digest;
+  PSI_statement_locker *parent_locker = thd.m_statement_psi;
   unsigned char *token_array = nullptr;
 
   DBUG_TRACE;
@@ -2454,15 +2454,15 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     However, it seems handy if com_stmt_prepare is increased always,
     no matter what kind of prepare is processed.
   */
-  thd->status_var.com_stmt_prepare++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_prepare++;
+  thd.status_var.com_stmt_prepare++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_prepare++;
 
   assert(m_lex == nullptr);
 
   m_lex = new (m_arena.mem_root) st_lex_local;
   if (m_lex == nullptr) return true;
 
-  if (set_db(thd->db())) return true;
+  if (set_db(thd.db())) return true;
 
   /*
     alloc_query() uses thd->memroot && thd->query, so we should call
@@ -2471,28 +2471,28 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   Statement_backup stmt_backup;
   stmt_backup.set_thd_to_ps(thd, this);
   stmt_backup.save_rlb(thd);
-  thd->swap_query_arena(m_arena, &arena_backup);
+  thd.swap_query_arena(m_arena, &arena_backup);
 
   if (alloc_query(thd, query_str, query_length)) {
     stmt_backup.restore_thd(thd, this);
     stmt_backup.restore_rlb(thd);
-    thd->swap_query_arena(arena_backup, &m_arena);
+    thd.swap_query_arena(arena_backup, &m_arena);
     return true;
   }
 
   if (max_digest_length > 0) {
-    token_array = (unsigned char *)thd->alloc(max_digest_length);
+    token_array = (unsigned char *)thd.alloc(max_digest_length);
   }
 
-  old_stmt_arena = thd->stmt_arena;
-  thd->stmt_arena = &m_arena;
+  old_stmt_arena = thd.stmt_arena;
+  thd.stmt_arena = &m_arena;
 
   Parser_state parser_state;
-  if (parser_state.init(thd, thd->query().str, thd->query().length)) {
+  if (parser_state.init(thd, thd.query().str, thd.query().length)) {
     stmt_backup.restore_thd(thd, this);
     stmt_backup.restore_rlb(thd);
-    thd->swap_query_arena(arena_backup, &m_arena);
-    thd->stmt_arena = old_stmt_arena;
+    thd.swap_query_arena(arena_backup, &m_arena);
+    thd.stmt_arena = old_stmt_arena;
     return true;
   }
 
@@ -2502,12 +2502,12 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   lex_start(thd);
   m_lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_PREPARE;
 
-  thd->m_digest = nullptr;
-  thd->m_statement_psi = nullptr;
+  thd.m_digest = nullptr;
+  thd.m_statement_psi = nullptr;
 
   sql_digest_state digest;
   digest.reset(token_array, max_digest_length);
-  thd->m_digest = &digest;
+  thd.m_digest = &digest;
 
   parser_state.m_input.m_has_digest = true;
 
@@ -2517,11 +2517,11 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     parser_state.m_input.m_compute_digest = true;
   }
 
-  thd->m_parser_state = &parser_state;
+  thd.m_parser_state = &parser_state;
   invoke_pre_parse_rewrite_plugins(thd);
-  thd->m_parser_state = nullptr;
+  thd.m_parser_state = nullptr;
 
-  error = thd->is_error();
+  error = thd.is_error();
 
   if (!error) {
     error = parse_sql(thd, &parser_state, nullptr);
@@ -2533,10 +2533,10 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
      */
     parse_error = error;
   }
-  error |= thd->is_error();
+  error |= thd.is_error();
   if (!error) {  // We've just created the statement maybe there is a rewrite
     invoke_post_parse_rewrite_plugins(thd, true);
-    error |= thd->is_error();
+    error |= thd.is_error();
   }
   if (!error && m_lex->param_list.elements > 0 && m_lex->m_sql_cmd != nullptr &&
       !m_lex->m_sql_cmd->are_dynamic_parameters_allowed()) {
@@ -2556,8 +2556,8 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     Pre-clear the diagnostics area unless a warning was thrown
     during parsing.
   */
-  if (thd->lex->keep_diagnostics != DA_KEEP_PARSE_ERROR)
-    thd->get_stmt_da()->reset_condition_info(thd);
+  if (thd.lex->keep_diagnostics != DA_KEEP_PARSE_ERROR)
+    thd.get_stmt_da()->reset_condition_info(thd);
 
   /*
     While doing context analysis of the query (in prepare_query())
@@ -2567,22 +2567,22 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     transformation can be reused on execute, we set again thd->mem_root from
     stmt->mem_root (see setup_wild for one place where we do that).
   */
-  thd->swap_query_arena(arena_backup, &m_arena);
+  thd.swap_query_arena(arena_backup, &m_arena);
 
   /*
     If called from a stored procedure, ensure that we won't rollback
     external changes when cleaning up after validation.
   */
-  assert(thd->change_list.is_empty());
+  assert(thd.change_list.is_empty());
 
   /*
     Marker used to release metadata locks acquired while the prepared
     statement is being checked.
   */
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
   // A subsystem, such as the Audit plugin, may have set error unnoticed:
-  error |= thd->is_error();
+  error |= thd.is_error();
 
   if (orig_param_array != nullptr) copy_parameter_types(orig_param_array);
   /*
@@ -2601,7 +2601,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     if (m_lex->opt_hints_global && m_lex->opt_hints_global->sys_var_hint)
       m_lex->opt_hints_global->sys_var_hint->restore_vars(thd);
   }
-  assert(error || !thd->is_error());
+  assert(error || !thd.is_error());
 
   /*
     Currently CREATE PROCEDURE/TRIGGER are prohibited in prepared
@@ -2619,7 +2619,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   m_lex->clear_values_map();
 
   close_thread_tables(thd);
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
 
   /*
     Transaction rollback was requested since MDL deadlock was discovered
@@ -2629,10 +2629,10 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     Once dynamic SQL is allowed as substatements the below if-statement
     has to be adjusted to not do rollback in substatement.
   */
-  assert(!thd->in_sub_stmt);
-  if (thd->transaction_rollback_request) {
+  assert(!thd.in_sub_stmt);
+  if (thd.transaction_rollback_request) {
     trans_rollback_implicit(thd);
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
   }
 
   lex_end(m_lex);
@@ -2643,23 +2643,23 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     const char *display_query_string;
     int display_query_length;
 
-    if (thd->rewritten_query().length() != 0) {
-      display_query_string = thd->rewritten_query().ptr();
-      display_query_length = thd->rewritten_query().length();
+    if (thd.rewritten_query().length() != 0) {
+      display_query_string = thd.rewritten_query().ptr();
+      display_query_length = thd.rewritten_query().length();
       /* Save the sanitized SQL_TEXT into the prepared statement. */
       set_display_query_string(display_query_string, display_query_length);
     } else {
-      display_query_string = thd->query().str;
-      display_query_length = thd->query().length;
+      display_query_string = thd.query().str;
+      display_query_length = thd.query().length;
     }
 
-    thd->set_query_for_display(display_query_string, display_query_length);
+    thd.set_query_for_display(display_query_string, display_query_length);
     MYSQL_SET_PS_TEXT(m_prepared_stmt, display_query_string,
                       display_query_length);
 
     /* Save DIGEST and DIGEST_TEXT into the prepared statement. */
     const sql_digest_storage *digest_storage =
-        thd->m_digest ? &thd->m_digest->m_digest_storage : nullptr;
+        thd.m_digest ? &thd.m_digest->m_digest_storage : nullptr;
     if (digest_storage != nullptr) {
       set_digest(digest_storage);
     }
@@ -2709,7 +2709,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
          */
         const char *display_query_string_copy;
         display_query_string_copy = static_cast<const char *>(
-            thd->memdup(display_query_string, display_query_length));
+            thd.memdup(display_query_string, display_query_length));
         MYSQL_SET_STATEMENT_TEXT(parent_locker, display_query_string_copy,
                                  display_query_length);
       }
@@ -2732,7 +2732,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
 
   cleanup_stmt(thd);
   stmt_backup.restore_thd(thd, this);
-  thd->stmt_arena = old_stmt_arena;
+  thd.stmt_arena = old_stmt_arena;
 
   if (error == 0) {
     setup_stmt_logging(thd);
@@ -2767,37 +2767,37 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
       sub-statements inside stored procedures are not logged into
       the general log.
     */
-    if (thd->sp_runtime_ctx == nullptr) {
-      if (thd->rewritten_query().length())
+    if (thd.sp_runtime_ctx == nullptr) {
+      if (thd.rewritten_query().length())
         query_logger.general_log_write(thd, COM_STMT_PREPARE,
-                                       thd->rewritten_query().ptr(),
-                                       thd->rewritten_query().length());
+                                       thd.rewritten_query().ptr(),
+                                       thd.rewritten_query().length());
       else
         query_logger.general_log_write(
             thd, COM_STMT_PREPARE, m_query_string.str, m_query_string.length);
 
       /* audit plugins can return an error */
-      error |= thd->is_error();
+      error |= thd.is_error();
     }
   }
 
   /* Restore the original rewritten query. */
   stmt_backup.restore_rlb(thd);
 
-  thd->m_digest = parent_digest;
-  thd->m_statement_psi = parent_locker;
+  thd.m_digest = parent_digest;
+  thd.m_statement_psi = parent_locker;
 
   return error;
 }
 
-bool Prepared_statement::set_parameters(THD *thd, String *expanded_query,
+bool Prepared_statement::set_parameters(THD &thd, String *expanded_query,
                                         bool has_new_types,
                                         PS_PARAM *parameters) {
   return set_parameters(thd, expanded_query, has_new_types, parameters,
                         enum_param_pack_type::PACKED);
 }
 
-bool Prepared_statement::set_parameters(THD *thd, String *expanded_query,
+bool Prepared_statement::set_parameters(THD &thd, String *expanded_query,
                                         bool has_new_types,
                                         PS_PARAM *parameters,
                                         enum enum_param_pack_type pack_type) {
@@ -2824,8 +2824,8 @@ bool Prepared_statement::set_parameters(THD *thd, String *expanded_query,
            (likely a conversion error or out of memory)
 */
 
-bool Prepared_statement::set_parameters(THD *thd, String *expanded_query) {
-  if (insert_parameters_from_vars(thd, thd->lex->prepared_stmt_params,
+bool Prepared_statement::set_parameters(THD &thd, String *expanded_query) {
+  if (insert_parameters_from_vars(thd, thd.lex->prepared_stmt_params,
                                   expanded_query)) {
     reset_stmt_parameters(this);
     return true;
@@ -3049,7 +3049,7 @@ bool Prepared_statement::check_parameter_types() {
                    after having reprepared it a few times.
 */
 
-bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
+bool Prepared_statement::execute_loop(THD &thd, String *expanded_query,
                                       bool open_cursor) {
   Reprepare_observer reprepare_observer;
   bool reprepared_for_types [[maybe_unused]] = false;
@@ -3063,10 +3063,10 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
     return true;
   }
 
-  assert(!thd->get_stmt_da()->is_set());
+  assert(!thd.get_stmt_da()->is_set());
 
-  if (unlikely(!thd->security_context()->account_is_locked() &&
-               thd->security_context()->password_expired() &&
+  if (unlikely(!thd.security_context()->account_is_locked() &&
+               thd.security_context()->password_expired() &&
                m_lex->sql_command != SQLCOM_SET_PASSWORD &&
                m_lex->sql_command != SQLCOM_ALTER_USER)) {
     my_error(ER_MUST_CHANGE_PASSWORD, MYF(0));
@@ -3091,7 +3091,7 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
   // Reprepare statement if protocol has changed.
   // Note: this is not possible in current code base, hence the assert.
   if (m_active_protocol != nullptr &&
-      m_active_protocol != thd->get_protocol()) {
+      m_active_protocol != thd.get_protocol()) {
     assert(false);
     need_reprepare = true;
   }
@@ -3106,13 +3106,13 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
   while (true) {
     if (need_reprepare) {
       error = reprepare(thd);
-      DEBUG_SYNC(thd, "after_statement_reprepare");
+      DEBUG_SYNC(&thd, "after_statement_reprepare");
     }
     if (error) {
       if (m_lex->m_sql_cmd == nullptr ||
-          thd->secondary_engine_optimization() !=
+          thd.secondary_engine_optimization() !=
               Secondary_engine_optimization::SECONDARY ||
-          thd->is_secondary_engine_forced()) {
+          thd.is_secondary_engine_forced()) {
         break;
       }
       /*
@@ -3120,11 +3120,11 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
         secondary engine execution is not forced.
         Retry execution of the statement in the primary engine.
       */
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::PRIMARY_ONLY);
       need_reprepare = true;
       // Clear diagnostics area before re-preparation
-      thd->clear_error();
+      thd.clear_error();
       continue;
     }
     /*
@@ -3132,7 +3132,7 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
       allocated items when cleaning up after validation of the prepared
       statement.
     */
-    assert(thd->item_list() == nullptr);
+    assert(thd.item_list() == nullptr);
 
     if (!check_parameter_types()) {
       // Only one reprepare is required in case of parameter mismatch
@@ -3155,20 +3155,20 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
       stmt_reprepare_observer = &reprepare_observer;
     }
 
-    thd->push_reprepare_observer(stmt_reprepare_observer);
+    thd.push_reprepare_observer(stmt_reprepare_observer);
 
-    DEBUG_SYNC(thd, "before_statement_execute");
+    DEBUG_SYNC(&thd, "before_statement_execute");
     error = execute(thd, expanded_query, open_cursor);
 
-    assert(error == thd->is_error());
+    assert(error == thd.is_error());
 
-    thd->pop_reprepare_observer();
+    thd.pop_reprepare_observer();
     /*
       Re-enable the general log if it was temporarily disabled while repreparing
       and executing a statement for a secondary engine.
     */
     if (general_log_temporarily_disabled) {
-      thd->variables.option_bits &= ~OPTION_LOG_OFF;
+      thd.variables.option_bits &= ~OPTION_LOG_OFF;
       general_log_temporarily_disabled = false;
     }
 
@@ -3177,10 +3177,10 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
       break;
     }
     // Exit if a fatal error has occurred or statement execution was killed.
-    if (thd->is_fatal_error() || thd->is_killed()) {
+    if (thd.is_fatal_error() || thd.is_killed()) {
       break;
     }
-    const int my_errno = thd->get_stmt_da()->mysql_errno();
+    const int my_errno = thd.get_stmt_da()->mysql_errno();
 
     if (my_errno == ER_NEED_REPREPARE) {
       /*
@@ -3196,29 +3196,29 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
           added. Please check Reprepare_observer::report_error(). Pushing
           Sql_condition for ER_NEED_REPREPARE here.
         */
-        Diagnostics_area *da = thd->get_stmt_da();
+        Diagnostics_area *da = thd.get_stmt_da();
         da->push_warning(thd, da->mysql_errno(), da->returned_sqlstate(),
                          Sql_condition::SL_ERROR, da->message_text());
-        assert(thd->is_error());
+        assert(thd.is_error());
         break;
       }
     } else if (my_errno == ER_PREPARE_FOR_PRIMARY_ENGINE ||
                my_errno == ER_PREPARE_FOR_SECONDARY_ENGINE) {
-      assert(thd->secondary_engine_optimization() ==
+      assert(thd.secondary_engine_optimization() ==
              Secondary_engine_optimization::PRIMARY_TENTATIVELY);
       assert(!m_lex->unit->is_executed());
       if (my_errno == ER_PREPARE_FOR_SECONDARY_ENGINE) {
-        thd->set_secondary_engine_optimization(
+        thd.set_secondary_engine_optimization(
             Secondary_engine_optimization::SECONDARY);
       } else {
-        thd->set_secondary_engine_optimization(
+        thd.set_secondary_engine_optimization(
             Secondary_engine_optimization::PRIMARY_ONLY);
       }
     } else {
       if (m_lex->m_sql_cmd == nullptr ||
-          thd->secondary_engine_optimization() !=
+          thd.secondary_engine_optimization() !=
               Secondary_engine_optimization::SECONDARY ||
-          m_lex->unit->is_executed() || thd->is_secondary_engine_forced()) {
+          m_lex->unit->is_executed() || thd.is_secondary_engine_forced()) {
         break;
       }
       /*
@@ -3226,15 +3226,15 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
         the secondary engine, and secondary engine execution is not forced.
         Retry execution of the statement in the primary engine.
       */
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::PRIMARY_ONLY);
     }
     /*
       Disable the general log. The query was written to the general log in
       the first attempt to execute it. No need to write it twice.
     */
-    if ((thd->variables.option_bits & OPTION_LOG_OFF) == 0) {
-      thd->variables.option_bits |= OPTION_LOG_OFF;
+    if ((thd.variables.option_bits & OPTION_LOG_OFF) == 0) {
+      thd.variables.option_bits |= OPTION_LOG_OFF;
       general_log_temporarily_disabled = true;
     }
     /*
@@ -3243,11 +3243,11 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
       - Clean up the statement's LEX, including release of plugins.
       - Clean up and free items, both permanent in stmt. and transient in THD.
     */
-    thd->clear_error();
+    thd.clear_error();
     error = false;
     lex_end(m_lex);
-    cleanup_items(thd->item_list());
-    thd->free_items();
+    cleanup_items(thd.item_list());
+    thd.free_items();
     cleanup_items(m_arena.item_list());
     need_reprepare = true;
   }
@@ -3257,29 +3257,29 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
   // Re-enable the general log if it was temporarily disabled while repreparing
   // and executing a statement for a secondary engine.
   if (general_log_temporarily_disabled) {
-    thd->variables.option_bits &= ~OPTION_LOG_OFF;
+    thd.variables.option_bits &= ~OPTION_LOG_OFF;
     general_log_temporarily_disabled = false;
   }
 
   // Record in performance schema whether a secondary engine was used.
-  const bool used_secondary = thd->secondary_engine_optimization() ==
+  const bool used_secondary = thd.secondary_engine_optimization() ==
                               Secondary_engine_optimization::SECONDARY;
   MYSQL_SET_PS_SECONDARY_ENGINE(m_prepared_stmt, used_secondary);
   mysql_thread_set_secondary_engine(used_secondary);
-  mysql_statement_set_secondary_engine(thd->m_statement_psi, used_secondary);
-  thd->cleanup_after_statement_execution();
+  mysql_statement_set_secondary_engine(thd.m_statement_psi, used_secondary);
+  thd.cleanup_after_statement_execution();
   m_first_execution = false;
 
   return error;
 }
 
 bool Prepared_statement::execute_server_runnable(
-    THD *thd, Server_runnable *server_runnable) {
+    THD &thd, Server_runnable *server_runnable) {
   Query_arena arena_backup;
   bool error;
-  Query_arena *save_stmt_arena = thd->stmt_arena;
+  Query_arena *save_stmt_arena = thd.stmt_arena;
   Item_change_list save_change_list;
-  thd->change_list.move_elements_to(&save_change_list);
+  thd.change_list.move_elements_to(&save_change_list);
 
   m_arena.set_state(Query_arena::STMT_REGULAR_EXECUTION);
 
@@ -3291,19 +3291,19 @@ bool Prepared_statement::execute_server_runnable(
   Statement_backup stmt_backup;
   stmt_backup.set_thd_to_ps(thd, this);
   stmt_backup.save_rlb(thd);
-  thd->swap_query_arena(m_arena, &arena_backup);
-  thd->stmt_arena = &m_arena;
+  thd.swap_query_arena(m_arena, &arena_backup);
+  thd.stmt_arena = &m_arena;
 
   error = server_runnable->execute_server_code(thd);
 
-  thd->cleanup_after_query();
+  thd.cleanup_after_query();
 
-  thd->swap_query_arena(arena_backup, &m_arena);
+  thd.swap_query_arena(arena_backup, &m_arena);
   stmt_backup.restore_thd(thd, this);
   stmt_backup.restore_rlb(thd);
-  thd->stmt_arena = save_stmt_arena;
+  thd.stmt_arena = save_stmt_arena;
 
-  save_change_list.move_elements_to(&thd->change_list);
+  save_change_list.move_elements_to(&thd.change_list);
 
   // Items and memory will be freed in destructor
 
@@ -3331,7 +3331,7 @@ bool Prepared_statement::execute_server_runnable(
   @retval  false  success, the statement has been reprepared
 */
 
-bool Prepared_statement::reprepare(THD *thd) {
+bool Prepared_statement::reprepare(THD &thd) {
   char saved_cur_db_name_buf[NAME_LEN + 1];
   LEX_STRING saved_cur_db_name = {saved_cur_db_name_buf,
                                   sizeof(saved_cur_db_name_buf)};
@@ -3348,8 +3348,8 @@ bool Prepared_statement::reprepare(THD *thd) {
   auto copy_guard =
       create_scope_guard([&]() { swap_prepared_statement(&copy); });
 
-  thd->status_var.com_stmt_reprepare++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_reprepare++;
+  thd.status_var.com_stmt_reprepare++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_reprepare++;
 
   /*
     m_name has been moved to the copy. Allocate it again in the original
@@ -3357,7 +3357,7 @@ bool Prepared_statement::reprepare(THD *thd) {
   */
   if (copy.m_name.str != nullptr && set_name(copy.m_name)) return true;
 
-  bool cur_db_changed;
+  auto cur_db_changed = false;
   if (mysql_opt_change_db(thd, copy.m_db, &saved_cur_db_name, true,
                           &cur_db_changed))
     return true;
@@ -3366,10 +3366,10 @@ bool Prepared_statement::reprepare(THD *thd) {
     Suppress sending metadata to the client while repreparing. It was sent
     during the initial preparation.
   */
-  const unsigned saved_sql_prepare = is_sql_prepare();
+  const auto saved_sql_prepare = is_sql_prepare();
   set_sql_prepare();
   m_arena.is_repreparing = true;  // To check whether this is a reprepare.
-  const bool prepare_error =
+  const auto prepare_error =
       prepare(thd, copy.m_query_string.str, copy.m_query_string.length,
               copy.m_param_array);
   set_sql_prepare(saved_sql_prepare);
@@ -3399,7 +3399,7 @@ bool Prepared_statement::reprepare(THD *thd) {
     Sic: we can't simply silence warnings during reprepare, because if
     it's failed, we need to return all the warnings to the user.
   */
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd.get_stmt_da()->reset_condition_info(thd);
 
   copy_guard.release();
 
@@ -3421,7 +3421,7 @@ bool Prepared_statement::reprepare(THD *thd) {
   @retval false statement return no or compatible metadata
 */
 
-bool Prepared_statement::validate_metadata(THD *thd, Prepared_statement *copy) {
+bool Prepared_statement::validate_metadata(THD &thd, Prepared_statement *copy) {
   /**
     If this is an SQL prepared statement or EXPLAIN,
     return false -- the metadata of the original SELECT,
@@ -3432,7 +3432,7 @@ bool Prepared_statement::validate_metadata(THD *thd, Prepared_statement *copy) {
   if (m_lex->query_block->num_visible_fields() !=
       copy->m_lex->query_block->num_visible_fields()) {
     /** Column counts mismatch, update the client */
-    thd->server_status |= SERVER_STATUS_METADATA_CHANGED;
+    thd.server_status |= SERVER_STATUS_METADATA_CHANGED;
   }
 
   return false;
@@ -3517,7 +3517,7 @@ void Prepared_statement::swap_prepared_statement(Prepared_statement *copy) {
   @returns false if success, true if error
 */
 
-bool Prepared_statement::execute(THD *thd, String *expanded_query,
+bool Prepared_statement::execute(THD &thd, String *expanded_query,
                                  bool open_cursor) {
   // This flag is required for proper cleanup in the scope guard.
   bool status = true;
@@ -3542,11 +3542,11 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
   bool resource_group_switched = false;
 
   // Validate preconditions:
-  assert(thd->change_list.is_empty());
-  assert(thd->item_list() == nullptr);
+  assert(thd.change_list.is_empty());
+  assert(thd.item_list() == nullptr);
 
-  thd->status_var.com_stmt_execute++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_execute++;
+  thd.status_var.com_stmt_execute++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_execute++;
 
   /*
     Reset the diagnostics area.
@@ -3566,7 +3566,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     processing of parameter values, e.g when converting string values to
     temporal values.
   */
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd.get_stmt_da()->reset_condition_info(thd);
 
   if (open_cursor) {
     // Only DML statements may have assigned a cursor.
@@ -3637,8 +3637,8 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     m_lex->release_plugins();
 
     if (resource_group_switched)
-      mgr_ptr->restore_original_resource_group(thd, src_res_grp, dest_res_grp);
-    thd->resource_group_ctx()->m_switch_resource_group_str[0] = '\0';
+      mgr_ptr->restore_original_resource_group(&thd, src_res_grp, dest_res_grp);
+    thd.resource_group_ctx()->m_switch_resource_group_str[0] = '\0';
     if (ticket != nullptr)
       mgr_ptr->release_shared_mdl_for_resource_group(thd, ticket);
     if (cur_ticket != nullptr)
@@ -3652,12 +3652,12 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
       as a dangling pointer (i.e. pointer to freed memory) once
       the PS MEM_ROOT is freed.
     */
-    mysql_mutex_lock(&thd->LOCK_thd_data);
-    thd->lex = stmt_backup.lex();
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
-    alloc_query(thd, thd->query().str, thd->query().length);
+    mysql_mutex_lock(&thd.LOCK_thd_data);
+    thd.lex = stmt_backup.lex();
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
+    alloc_query(thd, thd.query().str, thd.query().length);
 
-    thd->stmt_arena = old_stmt_arena;
+    thd.stmt_arena = old_stmt_arena;
 
     // Restore the original rewritten query.
     stmt_backup.restore_rlb(thd);
@@ -3666,12 +3666,12 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
       m_arena.set_state(Query_arena::STMT_EXECUTED);
 
     if (!status && m_lex->sql_command == SQLCOM_CALL)
-      thd->get_protocol()->send_parameters(&m_lex->param_list,
+      thd.get_protocol()->send_parameters(&m_lex->param_list,
                                            is_sql_prepare());
     m_in_use = false;
 
     // Validate postconditions:
-    assert(thd->change_list.is_empty());
+    assert(thd.change_list.is_empty());
   });
 
   /*
@@ -3698,8 +3698,8 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     This is required so that the statement's item list is available.
     But notice that thd->mem_root is still the caller's mem_root.
   */
-  old_stmt_arena = thd->stmt_arena;
-  thd->stmt_arena = &m_arena;
+  old_stmt_arena = thd.stmt_arena;
+  thd.stmt_arena = &m_arena;
 
   if (m_lex->check_preparation_invalid(thd)) return true;
 
@@ -3725,9 +3725,9 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
       cf. Prepared_statement::execute_loop().
     */
     if (m_cursor_result != nullptr) {
-      m_active_protocol = thd->get_protocol();
+      m_active_protocol = thd.get_protocol();
     } else if (sql_cmd->may_use_cursor()) {
-      if (thd->is_classic_protocol())
+      if (thd.is_classic_protocol())
         new_result = new (m_arena.mem_root) Query_fetch_protocol_binary(thd);
       else
         new_result = new (m_arena.mem_root) Query_result_send();
@@ -3782,20 +3782,20 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
   const char *display_query_string;
   int display_query_length;
 
-  if (thd->rewritten_query().length()) {
-    display_query_string = thd->rewritten_query().ptr();
-    display_query_length = thd->rewritten_query().length();
+  if (thd.rewritten_query().length()) {
+    display_query_string = thd.rewritten_query().ptr();
+    display_query_length = thd.rewritten_query().length();
   } else {
-    display_query_string = thd->query().str;
-    display_query_length = thd->query().length;
+    display_query_string = thd.query().str;
+    display_query_length = thd.query().length;
   }
 
   mysql_thread_set_info(display_query_string, display_query_length);
 
-  thd->binlog_need_explicit_defaults_ts =
+  thd.binlog_need_explicit_defaults_ts =
       m_lex->binlog_need_explicit_defaults_ts;
   resource_group_switched = mgr_ptr->switch_resource_group_if_needed(
-      thd, &src_res_grp, &dest_res_grp, &ticket, &cur_ticket);
+      &thd, &src_res_grp, &dest_res_grp, &ticket, &cur_ticket);
 
   status = mysql_execute_command(thd, true);
   if (status) return true;
@@ -3825,9 +3825,9 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
   return false;
 }
 
-void Prepared_statement::psi_instrumentation(THD *thd, uint digest_prefix_token,
+void Prepared_statement::psi_instrumentation(THD &thd, uint digest_prefix_token,
                                              bool copy) {
-  PSI_statement_locker *statement_locker = thd->m_statement_psi;
+  PSI_statement_locker *statement_locker = thd.m_statement_psi;
 
   if (statement_locker == nullptr) {
     return;
@@ -3848,14 +3848,14 @@ void Prepared_statement::psi_instrumentation(THD *thd, uint digest_prefix_token,
      */
     const char *display_query_string_copy;
     display_query_string_copy = static_cast<const char *>(
-        thd->memdup(display_query_string, display_query_length));
+        thd.memdup(display_query_string, display_query_length));
     display_query_string = display_query_string_copy;
   }
   MYSQL_SET_STATEMENT_TEXT(statement_locker, display_query_string,
                            display_query_length);
 
   const sql_digest_storage *source_digest_storage = get_digest();
-  sql_digest_state *dest_digest = thd->m_digest;
+  sql_digest_state *dest_digest = thd.m_digest;
   if ((source_digest_storage != nullptr) && (dest_digest != nullptr)) {
     PSI_digest_locker *digest_locker = MYSQL_DIGEST_START(statement_locker);
     if (digest_locker != nullptr) {
@@ -3868,10 +3868,10 @@ void Prepared_statement::psi_instrumentation(THD *thd, uint digest_prefix_token,
 
 /** Common part of DEALLOCATE PREPARE and mysqld_stmt_close. */
 
-void Prepared_statement::deallocate(THD *thd) {
+void Prepared_statement::deallocate(THD &thd) {
   /* We account deallocate in the same manner as mysqld_stmt_close */
-  thd->status_var.com_stmt_close++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_close++;
+  thd.status_var.com_stmt_close++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_close++;
   /* Statement map calls delete stmt on erase */
-  thd->stmt_map.erase(this);
+  thd.stmt_map.erase(this);
 }

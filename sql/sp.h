@@ -148,7 +148,7 @@ class Stored_routine_creation_ctx : public Stored_program_creation_ctx {
   static Stored_routine_creation_ctx *create_routine_creation_ctx(
       const dd::Routine *routine);
 
-  static Stored_routine_creation_ctx *load_from_db(THD *thd,
+  static Stored_routine_creation_ctx *load_from_db(THD &thd,
                                                    const sp_name *name,
                                                    TABLE *proc_tbl);
 
@@ -156,11 +156,11 @@ class Stored_routine_creation_ctx : public Stored_program_creation_ctx {
   Stored_program_creation_ctx *clone(MEM_ROOT *mem_root) override;
 
  protected:
-  Object_creation_ctx *create_backup_ctx(THD *thd) const override;
+  Object_creation_ctx *create_backup_ctx(THD &thd) const override;
   void delete_backup_ctx() override;
 
  private:
-  explicit Stored_routine_creation_ctx(THD *thd)
+  explicit Stored_routine_creation_ctx(THD &thd)
       : Stored_program_creation_ctx(thd) {}
 
   Stored_routine_creation_ctx(const CHARSET_INFO *client_cs,
@@ -170,7 +170,7 @@ class Stored_routine_creation_ctx : public Stored_program_creation_ctx {
 };
 
 /* Drop all routines in database 'db' */
-bool sp_drop_db_routines(THD *thd, const dd::Schema &schema);
+bool sp_drop_db_routines(THD &thd, const dd::Schema &schema);
 
 /**
    Acquires exclusive metadata lock on all stored routines in the
@@ -182,42 +182,42 @@ bool sp_drop_db_routines(THD *thd, const dd::Schema &schema);
    @retval  false  Success
    @retval  true   Failure
  */
-bool lock_db_routines(THD *thd, const dd::Schema &schema);
+bool lock_db_routines(THD &thd, const dd::Schema &schema);
 
-sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
+sp_head *sp_find_routine(THD &thd, enum_sp_type type, const sp_name *name,
                          sp_cache **cp, bool cache_only);
 
-sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
+sp_head *sp_setup_routine(THD &thd, enum_sp_type type, sp_name *name,
                           sp_cache **cp);
 
-enum_sp_return_code sp_cache_routine(THD *thd, Sroutine_hash_entry *rt,
+enum_sp_return_code sp_cache_routine(THD &thd, Sroutine_hash_entry *rt,
                                      bool lookup_only, sp_head **sp);
 
-enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
+enum_sp_return_code sp_cache_routine(THD &thd, enum_sp_type type,
                                      const sp_name *name, bool lookup_only,
                                      sp_head **sp);
 
-bool sp_exists_library(THD *thd, sp_name *name);
+bool sp_exists_library(THD &thd, sp_name *name);
 
-bool sp_exist_routines(THD *thd, Table_ref *procs, enum_sp_type sp_type);
+bool sp_exist_routines(THD &thd, Table_ref *procs, enum_sp_type sp_type);
 
-bool sp_show_create_routine(THD *thd, enum_sp_type type, sp_name *name);
+bool sp_show_create_routine(THD &thd, enum_sp_type type, sp_name *name);
 
 enum_sp_return_code db_load_routine(
-    THD *thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
+    THD &thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
     const char *sp_name, size_t sp_name_len, sp_head **sphp,
     sql_mode_t sql_mode, const char *params, const char *returns,
     const char *body, st_sp_chistics *chistics, const char *definer_user,
     const char *definer_host, longlong created, longlong modified,
     Stored_program_creation_ctx *creation_ctx);
 
-bool sp_create_routine(THD *thd, sp_head *sp, const LEX_USER *definer,
+bool sp_create_routine(THD &thd, sp_head *sp, const LEX_USER *definer,
                        bool if_not_exists, bool &sp_already_exists);
 
-bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
+bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
                        st_sp_chistics *chistics);
 
-enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type, sp_name *name);
+enum_sp_return_code sp_drop_routine(THD &thd, enum_sp_type type, sp_name *name);
 
 /**
   Structure that represents element in the set of stored routines
@@ -379,10 +379,10 @@ inline bool sp_add_own_used_routine(Query_tables_list *prelocking_ctx,
 
 void sp_remove_not_own_routines(Query_tables_list *prelocking_ctx);
 void sp_update_stmt_used_routines(
-    THD *thd, Query_tables_list *prelocking_ctx,
+    THD &thd, Query_tables_list *prelocking_ctx,
     malloc_unordered_map<std::string, Sroutine_hash_entry *> *src,
     Table_ref *belong_to_view);
-void sp_update_stmt_used_routines(THD *thd, Query_tables_list *prelocking_ctx,
+void sp_update_stmt_used_routines(THD &thd, Query_tables_list *prelocking_ctx,
                                   SQL_I_List<Sroutine_hash_entry> *src,
                                   Table_ref *belong_to_view);
 
@@ -396,9 +396,9 @@ bool load_collation(MEM_ROOT *mem_root, Field *field,
 
 ///////////////////////////////////////////////////////////////////////////
 
-sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type, sp_name *sp_name);
+sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type, sp_name *sp_name);
 
-void sp_finish_parsing(THD *thd);
+void sp_finish_parsing(THD &thd);
 
 ///////////////////////////////////////////////////////////////////////////
 
@@ -406,15 +406,15 @@ uint sp_get_flags_for_command(LEX *lex);
 
 bool sp_check_name(LEX_STRING *ident);
 
-Table_ref *sp_add_to_query_tables(THD *thd, LEX *lex, const char *db,
+Table_ref *sp_add_to_query_tables(THD &thd, LEX *lex, const char *db,
                                   const char *name);
 
-Item *sp_prepare_func_item(THD *thd, bool standalone, Item **it_addr);
+Item *sp_prepare_func_item(THD &thd, bool standalone, Item **it_addr);
 
-bool sp_eval_expr(THD *thd, bool standalone, Field *result_field,
+bool sp_eval_expr(THD &thd, bool standalone, Field *result_field,
                   Item **expr_item_ptr);
 
-String *sp_get_item_value(THD *thd, Item *item, String *str);
+String *sp_get_item_value(THD &thd, Item *item, String *str);
 
 ///////////////////////////////////////////////////////////////////////////
 

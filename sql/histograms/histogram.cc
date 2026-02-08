@@ -315,7 +315,7 @@ template bool Error_context::check_value(my_decimal *);
 
   @return true on error, false on success
 */
-static bool lock_for_write(THD *thd, const MDL_key &mdl_key) {
+static bool lock_for_write(THD &thd, const MDL_key &mdl_key) {
   DBUG_EXECUTE_IF("histogram_fail_during_lock_for_write", { return true; });
 
   MDL_request mdl_request;
@@ -323,8 +323,8 @@ static bool lock_for_write(THD *thd, const MDL_key &mdl_key) {
                           MDL_TRANSACTION);
 
   // If locking fails, an error has already been flagged.
-  return thd->mdl_context.acquire_lock(&mdl_request,
-                                       thd->variables.lock_wait_timeout);
+  return thd.mdl_context.acquire_lock(&mdl_request,
+                                      thd.variables.lock_wait_timeout);
 }
 
 Histogram::Histogram(MEM_ROOT *mem_root, const std::string &db_name,
@@ -1018,7 +1018,7 @@ bool Histogram::extract_json_dom_value(const Json_dom *json_dom,
   @return true if the field is covered by a single-part unique index. False
           otherwise.
 */
-static bool covered_by_single_part_index(const THD *thd, const Field *field) {
+static bool covered_by_single_part_index(const THD &thd, const Field *field) {
   Key_map possible_keys;
   possible_keys.merge(field->table->s->usable_indexes(thd));
   possible_keys.intersect(field->key_start);
@@ -1302,7 +1302,7 @@ static bool is_using_data(const HistogramSetting &setting) {
   @param results          A container for diagnostics information to the user.
   @return True on error.
 */
-static bool resolve_histogram_fields(THD *thd, TABLE *table,
+static bool resolve_histogram_fields(THD &thd, TABLE *table,
                                      Mem_root_array<HistogramSetting> *settings,
                                      results_map &results) {
   bitmap_clear_all(table->write_set);
@@ -1408,12 +1408,12 @@ static bool resolve_histogram_fields(THD *thd, TABLE *table,
 
   @return True on error, false on success.
 */
-static bool update_histogram_using_data(THD *thd, Table_ref *table,
+static bool update_histogram_using_data(THD &thd, Table_ref *table,
                                         const HistogramSetting &setting,
                                         results_map &results) {
-  Field *field = setting.field;
-  LEX_STRING data = setting.data;
-  TABLE *tbl = table->table;
+  auto *const field = setting.field;
+  const auto data = setting.data;
+  auto *const tbl = table->table;
 
   auto error_guard = create_scope_guard([&]() {
     my_error(ER_UNABLE_TO_BUILD_HISTOGRAM, MYF(0), field->field_name, table->db,
@@ -1441,8 +1441,8 @@ static bool update_histogram_using_data(THD *thd, Table_ref *table,
 
   // Convert JSON to histogram.
   MEM_ROOT local_mem_root;
-  std::string column_name(field->field_name);
-  Error_context context(thd, field, &results);
+  const std::string column_name(field->field_name);
+  Error_context context(&thd, field, &results);
   histograms::Histogram *histogram = Histogram::json_to_histogram(
       &local_mem_root, std::string(table->db, table->db_length),
       std::string(table->table_name, table->table_name_length), column_name,
@@ -1455,12 +1455,12 @@ static bool update_histogram_using_data(THD *thd, Table_ref *table,
   return false;
 }
 
-bool update_histograms(THD *thd, Table_ref *table,
+bool update_histograms(THD &thd, Table_ref *table,
                        Mem_root_array<HistogramSetting> *settings,
                        results_map &results) {
   // At this point we should have metadata locks on the table and histograms,
   // and the table should be opened.
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->db, table->table_name, MDL_SHARED_READ));
   assert(table->table != nullptr);
   TABLE *tbl = table->table;
@@ -1488,7 +1488,7 @@ bool update_histograms(THD *thd, Table_ref *table,
 
   // Calculate how many rows we can fit into memory permitted by
   // histogram_generation_max_mem_size.
-  double rows_in_memory = thd->variables.histogram_generation_max_mem_size /
+  double rows_in_memory = thd.variables.histogram_generation_max_mem_size /
                           static_cast<double>(row_size_bytes);
 
   // Ensure that we estimate at least one row in the table, so we avoid
@@ -1536,14 +1536,13 @@ bool update_histograms(THD *thd, Table_ref *table,
   return false;
 }
 
-bool update_share_histograms(THD *thd, Table_ref *table) {
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+bool update_share_histograms(THD &thd, Table_ref *table) {
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->db, table->table_name, MDL_SHARED_READ));
   assert(table->table != nullptr);
 
   TABLE_SHARE *share = table->table->s;
-  Table_histograms *table_histograms =
-      Table_histograms::create(key_memory_table_share);
+  auto *table_histograms = Table_histograms::create(key_memory_table_share);
   if (table_histograms == nullptr) return true;
   auto table_histograms_guard =
       create_scope_guard([table_histograms]() { table_histograms->destroy(); });
@@ -1556,7 +1555,7 @@ bool update_share_histograms(THD *thd, Table_ref *table) {
 
     const histograms::Histogram *histogram = nullptr;
     if (histograms::find_histogram(thd, table->db, table->table_name,
-                                   field->field_name, &histogram)) {
+                                    field->field_name, &histogram)) {
       return true;
     }
 
@@ -1587,23 +1586,23 @@ bool update_share_histograms(THD *thd, Table_ref *table) {
 
   @returns True if error, false if success.
 */
-static bool lock_table_histograms(THD *thd, TABLE *table) {
+static bool lock_table_histograms(THD &thd, TABLE *table) {
   MDL_request_list mdl_requests;
   for (size_t i = 0; i < table->s->fields; ++i) {
-    const Field *field = table->s->field[i];
+    const auto *const field = table->s->field[i];
     if (field->is_hidden_by_system()) continue;
     MDL_key mdl_key;
     dd::Column_statistics::create_mdl_key(table->s->db.str,
                                           table->s->table_name.str,
                                           field->field_name, &mdl_key);
-    MDL_request *request = new (thd->mem_root) MDL_request;
+    auto *const request = new (thd.mem_root) MDL_request;
     if (request == nullptr) return true;  // OOM.
     MDL_REQUEST_INIT_BY_KEY(request, &mdl_key, MDL_EXCLUSIVE, MDL_STATEMENT);
     mdl_requests.push_front(request);
   }
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout)) {
     return true;
   }
   return false;
@@ -1618,11 +1617,11 @@ static bool lock_table_histograms(THD *thd, TABLE *table) {
 
   @return True if histogram updates are supported, false otherwise.
 */
-static bool supports_histogram_updates(THD *thd, Table_ref *table) {
-  TABLE *tbl = table->table;
+static bool supports_histogram_updates(THD &thd, Table_ref *table) {
+  auto *const tbl = table->table;
 
   // Read-only mode.
-  if (read_only || thd->tx_read_only) {
+  if (read_only || thd.tx_read_only) {
     return false;
   }
 
@@ -1655,7 +1654,7 @@ static bool supports_histogram_updates(THD *thd, Table_ref *table) {
   otherwise.
 */
 static bool retrieve_auto_update_histogram_settings(
-    THD *thd, Table_ref *table, Mem_root_array<HistogramSetting> *settings) {
+    THD &thd, Table_ref *table, Mem_root_array<HistogramSetting> *settings) {
   assert(settings->empty());
   TABLE *tbl = table->table;
   for (uint i = 0; i < tbl->s->fields; ++i) {
@@ -1664,7 +1663,7 @@ static bool retrieve_auto_update_histogram_settings(
 
     const Histogram *histogram = nullptr;
     if (find_histogram(thd, table->db, table->table_name, field->field_name,
-                       &histogram)) {
+                        &histogram)) {
       return true;
     }
 
@@ -1679,12 +1678,12 @@ static bool retrieve_auto_update_histogram_settings(
   return false;
 }
 
-bool auto_update_table_histograms(THD *thd, Table_ref *table) {
+bool auto_update_table_histograms(THD &thd, Table_ref *table) {
   assert(table->table != nullptr);
   if (!supports_histogram_updates(thd, table)) return false;
   if (lock_table_histograms(thd, table->table)) return true;
 
-  Mem_root_array<HistogramSetting> settings(thd->mem_root);
+  Mem_root_array<HistogramSetting> settings(thd.mem_root);
   if (retrieve_auto_update_histogram_settings(thd, table, &settings))
     return true;
   if (settings.empty()) return false;  // No histograms to update.
@@ -1720,12 +1719,11 @@ static loglevel log_level(const Sql_condition *condition) {
   @param db_name The database of the target table for the histogram update.
   @param table_name The target table for the histogram update.
 */
-static void write_diagnostics_area_to_error_log(THD *thd, std::string db_name,
+static void write_diagnostics_area_to_error_log(THD &thd, std::string db_name,
                                                 std::string table_name) {
-  if (thd->get_stmt_da()->cond_count() == 0) return;
+  if (thd.get_stmt_da()->cond_count() == 0) return;
 
-  Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+  auto it = thd.get_stmt_da()->sql_conditions();
   const Sql_condition *condition = nullptr;
   while ((condition = it++)) {
     std::string message = "Background histogram update on " + db_name + "." +
@@ -1742,8 +1740,8 @@ static void write_diagnostics_area_to_error_log(THD *thd, std::string db_name,
 
   @param thd Thread handle.
 */
-static void prepare_session_context(THD *thd) {
-  thd->reset_for_next_command();
+static void prepare_session_context(THD &thd) {
+  thd.reset_for_next_command();
   lex_start(thd);
 }
 
@@ -1752,16 +1750,16 @@ static void prepare_session_context(THD *thd) {
 
   @param thd Thread handle.
 */
-static void cleanup_session_context(THD *thd) {
-  thd->lex->destroy();
-  thd->end_statement();  // Calls lex_end().
-  thd->cleanup_after_query();
+static void cleanup_session_context(THD &thd) {
+  thd.lex->destroy();
+  thd.end_statement();  // Calls lex_end().
+  thd.cleanup_after_query();
 
   constexpr size_t kTHDMemRootMaxSizeBytes = 1'000'000;
-  if (thd->mem_root->allocated_size() < kTHDMemRootMaxSizeBytes) {
-    thd->mem_root->ClearForReuse();
+  if (thd.mem_root->allocated_size() < kTHDMemRootMaxSizeBytes) {
+    thd.mem_root->ClearForReuse();
   } else {
-    thd->mem_root->Clear();
+    thd.mem_root->Clear();
   }
 }
 
@@ -1778,7 +1776,7 @@ static void cleanup_session_context(THD *thd) {
 */
 class Background_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint, const char *,
+  bool handle_condition(THD &, uint, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     if (*level == Sql_condition::SL_ERROR) {
@@ -1802,7 +1800,7 @@ static bool is_hidden_by_system(const dd::Column *col) {
 }
 
 bool auto_update_table_histograms_from_background_thread(
-    THD *thd, const std::string &db_name, const std::string &table_name) {
+    THD &thd, const std::string &db_name, const std::string &table_name) {
   prepare_session_context(thd);
 
   // We use a short MDL timeout to avoid blocking the background statistics
@@ -1810,11 +1808,11 @@ bool auto_update_table_histograms_from_background_thread(
   const Timeout_type mdl_timeout_seconds = 5;
 
   Disable_binlog_guard binlog_guard(thd);
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
 
   auto session_guard = create_scope_guard([&]() {
     close_thread_tables(thd);
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     write_diagnostics_area_to_error_log(thd, db_name, table_name);
     cleanup_session_context(thd);
   });
@@ -1823,7 +1821,7 @@ bool auto_update_table_histograms_from_background_thread(
   // releasing metadata locks on the same objects. Therefore we construct the
   // Auto_releaser _after_ the session_guard scope guard that releases metadata
   // locks, since objects are destructed in the reverse order of construction.
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   auto rollback_guard = create_scope_guard([&]() {
     trans_rollback_stmt(thd);
@@ -1831,9 +1829,9 @@ bool auto_update_table_histograms_from_background_thread(
   });
 
   Background_error_handler error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
   auto error_handler_guard =
-      create_scope_guard([&]() { thd->pop_internal_handler(); });
+      create_scope_guard([&]() { thd.pop_internal_handler(); });
 
   // Simulate multiple errors to test error log throttling. We should only see
   // the first error.
@@ -1865,13 +1863,12 @@ bool auto_update_table_histograms_from_background_thread(
                    table_name.c_str(), MDL_SHARED_READ, MDL_TRANSACTION);
   requests.push_front(&schema_request);
   requests.push_front(&table_request);
-  if (thd->mdl_context.acquire_locks(&requests, mdl_timeout_seconds))
+  if (thd.mdl_context.acquire_locks(&requests, mdl_timeout_seconds))
     return true;
 
   // According to dd::table_exists(), the table exists if it can be acquired.
   const dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire(db_name.c_str(), table_name.c_str(),
-                                &table_def))
+  if (thd.dd_client()->acquire(db_name.c_str(), table_name.c_str(), &table_def))
     return true;
   if (table_def == nullptr) return false;
 
@@ -1883,23 +1880,23 @@ bool auto_update_table_histograms_from_background_thread(
     MDL_key mdl_key;
     dd::Column_statistics::create_mdl_key(db_name.c_str(), table_name.c_str(),
                                           col->name().c_str(), &mdl_key);
-    MDL_request *request = new (thd->mem_root) MDL_request;
+    auto *request = new (thd.mem_root) MDL_request;
     if (request == nullptr) return true;  // OOM.
     MDL_REQUEST_INIT_BY_KEY(request, &mdl_key, MDL_EXCLUSIVE, MDL_TRANSACTION);
     histogram_requests.push_front(request);
   }
 
-  if (thd->mdl_context.acquire_locks(&histogram_requests, mdl_timeout_seconds))
+  if (thd.mdl_context.acquire_locks(&histogram_requests, mdl_timeout_seconds))
     return true;
 
   // Get histogram settings.
-  Mem_root_array<HistogramSetting> settings(thd->mem_root);
+  Mem_root_array<HistogramSetting> settings(thd.mem_root);
   for (const auto &col : table_def->columns()) {
     if (is_hidden_by_system(col)) continue;
 
     const Histogram *histogram = nullptr;
     if (find_histogram(thd, db_name, table_name, col->name().c_str(),
-                       &histogram)) {
+                        &histogram)) {
       return true;
     }
 
@@ -1918,7 +1915,7 @@ bool auto_update_table_histograms_from_background_thread(
                   enum_mdl_type::MDL_SHARED_READ);
   if (open_and_lock_tables(thd, &table, MYSQL_OPEN_HAS_MDL_LOCK)) return true;
   error_handler_guard.release();
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   if (!supports_histogram_updates(thd, &table)) return false;
 
@@ -1951,7 +1948,7 @@ bool auto_update_table_histograms_from_background_thread(
   return false;
 }
 
-bool drop_all_histograms(THD *thd, Table_ref &table,
+bool drop_all_histograms(THD &thd, Table_ref &table,
                          const dd::Table &table_definition,
                          results_map &results) {
   columns_set columns;
@@ -1961,9 +1958,9 @@ bool drop_all_histograms(THD *thd, Table_ref &table,
   return drop_histograms(thd, table, columns, results);
 }
 
-bool drop_histograms(THD *thd, Table_ref &table, const columns_set &columns,
+bool drop_histograms(THD &thd, Table_ref &table, const columns_set &columns,
                      results_map &results) {
-  dd::cache::Dictionary_client *client = thd->dd_client();
+  auto *client = thd.dd_client();
   dd::cache::Dictionary_client::Auto_releaser auto_releaser(client);
 
   for (const std::string &column_name : columns) {
@@ -1997,10 +1994,10 @@ bool drop_histograms(THD *thd, Table_ref &table, const columns_set &columns,
   return false;
 }
 
-bool Histogram::store_histogram(THD *thd) const {
-  dd::cache::Dictionary_client *client = thd->dd_client();
+bool Histogram::store_histogram(THD &thd) const {
+  auto *client = thd.dd_client();
 
-  DEBUG_SYNC(thd, "store_histogram_after_write_lock");
+  DEBUG_SYNC(&thd, "store_histogram_after_write_lock");
 
   dd::String_type dd_name = dd::Column_statistics::create_name(
       get_database_name().str, get_table_name().str, get_column_name().str);
@@ -2062,12 +2059,12 @@ bool Histogram::store_histogram(THD *thd) const {
 
   @return false on success, true on error.
 */
-static bool rename_histogram(THD *thd, const char *old_schema_name,
+static bool rename_histogram(THD &thd, const char *old_schema_name,
                              const char *old_table_name,
                              const char *new_schema_name,
                              const char *new_table_name,
                              const char *column_name, results_map &results) {
-  dd::cache::Dictionary_client *client = thd->dd_client();
+  auto *const client = thd.dd_client();
   dd::cache::Dictionary_client::Auto_releaser auto_releaser(client);
 
   // First find the histogram with the old name.
@@ -2118,17 +2115,17 @@ static bool rename_histogram(THD *thd, const char *old_schema_name,
   return false;
 }
 
-bool rename_histograms(THD *thd, const char *old_schema_name,
+bool rename_histograms(THD &thd, const char *old_schema_name,
                        const char *old_table_name, const char *new_schema_name,
                        const char *new_table_name, results_map &results) {
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE, old_schema_name,
                    old_table_name, MDL_SHARED_READ_ONLY, MDL_TRANSACTION);
 
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout)) {
     // error has already been reported
     return true; /* purecov: deadcode */
   }
@@ -2138,7 +2135,7 @@ bool rename_histograms(THD *thd, const char *old_schema_name,
     point.
   */
   const dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire(new_schema_name, new_table_name, &table_def)) {
+  if (thd.dd_client()->acquire(new_schema_name, new_table_name, &table_def)) {
     // error has already been reported
     return false; /* purecov: deadcode */
   }
@@ -2157,7 +2154,7 @@ bool rename_histograms(THD *thd, const char *old_schema_name,
   return false;
 }
 
-bool find_histogram(THD *thd, const std::string &schema_name,
+bool find_histogram(THD &thd, const std::string &schema_name,
                     const std::string &table_name,
                     const std::string &column_name,
                     const Histogram **histogram) {
@@ -2166,11 +2163,12 @@ bool find_histogram(THD *thd, const std::string &schema_name,
   // We do not support histograms on the system schema.
   if (schema_name == "mysql") return false;
 
-  dd::String_type dd_name = dd::Column_statistics::create_name(
-      schema_name.c_str(), table_name.c_str(), column_name.c_str());
+  auto dd_name = dd::Column_statistics::create_name(schema_name.c_str(),
+                                                    table_name.c_str(),
+                                                    column_name.c_str());
 
   const dd::Column_statistics *column_statistics = nullptr;
-  dd::cache::Dictionary_client *client = thd->dd_client();
+  auto *client = thd.dd_client();
   if (client->acquire<dd::Column_statistics>(dd_name, &column_statistics))
     return true; /* purecov: deadcode */
 

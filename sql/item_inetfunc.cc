@@ -117,10 +117,10 @@ err:
   char buf[256];
   String err(buf, sizeof(buf), system_charset_info);
   err.length(0);
-  args[0]->print(current_thd, &err, QT_NO_DATA_EXPANSION);
-  push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+  args[0]->print(*current_thd, &err, QT_NO_DATA_EXPANSION);
+  push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
-                      ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
+                      ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
                       err.c_ptr_safe(), func_name());
 
   return 0;
@@ -145,10 +145,10 @@ String *Item_func_inet_ntoa::val_str(String *str) {
     char buf[256];
     String err(buf, sizeof(buf), system_charset_info);
     err.length(0);
-    args[0]->print(current_thd, &err, QT_NO_DATA_EXPANSION);
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    args[0]->print(*current_thd, &err, QT_NO_DATA_EXPANSION);
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_WRONG_VALUE_FOR_TYPE,
-                        ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE), "integer",
+                        ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE), "integer",
                         err.c_ptr_safe(), func_name());
     return nullptr;
   }
@@ -249,10 +249,10 @@ err:
   char buf[256];
   String err(buf, sizeof(buf), system_charset_info);
   err.length(0);
-  args[0]->print(current_thd, &err, QT_NO_DATA_EXPANSION);
-  push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+  args[0]->print(*current_thd, &err, QT_NO_DATA_EXPANSION);
+  push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
-                      ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
+                      ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
                       err.c_ptr_safe(), func_name());
   return error_str();
 }

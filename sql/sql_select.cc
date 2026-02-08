@@ -135,7 +135,7 @@ using std::max;
 using std::min;
 using namespace std::literals;
 
-static store_key *get_store_key(THD *thd, Item *val, table_map used_tables,
+static store_key *get_store_key(THD &thd, Item *val, table_map used_tables,
                                 table_map const_tables,
                                 const KEY_PART_INFO *key_part, uchar *key_buff,
                                 uint maybe_null);
@@ -154,8 +154,8 @@ using Global_tables_list = IteratorContainer<Global_tables_iterator>;
 
    @returns true if command uses INFORMATION_SCHEMA system view, false otherwise
 */
-inline bool is_show_cmd_using_system_view(THD *thd) {
-  return sql_command_flags[thd->lex->sql_command] & CF_SHOW_USES_SYSTEM_VIEW;
+inline bool is_show_cmd_using_system_view(const THD &thd) {
+  return sql_command_flags[thd.lex->sql_command] & CF_SHOW_USES_SYSTEM_VIEW;
 }
 
 /**
@@ -167,9 +167,9 @@ inline bool is_show_cmd_using_system_view(THD *thd) {
           applied to this particular statement.
 
 */
-static inline ulong get_max_execution_time(THD *thd) {
-  return (thd->lex->max_execution_time ? thd->lex->max_execution_time
-                                       : thd->variables.max_execution_time);
+static inline ulong get_max_execution_time(const THD &thd) {
+  return (thd.lex->max_execution_time ? thd.lex->max_execution_time
+                                      : thd.variables.max_execution_time);
 }
 
 /**
@@ -181,7 +181,7 @@ static inline ulong get_max_execution_time(THD *thd) {
   @return true  if max statement time is applicable to statement
   @return false otherwise.
 */
-static inline bool is_timer_applicable_to_statement(THD *thd) {
+static inline bool is_timer_applicable_to_statement(const THD &thd) {
   /*
     The following conditions must be met:
       - is SELECT statement.
@@ -191,11 +191,11 @@ static inline bool is_timer_applicable_to_statement(THD *thd) {
       - timer out value of is set
       - SELECT statement is not from any stored programs.
   */
-  return (thd->lex->sql_command == SQLCOM_SELECT &&
-          (have_statement_timeout == SHOW_OPTION_YES) && !thd->slave_thread &&
-          !thd->timer &&
-          (thd->lex->max_execution_time || thd->variables.max_execution_time) &&
-          !thd->sp_runtime_ctx);
+  return (thd.lex->sql_command == SQLCOM_SELECT &&
+          (have_statement_timeout == SHOW_OPTION_YES) && !thd.slave_thread &&
+          !thd.timer &&
+          (thd.lex->max_execution_time || thd.variables.max_execution_time) &&
+          !thd.sp_runtime_ctx);
 }
 
 /**
@@ -206,29 +206,28 @@ static inline bool is_timer_applicable_to_statement(THD *thd) {
   @return true if the timer was armed.
 */
 
-bool set_statement_timer(THD *thd) {
-  const ulong max_execution_time = get_max_execution_time(thd);
+bool set_statement_timer(THD &thd) {
+  const auto max_execution_time = get_max_execution_time(thd);
 
   /**
     whether timer can be set for the statement or not should be checked before
     calling set_statement_timer function.
   */
   assert(is_timer_applicable_to_statement(thd) == true);
-  assert(thd->timer == nullptr);
+  assert(thd.timer == nullptr);
 
-  thd->timer = thd_timer_set(thd, thd->timer_cache, max_execution_time);
-  thd->timer_cache = nullptr;
+  thd.timer = thd_timer_set(&thd, thd.timer_cache, max_execution_time);
+  thd.timer_cache = nullptr;
 
-  if (thd->timer) {
-    thd->status_var.max_execution_time_set++;
-    global_aggregated_stats.get_shard(thd->thread_id())
-        .max_execution_time_set++;
+  if (thd.timer) {
+    thd.status_var.max_execution_time_set++;
+    global_aggregated_stats.get_shard(thd.thread_id()).max_execution_time_set++;
   } else {
-    thd->status_var.max_execution_time_set_failed++;
-    global_aggregated_stats.get_shard(thd->thread_id())
+    thd.status_var.max_execution_time_set_failed++;
+    global_aggregated_stats.get_shard(thd.thread_id())
         .max_execution_time_set_failed++;
   }
-  return thd->timer;
+  return thd.timer;
 }
 
 /**
@@ -237,11 +236,11 @@ bool set_statement_timer(THD *thd) {
   @param  thd   Thread (session) context.
 */
 
-void reset_statement_timer(THD *thd) {
-  assert(thd->timer);
+void reset_statement_timer(THD &thd) {
+  assert(thd.timer);
   /* Cache the timer object if it can be reused. */
-  thd->timer_cache = thd_timer_reset(thd->timer);
-  thd->timer = nullptr;
+  thd.timer_cache = thd_timer_reset(thd.timer);
+  thd.timer = nullptr;
 }
 
 /**
@@ -471,13 +470,13 @@ bool validate_use_secondary_engine(const LEX *lex) {
   if (lex->m_sql_cmd == nullptr) {
     return false;
   }
-  THD *thd = lex->thd;
-  const Sql_cmd *sql_cmd = lex->m_sql_cmd;
+  auto &thd = *lex->thd;
+  const auto *const sql_cmd = lex->m_sql_cmd;
   // Ensure that all read columns are in the secondary engine.
   if (sql_cmd->using_secondary_storage_engine()) {
     std::string_view not_secondary_col_str;
     if (reads_not_secondary_columns(lex, &not_secondary_col_str)) {
-      std::string_view err_msg = find_secondary_engine_fail_reason(lex);
+      const auto err_msg = find_secondary_engine_fail_reason(lex);
       assert(!err_msg.empty());
       set_fail_reason_and_raise_error(lex, err_msg);
       return true;
@@ -485,21 +484,21 @@ bool validate_use_secondary_engine(const LEX *lex) {
     return false;
   }
 
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::SECONDARY &&
-      thd->is_secondary_engine_forced()) {
+      thd.is_secondary_engine_forced()) {
     // Gather secondary-engine-specific error message.
-    std::string_view offloadfail_reason = get_secondary_engine_fail_reason(lex);
+    const auto offloadfail_reason = get_secondary_engine_fail_reason(lex);
     if (!offloadfail_reason.empty()) {
-      if (thd->is_error()) {
-        thd->clear_error();
+      if (thd.is_error()) {
+        thd.clear_error();
       }
       my_error(ER_SECONDARY_ENGINE, MYF(0), std::data(offloadfail_reason));
       return true;
     }
     // If we haven't generated a specific error so far,
     // we try to generate one here.
-    if (!thd->is_error()) {
+    if (!thd.is_error()) {
       find_and_set_offload_fail_reason(lex);
       return true;
     }
@@ -508,7 +507,7 @@ bool validate_use_secondary_engine(const LEX *lex) {
   return false;
 }
 
-bool Sql_cmd_dml::prepare(THD *thd) {
+bool Sql_cmd_dml::prepare(THD &thd) {
   DBUG_TRACE;
 
   bool error_handler_active = false;
@@ -517,7 +516,7 @@ bool Sql_cmd_dml::prepare(THD *thd) {
   Strict_error_handler strict_handler;
 
   // @todo: Move this to constructor?
-  lex = thd->lex;
+  lex = thd.lex;
 
   // Parser may have assigned a specific query result handler
   result = lex->result;
@@ -533,10 +532,10 @@ bool Sql_cmd_dml::prepare(THD *thd) {
   if (is_data_change_stmt() && needs_explicit_preparation()) {
     // Push ignore / strict error handler
     if (lex->is_ignore()) {
-      thd->push_internal_handler(&ignore_handler);
+      thd.push_internal_handler(&ignore_handler);
       error_handler_active = true;
-    } else if (thd->is_strict_mode()) {
-      thd->push_internal_handler(&strict_handler);
+    } else if (thd.is_strict_mode()) {
+      thd.push_internal_handler(&strict_handler);
       error_handler_active = true;
     }
   }
@@ -556,21 +555,21 @@ bool Sql_cmd_dml::prepare(THD *thd) {
   if (open_tables_for_query(
           thd, lex->query_tables,
           needs_explicit_preparation() ? MYSQL_OPEN_FORCE_SHARED_MDL : 0)) {
-    if (thd->is_error())  // @todo - dictionary code should be fixed
+    if (thd.is_error())  // @todo - dictionary code should be fixed
       goto err;
-    if (error_handler_active) thd->pop_internal_handler();
+    if (error_handler_active) thd.pop_internal_handler();
     lex->cleanup(false);
     return true;
   }
-  DEBUG_SYNC(thd, "after_open_tables");
+  DEBUG_SYNC(&thd, "after_open_tables");
 #ifndef NDEBUG
-  if (sql_command_code() == SQLCOM_SELECT) DEBUG_SYNC(thd, "after_table_open");
+  if (sql_command_code() == SQLCOM_SELECT) DEBUG_SYNC(&thd, "after_table_open");
 #endif
 
   lex->set_using_hypergraph_optimizer(
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-  if (thd->lex->validate_use_in_old_optimizer()) {
+  if (thd.lex->validate_use_in_old_optimizer()) {
     return true;
   }
 
@@ -597,20 +596,20 @@ bool Sql_cmd_dml::prepare(THD *thd) {
   }
 
   // Pop ignore / strict error handler
-  if (error_handler_active) thd->pop_internal_handler();
+  if (error_handler_active) thd.pop_internal_handler();
 
   // Revertable changes are not supported during preparation
-  assert(thd->change_list.is_empty());
+  assert(thd.change_list.is_empty());
 
   return false;
 
 err:
-  assert(thd->is_error());
-  DBUG_PRINT("info", ("report_error: %d", thd->is_error()));
+  assert(thd.is_error());
+  DBUG_PRINT("info", ("report_error: %d", thd.is_error()));
 
   lex->set_secondary_engine_execution_context(nullptr);
 
-  if (error_handler_active) thd->pop_internal_handler();
+  if (error_handler_active) thd.pop_internal_handler();
 
   if (result != nullptr) result->cleanup();
 
@@ -619,12 +618,12 @@ err:
   return true;
 }
 
-bool Sql_cmd_select::accept(THD *thd, Select_lex_visitor *visitor) {
-  return thd->lex->unit->accept(visitor);
+bool Sql_cmd_select::accept(THD &thd, Select_lex_visitor *visitor) {
+  return thd.lex->unit->accept(visitor);
 }
 
 const MYSQL_LEX_CSTRING *Sql_cmd_select::eligible_secondary_storage_engine(
-    THD *thd) const {
+    THD &thd) const {
   return get_eligible_secondary_engine(thd);
 }
 
@@ -632,7 +631,7 @@ const MYSQL_LEX_CSTRING *Sql_cmd_select::eligible_secondary_storage_engine(
   Prepare a SELECT statement.
 */
 
-bool Sql_cmd_select::prepare_inner(THD *thd) {
+bool Sql_cmd_select::prepare_inner(THD &thd) {
   if (lex->is_explain()) {
     /*
       Always use Query_result_send for EXPLAIN, even if it's an EXPLAIN for
@@ -640,16 +639,16 @@ bool Sql_cmd_select::prepare_inner(THD *thd) {
       EXPLAIN to any query and receive output for it, even if the query itself
       redirects the output.
     */
-    result = new (thd->mem_root) Query_result_send();
+    result = new (thd.mem_root) Query_result_send();
     if (result == nullptr) return true; /* purecov: inspected */
   } else {
     if (result == nullptr) {
       if (sql_command_code() == SQLCOM_SELECT)
-        result = new (thd->mem_root) Query_result_send();
+        result = new (thd.mem_root) Query_result_send();
       else if (sql_command_code() == SQLCOM_DO)
-        result = new (thd->mem_root) Query_result_do();
+        result = new (thd.mem_root) Query_result_do();
       else  // Currently assumed to be a SHOW command
-        result = new (thd->mem_root) Query_result_send();
+        result = new (thd.mem_root) Query_result_send();
 
       if (result == nullptr) return true; /* purecov: inspected */
     }
@@ -682,12 +681,12 @@ bool Sql_cmd_select::prepare_inner(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_dml::execute(THD *thd) {
+bool Sql_cmd_dml::execute(THD &thd) {
   DBUG_TRACE;
 
-  lex = thd->lex;
+  lex = thd.lex;
 
-  Query_expression *const unit = lex->unit;
+  auto *const unit = lex->unit;
 
   bool statement_timer_armed = false;
   bool error_handler_active = false;
@@ -708,7 +707,7 @@ bool Sql_cmd_dml::execute(THD *thd) {
   if (is_data_change_stmt()) {
     // Push ignore / strict error handler
     if (lex->is_ignore()) {
-      thd->push_internal_handler(&ignore_handler);
+      thd.push_internal_handler(&ignore_handler);
       error_handler_active = true;
       /*
         UPDATE IGNORE can be unsafe. We therefore use row based
@@ -718,8 +717,8 @@ bool Sql_cmd_dml::execute(THD *thd) {
       */
       if (lex->sql_command == SQLCOM_UPDATE)
         lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_UPDATE_IGNORE);
-    } else if (thd->is_strict_mode()) {
-      thd->push_internal_handler(&strict_handler);
+    } else if (thd.is_strict_mode()) {
+      thd.push_internal_handler(&strict_handler);
       error_handler_active = true;
     }
   }
@@ -736,11 +735,11 @@ bool Sql_cmd_dml::execute(THD *thd) {
     if (open_tables_for_query(thd, lex->query_tables, 0)) goto err;
 #ifndef NDEBUG
     if (sql_command_code() == SQLCOM_SELECT)
-      DEBUG_SYNC(thd, "after_table_open");
+      DEBUG_SYNC(&thd, "after_table_open");
 #endif
     // Use the hypergraph optimizer for the SELECT statement, if enabled.
     const bool need_hypergraph_optimizer =
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER);
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER);
 
     // If the query was prepared for execution on a different engine than the
     // engine chosen at execution, or the query was prepared for a different
@@ -771,17 +770,17 @@ bool Sql_cmd_dml::execute(THD *thd) {
   lex->reset_crossed_memory_status_limit();
 
   DBUG_EXECUTE_IF("use_attachable_trx",
-                  thd->begin_attachable_ro_transaction(););
+                  thd.begin_attachable_ro_transaction(););
 
-  THD_STAGE_INFO(thd, stage_init);
+  THD_STAGE_INFO(&thd, stage_init);
 
-  thd->clear_current_query_costs();
+  thd.clear_current_query_costs();
 
   // Replication may require extra check of data change statements
   if (is_data_change_stmt() && run_before_dml_hook(thd)) goto err;
 
   // Revertable changes are not supported during preparation
-  assert(thd->change_list.is_empty());
+  assert(thd.change_list.is_empty());
 
   assert(!lex->is_query_tables_locked());
   /*
@@ -799,8 +798,8 @@ bool Sql_cmd_dml::execute(THD *thd) {
 
   // Count the number of statements offloaded to a secondary storage engine.
   if (using_secondary_storage_engine() && lex->unit->is_executed()) {
-    ++thd->status_var.secondary_engine_execution_count;
-    global_aggregated_stats.get_shard(thd->thread_id())
+    ++thd.status_var.secondary_engine_execution_count;
+    global_aggregated_stats.get_shard(thd.thread_id())
         .secondary_engine_execution_count++;
   }
 
@@ -817,12 +816,12 @@ bool Sql_cmd_dml::execute(THD *thd) {
     }
   }
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   // Pop ignore / strict error handler
-  if (error_handler_active) thd->pop_internal_handler();
+  if (error_handler_active) thd.pop_internal_handler();
 
-  THD_STAGE_INFO(thd, stage_end);
+  THD_STAGE_INFO(&thd, stage_end);
 
   // Do partial cleanup (preserve plans for EXPLAIN).
   lex->cleanup(false);
@@ -832,13 +831,13 @@ bool Sql_cmd_dml::execute(THD *thd) {
   // Perform statement-specific cleanup for Query_result
   if (result != nullptr) result->cleanup();
 
-  thd->save_current_query_costs();
+  thd.save_current_query_costs();
 
-  thd->update_previous_found_rows();
+  thd.update_previous_found_rows();
 
-  DBUG_EXECUTE_IF("use_attachable_trx", thd->end_attachable_transaction(););
+  DBUG_EXECUTE_IF("use_attachable_trx", thd.end_attachable_transaction(););
 
-  if (statement_timer_armed && thd->timer) reset_statement_timer(thd);
+  if (statement_timer_armed && thd.timer) reset_statement_timer(thd);
 
   /*
     This sync point is normally right before thd->query_plan is reset, so
@@ -846,26 +845,26 @@ bool Sql_cmd_dml::execute(THD *thd) {
     after unprepare() EXPLAIN considers the query as "not ready".
     @todo remove in WL#6570 when unprepare() is gone.
   */
-  DEBUG_SYNC(thd, "before_reset_query_plan");
+  DEBUG_SYNC(&thd, "before_reset_query_plan");
 
   return false;
 
 err:
-  assert(thd->is_error() || thd->killed);
-  DBUG_PRINT("info", ("report_error: %d", thd->is_error()));
+  assert(thd.is_error() || thd.killed);
+  DBUG_PRINT("info", ("report_error: %d", thd.is_error()));
 
-  if (thd->variables.use_secondary_engine == SECONDARY_ENGINE_FORCED &&
-      thd->secondary_engine_optimization() ==
+  if (thd.variables.use_secondary_engine == SECONDARY_ENGINE_FORCED &&
+      thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::SECONDARY &&
-      thd->is_secondary_engine_forced()) {
+      thd.is_secondary_engine_forced()) {
     std::string_view offloadfail_reason = get_secondary_engine_fail_reason(lex);
     if (!offloadfail_reason.empty()) {
-      thd->clear_error();
+      thd.clear_error();
       my_error(ER_SECONDARY_ENGINE, MYF(0), std::data(offloadfail_reason));
     }
   }
 
-  THD_STAGE_INFO(thd, stage_end);
+  THD_STAGE_INFO(&thd, stage_end);
 
   lex->cleanup(false);
   lex->clear_values_map();
@@ -876,19 +875,19 @@ err:
     result->abort_result_set(thd);
     result->cleanup();
   }
-  if (error_handler_active) thd->pop_internal_handler();
+  if (error_handler_active) thd.pop_internal_handler();
 
-  if (statement_timer_armed && thd->timer) reset_statement_timer(thd);
+  if (statement_timer_armed && thd.timer) reset_statement_timer(thd);
 
   /*
     There are situations where we want to know the cost of a query that
     has failed during execution, e.g because of a timeout.
   */
-  thd->save_current_query_costs();
+  thd.save_current_query_costs();
 
-  DBUG_EXECUTE_IF("use_attachable_trx", thd->end_attachable_transaction(););
+  DBUG_EXECUTE_IF("use_attachable_trx", thd.end_attachable_transaction(););
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 namespace {
@@ -948,15 +947,14 @@ void accumulate_statement_cost(const LEX *lex) {
    secondary_engine_pre_prepare_hook_t definition for description of its return
    value.
  */
-bool SecondaryEngineCallPrePrepareHook(THD *thd,
+bool SecondaryEngineCallPrePrepareHook(THD &thd,
                                        const LEX_CSTRING &secondary_engine) {
-  const handlerton *hton =
-      EligibleSecondaryEngineHandlerton(thd, &secondary_engine);
+  const auto *hton = EligibleSecondaryEngineHandlerton(thd, &secondary_engine);
   if (hton != nullptr) {
-    secondary_engine_pre_prepare_hook_t secondary_engine_pre_prepare_hook =
+    auto *secondary_engine_pre_prepare_hook =
         hton->secondary_engine_pre_prepare_hook;
     if (secondary_engine_pre_prepare_hook != nullptr) {
-      return secondary_engine_pre_prepare_hook(thd);
+      return secondary_engine_pre_prepare_hook(&thd);
     }
   }
   return false;
@@ -971,20 +969,20 @@ bool SecondaryEngineCallPrePrepareHook(THD *thd,
   @return The name of the secondary engine in which the current query can be
   retried, or an empty value if it should not be retried.
 */
-std::optional<LEX_CSTRING> retry_with_secondary_engine(THD *thd) {
+std::optional<LEX_CSTRING> retry_with_secondary_engine(THD &thd) {
   // Only retry if the current statement is being tentatively
   // optimized for the primary engine.
-  if (thd->secondary_engine_optimization() !=
+  if (thd.secondary_engine_optimization() !=
       Secondary_engine_optimization::PRIMARY_TENTATIVELY)
     return {};
 
-  Sql_cmd *const sql_cmd = thd->lex->m_sql_cmd;
+  auto *const sql_cmd = thd.lex->m_sql_cmd;
   assert(!sql_cmd->using_secondary_storage_engine());
 
   // Don't retry if there is a property of the statement that prevents use of
   // secondary engines.
-  const LEX_CSTRING *secondary_engine =
-      thd->lex->m_sql_cmd->eligible_secondary_storage_engine(thd);
+  const auto *secondary_engine =
+      thd.lex->m_sql_cmd->eligible_secondary_storage_engine(thd);
 
   if (secondary_engine == nullptr) {
     sql_cmd->disable_secondary_storage_engine();
@@ -999,7 +997,7 @@ std::optional<LEX_CSTRING> retry_with_secondary_engine(THD *thd) {
 
   // Don't retry if there is a property of the environment that prevents use of
   // secondary engines.
-  if (!thd->is_secondary_storage_engine_eligible()) {
+  if (!thd.is_secondary_storage_engine_eligible()) {
     return {};
   }
 
@@ -1008,9 +1006,8 @@ std::optional<LEX_CSTRING> retry_with_secondary_engine(THD *thd) {
 
 }  // namespace
 
-bool optimize_secondary_engine(THD *thd) {
-  const std::optional<LEX_CSTRING> retry_engine =
-      retry_with_secondary_engine(thd);
+bool optimize_secondary_engine(THD &thd) {
+  const auto retry_engine = retry_with_secondary_engine(thd);
 
   // Calculate the current statement cost. If the statement can be retried in a
   // secondary engine, it is used as input to the decision on whether or not to
@@ -1019,61 +1016,62 @@ bool optimize_secondary_engine(THD *thd) {
   // secondary engine, so add this information to the optimizer trace if the
   // query may be offloaded. Otherwise, don't write this to the trace.
   {
-    const Opt_trace_disable_I_S disable_trace{&thd->opt_trace,
+    const Opt_trace_disable_I_S disable_trace{&thd.opt_trace,
                                               !retry_engine.has_value()};
-    accumulate_statement_cost(thd->lex);
+    accumulate_statement_cost(thd.lex);
   }
 
   if (retry_engine.has_value() &&
-      (thd->lex->can_execute_only_in_secondary_engine() ||
+      (thd.lex->can_execute_only_in_secondary_engine() ||
        SecondaryEngineCallPrePrepareHook(thd, *retry_engine))) {
     DBUG_EXECUTE_IF("emulate_user_query_kill", {
-      thd->get_stmt_da()->set_error_status(thd, ER_QUERY_INTERRUPTED);
+      thd.get_stmt_da()->set_error_status(thd, ER_QUERY_INTERRUPTED);
       return true;
     });
-    thd->get_stmt_da()->reset_diagnostics_area();
-    thd->get_stmt_da()->set_error_status(thd, ER_PREPARE_FOR_SECONDARY_ENGINE);
+    thd.get_stmt_da()->reset_diagnostics_area();
+    thd.get_stmt_da()->set_error_status(thd, ER_PREPARE_FOR_SECONDARY_ENGINE);
 
     return true;
   }
 
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
-      thd->lex->m_sql_cmd != nullptr &&
-      thd->lex->m_sql_cmd->is_optional_transform_prepared()) {
+      thd.lex->m_sql_cmd != nullptr &&
+      thd.lex->m_sql_cmd->is_optional_transform_prepared()) {
     // A previous preparation did a secondary engine specific transform,
     // and this transform wasn't requested for the primary engine (in
     // 'optimizer_switch'), so in this new execution we need to reprepare for
     // the primary engine without the optional transform, for likely better
     // performance.
-    thd->lex->m_sql_cmd->set_optional_transform_prepared(false);
-    thd->get_stmt_da()->reset_diagnostics_area();
-    thd->get_stmt_da()->set_error_status(thd, ER_PREPARE_FOR_PRIMARY_ENGINE);
+    thd.lex->m_sql_cmd->set_optional_transform_prepared(false);
+    thd.get_stmt_da()->reset_diagnostics_area();
+    thd.get_stmt_da()->set_error_status(thd, ER_PREPARE_FOR_PRIMARY_ENGINE);
     return true;
   }
 
-  const handlerton *secondary_engine = thd->lex->m_sql_cmd->secondary_engine();
+  const auto *secondary_engine = thd.lex->m_sql_cmd->secondary_engine();
 
   /* When there is a secondary engine hook, return its return value,
    * otherwise return false (success). */
   return secondary_engine != nullptr &&
          secondary_engine->optimize_secondary_engine != nullptr &&
-         secondary_engine->optimize_secondary_engine(thd, thd->lex);
+         secondary_engine->optimize_secondary_engine(&thd, thd.lex);
 }
 
-void notify_plugins_after_select(THD *thd, const Sql_cmd *cmd) {
-  auto executed_in = (cmd != nullptr && cmd->using_secondary_storage_engine())
-                         ? SelectExecutedIn::kSecondaryEngine
-                         : SelectExecutedIn::kPrimaryEngine;
+void notify_plugins_after_select(THD &thd, const Sql_cmd *cmd) {
+  auto executed_in =
+      (cmd != nullptr && cmd->using_secondary_storage_engine())
+          ? SelectExecutedIn::kSecondaryEngine
+          : SelectExecutedIn::kPrimaryEngine;
 
   /* If a cached plugin has been found, and query is non-trivial as defined by
    * m_current_query_cost > 10, invoke the plugin callback directly. */
-  if (thd->m_current_query_cost >= 10 &&
-      thd->eligible_secondary_engine_handlerton() != nullptr &&
-      thd->eligible_secondary_engine_handlerton()->notify_after_select !=
+  if (thd.m_current_query_cost >= 10 &&
+      thd.eligible_secondary_engine_handlerton() != nullptr &&
+      thd.eligible_secondary_engine_handlerton()->notify_after_select !=
           nullptr) {
-    thd->eligible_secondary_engine_handlerton()->notify_after_select(
-        thd, executed_in);
+    thd.eligible_secondary_engine_handlerton()->notify_after_select(
+        &thd, executed_in);
     return;
   }
 
@@ -1086,23 +1084,23 @@ void notify_plugins_after_select(THD *thd, const Sql_cmd *cmd) {
    * This prevents calling plugin_foreach for short queries, reducing the
    * overhead. */
 
-  bool is_secondary_engine_not_forced =
-      thd->variables.use_secondary_engine != SECONDARY_ENGINE_FORCED;
-  if (is_secondary_engine_not_forced && !thd->lex->has_external_tables() &&
-      ((thd->secondary_engine_statement_context() == nullptr &&
-        thd->m_current_query_cost <=
-            thd->variables.secondary_engine_cost_threshold) ||
-       (thd->secondary_engine_statement_context() != nullptr &&
-        thd->secondary_engine_statement_context()
+  const bool is_secondary_engine_not_forced =
+      thd.variables.use_secondary_engine != SECONDARY_ENGINE_FORCED;
+  if (is_secondary_engine_not_forced && !thd.lex->has_external_tables() &&
+      ((thd.secondary_engine_statement_context() == nullptr &&
+        thd.m_current_query_cost <=
+            thd.variables.secondary_engine_cost_threshold) ||
+       (thd.secondary_engine_statement_context() != nullptr &&
+        thd.secondary_engine_statement_context()
             ->is_primary_engine_optimal()))) {
     return;
   }
 
   /* if secondary engine has not been cached, check for all plugins */
   plugin_foreach(
-      thd,
+      &thd,
       [](THD *t, plugin_ref plugin, void *arg) -> bool {
-        handlerton *hton = plugin_data<handlerton *>(plugin);
+        auto *const hton = plugin_data<handlerton *>(plugin);
         if (hton->notify_after_select != nullptr) {
           hton->notify_after_select(t, *(static_cast<SelectExecutedIn *>(arg)));
         }
@@ -1120,7 +1118,7 @@ void notify_plugins_after_select(THD *thd, const Sql_cmd *cmd) {
   query blocks combined with UNION.
 */
 
-bool Sql_cmd_dml::execute_inner(THD *thd) {
+bool Sql_cmd_dml::execute_inner(THD &thd) {
   Query_expression *unit = lex->unit;
 
   if (unit->optimize(thd, /*materialize_destination=*/nullptr,
@@ -1143,7 +1141,7 @@ bool Sql_cmd_dml::execute_inner(THD *thd) {
       if (ref->table != nullptr && ref->table->file != nullptr) {
         handlerton *hton = ref->table->file->ht;
         if (hton->external_engine_explain_check != nullptr) {
-          if (hton->external_engine_explain_check(thd)) return true;
+          if (hton->external_engine_explain_check(&thd)) return true;
         }
       }
     }
@@ -1158,14 +1156,14 @@ bool Sql_cmd_dml::execute_inner(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_dml::restore_cmd_properties(THD *thd) {
+bool Sql_cmd_dml::restore_cmd_properties(THD &thd) {
   lex->restore_cmd_properties();
-  bind_fields(thd->stmt_arena->item_list());
+  bind_fields(thd.stmt_arena->item_list());
 
   return false;
 }
 
-bool Sql_cmd_dml::save_cmd_properties(THD *thd) {
+bool Sql_cmd_dml::save_cmd_properties(THD &thd) {
   return lex->save_cmd_properties(thd);
 }
 
@@ -1196,7 +1194,7 @@ void Sql_cmd_dml::set_query_result(Query_result *result_arg) {
   @retval false There was no locking clause or access was allowed to it. This
   is always returned in an embedded build.
 */
-static bool check_locking_clause_access(THD *thd, Global_tables_list tables) {
+static bool check_locking_clause_access(THD &thd, Global_tables_list tables) {
   for (Table_ref *table_ref : tables)
     if (table_ref->lock_descriptor().type == TL_WRITE) {  // i.e. FOR UPDATE
       bool access_is_granted = false;
@@ -1206,7 +1204,7 @@ static bool check_locking_clause_access(THD *thd, Global_tables_list tables) {
       */
       for (Access_bitmask allowed_priv :
            {UPDATE_ACL, DELETE_ACL, LOCK_TABLES_ACL}) {
-        Access_bitmask priv = SELECT_ACL | allowed_priv;
+        const auto priv = SELECT_ACL | allowed_priv;
         if (!check_table_access(thd, priv, table_ref, false, 1, true)) {
           access_is_granted = true;
           // No need to check for other privileges for this table.
@@ -1216,7 +1214,7 @@ static bool check_locking_clause_access(THD *thd, Global_tables_list tables) {
       }
 
       if (!access_is_granted) {
-        const Security_context *sctx = thd->security_context();
+        const auto *const sctx = thd.security_context();
 
         my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0),
                  "SELECT with locking clause", sctx->priv_user().str,
@@ -1236,7 +1234,7 @@ static bool check_locking_clause_access(THD *thd, Global_tables_list tables) {
   of the query (and possibly to other entities).
 */
 
-bool Sql_cmd_select::precheck(THD *thd) {
+bool Sql_cmd_select::precheck(THD &thd) {
   /*
     lex->exchange != NULL implies SELECT .. INTO OUTFILE and this
     requires FILE_ACL access.
@@ -1277,7 +1275,7 @@ bool Sql_cmd_select::precheck(THD *thd) {
   Perform an authorization check for a prepared SELECT statement.
 */
 
-bool Sql_cmd_select::check_privileges(THD *thd) {
+bool Sql_cmd_select::check_privileges(THD &thd) {
   /*
     lex->exchange != nullptr implies SELECT .. INTO OUTFILE and this
     requires FILE_ACL access.
@@ -1299,10 +1297,10 @@ bool Sql_cmd_select::check_privileges(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_dml::check_all_table_privileges(THD *thd) {
+bool Sql_cmd_dml::check_all_table_privileges(THD &thd) {
   // Check for all possible DML privileges
 
-  const Table_ref *const first_not_own_table = thd->lex->first_not_own_table();
+  const Table_ref *const first_not_own_table = thd.lex->first_not_own_table();
   for (Table_ref *tr = lex->query_tables; tr != first_not_own_table;
        tr = tr->next_global) {
     if (tr->is_internal())  // No privilege check required for internal tables
@@ -1323,8 +1321,7 @@ bool Sql_cmd_dml::check_all_table_privileges(THD *thd) {
     }
     if (tr->referencing_view == nullptr) {
       // This is a base table
-      if (check_single_table_access(thd, want_privilege, tr, false))
-        return true;
+      if (check_single_table_access(thd, want_privilege, tr, false)) return true;
     } else {
       // This is a view, set handler for transformation of errors
       Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
@@ -1339,8 +1336,8 @@ bool Sql_cmd_dml::check_all_table_privileges(THD *thd) {
 }
 
 const MYSQL_LEX_CSTRING *Sql_cmd_dml::get_eligible_secondary_engine(
-    THD *thd) const {
-  return get_eligible_secondary_engine_from(thd->lex);
+    THD &thd) const {
+  return get_eligible_secondary_engine_from(thd.lex);
 }
 
 /*****************************************************************************
@@ -1457,7 +1454,7 @@ static bool sj_table_is_included(JOIN *join, JOIN_TAB *join_tab) {
   return true;
 }
 
-SJ_TMP_TABLE *create_sj_tmp_table(THD *thd, JOIN *join,
+SJ_TMP_TABLE *create_sj_tmp_table(THD &thd, JOIN *join,
                                   SJ_TMP_TABLE_TAB *first_tab,
                                   SJ_TMP_TABLE_TAB *last_tab) {
   uint jt_rowid_offset =
@@ -1477,10 +1474,10 @@ SJ_TMP_TABLE *create_sj_tmp_table(THD *thd, JOIN *join,
   SJ_TMP_TABLE *sjtbl;
   if (jt_rowid_offset) /* Temptable has at least one rowid */
   {
-    sjtbl = new (thd->mem_root) SJ_TMP_TABLE;
+    sjtbl = new (thd.mem_root) SJ_TMP_TABLE;
     if (sjtbl == nullptr) return nullptr;
     sjtbl->tabs =
-        thd->mem_root->ArrayAlloc<SJ_TMP_TABLE_TAB>(last_tab - first_tab);
+        thd.mem_root->ArrayAlloc<SJ_TMP_TABLE_TAB>(last_tab - first_tab);
     if (sjtbl->tabs == nullptr) return nullptr;
     sjtbl->tabs_end = std::uninitialized_copy(first_tab, last_tab, sjtbl->tabs);
     sjtbl->is_confluent = false;
@@ -1499,7 +1496,7 @@ SJ_TMP_TABLE *create_sj_tmp_table(THD *thd, JOIN *join,
       not depend on anything at all, ie this is
         WHERE const IN (uncorrelated select)
     */
-    if (!(sjtbl = new (thd->mem_root) SJ_TMP_TABLE))
+    if (!(sjtbl = new (thd.mem_root) SJ_TMP_TABLE))
       return nullptr; /* purecov: inspected */
     sjtbl->tmp_table = nullptr;
     sjtbl->is_confluent = true;
@@ -1649,7 +1646,7 @@ SJ_TMP_TABLE *create_sj_tmp_table(THD *thd, JOIN *join,
 
 static bool setup_semijoin_dups_elimination(JOIN *join, uint no_jbuf_after) {
   uint tableno;
-  THD *thd = join->thd;
+  auto &thd = *join->thd;
   DBUG_TRACE;
   ASSERT_BEST_REF_IN_JOIN_ORDER(join);
 
@@ -1820,7 +1817,7 @@ static bool setup_semijoin_dups_elimination(JOIN *join, uint no_jbuf_after) {
           }
         }
 
-        SJ_TMP_TABLE *sjtbl = create_sj_tmp_table(thd, join, sjtabs, last_tab);
+        auto *const sjtbl = create_sj_tmp_table(thd, join, sjtabs, last_tab);
         if (sjtbl == nullptr) {
           return true;
         }
@@ -1977,7 +1974,7 @@ void JOIN::reset() {
 
   if (query_block->has_ft_funcs()) {
     /* TODO: move the code to JOIN::exec */
-    (void)init_ftfuncs(thd, query_block);
+    (void)init_ftfuncs(*thd, query_block);
   }
 }
 
@@ -1997,7 +1994,7 @@ bool JOIN::prepare_result() {
 
   error = 0;
 
-  if (query_block->query_result()->start_execution(thd)) goto err;
+  if (query_block->query_result()->start_execution(*thd)) goto err;
 
   return false;
 
@@ -2123,20 +2120,20 @@ void JOIN::cleanup_item_list(const mem_root_deque<Item *> &items) const {
   @returns false if success, true if error
 */
 
-bool Query_block::optimize(THD *thd, bool finalize_access_paths) {
+bool Query_block::optimize(THD &thd, bool finalize_access_paths) {
   DBUG_TRACE;
 
   assert(join == nullptr);
-  JOIN *const join_local = new (thd->mem_root) JOIN(thd, this);
+  auto *const join_local = new (thd.mem_root) JOIN(thd, this);
   if (!join_local) return true; /* purecov: inspected */
 
   /*
     Updating Query_block::join requires acquiring THD::LOCK_query_plan
     to avoid races when EXPLAIN FOR CONNECTION is used.
   */
-  thd->lock_query_plan();
+  thd.lock_query_plan();
   join = join_local;
-  thd->unlock_query_plan();
+  thd.unlock_query_plan();
 
   if (join->optimize(finalize_access_paths)) return true;
 
@@ -2165,48 +2162,47 @@ bool Query_block::optimize(THD *thd, bool finalize_access_paths) {
 
   @todo - skip this if we have table SELECT privileges for all tables
 */
-bool Query_block::check_column_privileges(THD *thd) {
+bool Query_block::check_column_privileges(THD &thd) {
   const Column_privilege_tracker tracker(thd, SELECT_ACL);
 
   for (Item *item : visible_fields()) {
     if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
-  if (m_current_table_nest &&
-      check_privileges_for_join(thd, m_current_table_nest))
+  if (m_current_table_nest && check_privileges_for_join(thd, m_current_table_nest))
     return true;
   if (where_cond() != nullptr &&
       where_cond()->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                         pointer_cast<uchar *>(thd)))
+                         pointer_cast<uchar *>(&thd)))
     return true;
   for (ORDER *group = group_list.first; group; group = group->next) {
     if ((*group->item)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
   if (having_cond() != nullptr &&
       having_cond()->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                          pointer_cast<uchar *>(thd)))
+                          pointer_cast<uchar *>(&thd)))
     return true;
   List_iterator<Window> wi(m_windows);
   Window *w;
   while ((w = wi++)) {
     for (ORDER *wp = w->first_partition_by(); wp != nullptr; wp = wp->next)
       if ((*wp->item)->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                            pointer_cast<uchar *>(thd)))
+                            pointer_cast<uchar *>(&thd)))
         return true;
 
     for (ORDER *wo = w->first_order_by(); wo != nullptr; wo = wo->next)
       if ((*wo->item)->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                            pointer_cast<uchar *>(thd)))
+                            pointer_cast<uchar *>(&thd)))
         return true;
   }
   for (ORDER *order = order_list.first; order; order = order->next) {
     if ((*order->item)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
 
@@ -2224,14 +2220,14 @@ bool Query_block::check_column_privileges(THD *thd) {
   @returns false if success, true if error (insufficient privileges)
 */
 
-bool check_privileges_for_join(THD *thd, mem_root_deque<Table_ref *> *tables) {
-  thd->want_privilege = SELECT_ACL;
+bool check_privileges_for_join(THD &thd, mem_root_deque<Table_ref *> *tables) {
+  thd.want_privilege = SELECT_ACL;
 
   for (Table_ref *table_ref : *tables) {
     if (table_ref->join_cond() != nullptr &&
         table_ref->join_cond()->walk(&Item::check_column_privileges,
                                      enum_walk::PREFIX,
-                                     pointer_cast<uchar *>(thd)))
+                                     pointer_cast<uchar *>(&thd)))
       return true;
 
     if (table_ref->nested_join != nullptr &&
@@ -2251,12 +2247,12 @@ bool check_privileges_for_join(THD *thd, mem_root_deque<Table_ref *> *tables) {
 
   @returns false if success, true if error (insufficient privileges)
 */
-bool check_privileges_for_list(THD *thd, const mem_root_deque<Item *> &items,
+bool check_privileges_for_list(THD &thd, const mem_root_deque<Item *> &items,
                                Access_bitmask privileges) {
-  thd->want_privilege = privileges;
+  thd.want_privilege = privileges;
   for (Item *item : items) {
     if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
   return false;
@@ -2270,7 +2266,7 @@ bool check_privileges_for_list(THD *thd, const mem_root_deque<Item *> &items,
   @returns false if success, true if error (insufficient privileges)
 */
 
-bool Query_block::check_privileges_for_subqueries(THD *thd) {
+bool Query_block::check_privileges_for_subqueries(THD &thd) {
   for (Query_expression *query_expression = first_inner_query_expression();
        query_expression;
        query_expression = query_expression->next_query_expression()) {
@@ -2438,17 +2434,16 @@ void calc_length_and_keyparts(Key_use *keyuse, JOIN_TAB *tab, const uint key,
   *keyparts_out = keyparts;
 }
 
-bool init_ref(THD *thd, unsigned keyparts, unsigned length, unsigned keyno,
+bool init_ref(THD &thd, unsigned keyparts, unsigned length, unsigned keyno,
               Index_lookup *ref) {
   ref->key_parts = keyparts;
   ref->key_length = length;
   ref->key = keyno;
-  if (!(ref->key_buff = thd->mem_root->ArrayAlloc<uchar>(ALIGN_SIZE(length))) ||
-      !(ref->key_buff2 =
-            thd->mem_root->ArrayAlloc<uchar>(ALIGN_SIZE(length))) ||
-      !(ref->key_copy = thd->mem_root->ArrayAlloc<store_key *>(keyparts)) ||
-      !(ref->items = thd->mem_root->ArrayAlloc<Item *>(keyparts)) ||
-      !(ref->cond_guards = thd->mem_root->ArrayAlloc<bool *>(keyparts))) {
+  if (!(ref->key_buff = thd.mem_root->ArrayAlloc<uchar>(ALIGN_SIZE(length))) ||
+      !(ref->key_buff2 = thd.mem_root->ArrayAlloc<uchar>(ALIGN_SIZE(length))) ||
+      !(ref->key_copy = thd.mem_root->ArrayAlloc<store_key *>(keyparts)) ||
+      !(ref->items = thd.mem_root->ArrayAlloc<Item *>(keyparts)) ||
+      !(ref->cond_guards = thd.mem_root->ArrayAlloc<bool *>(keyparts))) {
     return true;
   }
   ref->key_err = true;
@@ -2458,7 +2453,7 @@ bool init_ref(THD *thd, unsigned keyparts, unsigned length, unsigned keyno,
   return false;
 }
 
-bool init_ref_part(THD *thd, unsigned part_no, Item *val, bool *cond_guard,
+bool init_ref_part(THD &thd, unsigned part_no, Item *val, bool *cond_guard,
                    bool null_rejecting, table_map const_tables,
                    table_map used_tables, bool nullable,
                    const KEY_PART_INFO *key_part_info, uchar *key_buff,
@@ -2469,12 +2464,12 @@ bool init_ref_part(THD *thd, unsigned part_no, Item *val, bool *cond_guard,
   if (null_rejecting && (nullable || val->is_nullable()))
     ref->null_rejecting |= (key_part_map)1 << part_no;
 
-  store_key *s_key = get_store_key(thd, val, used_tables, const_tables,
-                                   key_part_info, key_buff, nullable);
-  if (unlikely(!s_key || thd->is_error())) return true;
+  auto *const s_key = get_store_key(thd, val, used_tables, const_tables,
+                                    key_part_info, key_buff, nullable);
+  if (unlikely(!s_key || thd.is_error())) return true;
 
   if (used_tables & ~INNER_TABLE_BIT ||
-      !evaluate_during_optimization(val, thd->lex->current_query_block())) {
+      !evaluate_during_optimization(val, thd.lex->current_query_block())) {
     /* Comparing against a non-constant. */
     ref->key_copy[part_no] = s_key;
   } else {
@@ -2547,17 +2542,17 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
 
   const uint key = org_keyuse->key;
   const bool ftkey = (org_keyuse->keypart == FT_KEYPART);
-  THD *const thd = join->thd;
+  auto &thd = *join->thd;
   uint keyparts, length;
-  TABLE *const table = j->table();
-  KEY *const keyinfo = table->key_info + key;
+  auto *const table = j->table();
+  auto *const keyinfo = table->key_info + key;
   Key_use *chosen_keyuses[MAX_REF_PARTS];
 
   assert(j->keys().is_set(org_keyuse->key));
 
   /* Calculate the length of the used key. */
   if (ftkey) {
-    Item_func_match *ifm = down_cast<Item_func_match *>(org_keyuse->val);
+    auto *const ifm = down_cast<Item_func_match *>(org_keyuse->val);
 
     length = 0;
     keyparts = 1;
@@ -2565,7 +2560,7 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
   } else /* not ftkey */
     calc_length_and_keyparts(org_keyuse, j, key, used_tables, chosen_keyuses,
                              &length, &keyparts, nullptr, nullptr);
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     return true;
   }
   /* set up fieldref */
@@ -2660,7 +2655,7 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
     j->position()->rows_fetched = 1.0;
   }
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 namespace {
@@ -2669,7 +2664,7 @@ class store_key_const_item final : public store_key {
   int cached_result = -1;
 
  public:
-  store_key_const_item(THD *thd, Field *to_field_arg, uchar *ptr,
+  store_key_const_item(THD &thd, Field *to_field_arg, uchar *ptr,
                        uchar *null_ptr_arg, uint length, Item *item_arg)
       : store_key(thd, to_field_arg, ptr, null_ptr_arg, length, item_arg) {}
   const char *name() const override { return STORE_KEY_CONST_NAME; }
@@ -2695,7 +2690,7 @@ class store_key_json_item final : public store_key {
   bool m_inited{false};
 
  public:
-  store_key_json_item(THD *thd, Field *to_field_arg, uchar *ptr,
+  store_key_json_item(THD &thd, Field *to_field_arg, uchar *ptr,
                       uchar *null_ptr_arg, uint length, Item *item_arg,
                       bool const_key_arg)
       : store_key(thd, to_field_arg, ptr, null_ptr_arg, length, item_arg),
@@ -2711,28 +2706,28 @@ class store_key_json_item final : public store_key {
 
 }  // namespace
 
-static store_key *get_store_key(THD *thd, Item *val, table_map used_tables,
+static store_key *get_store_key(THD &thd, Item *val, table_map used_tables,
                                 table_map const_tables,
                                 const KEY_PART_INFO *key_part, uchar *key_buff,
                                 uint maybe_null) {
   if (key_part->field->is_array()) {
-    return new (thd->mem_root)
+    return new (thd.mem_root)
         store_key_json_item(thd, key_part->field, key_buff + maybe_null,
                             maybe_null ? key_buff : nullptr, key_part->length,
                             val, (!((~const_tables) & used_tables)));
   }
   if (!((~const_tables) & used_tables))  // if const item
   {
-    return new (thd->mem_root) store_key_const_item(
+    return new (thd.mem_root) store_key_const_item(
         thd, key_part->field, key_buff + maybe_null,
         maybe_null ? key_buff : nullptr, key_part->length, val);
   }
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       store_key(thd, key_part->field, key_buff + maybe_null,
                 maybe_null ? key_buff : nullptr, key_part->length, val);
 }
 
-store_key::store_key(THD *thd, Field *field_arg, uchar *ptr, uchar *null,
+store_key::store_key(THD &thd, Field *field_arg, uchar *ptr, uchar *null,
                      uint length, Item *item_arg)
     : item(item_arg) {
   if (field_arg->type() == MYSQL_TYPE_BLOB ||
@@ -2741,13 +2736,13 @@ store_key::store_key(THD *thd, Field *field_arg, uchar *ptr, uchar *null,
       Key segments are always packed with a 2 byte length prefix.
       See mi_rkey for details.
     */
-    to_field = new (thd->mem_root) Field_varstring(
+    to_field = new (thd.mem_root) Field_varstring(
         ptr, length, 2, null, 1, Field::NONE, field_arg->field_name,
         field_arg->table->s, field_arg->charset());
     to_field->init(field_arg->table);
   } else
     to_field =
-        field_arg->new_key_field(thd->mem_root, field_arg->table, ptr, null, 1);
+        field_arg->new_key_field(thd.mem_root, field_arg->table, ptr, null, 1);
 
   // If the item is nullable, but we cannot store null, make
   // to_field temporary nullable so that we can check in copy_inner()
@@ -2757,19 +2752,17 @@ store_key::store_key(THD *thd, Field *field_arg, uchar *ptr, uchar *null,
 }
 
 store_key::store_key_result store_key::copy() {
-  enum store_key_result result;
-  THD *thd = current_thd;
-  const enum_check_fields saved_check_for_truncated_fields =
-      thd->check_for_truncated_fields;
-  const sql_mode_t sql_mode = thd->variables.sql_mode;
-  thd->variables.sql_mode &= ~(MODE_NO_ZERO_IN_DATE | MODE_NO_ZERO_DATE);
+  auto &thd = *current_thd;
+  const auto saved_check_for_truncated_fields = thd.check_for_truncated_fields;
+  const auto sql_mode = thd.variables.sql_mode;
+  thd.variables.sql_mode &= ~(MODE_NO_ZERO_IN_DATE | MODE_NO_ZERO_DATE);
 
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
-  result = copy_inner();
+  const auto result = copy_inner();
 
-  thd->check_for_truncated_fields = saved_check_for_truncated_fields;
-  thd->variables.sql_mode = sql_mode;
+  thd.check_for_truncated_fields = saved_check_for_truncated_fields;
+  thd.variables.sql_mode = sql_mode;
 
   return result;
 }
@@ -2789,10 +2782,10 @@ enum store_key::store_key_result store_key_hash_item::copy_inner() {
 namespace {
 
 enum store_key::store_key_result store_key_json_item::copy_inner() {
-  THD *thd = current_thd;
-  TABLE *table = to_field->table;
+  auto &thd = *current_thd;
+  auto *const table = to_field->table;
   // Temporarily mark all table's fields writable to avoid assert.
-  my_bitmap_map *old_map = dbug_tmp_use_all_columns(table, table->write_set);
+  auto *const old_map = dbug_tmp_use_all_columns(table, table->write_set);
   if (!m_inited) {
     Json_wrapper wr;
     String str_val, buf;
@@ -2811,21 +2804,21 @@ enum store_key::store_key_result store_key_json_item::copy_inner() {
 
   dbug_tmp_restore_column_map(table->write_set, old_map);
   null_key = to_field->is_null() || item->null_value;
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return STORE_KEY_OK;
 }
 
 }  // namespace
 
 static store_key::store_key_result type_conversion_status_to_store_key(
-    THD *thd, type_conversion_status ts) {
+    THD &thd, type_conversion_status ts) {
   switch (ts) {
     case TYPE_OK:
       return store_key::STORE_KEY_OK;
     case TYPE_NOTE_TRUNCATED:
     case TYPE_WARN_TRUNCATED:
     case TYPE_NOTE_TIME_TRUNCATED:
-      if (thd->check_for_truncated_fields)
+      if (thd.check_for_truncated_fields)
         return store_key::STORE_KEY_CONV;
       else
         return store_key::STORE_KEY_OK;
@@ -2842,16 +2835,16 @@ static store_key::store_key_result type_conversion_status_to_store_key(
 }
 
 enum store_key::store_key_result store_key::copy_inner() {
-  THD *thd = current_thd;
-  TABLE *table = to_field->table;
-  my_bitmap_map *old_map = dbug_tmp_use_all_columns(table, table->write_set);
-  const type_conversion_status save_res = item->save_in_field(to_field, true);
+  auto &thd = *current_thd;
+  auto *const table = to_field->table;
+  auto *const old_map = dbug_tmp_use_all_columns(table, table->write_set);
+  const auto save_res = item->save_in_field(to_field, true);
   store_key_result res;
   /*
     Item::save_in_field() may call Item::val_xxx(). And if this is a subquery
     we need to check for errors executing it and react accordingly.
   */
-  if (save_res != TYPE_OK && thd->is_error())
+  if (save_res != TYPE_OK && thd.is_error())
     res = STORE_KEY_FATAL;
   else
     res = type_conversion_status_to_store_key(thd, save_res);
@@ -3109,7 +3102,7 @@ void QEP_TAB::push_index_cond(const JOIN_TAB *join_tab, uint keyno,
   */
   if (condition() &&
       tbl->file->index_flags(keyno, 0, true) & HA_DO_INDEX_COND_PUSHDOWN &&
-      hint_key_state(join_->thd, table_ref, keyno, ICP_HINT_ENUM,
+      hint_key_state(*join_->thd, table_ref, keyno, ICP_HINT_ENUM,
                      OPTIMIZER_SWITCH_INDEX_CONDITION_PUSHDOWN) &&
       join_->thd->lex->sql_command != SQLCOM_UPDATE_MULTI &&
       join_->thd->lex->sql_command != SQLCOM_DELETE_MULTI &&
@@ -3249,7 +3242,7 @@ bool JOIN::setup_semijoin_materialized_table(JOIN_TAB *tab, uint tableno,
   name[len] = '\0';
   TABLE *table;
   if (!(table =
-            create_tmp_table(thd, &sjm_exec->table_param,
+            create_tmp_table(*thd, &sjm_exec->table_param,
                              emb_sj_nest->nested_join->sj_inner_exprs, nullptr,
                              true /* distinct */, true /* save_sum_fields */,
                              thd->variables.option_bits | TMP_TABLE_ALL_COLUMNS,
@@ -3338,8 +3331,8 @@ bool JOIN::setup_semijoin_materialized_table(JOIN_TAB *tab, uint tableno,
     Key_use objects are required so that create_ref_for_key() can set up
     a proper ref access for this table.
   */
-  Key_use_array *keyuse =
-      create_keyuse_for_table(thd, field_count, sjm_opt->mat_fields,
+  auto *const keyuse =
+      create_keyuse_for_table(*thd, field_count, sjm_opt->mat_fields,
                               emb_sj_nest->nested_join->sj_outer_exprs);
   if (!keyuse) return true;
 
@@ -3799,7 +3792,7 @@ void JOIN::join_free() {
       TODO: unlock tables even if the join isn't top level select in the
       tree.
     */
-    mysql_unlock_read_tables(thd, lock);  // Don't free join->lock
+    mysql_unlock_read_tables(*thd, lock);  // Don't free join->lock
     DEBUG_SYNC(thd, "after_join_free_unlock");
     lock = nullptr;
   }
@@ -4282,7 +4275,7 @@ void free_underlaid_joins(Query_block *select) {
   @retval true  Error
 */
 
-bool Query_block::change_query_result(THD *thd,
+bool Query_block::change_query_result(THD &thd,
                                       Query_result_interceptor *new_result,
                                       Query_result_interceptor *old_result) {
   DBUG_TRACE;
@@ -4338,7 +4331,7 @@ bool JOIN::add_having_as_tmp_table_cond(uint curr_tmp_table) {
   */
   Item *sort_table_cond =
       (rollup_state == RollupState::NONE)
-          ? make_cond_for_table(thd, having_cond, used_tables, table_map{0},
+          ? make_cond_for_table(*thd, having_cond, used_tables, table_map{0},
                                 false)
           : nullptr;
   if (sort_table_cond) {
@@ -4347,13 +4340,13 @@ bool JOIN::add_having_as_tmp_table_cond(uint curr_tmp_table) {
     else {
       curr_table->set_condition(
           new Item_cond_and(curr_table->condition(), sort_table_cond));
-      if (curr_table->condition()->fix_fields(thd, nullptr)) return true;
+      if (curr_table->condition()->fix_fields(*thd, nullptr)) return true;
     }
     curr_table->condition()->apply_is_true();
     DBUG_EXECUTE("where", print_where(thd, curr_table->condition(),
                                       "select and having", QT_ORDINARY););
 
-    having_cond = make_cond_for_table(thd, having_cond, ~table_map{0},
+    having_cond = make_cond_for_table(*thd, having_cond, ~table_map{0},
                                       ~used_tables, false);
     DBUG_EXECUTE("where", print_where(thd, having_cond, "having after sort",
                                       QT_ORDINARY););
@@ -4368,7 +4361,7 @@ bool JOIN::add_having_as_tmp_table_cond(uint curr_tmp_table) {
 }
 
 bool CreateFramebufferTable(
-    THD *thd, const Temp_table_param &tmp_table_param,
+    THD &thd, const Temp_table_param &tmp_table_param,
     const Query_block &query_block, const mem_root_deque<Item *> &source_fields,
     const mem_root_deque<Item *> &window_output_fields,
     Func_ptr_array *mapping_from_source_to_window_output, Window *window) {
@@ -4381,7 +4374,7 @@ bool CreateFramebufferTable(
     buffering.
   */
   Temp_table_param *par =
-      new (thd->mem_root) Temp_table_param(thd->mem_root, tmp_table_param);
+      new (thd.mem_root) Temp_table_param(thd.mem_root, tmp_table_param);
   par->m_window_frame_buffer = true;
 
   // Don't include temporary fields that originally came from
@@ -4555,7 +4548,7 @@ bool JOIN::make_tmp_tables_info() {
       After this slice has been used, overwrite the base slice again with
       the copy in the save slice.
     */
-    if (alloc_ref_item_slice(thd, REF_SLICE_SAVED_BASE)) return true;
+    if (alloc_ref_item_slice(*thd, REF_SLICE_SAVED_BASE)) return true;
 
     copy_ref_item_slice(REF_SLICE_SAVED_BASE, REF_SLICE_ACTIVE);
     current_ref_item_slice = REF_SLICE_SAVED_BASE;
@@ -4595,18 +4588,18 @@ bool JOIN::make_tmp_tables_info() {
       Allocate a slice of ref items that describe the items to be copied
       from the first temporary table.
     */
-    if (alloc_ref_item_slice(thd, REF_SLICE_TMP1)) return true;
+    if (alloc_ref_item_slice(*thd, REF_SLICE_TMP1)) return true;
 
     // Change sum_fields reference to calculated fields in tmp_table
     if (streaming_aggregation || qep_tab[curr_tmp_table].table()->group ||
         tmp_table_param.precomputed_group_by) {
-      if (change_to_use_tmp_fields(fields, thd, ref_items[REF_SLICE_TMP1],
+      if (change_to_use_tmp_fields(fields, *thd, ref_items[REF_SLICE_TMP1],
                                    &tmp_fields[REF_SLICE_TMP1],
                                    query_block->m_added_non_hidden_fields))
         return true;
     } else {
       if (change_to_use_tmp_fields_except_sums(
-              fields, thd, query_block, ref_items[REF_SLICE_TMP1],
+              fields, *thd, query_block, ref_items[REF_SLICE_TMP1],
               &tmp_fields[REF_SLICE_TMP1],
               query_block->m_added_non_hidden_fields))
         return true;
@@ -4739,17 +4732,17 @@ bool JOIN::make_tmp_tables_info() {
               is_agg_loose_index_scan(qep_tab[0].range_scan()));
         if (prepare_sum_aggregators(sum_funcs, need_distinct)) return true;
         group_list.clean();
-        if (setup_sum_funcs(thd, sum_funcs)) return true;
+        if (setup_sum_funcs(*thd, sum_funcs)) return true;
       }
 
       /*
         Allocate a slice of ref items that describe the items to be copied
         from the second temporary table.
       */
-      if (alloc_ref_item_slice(thd, REF_SLICE_TMP2)) return true;
+      if (alloc_ref_item_slice(*thd, REF_SLICE_TMP2)) return true;
 
       // No sum funcs anymore
-      if (change_to_use_tmp_fields(&tmp_fields[REF_SLICE_TMP1], thd,
+      if (change_to_use_tmp_fields(&tmp_fields[REF_SLICE_TMP1], *thd,
                                    ref_items[REF_SLICE_TMP2],
                                    &tmp_fields[REF_SLICE_TMP2],
                                    query_block->m_added_non_hidden_fields))
@@ -4828,7 +4821,7 @@ bool JOIN::make_tmp_tables_info() {
         !(qep_tab && qep_tab[0].range_scan() &&
           is_agg_loose_index_scan(qep_tab[0].range_scan()));
     if (prepare_sum_aggregators(sum_funcs, need_distinct)) return true;
-    if (setup_sum_funcs(thd, sum_funcs) || thd->is_fatal_error()) return true;
+    if (setup_sum_funcs(*thd, sum_funcs) || thd->is_fatal_error()) return true;
   }
 
   if (qep_tab && (!group_list.empty() ||
@@ -4926,7 +4919,7 @@ bool JOIN::make_tmp_tables_info() {
            After this slice has been used, overwrite the base slice again with
            the copy in the save slice.
            */
-          if (alloc_ref_item_slice(thd, REF_SLICE_SAVED_BASE)) return true;
+          if (alloc_ref_item_slice(*thd, REF_SLICE_SAVED_BASE)) return true;
 
           copy_ref_item_slice(REF_SLICE_SAVED_BASE, REF_SLICE_ACTIVE);
           current_ref_item_slice = REF_SLICE_SAVED_BASE;
@@ -4958,9 +4951,9 @@ bool JOIN::make_tmp_tables_info() {
                                       "window output buffer"))
           return true;
 
-        if (alloc_ref_item_slice(thd, widx)) return true;
+        if (alloc_ref_item_slice(*thd, widx)) return true;
 
-        if (change_to_use_tmp_fields(curr_fields, thd, ref_items[widx],
+        if (change_to_use_tmp_fields(curr_fields, *thd, ref_items[widx],
                                      &tmp_fields[widx],
                                      query_block->m_added_non_hidden_fields,
                                      /*windowing*/ true))
@@ -4974,13 +4967,13 @@ bool JOIN::make_tmp_tables_info() {
 
       if (m_windows[wno]->needs_buffering()) {
         if (CreateFramebufferTable(
-                thd, tmp_table_param, *query_block, *orig_fields, *curr_fields,
+                *thd, tmp_table_param, *query_block, *orig_fields, *curr_fields,
                 tab->tmp_table_param->items_to_copy, m_windows[wno])) {
           return true;
         }
       }
 
-      if (m_windows[wno]->make_special_rows_cache(thd, tab->table()))
+      if (m_windows[wno]->make_special_rows_cache(*thd, tab->table()))
         return true;
 
       ORDER_with_src w_partition(m_windows[wno]->sorting_order(),
@@ -5152,7 +5145,7 @@ bool JOIN::add_sorting_to_table(uint idx, ORDER_with_src *sort_order,
     // items from order_arg.
     const Switch_ref_item_slice slice_switch(this, tab->ref_item_slice);
     tab->filesort = new (thd->mem_root)
-        Filesort(thd, {tab->table()}, keep_buffers, sort_order->order,
+        Filesort(*thd, {tab->table()}, keep_buffers, sort_order->order,
                  HA_POS_ERROR, /*remove_duplicates=*/false, force_sort_rowids,
                  /*unwrap_rollup=*/sort_before_group);
     tab->filesort_pushed_order = sort_order->order;

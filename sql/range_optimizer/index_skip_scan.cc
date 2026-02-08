@@ -67,7 +67,7 @@
 */
 
 IndexSkipScanIterator::IndexSkipScanIterator(
-    THD *thd, TABLE *table_arg, KEY *index_info, uint use_index,
+    THD &thd, TABLE *table_arg, KEY *index_info, uint use_index,
     uint eq_prefix_len, uint eq_prefix_key_parts, EQPrefix *eq_prefixes,
     uint used_key_parts_arg, MEM_ROOT *return_mem_root,
     bool has_aggregate_function, uchar *min_range_key_arg,

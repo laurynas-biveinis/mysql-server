@@ -94,7 +94,7 @@ class Foreign_key_name_error_handler : public Internal_error_handler {
  public:
   Foreign_key_name_error_handler(const char *name_arg) : name(name_arg) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_DUP_ENTRY) {
@@ -112,9 +112,9 @@ bool Foreign_key_impl::store(Open_dictionary_tables_ctx *otx) {
     a code bug).
   */
   Foreign_key_name_error_handler error_handler(name().c_str());
-  otx->get_thd()->push_internal_handler(&error_handler);
+  otx->get_thd().push_internal_handler(&error_handler);
   bool error = Weak_object_impl::store(otx);
-  otx->get_thd()->pop_internal_handler();
+  otx->get_thd().pop_internal_handler();
   return error;
 }
 

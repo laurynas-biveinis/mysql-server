@@ -81,13 +81,13 @@ const LEX_CSTRING Gtid_table_access_context::DB_NAME = {
 */
 static void init_thd(THD **p_thd) {
   DBUG_TRACE;
-  THD *thd = *p_thd;
-  thd->thread_stack = reinterpret_cast<char *>(p_thd);
-  thd->set_command(COM_DAEMON);
-  thd->security_context()->skip_grants();
-  thd->system_thread = SYSTEM_THREAD_COMPRESS_GTID_TABLE;
-  thd->store_globals();
-  thd->set_time();
+  auto &thd = **p_thd;
+  thd.thread_stack = reinterpret_cast<char *>(p_thd);
+  thd.set_command(COM_DAEMON);
+  thd.security_context()->skip_grants();
+  thd.system_thread = SYSTEM_THREAD_COMPRESS_GTID_TABLE;
+  thd.store_globals();
+  thd.set_time();
 }
 
 /**
@@ -96,33 +96,33 @@ static void init_thd(THD **p_thd) {
 
   @param thd Thread requesting to be destroyed
 */
-static void deinit_thd(THD *thd) {
+static void deinit_thd(THD &thd) {
   DBUG_TRACE;
-  thd->release_resources();
-  thd->restore_globals();
-  delete thd;
+  thd.release_resources();
+  thd.restore_globals();
+  delete &thd;
   current_thd = nullptr;
 }
 
 THD *Gtid_table_access_context::create_thd() {
-  THD *thd = System_table_access::create_thd();
-  thd->system_thread = SYSTEM_THREAD_COMPRESS_GTID_TABLE;
+  auto &thd = *System_table_access::create_thd();
+  thd.system_thread = SYSTEM_THREAD_COMPRESS_GTID_TABLE;
   /*
     This is equivalent to a new "statement". For that reason, we call
     both lex_start() and mysql_reset_thd_for_next_command.
   */
   lex_start(thd);
   mysql_reset_thd_for_next_command(thd);
-  thd->set_skip_readonly_check();
-  return (thd);
+  thd.set_skip_readonly_check();
+  return &thd;
 }
 
-void Gtid_table_access_context::drop_thd(THD *thd) {
-  thd->reset_skip_readonly_check();
+void Gtid_table_access_context::drop_thd(THD &thd) {
+  thd.reset_skip_readonly_check();
   System_table_access::drop_thd(thd);
 }
 
-void Gtid_table_access_context::before_open(THD *) {
+void Gtid_table_access_context::before_open(THD &) {
   DBUG_TRACE;
   /*
     Allow to operate the gtid_executed table
@@ -163,25 +163,23 @@ bool Gtid_table_access_context::init(THD **thd, TABLE **table, bool is_write) {
   }
 
   (*thd)->is_operating_gtid_table_implicitly = true;
-  bool ret = this->open_table(
-      *thd, DB_NAME, TABLE_NAME, Gtid_table_persistor::number_fields,
+  auto ret = this->open_table(
+      **thd, DB_NAME, TABLE_NAME, Gtid_table_persistor::number_fields,
       m_is_write ? TL_WRITE : TL_READ, table, &m_backup);
 
   return ret;
 }
 
-bool Gtid_table_access_context::deinit(THD *thd, TABLE *table, bool error,
+bool Gtid_table_access_context::deinit(THD &thd, TABLE *table, bool error,
                                        bool need_commit) {
   DBUG_TRACE;
-
-  bool err;
 
   /*
     This fails on errors committing the info, or when
     replica_preserve_commit_order is enabled and a previous transaction
     has failed.  In both cases, the error is reported already.
   */
-  err = this->close_table(thd, table, &m_backup, 0 != error, need_commit);
+  auto err = this->close_table(thd, table, &m_backup, 0 != error, need_commit);
 
   /*
     If Gtid is inserted through Attachable_trx_rw its has been done
@@ -190,18 +188,18 @@ bool Gtid_table_access_context::deinit(THD *thd, TABLE *table, bool error,
     as the only vulnerable part there relates to gtid (and is blocked
     from recursive invocation).
   */
-  if (thd->is_attachable_rw_transaction_active())
-    thd->end_attachable_transaction();
+  if (thd.is_attachable_rw_transaction_active())
+    thd.end_attachable_transaction();
 
-  thd->is_operating_gtid_table_implicitly = false;
+  thd.is_operating_gtid_table_implicitly = false;
   /* Re-enable binlog */
   if (m_is_write)
-    thd->variables.option_bits = m_tmp_disable_binlog__save_options;
+    thd.variables.option_bits = m_tmp_disable_binlog__save_options;
   if (this->m_skip_readonly_set) {
-    thd->reset_skip_readonly_check();
+    thd.reset_skip_readonly_check();
     this->m_skip_readonly_set = false;
   }
-  if (m_drop_thd_object) this->drop_thd(m_drop_thd_object);
+  if (m_drop_thd_object) this->drop_thd(*m_drop_thd_object);
 
   return err;
 }
@@ -357,20 +355,21 @@ end:
     return 0;
 }
 
-int Gtid_table_persistor::save(THD *thd, const Gtid *gtid) {
+int Gtid_table_persistor::save(THD &thd, const Gtid *gtid) {
   DBUG_TRACE;
-  int error = 0;
+  auto error = 0;
   TABLE *table = nullptr;
   Gtid_table_access_context table_access_ctx;
+  THD *thd_ptr = &thd;
 
   /* Get source id */
   global_tsid_lock->rdlock();
   const auto &tsid = global_tsid_map->sidno_to_tsid(gtid->sidno);
   global_tsid_lock->unlock();
-  std::string sid_str = tsid.get_uuid().to_string();
-  std::string tag_str = tsid.get_tag().to_string();
+  auto sid_str = tsid.get_uuid().to_string();
+  auto tag_str = tsid.get_tag().to_string();
 
-  if (table_access_ctx.init(&thd, &table, true)) {
+  if (table_access_ctx.init(&thd_ptr, &table, true)) {
     error = 1;
     goto end;
   }
@@ -381,17 +380,17 @@ int Gtid_table_persistor::save(THD *thd, const Gtid *gtid) {
                       gtid->gno);
   });
 
-  thd->request_persist_gtid_by_se();
+  thd.request_persist_gtid_by_se();
 
   DBUG_EXECUTE_IF("simulate_err_on_write_gtid_into_table", {
     error = -1;
     table->file->print_error(error, MYF(0));
-    thd->reset_gtid_persisted_by_se();
+    thd.reset_gtid_persisted_by_se();
   });
 
 end:
   if (table_access_ctx.deinit(thd, table, 0 != error, false)) {
-    thd->reset_gtid_persisted_by_se();
+    thd.reset_gtid_persisted_by_se();
     error = -1;
   }
   /* Compression is triggered by GTID background thread as required. */
@@ -419,7 +418,7 @@ int Gtid_table_persistor::save(const Gtid_set *gtid_set, bool compress) {
   ret = error = save(table, gtid_set);
 
 end:
-  const int deinit_ret = table_access_ctx.deinit(thd, table, 0 != error, true);
+  const auto deinit_ret = table_access_ctx.deinit(*thd, table, 0 != error, true);
 
   if (!ret && deinit_ret) ret = -1;
 
@@ -470,7 +469,7 @@ int Gtid_table_persistor::save(TABLE *table, const Gtid_set *gtid_set) {
     @retval -1   Error.
 */
 #ifndef NDEBUG
-static int dbug_test_on_compress(THD *thd) {
+static int dbug_test_on_compress(THD &thd) {
   DBUG_TRACE;
   /*
     Sleep a little, so that notified user thread executed the statement
@@ -500,10 +499,10 @@ static int dbug_test_on_compress(THD *thd) {
 }
 #endif
 
-int Gtid_table_persistor::compress(THD *thd) {
+int Gtid_table_persistor::compress(THD &thd) {
   DBUG_TRACE;
-  int error = 0;
-  bool is_complete = false;
+  auto error = 0;
+  auto is_complete = false;
 
   while (!is_complete && !error)
     error = compress_in_single_transaction(thd, is_complete);
@@ -519,15 +518,16 @@ int Gtid_table_persistor::compress(THD *thd) {
   return error;
 }
 
-int Gtid_table_persistor::compress_in_single_transaction(THD *thd,
+int Gtid_table_persistor::compress_in_single_transaction(THD &thd,
                                                          bool &is_complete) {
   DBUG_TRACE;
-  int error = 0;
+  auto error = 0;
   TABLE *table = nullptr;
   Gtid_table_access_context table_access_ctx;
+  THD *thd_ptr = &thd;
 
   mysql_mutex_lock(&LOCK_reset_gtid_table);
-  if (table_access_ctx.init(&thd, &table, true)) {
+  if (table_access_ctx.init(&thd_ptr, &table, true)) {
     error = 1;
     goto end;
   }
@@ -536,7 +536,7 @@ int Gtid_table_persistor::compress_in_single_transaction(THD *thd,
     Reset stage_compressing_gtid_table to overwrite
     stage_system_lock set in open_table(...).
   */
-  THD_STAGE_INFO(thd, stage_compressing_gtid_table);
+  THD_STAGE_INFO(&thd, stage_compressing_gtid_table);
 
   if ((error = compress_first_consecutive_range(table, is_complete))) goto end;
 
@@ -627,14 +627,15 @@ int Gtid_table_persistor::compress_first_consecutive_range(TABLE *table,
   return ret;
 }
 
-int Gtid_table_persistor::reset(THD *thd) {
+int Gtid_table_persistor::reset(THD &thd) {
   DBUG_TRACE;
-  int error = 0;
+  auto error = 0;
   TABLE *table = nullptr;
   Gtid_table_access_context table_access_ctx;
+  THD *thd_ptr = &thd;
 
   mysql_mutex_lock(&LOCK_reset_gtid_table);
-  if (table_access_ctx.init(&thd, &table, true)) {
+  if (table_access_ctx.init(&thd_ptr, &table, true)) {
     error = 1;
     goto end;
   }
@@ -733,7 +734,7 @@ int Gtid_table_persistor::fetch_gtids(Gtid_set *gtid_set) {
   if (err != HA_ERR_END_OF_FILE) ret = -1;
 
 end:
-  table_access_ctx.deinit(thd, table, 0 != ret, true);
+  table_access_ctx.deinit(*thd, table, 0 != ret, true);
 
   return ret;
 }
@@ -811,21 +812,21 @@ static void *compress_gtid_table(void *p_thd) {
 
       THD_STAGE_INFO(thd, stage_compressing_gtid_table);
       /* Compressing the gtid_executed table. */
-      if (gtid_state->compress(thd)) {
+      if (gtid_state->compress(*thd)) {
         LogErr(WARNING_LEVEL, ER_FAILED_TO_COMPRESS_GTID_EXECUTED_TABLE);
         /* Clear the error for going to wait for next compression signal. */
         thd->clear_error();
         DBUG_EXECUTE_IF("simulate_error_on_compress_gtid_table", {
           const char act[] = "now signal compression_failed";
           assert(opt_debug_sync_timeout > 0);
-          assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+          assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
         };);
       }
     }
 
     mysql_mutex_unlock(&LOCK_compress_gtid_table);
     thd->reset_skip_readonly_check();
-    deinit_thd(thd);
+    deinit_thd(*thd);
   }
   my_thread_end();
   my_thread_exit(nullptr);

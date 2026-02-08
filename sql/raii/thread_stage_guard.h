@@ -47,7 +47,7 @@ class Thread_stage_guard {
   /// @param file Filename of the caller.
   ///
   /// @param line Line number of the caller.
-  Thread_stage_guard(THD *thd, const PSI_stage_info &new_stage,
+  Thread_stage_guard(THD &thd, const PSI_stage_info &new_stage,
                      const char *func, const char *file,
                      const unsigned int line)
       : m_new_stage(new_stage),
@@ -55,7 +55,7 @@ class Thread_stage_guard {
         m_func(func),
         m_file(file),
         m_line(line) {
-    thd->enter_stage(&new_stage, &m_old_stage, func, file, line);
+    thd.enter_stage(&new_stage, &m_old_stage, func, file, line);
   }
 
   Thread_stage_guard(const Thread_stage_guard &) = delete;
@@ -65,12 +65,12 @@ class Thread_stage_guard {
 
   /// Revert back to the old stage before this object goes out of scope.
   void set_old_stage() const {
-    m_thd->enter_stage(&m_old_stage, nullptr, m_func, m_file, m_line);
+    m_thd.enter_stage(&m_old_stage, nullptr, m_func, m_file, m_line);
   }
 
   /// Restore the new stage, in case set_old_stage was used earlier.
   void set_new_stage() const {
-    m_thd->enter_stage(&m_new_stage, nullptr, m_func, m_file, m_line);
+    m_thd.enter_stage(&m_new_stage, nullptr, m_func, m_file, m_line);
   }
 
   /// Revert the old stage that was used before this object's
@@ -87,7 +87,7 @@ class Thread_stage_guard {
   /// The new stage.
   PSI_stage_info m_new_stage;
   /// The session.
-  THD *m_thd;
+  THD &m_thd;
   /// The name of the calling function.
   const char *m_func;
   /// The filename of the caller.

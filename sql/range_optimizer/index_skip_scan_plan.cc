@@ -69,16 +69,16 @@ struct MEM_ROOT;
 using std::max;
 using std::min;
 
-void trace_basic_info_index_skip_scan(THD *thd, const AccessPath *path,
+void trace_basic_info_index_skip_scan(THD &thd, const AccessPath *path,
                                       const RANGE_OPT_PARAM *,
                                       Opt_trace_object *trace_object) {
-  const IndexSkipScanParameters *param = path->index_skip_scan().param;
+  const auto *param = path->index_skip_scan().param;
 
   trace_object->add_alnum("type", "skip_scan")
       .add_utf8("index", param->index_info->name);
 
-  const KEY_PART_INFO *key_part = param->index_info->key_part;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  const auto *key_part = param->index_info->key_part;
+  auto *const trace = &thd.opt_trace;
   {
     Opt_trace_array trace_keyparts(trace, "key_parts_used_for_access");
     for (uint partno = 0; partno < path->index_skip_scan().num_used_key_parts;
@@ -112,7 +112,7 @@ void trace_basic_info_index_skip_scan(THD *thd, const AccessPath *path,
 }
 
 static bool find_skip_scans(
-    THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+    THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
     enum_order order_direction, bool skip_records_in_range,
     bool find_all_skip_scans,
     Mem_root_array<IndexSkipScanParameters *> *skip_scan_info_list);
@@ -135,7 +135,7 @@ static AccessPath *make_skip_scan_path(RANGE_OPT_PARAM *param,
 
   @retval Mem_root_array of candidate INDEX_SKIP_SCAN AccessPaths.
 */
-Mem_root_array<AccessPath *> get_all_skip_scans(THD *thd,
+Mem_root_array<AccessPath *> get_all_skip_scans(THD &thd,
                                                 RANGE_OPT_PARAM *param,
                                                 SEL_TREE *tree,
                                                 enum_order order_direction,
@@ -204,7 +204,7 @@ Mem_root_array<AccessPath *> get_all_skip_scans(THD *thd,
   @retval NULL, if skip index scan not applicable,
           otherwise index skip scan access path.
 */
-AccessPath *get_best_skip_scan(THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+AccessPath *get_best_skip_scan(THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
                                enum_order order_direction,
                                bool skip_records_in_range,
                                bool force_skip_scan) {
@@ -316,14 +316,14 @@ static bool setup_range_for_skip_scan(SEL_ARG *range_sel_arg,
   @retval true on error, otherwise false.
 */
 bool find_skip_scans(
-    THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+    THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
     enum_order order_direction, bool skip_records_in_range,
     bool find_all_skip_scans,
     Mem_root_array<IndexSkipScanParameters *> *skip_scan_info_list) {
-  JOIN *join = param->query_block->join;
-  TABLE *table = param->table;
+  auto *join = param->query_block->join;
+  auto *table = param->table;
   const char *cause = nullptr;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Cost_estimate best_read_cost;
   ha_rows best_records = 0;
   bool has_aggregate_function = false;
@@ -737,7 +737,7 @@ void IndexSkipScanCost::CalcCardinality() {
     double max_distinct_values = max(
         1.0, static_cast<double>(uint(keys_per_group) / uint(keys_per_range)));
     float filtering_effect = m_where_cond->get_filtering_effect(
-        current_thd, m_table->pos_in_table_list->map(), used_tables,
+        *current_thd, m_table->pos_in_table_list->map(), used_tables,
         &ignored_fields, max_distinct_values);
     m_cardinality.records =
         max(ha_rows(1), ha_rows(skip_scan_records * filtering_effect));

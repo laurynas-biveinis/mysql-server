@@ -108,7 +108,7 @@ class IndexSkipScanIterator final : public TableRowIterator {
   bool next_eq_prefix();
 
  public:
-  IndexSkipScanIterator(THD *thd, TABLE *table, KEY *index_info, uint index,
+  IndexSkipScanIterator(THD &thd, TABLE *table, KEY *index_info, uint index,
                         uint eq_prefix_len, uint eq_prefix_key_parts,
                         EQPrefix *eq_prefixes, uint used_key_parts,
                         MEM_ROOT *temp_mem_root, bool has_aggregate_function,

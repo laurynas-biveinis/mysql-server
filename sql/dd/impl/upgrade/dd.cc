@@ -64,7 +64,7 @@ namespace {
   Create the temporary schemas needed during upgrade, and fetch their ids.
 */
 /* purecov: begin inspected */
-bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
+bool create_temporary_schemas(THD &thd, Object_id *mysql_schema_id,
                               Object_id *target_table_schema_id,
                               String_type *target_table_schema_name,
                               Object_id *actual_table_schema_id) {
@@ -72,7 +72,7 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
     Find an unused target schema name. Prepare a base name, and append
     a counter, increment until a non-existing name is found
   */
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   std::stringstream ss;
 
@@ -82,7 +82,7 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
   String_type tmp_schema_name_base{ss.str().c_str()};
   int count = 0;
   do {
-    if (thd->dd_client()->acquire(ss.str().c_str(), &schema)) return true;
+    if (thd.dd_client()->acquire(ss.str().c_str(), &schema)) return true;
     if (schema == nullptr) {
       *target_table_schema_name = ss.str().c_str();
       break;
@@ -108,7 +108,7 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
   tmp_schema_name_base = String_type(ss.str().c_str());
   count = 0;
   do {
-    if (thd->dd_client()->acquire(ss.str().c_str(), &schema)) return true;
+    if (thd.dd_client()->acquire(ss.str().c_str(), &schema)) return true;
     if (schema == nullptr) {
       actual_table_schema_name = ss.str().c_str();
       break;
@@ -154,7 +154,7 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
     temporary actual schema, and the mysql schema. These are needed
     later in various situations in the upgrade execution.
   */
-  if (thd->dd_client()->acquire(MYSQL_SCHEMA_NAME.str, &schema) ||
+  if (thd.dd_client()->acquire(MYSQL_SCHEMA_NAME.str, &schema) ||
       schema == nullptr)
     return true;
 
@@ -162,14 +162,14 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
   *mysql_schema_id = schema->id();
   assert(*mysql_schema_id == 1);
 
-  if (thd->dd_client()->acquire(*target_table_schema_name, &schema) ||
+  if (thd.dd_client()->acquire(*target_table_schema_name, &schema) ||
       schema == nullptr)
     return true;
 
   assert(target_table_schema_id != nullptr);
   *target_table_schema_id = schema->id();
 
-  if (thd->dd_client()->acquire(actual_table_schema_name, &schema) ||
+  if (thd.dd_client()->acquire(actual_table_schema_name, &schema) ||
       schema == nullptr)
     return true;
 
@@ -296,7 +296,7 @@ void establish_table_name_sets(std::set<String_type> *create_set,
   @returns false if success. otherwise true.
 */
 /* purecov: begin inspected */
-bool update_meta_data(THD *thd) {
+bool update_meta_data(THD &thd) {
   /*
     Turn off foreign key checks while migrating the meta data.
   */
@@ -642,7 +642,7 @@ bool update_meta_data(THD *thd) {
   @returns false if success. otherwise true.
 */
 /* purecov: begin inspected */
-bool migrate_meta_data(THD *thd, const std::set<String_type> &create_set,
+bool migrate_meta_data(THD &thd, const std::set<String_type> &create_set,
                        const std::set<String_type> &remove_set) {
   /*
     Turn off foreign key checks while migrating the meta data.
@@ -950,7 +950,7 @@ bool migrate_meta_data(THD *thd, const std::set<String_type> &create_set,
   @returns false if success, true otherwise.
 */
 /* purecov: begin inspected */
-bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
+bool update_object_ids(THD &thd, const std::set<String_type> &create_set,
                        const std::set<String_type> &remove_set,
                        Object_id mysql_schema_id,
                        Object_id target_table_schema_id,
@@ -995,11 +995,11 @@ bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
   for (std::set<String_type>::const_iterator it = create_set.begin();
        it != create_set.end(); ++it) {
     // Get the corresponding Object_table instance.
-    String_type hidden{""};
+    auto *hidden{""};
     if (System_tables::instance()
             ->find_table(MYSQL_SCHEMA_NAME.str, (*it))
             ->is_hidden())
-      hidden = String_type(", hidden= 'System'");
+      hidden = ", hidden= 'System'";
 
     std::stringstream ss;
     ss << "UPDATE " << tables_table << " SET schema_id= " << mysql_schema_id
@@ -1099,7 +1099,7 @@ bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
 namespace upgrade {
 // Create the target tables for upgrade and migrate the meta data.
 /* purecov: begin inspected */
-bool upgrade_tables(THD *thd) {
+bool upgrade_tables(THD &thd) {
   if (!bootstrap::DD_bootstrap_ctx::instance().is_dd_upgrade()) return false;
 
   /*
@@ -1218,7 +1218,7 @@ bool upgrade_tables(THD *thd) {
   Object_table_definition_impl::set_dd_tablespace_encrypted(false);
 
   // Reset the DDSE local dictionary cache.
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (ddse->dict_cache_reset == nullptr) return true;
 
   for (System_tables::Const_iterator it =

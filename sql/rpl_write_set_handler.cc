@@ -727,7 +727,7 @@ static void debug_check_for_write_sets(
   @param[in] hash_list - list of all hashes
 */
 #endif
-static bool generate_hash_pke(const std::string &pke, THD *thd
+static bool generate_hash_pke(const std::string &pke, THD &thd
 #ifndef NDEBUG
                               ,
                               std::vector<std::string> &write_sets,
@@ -736,8 +736,8 @@ static bool generate_hash_pke(const std::string &pke, THD *thd
 ) {
   DBUG_TRACE;
 
-  uint64 hash = MY_XXH64(pke.c_str(), pke.size(), 0);
-  if (thd->get_transaction()->get_transaction_write_set_ctx()->add_write_set(
+  const auto hash = MY_XXH64(pke.c_str(), pke.size(), 0);
+  if (thd.get_transaction()->get_transaction_write_set_ctx()->add_write_set(
           hash))
     return true;
 
@@ -764,7 +764,7 @@ static bool generate_hash_pke(const std::string &pke, THD *thd
 */
 #endif
 
-static bool generate_mv_hash_pke(const std::string &prefix_pke, THD *thd,
+static bool generate_mv_hash_pke(const std::string &prefix_pke, THD &thd,
                                  Field *fld
 #ifndef NDEBUG
                                  ,
@@ -812,7 +812,7 @@ static bool generate_mv_hash_pke(const std::string &prefix_pke, THD *thd,
   return false;
 }
 
-bool add_pke(TABLE *table, THD *thd, const uchar *record) {
+bool add_pke(TABLE *table, THD &thd, const uchar *record) {
   DBUG_TRACE;
   assert(record == table->record[0] || record == table->record[1]);
   /*
@@ -849,8 +849,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
     Finally these value are hashed using the murmur hash function to prevent
     sending more for certification algorithm.
   */
-  Rpl_transaction_write_set_ctx *ws_ctx =
-      thd->get_transaction()->get_transaction_write_set_ctx();
+  auto *ws_ctx = thd.get_transaction()->get_transaction_write_set_ctx();
   bool writeset_hashes_added = false;
 
   if (table->key_info && (table->s->primary_key < MAX_KEY)) {
@@ -1024,7 +1023,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
       the foreign key information as they should not participate
       in the conflicts detecting algorithm.
     */
-    if (!(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) &&
+    if (!(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) &&
         table->s->foreign_keys > 0) {
       TABLE_SHARE_FOREIGN_KEY_INFO *fk = table->s->foreign_key;
       for (uint fk_number = 0; fk_number < table->s->foreign_keys;

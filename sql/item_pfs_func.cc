@@ -59,15 +59,15 @@ bool Item_func_pfs_current_thread_id::do_itemize(Parse_context *pc,
   return false;
 }
 
-bool Item_func_pfs_current_thread_id::resolve_type(THD *) {
+bool Item_func_pfs_current_thread_id::resolve_type(THD &) {
   unsigned_flag = true;
   set_nullable(true);
   return false;
 }
 
-bool Item_func_pfs_current_thread_id::fix_fields(THD *thd, Item **ref) {
+bool Item_func_pfs_current_thread_id::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true;
-  thd->thread_specific_used = true; /* for binlog */
+  thd.thread_specific_used = true; /* for binlog */
   return false;
 }
 
@@ -100,7 +100,7 @@ bool Item_func_pfs_thread_id::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_func_pfs_thread_id::resolve_type(THD *thd) {
+bool Item_func_pfs_thread_id::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
 
   unsigned_flag = true;
@@ -155,7 +155,7 @@ longlong Item_func_pfs_thread_id::val_int() {
 
 /** format_bytes() */
 
-bool Item_func_pfs_format_bytes::resolve_type(THD *thd) {
+bool Item_func_pfs_format_bytes::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
 
   /* Format is 'AAAA.BB UUU' = 11 characters or 'AAAA bytes' = 10 characters. */
@@ -227,7 +227,7 @@ String *Item_func_pfs_format_bytes::val_str(String *) {
 
 /** format_pico_time() */
 
-bool Item_func_pfs_format_pico_time::resolve_type(THD *thd) {
+bool Item_func_pfs_format_pico_time::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
 
   set_nullable(true);

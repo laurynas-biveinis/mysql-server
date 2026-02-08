@@ -36,7 +36,7 @@ class Spatial_reference_system;
 
 class Srs_fetcher {
  private:
-  THD *m_thd;
+  THD &m_thd;
 
   /**
     Take an MDL lock on an SRID.
@@ -50,7 +50,7 @@ class Srs_fetcher {
   bool lock(gis::srid_t srid, enum_mdl_type lock_type);
 
  public:
-  Srs_fetcher(THD *thd) : m_thd(thd) {}
+  Srs_fetcher(THD &thd) : m_thd(thd) {}
 
   /**
     Acquire an SRS from the data dictionary. Take a shared read lock on the
@@ -77,7 +77,7 @@ class Srs_fetcher {
   bool acquire_for_modification(gis::srid_t srid,
                                 dd::Spatial_reference_system **srs);
 
-  static bool srs_exists(THD *thd, gis::srid_t srid, bool *exists);
+  static bool srs_exists(THD &thd, gis::srid_t srid, bool *exists);
 };
 
 #endif  // SRS_FETCHER_H_INCLUDED

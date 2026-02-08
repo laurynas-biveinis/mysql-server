@@ -174,7 +174,7 @@ class Storage_adapter {
   */
 
   template <typename K, typename T>
-  static bool get(THD *thd, const K &key, enum_tx_isolation isolation,
+  static bool get(THD &thd, const K &key, enum_tx_isolation isolation,
                   bool bypass_core_registry, const T **object);
 
   /**
@@ -186,7 +186,7 @@ class Storage_adapter {
   */
 
   template <typename T>
-  void core_drop(THD *thd, const T *object);
+  void core_drop(THD &thd, const T *object);
 
   /**
     Drop a dictionary object from persistent storage.
@@ -200,7 +200,7 @@ class Storage_adapter {
   */
 
   template <typename T>
-  static bool drop(THD *thd, const T *object);
+  static bool drop(THD &thd, const T *object);
 
   /**
     Store a dictionary object to core storage.
@@ -215,7 +215,7 @@ class Storage_adapter {
   */
 
   template <typename T>
-  void core_store(THD *thd, T *object);
+  void core_store(THD &thd, T *object);
 
   /**
     Store a dictionary object to persistent storage.
@@ -229,7 +229,7 @@ class Storage_adapter {
   */
 
   template <typename T>
-  static bool store(THD *thd, T *object);
+  static bool store(THD &thd, T *object);
 
   /**
     Sync a dictionary object from persistent to core storage.
@@ -241,7 +241,7 @@ class Storage_adapter {
   */
 
   template <typename T>
-  bool core_sync(THD *thd, const typename T::Name_key &key, const T *object);
+  bool core_sync(THD &thd, const typename T::Name_key &key, const T *object);
 
   /**
     Remove and delete all elements and objects from core storage.

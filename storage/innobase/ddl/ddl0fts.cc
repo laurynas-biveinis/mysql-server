@@ -1552,7 +1552,7 @@ dberr_t FTS::start_parse_threads(Builder *builder) noexcept {
       parser->parse(builder);
       thd->pop_diagnostics_area();
 
-      destroy_internal_thd(current_thd);
+      destroy_internal_thd(*current_thd);
       /* Return value ignored but required for Runnable::operator() */
       return DB_SUCCESS;
     });
@@ -1585,7 +1585,7 @@ dberr_t FTS::check_for_errors() noexcept {
       m_ctx.thd()->get_stmt_da()->set_error_status(
           da->mysql_errno(), da->message_text(), da->returned_sqlstate());
     }
-    m_ctx.thd()->get_stmt_da()->copy_sql_conditions_from_da(m_ctx.thd(),
+    m_ctx.thd()->get_stmt_da()->copy_sql_conditions_from_da(*m_ctx.thd(),
                                                             &parser->da);
   }
   for (auto parser : m_parsers) {

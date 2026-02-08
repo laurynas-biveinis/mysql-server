@@ -59,13 +59,13 @@ struct REPLICA_INFO {
   bool valid_replica_uuid;
 };
 
-int register_replica(THD *thd, uchar *packet, size_t packet_length);
-void unregister_replica(THD *thd, bool only_mine, bool need_lock_slave_list);
-bool show_replicas(THD *thd);
-String *get_replica_uuid(THD *thd, String *value);
-bool show_binary_log_status(THD *thd);
-bool show_binlogs(THD *thd);
-void kill_zombie_dump_threads(THD *thd);
+int register_replica(THD &thd, uchar *packet, size_t packet_length);
+void unregister_replica(THD &thd, bool only_mine, bool need_lock_slave_list);
+bool show_replicas(THD &thd);
+String *get_replica_uuid(THD &thd, String *value);
+bool show_binary_log_status(THD &thd);
+bool show_binlogs(THD &thd);
+void kill_zombie_dump_threads(THD &thd);
 
 /**
   Process a COM_BINLOG_DUMP_GTID packet.
@@ -78,7 +78,7 @@ void kill_zombie_dump_threads(THD *thd);
   @retval true Error
   @retval false Success
 */
-bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length);
+bool com_binlog_dump_gtid(THD &thd, char *packet, size_t packet_length);
 
 /**
   Process a COM_BINLOG_DUMP packet.
@@ -91,7 +91,7 @@ bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length);
   @retval true Error
   @retval false Success
 */
-bool com_binlog_dump(THD *thd, char *packet, size_t packet_length);
+bool com_binlog_dump(THD &thd, char *packet, size_t packet_length);
 
 /**
   Low-level function where the dump thread iterates over the binary
@@ -121,7 +121,7 @@ bool com_binlog_dump(THD *thd, char *packet, size_t packet_length);
 void mysql_binlog_send(THD *thd, char *log_ident, my_off_t pos,
                        Gtid_set *gtid_set, uint32 flags);
 
-bool reset_binary_logs_and_gtids(THD *thd, bool unlock_read_lock);
+bool reset_binary_logs_and_gtids(THD &thd, bool unlock_read_lock);
 
 class user_var_entry;
 /**
@@ -137,7 +137,7 @@ class user_var_entry;
   the first name, return that. Otherwise, if the second one exists,
   return that. Otherwise, return NULL.
 */
-const user_var_entry *get_user_var_from_alternatives(const THD *thd,
+const user_var_entry *get_user_var_from_alternatives(const THD &thd,
                                                      const std::string alt1,
                                                      const std::string alt2);
 

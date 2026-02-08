@@ -107,7 +107,7 @@ bool is_dynamic_privilege_deprecated(const std::string &str) {
     @retval false Success
 */
 
-bool populate_dynamic_privilege_caches(THD *thd, Table_ref *tablelst) {
+bool populate_dynamic_privilege_caches(THD &thd, Table_ref *tablelst) {
   DBUG_TRACE;
   bool error = false;
   assert(assert_acl_cache_write_lock(thd));
@@ -212,7 +212,7 @@ bool populate_dynamic_privilege_caches(THD *thd, Table_ref *tablelst) {
    @retval false Success
 */
 
-bool modify_dynamic_privileges_in_table(THD *thd, TABLE *table,
+bool modify_dynamic_privileges_in_table(THD &thd, TABLE *table,
                                         const Auth_id_ref &auth_id,
                                         const LEX_CSTRING &privilege,
                                         bool with_grant_option,
@@ -258,7 +258,7 @@ bool modify_dynamic_privileges_in_table(THD *thd, TABLE *table,
   return ret != 0;
 }
 
-bool iterate_all_dynamic_privileges(THD *thd,
+bool iterate_all_dynamic_privileges(THD &thd,
                                     std::function<bool(const char *)> action) {
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
@@ -274,7 +274,7 @@ bool iterate_all_dynamic_privileges(THD *thd,
 }
 
 bool iterate_all_dynamic_non_deprecated_privileges(
-    THD *thd, std::function<bool(const char *)> action) {
+    THD &thd, std::function<bool(const char *)> action) {
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
   Dynamic_privilege_register::iterator it =

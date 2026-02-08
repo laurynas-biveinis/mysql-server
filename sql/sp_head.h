@@ -98,7 +98,7 @@ class Stored_program_creation_ctx : public Default_object_creation_ctx {
   virtual Stored_program_creation_ctx *clone(MEM_ROOT *mem_root) = 0;
 
  protected:
-  explicit Stored_program_creation_ctx(THD *thd);
+  explicit Stored_program_creation_ctx(THD &thd);
 
   Stored_program_creation_ctx(const CHARSET_INFO *client_cs,
                               const CHARSET_INFO *connection_cl,
@@ -106,7 +106,7 @@ class Stored_program_creation_ctx : public Default_object_creation_ctx {
       : Default_object_creation_ctx(client_cs, connection_cl), m_db_cl(db_cl) {}
 
  protected:
-  void change_env(THD *thd) const override;
+  void change_env(THD &thd) const override;
 
  protected:
   /**
@@ -138,7 +138,7 @@ class sp_name {
   sp_name(const Sroutine_hash_entry *rt, char *qname_buff);
 
   // Init. the qualified name from the db and name.
-  void init_qname(THD *thd);  // thd for memroot allocation
+  void init_qname(THD &thd);  // thd for memroot allocation
 };
 
 ///////////////////////////////////////////////////////////////////////////
@@ -177,7 +177,7 @@ class sp_parser_data {
     @param thd  Thread context.
     @param sp   Stored Program being parsed.
   */
-  void start_parsing_sp_body(THD *thd, sp_head *sp);
+  void start_parsing_sp_body(THD &thd, sp_head *sp);
 
   /**
     Finish parsing of a stored program body statement.
@@ -187,7 +187,7 @@ class sp_parser_data {
 
     @param thd  Thread context.
   */
-  void finish_parsing_sp_body(THD *thd);
+  void finish_parsing_sp_body(THD &thd);
 
   /**
     @retval true if SP-body statement is being parsed.
@@ -197,7 +197,7 @@ class sp_parser_data {
 
   ///////////////////////////////////////////////////////////////////////
 
-  void process_new_sp_instr(THD *thd, sp_instr *i);
+  void process_new_sp_instr(THD &thd, sp_instr *i);
 
   ///////////////////////////////////////////////////////////////////////
 
@@ -586,12 +586,12 @@ class sp_head {
   }
 
   /// Set the body-definition start position.
-  void set_body_start(THD *thd, const char *begin_ptr);
+  void set_body_start(THD &thd, const char *begin_ptr);
 
   /// Set the statement-definition (body-definition) end position.
-  void set_body_end(THD *thd);
+  void set_body_end(THD &thd);
 
-  bool setup_trigger_fields(THD *thd, Table_trigger_field_support *tfs,
+  bool setup_trigger_fields(THD &thd, Table_trigger_field_support *tfs,
                             GRANT_INFO *subject_table_grant,
                             bool need_fix_fields);
 
@@ -621,7 +621,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute_trigger(THD *thd, const LEX_CSTRING &db_name,
+  bool execute_trigger(THD &thd, const LEX_CSTRING &db_name,
                        const LEX_CSTRING &table_name, GRANT_INFO *grant_info);
 
   /**
@@ -653,7 +653,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute_function(THD *thd, Item **args, uint argcount,
+  bool execute_function(THD &thd, Item **args, uint argcount,
                         Field *return_fld);
 
   /**
@@ -672,7 +672,7 @@ class sp_head {
     @return Error status.
   */
 
-  bool execute_procedure(THD *thd, mem_root_deque<Item *> *args);
+  bool execute_procedure(THD &thd, mem_root_deque<Item *> *args);
 
   /**
     Add instruction to SP.
@@ -682,7 +682,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool add_instr(THD *thd, sp_instr *instr);
+  bool add_instr(THD &thd, sp_instr *instr);
 
   /**
     Returns true if any substatement in the routine directly
@@ -711,7 +711,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool reset_lex(THD *thd);
+  bool reset_lex(THD &thd);
 
   /**
     Restore LEX-object during parsing, after we have parsed a sub statement.
@@ -720,7 +720,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool restore_lex(THD *thd);
+  bool restore_lex(THD &thd);
 
   char *name(uint *lenp = nullptr) const {
     if (lenp) *lenp = (uint)m_name.length;
@@ -739,10 +739,10 @@ class sp_head {
     @return newly created and initialized Field-instance,
     or NULL in case of error.
   */
-  Field *create_result_field(THD *thd, size_t field_max_length,
+  Field *create_result_field(THD &thd, size_t field_max_length,
                              const char *field_name, TABLE *table) const;
 
-  void returns_type(THD *thd, String *result) const;
+  void returns_type(THD &thd, String *result) const;
 
   void set_info(longlong created, longlong modified, st_sp_chistics *chistics,
                 sql_mode_t sql_mode);
@@ -805,7 +805,7 @@ class sp_head {
     @param[in] belong_to_view             Uppermost view which uses this
     routine, NULL if none.
   */
-  void add_used_tables_to_table_list(THD *thd,
+  void add_used_tables_to_table_list(THD &thd,
                                      Table_ref ***query_tables_last_ptr,
                                      enum_sql_command sql_command,
                                      Table_ref *belong_to_view);
@@ -839,7 +839,7 @@ class sp_head {
     Return the routine instructions as a result set.
     @return Error status.
   */
-  bool show_routine_code(THD *thd);
+  bool show_routine_code(THD &thd);
 #endif
 
   /*
@@ -898,7 +898,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool check_show_access(THD *thd, bool *full_access);
+  bool check_show_access(THD &thd, bool *full_access);
 
   /**
     Change routine security context, and check if there is an EXECUTE privilege
@@ -914,7 +914,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool set_security_ctx(THD *thd, Security_context **save_ctx);
+  bool set_security_ctx(THD &thd, Security_context **save_ctx);
 
  private:
   /// Use sp_start_parsing() to create instances of sp_head.
@@ -1010,7 +1010,7 @@ class sp_head {
 
  private:
   /// Copy sp name from parser.
-  void init_sp_name(THD *thd, sp_name *spname);
+  void init_sp_name(THD &thd, sp_name *spname);
 
   /**
     Execute the routine. The main instruction jump loop is there.
@@ -1027,7 +1027,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute(THD *thd, bool merge_da_on_success);
+  bool execute(THD &thd, bool merge_da_on_success);
 
   /**
     Execute external routine.
@@ -1036,7 +1036,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute_external_routine(THD *thd);
+  bool execute_external_routine(THD &thd);
 
   /**
     Core function for executing the external routine.
@@ -1045,7 +1045,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute_external_routine_core(THD *thd);
+  bool execute_external_routine_core(THD &thd);
 
   /**
     Perform a forward flow analysis in the generated code.
@@ -1068,9 +1068,9 @@ class sp_head {
 
     @return Error status.
   */
-  bool merge_table_list(THD *thd, Table_ref *table, LEX *lex_for_tmp_check);
+  bool merge_table_list(THD &thd, Table_ref *table, LEX *lex_for_tmp_check);
 
-  friend sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type,
+  friend sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type,
                                    sp_name *sp_name);
 
   // Sql_cmd_create_library::execute() creates stand-alone sp_head object

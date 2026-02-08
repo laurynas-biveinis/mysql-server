@@ -51,7 +51,7 @@ enum class Addon_fields_status;
 */
 class Filesort {
  public:
-  THD *m_thd;
+  THD &m_thd;
   /// The tables we are sorting.
   Mem_root_array<TABLE *> tables;
   /// If true, do not free the filesort buffers (use if you expect to sort many
@@ -74,7 +74,7 @@ class Filesort {
   // TODO(sgunders): Change tables to a table_map; however, currently
   // some semijoin tables are missing from query_block->leaf_tables,
   // so we can't do that yet.
-  Filesort(THD *thd, Mem_root_array<TABLE *> tables, bool keep_buffers,
+  Filesort(THD &thd, Mem_root_array<TABLE *> tables, bool keep_buffers,
            ORDER *order, ha_rows limit_arg, bool remove_duplicates,
            bool force_sort_rowids, bool unwrap_rollup);
 
@@ -101,7 +101,7 @@ class Filesort {
   uint m_sort_order_length;
 };
 
-bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
+bool filesort(THD &thd, Filesort *filesort, RowIterator *source_iterator,
               table_map tables_to_get_rowid_for, ha_rows num_rows_estimate,
               Filesort_info *fs_info, Sort_result *sort_result,
               ha_rows *found_rows);
@@ -109,7 +109,7 @@ void filesort_free_buffers(TABLE *table, bool full);
 void change_double_for_sort(double nr, uchar *to);
 
 /// Declared here so we can unit test it.
-uint sortlength(THD *thd, st_sort_field *sortorder, uint s_length);
+uint sortlength(THD &thd, st_sort_field *sortorder, uint s_length);
 
 // Avoid pulling in sql/field.h.
 template <bool Is_big_endian>

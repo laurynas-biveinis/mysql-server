@@ -353,7 +353,7 @@ static void dict_stats_process_entry_from_recalc_pool(THD *thd) {
     ut_ad(!sync_check_iterate(no_allowed_latches));
 #endif
     histograms::auto_update_table_histograms_from_background_thread(
-        thd, db_name, table_name);
+        *thd, db_name, table_name);
   }
 }
 
@@ -381,7 +381,7 @@ the auto recalc list and proceeds them, eventually recalculating their
 statistics. */
 void dict_stats_thread() {
   ut_a(!srv_read_only_mode);
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   while (!SHUTTING_DOWN()) {
     /* Wake up periodically even if not signaled. This is
@@ -405,7 +405,7 @@ void dict_stats_thread() {
       break;
     }
 
-    dict_stats_process_entry_from_recalc_pool(thd);
+    dict_stats_process_entry_from_recalc_pool(&thd);
 
     os_event_reset(dict_stats_event);
   }

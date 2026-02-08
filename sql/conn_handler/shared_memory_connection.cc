@@ -96,7 +96,7 @@ class Channel_info_shared_mem : public Channel_info {
     THD *thd = Channel_info::create_thd();
 
     if (thd != nullptr) {
-      init_net_server_extension(thd);
+      init_net_server_extension(*thd);
       thd->security_context()->set_host_ptr(my_localhost, strlen(my_localhost));
     }
     return thd;

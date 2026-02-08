@@ -115,7 +115,7 @@ int Pfs_table_replication_group_configuration_version::read_column_value(
             "wait_for "
             "signal.after_group_configuration_version_read_column_value_"
             "continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
 
   Replication_group_configuration_version_table_handle *t =

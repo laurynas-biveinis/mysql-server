@@ -128,7 +128,7 @@ class Event_tracking_error_handler : public Internal_error_handler {
 
     @returns True on error rejection, otherwise false.
   */
-  bool handle_condition(THD *, uint sql_errno, const char *sqlstate,
+  bool handle_condition(THD &, uint sql_errno, const char *sqlstate,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     if (m_active && handle()) {
@@ -452,7 +452,7 @@ inline const char *thd_get_audit_query(THD *thd,
     If we haven't tried to rewrite the query to obfuscate passwords
     etc. yet, do so now.
   */
-  if (thd->rewritten_query().length() == 0) mysql_rewrite_query(thd);
+  if (thd->rewritten_query().length() == 0) mysql_rewrite_query(*thd);
 
   /*
     If there was something to rewrite, use the rewritten query;
@@ -636,7 +636,7 @@ void mysql_audit_release(THD *thd) {
   thd->audit_class_mask.resize(MYSQL_AUDIT_CLASS_MASK_SIZE);
 }
 
-void mysql_audit_enable_auditing(THD *thd) { thd->m_audited = true; }
+void mysql_audit_enable_auditing(THD &thd) { thd.m_audited = true; }
 
 /**
   Initialize thd variables used by Audit
@@ -645,9 +645,9 @@ void mysql_audit_enable_auditing(THD *thd) { thd->m_audited = true; }
 
 */
 
-void mysql_audit_init_thd(THD *thd) {
-  thd->audit_class_mask.clear();
-  thd->audit_class_mask.resize(MYSQL_AUDIT_CLASS_MASK_SIZE);
+void mysql_audit_init_thd(THD &thd) {
+  thd.audit_class_mask.clear();
+  thd.audit_class_mask.resize(MYSQL_AUDIT_CLASS_MASK_SIZE);
 }
 
 /**
@@ -656,9 +656,9 @@ void mysql_audit_init_thd(THD *thd) {
   @param thd Current thread
 */
 
-void mysql_audit_free_thd(THD *thd) {
-  mysql_audit_release(thd);
-  assert(thd->audit_class_plugins.empty());
+void mysql_audit_free_thd(THD &thd) {
+  mysql_audit_release(&thd);
+  assert(thd.audit_class_plugins.empty());
 }
 
 #ifdef HAVE_PSI_INTERFACE
@@ -1221,7 +1221,7 @@ int mysql_event_tracking_stored_program_notify(
 
   @retval true - generate event, otherwise not.
 */
-inline bool generate_table_access_event(THD *thd, Table_ref *table) {
+inline bool generate_table_access_event(THD &thd, Table_ref *table) {
   /* Discard views or derived tables. */
   if (table->is_view_or_derived()) return false;
 
@@ -1229,7 +1229,7 @@ inline bool generate_table_access_event(THD *thd, Table_ref *table) {
   if (!table->table) return true;
 
   /* Do not generate events, which come from PS preparation. */
-  if (thd->lex->is_ps_or_view_context_analysis()) return false;
+  if (thd.lex->is_ps_or_view_context_analysis()) return false;
 
   /* Generate event for SYSTEM and USER tables, which are not temp tables. */
   if ((table->table->s->table_category == TABLE_CATEGORY_SYSTEM ||
@@ -1275,7 +1275,7 @@ inline static void set_table_access_subclass(
 static int mysql_event_tracking_table_access_notify(
     THD *thd, mysql_event_tracking_table_access_subclass_t subclass,
     const char *subclass_name, Table_ref *table) {
-  if (!generate_table_access_event(thd, table) ||
+  if (!generate_table_access_event(*thd, table) ||
       thd->check_event_subscribers(Event_tracking_class::TABLE_ACCESS, subclass,
                                    true))
     return 0;

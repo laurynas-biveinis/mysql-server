@@ -134,15 +134,15 @@ struct JoinHypergraph;
   @param thd Thread handle.
   @param query_block The query block to find a plan for.
  */
-AccessPath *FindBestQueryPlan(THD *thd, Query_block *query_block);
+AccessPath *FindBestQueryPlan(THD &thd, Query_block *query_block);
 
 // See comment in .cc file.
-bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block);
+bool FinalizePlanForQueryBlock(THD &thd, Query_block *query_block);
 
 // Exposed for unit testing only.
-void FindSargablePredicates(THD *thd, JoinHypergraph *graph);
+void FindSargablePredicates(THD &thd, JoinHypergraph *graph);
 
 void EstimateAggregateCost(AccessPath *path);
-void EstimateMaterializeCost(THD *thd, AccessPath *path);
+void EstimateMaterializeCost(THD &thd, AccessPath *path);
 
 #endif  // SQL_JOIN_OPTIMIZER_JOIN_OPTIMIZER_H

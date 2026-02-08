@@ -85,7 +85,7 @@ class Reprepare_observer final {
     and the new versions, but since currently the check is very
     simple, we only need the THD to report an error.
   */
-  bool report_error(THD *thd);
+  bool report_error(THD &thd);
   /**
     @returns true if some table metadata is changed and statement should be
                   re-prepared.
@@ -112,26 +112,26 @@ class Reprepare_observer final {
   static constexpr int MAX_REPREPARE_ATTEMPTS = 3;
 };
 
-void rewrite_query(THD *thd);
-void log_execute_line(THD *thd);
+void rewrite_query(THD &thd);
+void log_execute_line(THD &thd);
 
-bool ask_to_reprepare(THD *thd);
-bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
+bool ask_to_reprepare(THD &thd);
+bool mysql_stmt_precheck(THD &thd, const COM_DATA *com_data,
                          enum enum_server_command cmd,
                          Prepared_statement **stmt);
-void mysqld_stmt_prepare(THD *thd, const char *query, uint length,
+void mysqld_stmt_prepare(THD &thd, const char *query, uint length,
                          Prepared_statement *stmt);
-void mysqld_stmt_execute(THD *thd, Prepared_statement *stmt, bool has_new_types,
+void mysqld_stmt_execute(THD &thd, Prepared_statement *stmt, bool has_new_types,
                          ulong execute_flags, PS_PARAM *parameters);
-void mysqld_stmt_close(THD *thd, Prepared_statement *stmt);
-void mysql_sql_stmt_prepare(THD *thd);
-void mysql_sql_stmt_execute(THD *thd);
-void mysql_sql_stmt_close(THD *thd);
-void mysqld_stmt_fetch(THD *thd, Prepared_statement *stmt, ulong num_rows);
-void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt);
-void mysql_stmt_get_longdata(THD *thd, Prepared_statement *stmt,
+void mysqld_stmt_close(THD &thd, Prepared_statement *stmt);
+void mysql_sql_stmt_prepare(THD &thd);
+void mysql_sql_stmt_execute(THD &thd);
+void mysql_sql_stmt_close(THD &thd);
+void mysqld_stmt_fetch(THD &thd, Prepared_statement *stmt, ulong num_rows);
+void mysqld_stmt_reset(THD &thd, Prepared_statement *stmt);
+void mysql_stmt_get_longdata(THD &thd, Prepared_statement *stmt,
                              uint param_number, uchar *longdata, ulong length);
-bool select_like_stmt_cmd_test(THD *thd, class Sql_cmd_dml *cmd,
+bool select_like_stmt_cmd_test(THD &thd, class Sql_cmd_dml *cmd,
                                ulong setup_tables_done_option);
 void reset_stmt_parameters(Prepared_statement *stmt);
 
@@ -238,14 +238,14 @@ class Prepared_statement final {
   /** Length of m_token_array. */
   size_t m_token_array_length{0};
 
-  bool prepare_query(THD *thd);
+  bool prepare_query(THD &thd);
 
  public:
-  explicit Prepared_statement(THD *thd_arg);
+  explicit Prepared_statement(THD &thd_arg);
   ~Prepared_statement();
 
   /** Performance schema instrumentation for execute / deallocate. */
-  void psi_instrumentation(THD *thd, uint digest_prefix_token, bool copy);
+  void psi_instrumentation(THD &thd, uint digest_prefix_token, bool copy);
 
   void set_display_query_string(const char *display_query_string,
                                 size_t display_query_string_length);
@@ -263,11 +263,11 @@ class Prepared_statement final {
   bool is_in_use() const { return m_in_use; }
   bool is_sql_prepare() const { return m_is_sql_prepare; }
   void set_sql_prepare(bool prepare = true) { m_is_sql_prepare = prepare; }
-  void deallocate(THD *thd);
-  bool prepare(THD *thd, const char *packet, size_t packet_length,
+  void deallocate(THD &thd);
+  bool prepare(THD &thd, const char *packet, size_t packet_length,
                Item_param **orig_param_array);
-  bool execute_loop(THD *thd, String *expanded_query, bool open_cursor);
-  bool execute_server_runnable(THD *thd, Server_runnable *server_runnable);
+  bool execute_loop(THD &thd, String *expanded_query, bool open_cursor);
+  bool execute_server_runnable(THD &thd, Server_runnable *server_runnable);
 #ifdef HAVE_PSI_PS_INTERFACE
   PSI_prepared_stmt *get_PS_prepared_stmt() { return m_prepared_stmt; }
 #endif
@@ -286,7 +286,7 @@ class Prepared_statement final {
     @returns false if success, true if error
              (likely a conversion error, out of memory, or malformed packet)
   */
-  bool set_parameters(THD *thd, String *expanded_query, bool has_new_types,
+  bool set_parameters(THD &thd, String *expanded_query, bool has_new_types,
                       PS_PARAM *parameters);
 
   enum enum_param_pack_type {
@@ -319,28 +319,28 @@ class Prepared_statement final {
     @returns false if success, true if error
              (likely a conversion error, out of memory, or malformed packet)
   */
-  bool set_parameters(THD *thd, String *expanded_query, bool has_new_types,
+  bool set_parameters(THD &thd, String *expanded_query, bool has_new_types,
                       PS_PARAM *parameters,
                       enum enum_param_pack_type param_pack_type);
 
-  bool set_parameters(THD *thd, String *expanded_query);
-  void trace_parameter_types(THD *thd);
+  bool set_parameters(THD &thd, String *expanded_query);
+  void trace_parameter_types(THD &thd);
   void close_cursor();
 
  private:
-  void cleanup_stmt(THD *thd);
-  void setup_stmt_logging(THD *thd);
+  void cleanup_stmt(THD &thd);
+  void setup_stmt_logging(THD &thd);
   bool check_parameter_types();
   void copy_parameter_types(Item_param **from_param_array);
   bool set_db(const LEX_CSTRING &db_length);
 
-  bool execute(THD *thd, String *expanded_query, bool open_cursor);
-  bool reprepare(THD *thd);
-  bool validate_metadata(THD *thd, Prepared_statement *copy);
+  bool execute(THD &thd, String *expanded_query, bool open_cursor);
+  bool reprepare(THD &thd);
+  bool validate_metadata(THD &thd, Prepared_statement *copy);
   void swap_prepared_statement(Prepared_statement *copy);
-  bool insert_parameters_from_vars(THD *thd, List<LEX_STRING> &varnames,
+  bool insert_parameters_from_vars(THD &thd, List<LEX_STRING> &varnames,
                                    String *query);
-  bool insert_parameters(THD *thd, String *query, bool has_new_types,
+  bool insert_parameters(THD &thd, String *query, bool has_new_types,
                          PS_PARAM *parameters,
                          enum enum_param_pack_type param_pack_type);
 };

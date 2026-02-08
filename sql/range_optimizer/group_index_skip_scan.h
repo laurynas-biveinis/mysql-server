@@ -137,7 +137,7 @@ class GroupIndexSkipScanIterator final : public TableRowIterator {
   void update_max_result(bool *reset);
 
  public:
-  GroupIndexSkipScanIterator(THD *thd, TABLE *table_arg,
+  GroupIndexSkipScanIterator(THD &thd, TABLE *table_arg,
                              const Mem_root_array<Item_sum *> *min_functions,
                              const Mem_root_array<Item_sum *> *max_functions,
                              bool have_agg_distinct,

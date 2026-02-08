@@ -73,12 +73,12 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
   /**
     Constructor, used to represent a ANALYZE TABLE statement.
   */
-  Sql_cmd_analyze_table(THD *thd, Alter_info *alter_info,
+  Sql_cmd_analyze_table(THD &thd, Alter_info *alter_info,
                         Histogram_command histogram_command,
                         int histogram_buckets, LEX_STRING data,
                         bool histogram_auto_update);
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override { return SQLCOM_ANALYZE; }
 
@@ -133,7 +133,7 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
 
     @return false on success, true otherwise.
   */
-  bool send_histogram_results(THD *thd, const histograms::results_map &results,
+  bool send_histogram_results(THD &thd, const histograms::results_map &results,
                               const Table_ref *table);
 
   /**
@@ -150,7 +150,7 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
     @return False on success, true if a fatal error was encountered when
     updating histograms, or if no histograms were updated.
   */
-  bool update_histogram(THD *thd, Table_ref *table,
+  bool update_histogram(THD &thd, Table_ref *table,
                         histograms::results_map &results);
 
   /**
@@ -166,7 +166,7 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
 
     @return false on success, true on error.
   */
-  bool drop_histogram(THD *thd, Table_ref *table,
+  bool drop_histogram(THD &thd, Table_ref *table,
                       histograms::results_map &results);
 
   /**
@@ -191,10 +191,10 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
     the histogram operations fails. False otherwise (even if the histogram
     operations themselves fail, without a fatal error).
   */
-  bool handle_histogram_command(THD *thd, Table_ref *table);
+  bool handle_histogram_command(THD &thd, Table_ref *table);
 
   // Carries out the main portion of the work of handle_histogram_command().
-  bool handle_histogram_command_inner(THD *thd, Table_ref *table,
+  bool handle_histogram_command_inner(THD &thd, Table_ref *table,
                                       histograms::results_map &results);
 };
 
@@ -208,7 +208,7 @@ class Sql_cmd_check_table : public Sql_cmd_ddl_table {
  public:
   using Sql_cmd_ddl_table::Sql_cmd_ddl_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override { return SQLCOM_CHECK; }
 };
@@ -223,7 +223,7 @@ class Sql_cmd_optimize_table : public Sql_cmd_ddl_table {
  public:
   using Sql_cmd_ddl_table::Sql_cmd_ddl_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override { return SQLCOM_OPTIMIZE; }
 };
@@ -238,7 +238,7 @@ class Sql_cmd_repair_table : public Sql_cmd_ddl_table {
  public:
   using Sql_cmd_ddl_table::Sql_cmd_ddl_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override { return SQLCOM_REPAIR; }
 };
@@ -248,7 +248,7 @@ class Sql_cmd_repair_table : public Sql_cmd_ddl_table {
 */
 class Sql_cmd_shutdown : public Sql_cmd {
  public:
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override { return SQLCOM_SHUTDOWN; }
 };
 
@@ -278,7 +278,7 @@ class Sql_cmd_set_role : public Sql_cmd_dcl {
   explicit Sql_cmd_set_role(const List<LEX_USER> *role_arg)
       : role_type(role_enum::ROLE_NAME), role_list(role_arg) {}
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override { return SQLCOM_SET_ROLE; }
 };
 
@@ -296,7 +296,7 @@ class Sql_cmd_create_role : public Sql_cmd_dcl {
                                const List<LEX_USER> *roles_arg)
       : if_not_exists(if_not_exists_arg), roles(roles_arg) {}
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override {
     return SQLCOM_CREATE_ROLE;
   }
@@ -316,7 +316,7 @@ class Sql_cmd_drop_role : public Sql_cmd_dcl {
                              const List<LEX_USER> *roles_arg)
       : ignore_errors(ignore_errors_arg), roles(roles_arg) {}
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override {
     return SQLCOM_DROP_ROLE;
   }
@@ -338,7 +338,7 @@ class Sql_cmd_grant_roles : public Sql_cmd_dcl {
         users(users_arg),
         with_admin_option(with_admin_option_arg) {}
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override {
     return SQLCOM_GRANT_ROLE;
   }
@@ -356,7 +356,7 @@ class Sql_cmd_revoke_roles : public Sql_cmd_dcl {
                                 const List<LEX_USER> *users_arg)
       : roles(roles_arg), users(users_arg) {}
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override {
     return SQLCOM_REVOKE_ROLE;
   }
@@ -383,7 +383,7 @@ class Sql_cmd_alter_user_default_role : public Sql_cmd_dcl {
         roles(roles_arg),
         role_type(role_type_arg) {}
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override {
     return SQLCOM_ALTER_USER_DEFAULT_ROLE;
   }
@@ -420,7 +420,7 @@ class Sql_cmd_alter_instance : public Sql_cmd {
         channel_name_(channel_name),
         alter_instance(nullptr) {}
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override {
     return SQLCOM_ALTER_INSTANCE;
   }
@@ -461,23 +461,23 @@ class Sql_cmd_clone : public Sql_cmd {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_CLONE; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   /** Execute clone server.
   @param[in] thd server session
   @return true, if error */
-  bool execute_server(THD *thd);
+  bool execute_server(THD &thd);
 
   /** Load clone plugin for clone server.
   @param[in] thd server session
   @return true, if error */
-  bool load(THD *thd);
+  bool load(THD &thd);
 
   /** Re-write clone statement to hide password.
   @param[in,out] thd server session
   @param[in,out] rlb the buffer to return the rewritten query in. empty if none.
   @return true iff query is re-written */
-  bool rewrite(THD *thd, String &rlb);
+  bool rewrite(THD &thd, String &rlb);
 
   /** @return true, if it is local clone command */
   bool is_local() const { return (m_is_local); }

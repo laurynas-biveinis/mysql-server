@@ -327,7 +327,7 @@ class ACL_USER : public ACL_ACCESS {
                                              long daynr_locked);
     void set_parameters(int password_lock_time_days,
                         uint failed_login_attempts);
-    bool update(THD *thd, bool successful_login, long *ret_days_remaining);
+    bool update(THD &thd, bool successful_login, long *ret_days_remaining);
     Password_locked_state()
         : m_password_lock_time_days(0),
           m_failed_login_attempts(0),
@@ -418,7 +418,7 @@ class ACL_PROXY_USER : public ACL_ACCESS {
          (host.get_host() && host_arg && !strcmp(host.get_host(), host_arg))));
   }
 
-  void print_grant(THD *thd, String *str);
+  void print_grant(THD &thd, String *str);
 
   void set_data(ACL_PROXY_USER *grant) { with_grant = grant->with_grant; }
 
@@ -784,7 +784,7 @@ enum class Acl_cache_lock_mode { READ_MODE = 1, WRITE_MODE };
 
 class Acl_cache_lock_guard {
  public:
-  Acl_cache_lock_guard(THD *thd, Acl_cache_lock_mode mode);
+  Acl_cache_lock_guard(THD &thd, Acl_cache_lock_mode mode);
 
   /**
     Acl_cache_lock_guard destructor.
@@ -801,7 +801,7 @@ class Acl_cache_lock_guard {
 
  private:
   /** Handle to THD object */
-  THD *m_thd;
+  THD &m_thd;
   /** Lock mode */
   Acl_cache_lock_mode m_mode;
   /** Lock status */

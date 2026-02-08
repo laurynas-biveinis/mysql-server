@@ -53,7 +53,7 @@ class PT_hint_list;
 /// including the */ delimiter. The hint parser uses Hint_scanner as its own
 /// lexer to scan hint-specific tokens.
 class Hint_scanner {
-  THD *thd;
+  THD &thd;
   const CHARSET_INFO *cs;
   const bool is_ansi_quotes;
   size_t lineno;
@@ -88,7 +88,7 @@ class Hint_scanner {
   bool has_hints;  ///< True if a hint comment is not empty (has any hints).
 
  public:
-  Hint_scanner(THD *thd, size_t lineno_arg, const char *buf, size_t len,
+  Hint_scanner(THD &thd, size_t lineno_arg, const char *buf, size_t len,
                sql_digest_state *digest_state_arg);
   size_t get_lineno() const { return lineno; }
   const char *get_ptr() const { return ptr; }
@@ -148,20 +148,20 @@ class Hint_scanner {
 
             ptr++;  // skip closing quote
 
-            if (thd->charset_is_system_charset && double_separators == 0) {
-              yytext = thd->strmake(yytext, yyleng);  // null-terminate it.
+            if (thd.charset_is_system_charset && double_separators == 0) {
+              yytext = thd.strmake(yytext, yyleng);  // null-terminate it.
               return ret;
             }
 
             LEX_STRING s;
-            if (!thd->charset_is_system_charset) {
-              if (thd->convert_string(&s, system_charset_info, yytext, yyleng,
-                                      thd->charset()))
+            if (!thd.charset_is_system_charset) {
+              if (thd.convert_string(&s, system_charset_info, yytext, yyleng,
+                                      thd.charset()))
                 return HINT_ERROR;  // OOM etc.
             } else {
               assert(0 < double_separators && double_separators < yyleng);
               s.length = yyleng - double_separators;
-              s.str = static_cast<char *>(thd->alloc(s.length));
+              s.str = static_cast<char *>(thd.alloc(s.length));
               if (s.str == nullptr) return HINT_ERROR;  // OOM
             }
             if (double_separators > 0)
@@ -225,7 +225,7 @@ class Hint_scanner {
       case HINT_CHR_DIGIT:
       case HINT_CHR_MB:
         if (scan_ident() == HINT_ARG_IDENT) {
-          yytext = thd->strmake(yytext, yyleng);
+          yytext = thd.strmake(yytext, yyleng);
           return HINT_ARG_QB_NAME;
         } else
           return HINT_ERROR;
@@ -268,7 +268,7 @@ class Hint_scanner {
             return symbol->tok;
           }
 
-          yytext = thd->strmake(yytext, yyleng);
+          yytext = thd.strmake(yytext, yyleng);
           return HINT_ARG_IDENT;
       }
     }

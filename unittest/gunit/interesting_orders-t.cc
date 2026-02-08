@@ -47,14 +47,14 @@ static int AddOrdering(THD *thd, std::array<T, Size> &terms, bool interesting,
 
   const Ordering::Elements elements{terms.data(), terms.size()};
 
-  return orderings->AddOrdering(thd, Ordering{elements, kind}, interesting,
+  return orderings->AddOrdering(*thd, Ordering{elements, kind}, interesting,
                                 /*used_at_end=*/true, /*homogenize_tables=*/0);
 }
 
 TEST(InterestingOrderingTest, DeduplicateHandles) {
   my_testing::Server_initializer m_initializer;
   m_initializer.SetUp();
-  LogicalOrderings orderings(m_initializer.thd());
+  LogicalOrderings orderings(*m_initializer.thd());
 
   EXPECT_EQ(1, orderings.GetHandle(new Item_int(1)));
   EXPECT_EQ(2, orderings.GetHandle(new Item_int(2)));
@@ -67,7 +67,7 @@ TEST(InterestingOrderingTest, DeduplicateOrderings) {
   m_initializer.SetUp();
   THD *thd = m_initializer.thd();
 
-  LogicalOrderings orderings(thd);
+  LogicalOrderings orderings(*thd);
   ItemHandle i1 = orderings.GetHandle(new Item_int(1));
   ItemHandle i2 = orderings.GetHandle(new Item_int(2));
   ItemHandle i3 = orderings.GetHandle(new Item_int(3));
@@ -99,7 +99,7 @@ TEST(InterestingOrderingTest, DeduplicateFunctionalDependencies) {
   m_initializer.SetUp();
   THD *thd = m_initializer.thd();
 
-  LogicalOrderings orderings(thd);
+  LogicalOrderings orderings(*thd);
   ItemHandle i1 = orderings.GetHandle(new Item_int(1));
   ItemHandle i2 = orderings.GetHandle(new Item_int(2));
 
@@ -109,28 +109,28 @@ TEST(InterestingOrderingTest, DeduplicateFunctionalDependencies) {
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_i1);
   fd_equiv.tail = i2;
-  EXPECT_EQ(1, orderings.AddFunctionalDependency(thd, fd_equiv));
+  EXPECT_EQ(1, orderings.AddFunctionalDependency(*thd, fd_equiv));
 
   // Invert the equivalence; it should still be deduplicated away.
   array<ItemHandle, 1> head_i2{i2};
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_i2);
   fd_equiv.tail = i1;
-  EXPECT_EQ(1, orderings.AddFunctionalDependency(thd, fd_equiv));
+  EXPECT_EQ(1, orderings.AddFunctionalDependency(*thd, fd_equiv));
 
   // Add i1 → i2.
   FunctionalDependency fd_12;
   fd_12.type = FunctionalDependency::FD;
   fd_12.head = Bounds_checked_array<ItemHandle>(head_i1);
   fd_12.tail = i2;
-  EXPECT_EQ(2, orderings.AddFunctionalDependency(thd, fd_12));
-  EXPECT_EQ(2, orderings.AddFunctionalDependency(thd, fd_12));
+  EXPECT_EQ(2, orderings.AddFunctionalDependency(*thd, fd_12));
+  EXPECT_EQ(2, orderings.AddFunctionalDependency(*thd, fd_12));
 
-  EXPECT_EQ(1, orderings.AddFunctionalDependency(thd, fd_equiv));
+  EXPECT_EQ(1, orderings.AddFunctionalDependency(*thd, fd_equiv));
 
   // Add i2 → i1. It is different from i1 → i2.
   fd_12.head = Bounds_checked_array<ItemHandle>(head_i2);
   fd_12.tail = i1;
-  EXPECT_EQ(3, orderings.AddFunctionalDependency(thd, fd_12));
+  EXPECT_EQ(3, orderings.AddFunctionalDependency(*thd, fd_12));
 }
 
 TEST(InterestingOrderingTest, PruneFunctionalDependencies) {
@@ -138,7 +138,7 @@ TEST(InterestingOrderingTest, PruneFunctionalDependencies) {
   m_initializer.SetUp();
   THD *thd = m_initializer.thd();
 
-  LogicalOrderings orderings(thd);
+  LogicalOrderings orderings(*thd);
   ItemHandle i1 = orderings.GetHandle(new Item_int(1));
   ItemHandle i2 = orderings.GetHandle(new Item_int(2));
   ItemHandle i3 = orderings.GetHandle(new Item_int(3));
@@ -156,14 +156,14 @@ TEST(InterestingOrderingTest, PruneFunctionalDependencies) {
   fd_13.type = FunctionalDependency::FD;
   fd_13.head = Bounds_checked_array<ItemHandle>(head_i1);
   fd_13.tail = i3;
-  int fd_13_idx = orderings.AddFunctionalDependency(thd, fd_13);
+  int fd_13_idx = orderings.AddFunctionalDependency(*thd, fd_13);
 
   // Add {} -> i1. It should be kept, since i1 is part of an interesting order.
   FunctionalDependency fd_create_1;
   fd_create_1.type = FunctionalDependency::FD;
   fd_create_1.head = Bounds_checked_array<ItemHandle>();
   fd_create_1.tail = i1;
-  int fd_create_1_idx = orderings.AddFunctionalDependency(thd, fd_create_1);
+  int fd_create_1_idx = orderings.AddFunctionalDependency(*thd, fd_create_1);
 
   // Add {} → i4 and i2 = i4. These should both be kept, since i2 is part of
   // and interesting order (and i2 = i4 counts as i4 → i2).
@@ -171,17 +171,17 @@ TEST(InterestingOrderingTest, PruneFunctionalDependencies) {
   fd_create_4.type = FunctionalDependency::FD;
   fd_create_4.head = Bounds_checked_array<ItemHandle>();
   fd_create_4.tail = i4;
-  int fd_create_4_idx = orderings.AddFunctionalDependency(thd, fd_create_4);
+  int fd_create_4_idx = orderings.AddFunctionalDependency(*thd, fd_create_4);
 
   array<ItemHandle, 1> head_i2{i2};
   FunctionalDependency fd_24;
   fd_24.type = FunctionalDependency::EQUIVALENCE;
   fd_24.head = Bounds_checked_array<ItemHandle>(head_i2);
   fd_24.tail = i4;
-  int fd_24_idx = orderings.AddFunctionalDependency(thd, fd_24);
+  int fd_24_idx = orderings.AddFunctionalDependency(*thd, fd_24);
 
   TraceGuard trace(thd);
-  orderings.Build(thd);
+  orderings.Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   EXPECT_TRUE(orderings.GetFDSet(fd_13_idx).none());
@@ -194,7 +194,7 @@ class InterestingOrderingTableTest : public ::testing::Test {
  public:
   InterestingOrderingTableTest() {
     m_initializer.SetUp();
-    m_orderings.reset(new LogicalOrderings(m_initializer.thd()));
+    m_orderings.reset(new LogicalOrderings(*m_initializer.thd()));
 
     m_table.reset(new Fake_TABLE(/*num_columns=*/6, /*nullable=*/true));
     m_table->field[0]->field_name = "a";
@@ -248,14 +248,14 @@ TEST_F(InterestingOrderingTableTest, HomogenizeOrderings) {
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_t1_a);
   fd_equiv.tail = t2_a;
-  m_orderings->AddFunctionalDependency(thd, fd_equiv);
+  m_orderings->AddFunctionalDependency(*thd, fd_equiv);
 
   // Add t1.a → t1.b.
   FunctionalDependency fd_ab;
   fd_ab.type = FunctionalDependency::FD;
   fd_ab.head = Bounds_checked_array<ItemHandle>(head_t1_a);
   fd_ab.tail = t1_b;
-  m_orderings->AddFunctionalDependency(thd, fd_ab);
+  m_orderings->AddFunctionalDependency(*thd, fd_ab);
 
   // Set up the ordering (t1.a, t2.a). It should be homogenized into (t1.a)
   // and (t2.a) due to the equivalence.
@@ -281,7 +281,7 @@ TEST_F(InterestingOrderingTableTest, HomogenizeOrderings) {
       3, AddOrdering(thd, order_acac, /*interesting=*/true, m_orderings.get()));
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   ASSERT_EQ(7, m_orderings->num_orderings());
@@ -329,7 +329,7 @@ TEST_F(InterestingOrderingTableTest, SetOrder) {
       AddOrdering(thd, order_bc, /*interesting=*/true, m_orderings.get());
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   a_idx = m_orderings->RemapOrderingIndex(a_idx);
@@ -393,7 +393,7 @@ TEST_F(InterestingOrderingTableTest, BasicTest) {
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_b);
   fd_equiv.tail = d;
-  int fd_equiv_idx = m_orderings->AddFunctionalDependency(thd, fd_equiv);
+  int fd_equiv_idx = m_orderings->AddFunctionalDependency(*thd, fd_equiv);
 
   // Add {a, b} → e.
   array<ItemHandle, 2> head_ab{a, b};
@@ -401,7 +401,7 @@ TEST_F(InterestingOrderingTableTest, BasicTest) {
   fd_complex.type = FunctionalDependency::FD;
   fd_complex.head = Bounds_checked_array<ItemHandle>(head_ab);
   fd_complex.tail = e;
-  int fd_complex_idx = m_orderings->AddFunctionalDependency(thd, fd_complex);
+  int fd_complex_idx = m_orderings->AddFunctionalDependency(*thd, fd_complex);
 
   // Finally, add {} → a and {} → d.
   array<ItemHandle, 0> head_empty{};
@@ -410,16 +410,16 @@ TEST_F(InterestingOrderingTableTest, BasicTest) {
   fd_empty_a.type = FunctionalDependency::FD;
   fd_empty_a.head = Bounds_checked_array<ItemHandle>(head_empty);
   fd_empty_a.tail = a;
-  int fd_empty_a_idx = m_orderings->AddFunctionalDependency(thd, fd_empty_a);
+  int fd_empty_a_idx = m_orderings->AddFunctionalDependency(*thd, fd_empty_a);
 
   FunctionalDependency fd_empty_d;
   fd_empty_d.type = FunctionalDependency::FD;
   fd_empty_d.head = Bounds_checked_array<ItemHandle>(head_empty);
   fd_empty_d.tail = d;
-  int fd_empty_d_idx = m_orderings->AddFunctionalDependency(thd, fd_empty_d);
+  int fd_empty_d_idx = m_orderings->AddFunctionalDependency(*thd, fd_empty_d);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   ab_idx = m_orderings->RemapOrderingIndex(ab_idx);
@@ -490,10 +490,10 @@ TEST_F(InterestingOrderingTableTest, AddReverseElement) {
   fd_ab.type = FunctionalDependency::FD;
   fd_ab.head = Bounds_checked_array<ItemHandle>(head_a);
   fd_ab.tail = b;
-  int fd_ab_idx = m_orderings->AddFunctionalDependency(thd, fd_ab);
+  int fd_ab_idx = m_orderings->AddFunctionalDependency(*thd, fd_ab);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   a_idx = m_orderings->RemapOrderingIndex(a_idx);
@@ -534,7 +534,7 @@ TEST_F(InterestingOrderingTableTest, AddReverseElementThroughEquivalences) {
   fd_ab.type = FunctionalDependency::FD;
   fd_ab.head = Bounds_checked_array<ItemHandle>(head_a);
   fd_ab.tail = b;
-  int fd_ab_idx = m_orderings->AddFunctionalDependency(thd, fd_ab);
+  int fd_ab_idx = m_orderings->AddFunctionalDependency(*thd, fd_ab);
 
   // Add b = c.
   array<ItemHandle, 1> head_b{b};
@@ -542,10 +542,10 @@ TEST_F(InterestingOrderingTableTest, AddReverseElementThroughEquivalences) {
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_b);
   fd_equiv.tail = c;
-  int fd_equiv_idx = m_orderings->AddFunctionalDependency(thd, fd_equiv);
+  int fd_equiv_idx = m_orderings->AddFunctionalDependency(*thd, fd_equiv);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   a_idx = m_orderings->RemapOrderingIndex(a_idx);
@@ -588,7 +588,7 @@ TEST_F(InterestingOrderingTableTest, DoesNotStrictlyPruneOnPrefixes) {
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_b);
   fd_equiv.tail = d;
-  int fd_equiv_idx = m_orderings->AddFunctionalDependency(thd, fd_equiv);
+  int fd_equiv_idx = m_orderings->AddFunctionalDependency(*thd, fd_equiv);
 
   // Add {} → a.
   array<ItemHandle, 0> head_empty{};
@@ -597,10 +597,10 @@ TEST_F(InterestingOrderingTableTest, DoesNotStrictlyPruneOnPrefixes) {
   fd_empty_a.type = FunctionalDependency::FD;
   fd_empty_a.head = Bounds_checked_array<ItemHandle>(head_empty);
   fd_empty_a.tail = a;
-  int fd_empty_a_idx = m_orderings->AddFunctionalDependency(thd, fd_empty_a);
+  int fd_empty_a_idx = m_orderings->AddFunctionalDependency(*thd, fd_empty_a);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   dc_idx = m_orderings->RemapOrderingIndex(dc_idx);
@@ -659,17 +659,17 @@ TEST_F(InterestingOrderingTableTest, TwoEquivalences) {
   fd_ad.type = FunctionalDependency::EQUIVALENCE;
   fd_ad.head = Bounds_checked_array<ItemHandle>(head_a);
   fd_ad.tail = d;
-  int fd_ad_idx = m_orderings->AddFunctionalDependency(thd, fd_ad);
+  int fd_ad_idx = m_orderings->AddFunctionalDependency(*thd, fd_ad);
 
   array<ItemHandle, 1> head_b{b};
   FunctionalDependency fd_be;
   fd_be.type = FunctionalDependency::EQUIVALENCE;
   fd_be.head = Bounds_checked_array<ItemHandle>(head_b);
   fd_be.tail = e;
-  int fd_be_idx = m_orderings->AddFunctionalDependency(thd, fd_be);
+  int fd_be_idx = m_orderings->AddFunctionalDependency(*thd, fd_be);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   abc_idx = m_orderings->RemapOrderingIndex(abc_idx);
@@ -709,7 +709,7 @@ TEST_F(InterestingOrderingTableTest, SortByConst) {
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_b);
   fd_equiv.tail = c;
-  int fd_equiv_idx = m_orderings->AddFunctionalDependency(thd, fd_equiv);
+  int fd_equiv_idx = m_orderings->AddFunctionalDependency(*thd, fd_equiv);
 
   // Finally, add {} → a and {} → c.
   array<ItemHandle, 0> head_empty{};
@@ -718,16 +718,16 @@ TEST_F(InterestingOrderingTableTest, SortByConst) {
   fd_empty_a.type = FunctionalDependency::FD;
   fd_empty_a.head = Bounds_checked_array<ItemHandle>(head_empty);
   fd_empty_a.tail = a;
-  int fd_empty_a_idx = m_orderings->AddFunctionalDependency(thd, fd_empty_a);
+  int fd_empty_a_idx = m_orderings->AddFunctionalDependency(*thd, fd_empty_a);
 
   FunctionalDependency fd_empty_c;
   fd_empty_c.type = FunctionalDependency::FD;
   fd_empty_c.head = Bounds_checked_array<ItemHandle>(head_empty);
   fd_empty_c.tail = c;
-  int fd_empty_c_idx = m_orderings->AddFunctionalDependency(thd, fd_empty_c);
+  int fd_empty_c_idx = m_orderings->AddFunctionalDependency(*thd, fd_empty_c);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   ab_idx = m_orderings->RemapOrderingIndex(ab_idx);
@@ -766,23 +766,23 @@ TEST_F(InterestingOrderingTableTest, AlwaysActiveFD) {
   fd_empty_a.head = Bounds_checked_array<ItemHandle>(head_empty);
   fd_empty_a.tail = a;
   fd_empty_a.always_active = true;
-  int fd_empty_a_idx = m_orderings->AddFunctionalDependency(thd, fd_empty_a);
+  int fd_empty_a_idx = m_orderings->AddFunctionalDependency(*thd, fd_empty_a);
 
   FunctionalDependency fd_empty_b;
   fd_empty_b.type = FunctionalDependency::FD;
   fd_empty_b.head = Bounds_checked_array<ItemHandle>(head_empty);
   fd_empty_b.tail = b;
-  int fd_empty_b_idx = m_orderings->AddFunctionalDependency(thd, fd_empty_b);
+  int fd_empty_b_idx = m_orderings->AddFunctionalDependency(*thd, fd_empty_b);
 
   array<ItemHandle, 1> head_a{a};
   FunctionalDependency fd_equiv;
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_a);
   fd_equiv.tail = b;
-  int fd_equiv_idx = m_orderings->AddFunctionalDependency(thd, fd_equiv);
+  int fd_equiv_idx = m_orderings->AddFunctionalDependency(*thd, fd_equiv);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   ab_idx = m_orderings->RemapOrderingIndex(ab_idx);
@@ -836,10 +836,10 @@ TEST_F(InterestingOrderingTableTest, FDsFromComputedItems) {
   fd_ab.head = Bounds_checked_array<ItemHandle>(head_a);
   fd_ab.tail = b;
   fd_ab.always_active = true;
-  int fd_ab_idx = m_orderings->AddFunctionalDependency(thd, fd_ab);
+  int fd_ab_idx = m_orderings->AddFunctionalDependency(*thd, fd_ab);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   a_idx = m_orderings->RemapOrderingIndex(a_idx);
@@ -874,10 +874,10 @@ TEST_F(InterestingOrderingTableTest, MoreOrderedThan) {
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(head_a);
   fd_equiv.tail = c;
-  int fd_equiv_idx = m_orderings->AddFunctionalDependency(thd, fd_equiv);
+  int fd_equiv_idx = m_orderings->AddFunctionalDependency(*thd, fd_equiv);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   a_order_idx = m_orderings->RemapOrderingIndex(a_order_idx);
@@ -966,14 +966,14 @@ TEST_F(InterestingOrderingTableTest, HomogenizedOrderingsAreEquallyGood) {
   fd_12.type = FunctionalDependency::EQUIVALENCE;
   fd_12.head = Bounds_checked_array<ItemHandle>(head_t1_a);
   fd_12.tail = t2_a;
-  m_orderings->AddFunctionalDependency(thd, fd_12);
+  m_orderings->AddFunctionalDependency(*thd, fd_12);
 
   // And t1.a = t3.a.
   FunctionalDependency fd_13;
   fd_13.type = FunctionalDependency::EQUIVALENCE;
   fd_13.head = Bounds_checked_array<ItemHandle>(head_t1_a);
   fd_13.tail = t3_a;
-  m_orderings->AddFunctionalDependency(thd, fd_13);
+  m_orderings->AddFunctionalDependency(*thd, fd_13);
 
   // Set up the ordering (t1.a). It should be homogenized into (t2.a)
   // and (t3.a) due to the equivalence.
@@ -982,7 +982,7 @@ TEST_F(InterestingOrderingTableTest, HomogenizedOrderingsAreEquallyGood) {
                            /*interesting=*/true, m_orderings.get()));
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   // Just make sure we have the right indexes.
@@ -1039,7 +1039,7 @@ TEST_F(InterestingOrderingTableTest, PruneUninterestingOrders) {
   fd_bc.type = FunctionalDependency::FD;
   fd_bc.head = Bounds_checked_array<ItemHandle>(head_b);
   fd_bc.tail = c;
-  m_orderings->AddFunctionalDependency(thd, fd_bc);
+  m_orderings->AddFunctionalDependency(*thd, fd_bc);
 
   // Uninteresting orders are b, c and abc. c should be pruned away,
   // since there's no way we can reach anything interesting,
@@ -1058,7 +1058,7 @@ TEST_F(InterestingOrderingTableTest, PruneUninterestingOrders) {
       AddOrdering(thd, order_abc, /*interesting=*/false, m_orderings.get());
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   EXPECT_EQ(0, m_orderings->RemapOrderingIndex(c_idx));
@@ -1093,10 +1093,10 @@ TEST_F(InterestingOrderingTableTest, Groupings) {
   fd_bc.type = FunctionalDependency::FD;
   fd_bc.head = Bounds_checked_array<ItemHandle>(head_b);
   fd_bc.tail = c;
-  int fd_bc_idx = m_orderings->AddFunctionalDependency(thd, fd_bc);
+  int fd_bc_idx = m_orderings->AddFunctionalDependency(*thd, fd_bc);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   ab_idx = m_orderings->RemapOrderingIndex(ab_idx);
@@ -1138,10 +1138,10 @@ TEST_F(InterestingOrderingTableTest, UninterestingOrderingsCanBecomeGroupings) {
   fd_ca.type = FunctionalDependency::FD;
   fd_ca.head = Bounds_checked_array<ItemHandle>(head_c);
   fd_ca.tail = a;
-  int fd_ca_idx = m_orderings->AddFunctionalDependency(thd, fd_ca);
+  int fd_ca_idx = m_orderings->AddFunctionalDependency(*thd, fd_ca);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   // cba should not be pruned away entirely, since we can use (c) to convert
@@ -1177,7 +1177,7 @@ TEST_F(InterestingOrderingTableTest, GroupCover) {
   AddOrdering(thd, order_ba, /*interesting=*/true, m_orderings.get());
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   // We should have two new orderings: (b↓ac) and (d).
@@ -1218,7 +1218,7 @@ TEST_F(InterestingOrderingTableTest, NoGroupCoverWithNondeterminism) {
       AddOrdering(thd, order_f, /*interesting=*/true, m_orderings.get());
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   // We will have covered {rf} with (fr), but that ordering should
@@ -1253,17 +1253,17 @@ TEST_F(InterestingOrderingTableTest, GroupReordering) {
   fd_equiv.type = FunctionalDependency::EQUIVALENCE;
   fd_equiv.head = Bounds_checked_array<ItemHandle>(&a, 1);
   fd_equiv.tail = c;
-  int fd_equiv_idx = m_orderings->AddFunctionalDependency(thd, fd_equiv);
+  int fd_equiv_idx = m_orderings->AddFunctionalDependency(*thd, fd_equiv);
 
   // Add b → a.
   FunctionalDependency fd_ba;
   fd_ba.type = FunctionalDependency::FD;
   fd_ba.head = Bounds_checked_array<ItemHandle>(&b, 1);
   fd_ba.tail = a;
-  int fd_ba_idx = m_orderings->AddFunctionalDependency(thd, fd_ba);
+  int fd_ba_idx = m_orderings->AddFunctionalDependency(*thd, fd_ba);
 
   TraceGuard trace(thd);
-  m_orderings->Build(thd);
+  m_orderings->Build(*thd);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   b_idx = m_orderings->RemapOrderingIndex(b_idx);
@@ -1339,14 +1339,14 @@ static void BM_BuildInterestingOrders(size_t num_iterations) {
   array<OrderElement, N> grouping;
 
   MEM_ROOT mem_root;
-  Swap_mem_root_guard mem_root_guard(thd, &mem_root);
+  Swap_mem_root_guard mem_root_guard(*thd, &mem_root);
 
   StartBenchmarkTiming();
 
   for (size_t iteration = 0; iteration < num_iterations; ++iteration) {
     mem_root.ClearForReuse();
 
-    LogicalOrderings orderings(thd);
+    LogicalOrderings orderings(*thd);
 
     // Create handles for all items involved.
     for (size_t i = 0; i < handles.size(); ++i) {
@@ -1371,11 +1371,11 @@ static void BM_BuildInterestingOrders(size_t num_iterations) {
       fd_equiv.type = FunctionalDependency::EQUIVALENCE;
       fd_equiv.head = make_array(&handles[i], 1);
       fd_equiv.tail = handles[i + N];
-      orderings.AddFunctionalDependency(thd, fd_equiv);
+      orderings.AddFunctionalDependency(*thd, fd_equiv);
     }
 
     // Build the state machines.
-    orderings.Build(thd);
+    orderings.Build(*thd);
   }
 
   StopBenchmarkTiming();

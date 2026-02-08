@@ -212,11 +212,11 @@ static uint32 get_list_array_idx_for_endpoint(partition_info *part_info,
 */
 
 Item *convert_charset_partition_constant(Item *item, const CHARSET_INFO *cs) {
-  THD *thd = current_thd;
-  Query_block *qb = thd->lex->current_query_block();
+  auto &thd = *current_thd;
+  Query_block *qb = thd.lex->current_query_block();
   Name_resolution_context *context = nullptr;
   Table_ref *save_list = nullptr;
-  const char *save_where = thd->where;
+  const char *save_where = thd.where;
 
   item = item->convert_charset(thd, cs);
   if (item == nullptr) return nullptr;
@@ -226,9 +226,9 @@ Item *convert_charset_partition_constant(Item *item, const CHARSET_INFO *cs) {
     save_list = context->table_list;
     context->table_list = nullptr;
   }
-  thd->where = "convert character set partition constant";
+  thd.where = "convert character set partition constant";
   if (item->fix_fields(thd, nullptr)) return nullptr;
-  thd->where = save_where;
+  thd.where = save_where;
   if (qb != nullptr) {
     context->table_list = save_list;
   }
@@ -564,7 +564,7 @@ static bool set_up_field_array(TABLE *table, bool is_sub_part) {
     This function is called from fix_partition_func
 */
 
-static bool create_full_part_field_array(THD *thd, TABLE *table,
+static bool create_full_part_field_array(THD &thd, TABLE *table,
                                          partition_info *part_info) {
   bool result = false;
   Field **ptr;
@@ -582,7 +582,7 @@ static bool create_full_part_field_array(THD *thd, TABLE *table,
       if (field->is_flag_set(FIELD_IN_PART_FUNC_FLAG)) num_part_fields++;
     }
     size_field_array = (num_part_fields + 1) * sizeof(Field *);
-    field_array = (Field **)sql_calloc(size_field_array);
+    field_array = static_cast<Field **>(sql_calloc(size_field_array));
     if (unlikely(!field_array)) {
       mem_alloc_error(size_field_array);
       result = true;
@@ -605,8 +605,8 @@ static bool create_full_part_field_array(THD *thd, TABLE *table,
     when updating. We need to set all bits in read_set because the row
     may need to be inserted in a different [sub]partition.
   */
-  if (!(bitmap_buf = (my_bitmap_map *)thd->alloc(
-            bitmap_buffer_size(table->s->fields)))) {
+  if (!(bitmap_buf = static_cast<my_bitmap_map *>(
+            thd.alloc(bitmap_buffer_size(table->s->fields))))) {
     mem_alloc_error(bitmap_buffer_size(table->s->fields));
     result = true;
     goto end;
@@ -856,9 +856,9 @@ static int check_signed_flag(partition_info *part_info) {
     stack for resolving of fields from a single table.
 */
 
-static bool init_lex_with_single_table(THD *thd, TABLE *table, LEX *lex) {
-  Query_block *query_block = lex->query_block;
-  Name_resolution_context *context = &query_block->context;
+static bool init_lex_with_single_table(THD &thd, TABLE *table, LEX *lex) {
+  auto *const query_block = lex->query_block;
+  auto *const context = &query_block->context;
   /*
     We will call the parser to create a part_info struct based on the
     partition string stored in the frm file.
@@ -867,12 +867,12 @@ static bool init_lex_with_single_table(THD *thd, TABLE *table, LEX *lex) {
     do this by using add_table_to_list where we add the table that
     we're working with to the Name_resolution_context.
   */
-  thd->lex = lex;
-  auto table_ident = new (thd->mem_root) Table_ident(
-      thd->get_protocol(), table->s->db, table->s->table_name, true);
+  thd.lex = lex;
+  auto *const table_ident = new (thd.mem_root)
+      Table_ident(thd.get_protocol(), table->s->db, table->s->table_name, true);
   if (table_ident == nullptr) return true;
 
-  Table_ref *table_list =
+  auto *const table_list =
       query_block->add_table_to_list(thd, table_ident, nullptr, 0);
   if (table_list == nullptr) return true;
 
@@ -899,11 +899,11 @@ static bool init_lex_with_single_table(THD *thd, TABLE *table, LEX *lex) {
     variables temporarily set.
 */
 
-static void end_lex_with_single_table(THD *thd, TABLE *table, LEX *old_lex) {
-  LEX *lex = thd->lex;
+static void end_lex_with_single_table(THD &thd, TABLE *table, LEX *old_lex) {
+  auto *const lex = thd.lex;
   table->get_fields_in_item_tree = false;
   lex_end(lex);
-  thd->lex = old_lex;
+  thd.lex = old_lex;
 }
 
 /*
@@ -952,15 +952,15 @@ static void end_lex_with_single_table(THD *thd, TABLE *table, LEX *old_lex) {
     SEE Bug #21658
 */
 
-static bool fix_fields_part_func(THD *thd, Item *func_expr, TABLE *table,
+static bool fix_fields_part_func(THD &thd, Item *func_expr, TABLE *table,
                                  bool is_sub_part, bool is_create_table_ind) {
-  partition_info *part_info = table->part_info;
+  auto *const part_info = table->part_info;
   bool result = true;
   int error;
-  LEX *old_lex = thd->lex;
+  auto *const old_lex = thd.lex;
   LEX lex;
   Query_expression unit(CTX_NONE);
-  Query_block select(thd->mem_root, nullptr, nullptr);
+  Query_block select(thd.mem_root, nullptr, nullptr);
   lex.new_static_query(&unit, &select);
 
   DBUG_TRACE;
@@ -970,9 +970,9 @@ static bool fix_fields_part_func(THD *thd, Item *func_expr, TABLE *table,
   {
     Item_ident::Change_context ctx(&lex.query_block->context);
     func_expr->walk(&Item::change_context_processor, enum_walk::POSTFIX,
-                    (uchar *)&ctx);
+                    reinterpret_cast<uchar *>(&ctx));
   }
-  thd->where = "partition function";
+  thd.where = "partition function";
 
   if (unlikely(func_expr->fix_fields(thd, &func_expr))) {
     DBUG_PRINT("info", ("Field in partition function not part of table"));
@@ -1010,7 +1010,7 @@ end:
 #if !defined(NDEBUG)
   Item_ident::Change_context nul_ctx(nullptr);
   func_expr->walk(&Item::change_context_processor, enum_walk::POSTFIX,
-                  (uchar *)&nul_ctx);
+                  reinterpret_cast<uchar *>(&nul_ctx));
 #endif
   return result;
 }
@@ -1494,21 +1494,21 @@ NOTES
     of an error that is not discovered until here.
 */
 
-bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
+bool fix_partition_func(THD &thd, TABLE *table, bool is_create_table_ind) {
   bool result = true;
-  partition_info *part_info = table->part_info;
-  const enum_mark_columns save_mark_used_columns = thd->mark_used_columns;
+  auto *part_info = table->part_info;
+  const enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
   Partition_handler *part_handler;
-  const Access_bitmask save_want_privilege = thd->want_privilege;
+  const Access_bitmask save_want_privilege = thd.want_privilege;
   DBUG_TRACE;
 
   if (part_info->fixed) {
     return false;
   }
-  thd->mark_used_columns = MARK_COLUMNS_NONE;
-  thd->want_privilege = 0;
+  thd.mark_used_columns = MARK_COLUMNS_NONE;
+  thd.want_privilege = 0;
 
-  if (!is_create_table_ind || thd->lex->sql_command != SQLCOM_CREATE_TABLE) {
+  if (!is_create_table_ind || thd.lex->sql_command != SQLCOM_CREATE_TABLE) {
     if (partition_default_handling(table, part_info, is_create_table_ind,
                                    table->s->normalized_path.str)) {
       return true;
@@ -1633,9 +1633,9 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
     my_error(ER_PARTITION_MGMT_ON_NONPARTITIONED, MYF(0));
   }
 end:
-  thd->mark_used_columns = save_mark_used_columns;
-  thd->want_privilege = save_want_privilege;
-  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd->mark_used_columns));
+  thd.mark_used_columns = save_mark_used_columns;
+  thd.want_privilege = save_want_privilege;
+  DBUG_PRINT("info", ("thd.mark_used_columns: %d", thd.mark_used_columns));
   return result;
 }
 
@@ -1725,32 +1725,32 @@ static int add_subpartition_by(File fptr) {
   @return false if success, else true.
 */
 
-static bool append_field_list(THD *thd, String *str, List<char> field_list) {
+static bool append_field_list(THD &thd, String *str, List<char> field_list) {
   uint i, num_fields;
 
   List_iterator<char> part_it(field_list);
   num_fields = field_list.elements;
   i = 0;
-  const ulonglong save_options = thd->variables.option_bits;
-  thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
+  const ulonglong save_options = thd.variables.option_bits;
+  thd.variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
   while (i < num_fields) {
     const char *field_str = part_it++;
     append_identifier(thd, str, field_str, strlen(field_str));
     if (i != (num_fields - 1)) {
       if (str->append(',')) {
-        thd->variables.option_bits = save_options;
+        thd.variables.option_bits = save_options;
         return true;
       }
     }
     i++;
   }
-  thd->variables.option_bits = save_options;
+  thd.variables.option_bits = save_options;
   return false;
 }
 
 static int add_part_field_list(File fptr, List<char> field_list) {
   int err = 0;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   String str("", 0, system_charset_info);
 
   err += add_begin_parenthesis(fptr);
@@ -1764,17 +1764,16 @@ static int add_part_field_list(File fptr, List<char> field_list) {
 
 static int add_ident_string(File fptr, const char *name) {
   String name_string("", 0, system_charset_info);
-  append_identifier(current_thd, &name_string, name, strlen(name));
+  append_identifier(*current_thd, &name_string, name, strlen(name));
   return add_string_object(fptr, &name_string);
 }
 
 static int add_name_string(File fptr, const char *name) {
-  int err;
-  THD *thd = current_thd;
-  const ulonglong save_options = thd->variables.option_bits;
-  thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
-  err = add_ident_string(fptr, name);
-  thd->variables.option_bits = save_options;
+  auto &thd = *current_thd;
+  const ulonglong save_options = thd.variables.option_bits;
+  thd.variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
+  const int err = add_ident_string(fptr, name);
+  thd.variables.option_bits = save_options;
   return err;
 }
 
@@ -2104,7 +2103,7 @@ int expr_to_string(String *val_conv, Item *item_expr, Field *field,
   }
   val_conv->set_charset(system_charset_info);
   res = item_expr->val_str(&str);
-  if (get_cs_converted_part_value_from_string(current_thd, item_expr, res,
+  if (get_cs_converted_part_value_from_string(*current_thd, item_expr, res,
                                               val_conv, field_cs, false)) {
     return 1;
   }
@@ -2370,7 +2369,7 @@ char *generate_partition_syntax(partition_info *part_info, uint *buf_length,
       // No point in including schema and table name for identifiers
       // since any columns must be in this table.
       part_info->part_expr->print(
-          current_thd, &tmp,
+          *current_thd, &tmp,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_NO_DB | QT_NO_TABLE));
       err += add_string_len(fptr, tmp.ptr(), tmp.length());
     } else {
@@ -2410,7 +2409,7 @@ char *generate_partition_syntax(partition_info *part_info, uint *buf_length,
         // No point in including schema and table name for identifiers
         // since any columns must be in this table.
         part_info->subpart_expr->print(
-            current_thd, &tmp,
+            *current_thd, &tmp,
             enum_query_type(QT_TO_SYSTEM_CHARSET | QT_NO_DB | QT_NO_TABLE));
         err += add_string_len(fptr, tmp.ptr(), tmp.length());
       } else {
@@ -3883,7 +3882,7 @@ void get_partition_set(const TABLE *table, uchar *buf, const uint index,
      create_table_ind              Is it called from CREATE TABLE
      default_db_type               What is the default engine of the table
      work_part_info_used           Flag is raised if we don't create new
-                                   part_info, but used thd->work_part_info
+                                   part_info, but used thd.work_part_info
 
    RETURN VALUE
      true                          Error
@@ -3900,26 +3899,26 @@ void get_partition_set(const TABLE *table, uchar *buf, const uint index,
      possible to retrace this given an item tree.
 */
 
-bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
+bool mysql_unpack_partition(THD &thd, char *part_buf, uint part_info_len,
                             TABLE *table, bool is_create_table_ind,
                             handlerton *default_db_type,
                             bool *work_part_info_used) {
   bool result = true;
   partition_info *part_info;
   const CHARSET_INFO *old_character_set_client =
-      thd->variables.character_set_client;
-  LEX *old_lex = thd->lex;
+      thd.variables.character_set_client;
+  auto *old_lex = thd.lex;
   LEX lex;
   Query_expression unit(CTX_NONE);
-  Query_block select(thd->mem_root, nullptr, nullptr);
+  Query_block select(thd.mem_root, nullptr, nullptr);
   lex.new_static_query(&unit, &select);
 
-  sql_digest_state *parent_digest = thd->m_digest;
-  PSI_statement_locker *parent_locker = thd->m_statement_psi;
+  auto *parent_digest = thd.m_digest;
+  auto *parent_locker = thd.m_statement_psi;
   Partition_handler *part_handler;
   DBUG_TRACE;
 
-  thd->variables.character_set_client = system_charset_info;
+  thd.variables.character_set_client = system_charset_info;
   // This isn't strictly needed, but here for consistency.
   const Sql_mode_parse_guard parse_guard(thd);
 
@@ -3940,18 +3939,18 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
   *work_part_info_used = false;
   DBUG_PRINT("info", ("Parse: %s", part_buf));
 
-  thd->m_digest = nullptr;
-  thd->m_statement_psi = nullptr;
+  thd.m_digest = nullptr;
+  thd.m_statement_psi = nullptr;
   if (parse_sql(thd, &parser_state, nullptr) ||
       parser_state.result->fix_parser_data(thd)) {
-    thd->free_items();
-    thd->m_digest = parent_digest;
-    thd->m_statement_psi = parent_locker;
+    thd.free_items();
+    thd.m_digest = parent_digest;
+    thd.m_statement_psi = parent_locker;
     goto end;
   }
   part_info = parser_state.result;
-  thd->m_digest = parent_digest;
-  thd->m_statement_psi = parent_locker;
+  thd.m_digest = parent_digest;
+  thd.m_statement_psi = parent_locker;
   /*
     The parsed syntax residing in the frm file can still contain defaults.
     The reason is that the frm file is sometimes saved outside of this
@@ -3986,8 +3985,8 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
       this is CREATE TABLE, we know that it will be destroyed by the
       caller, and rely on that.
     */
-    thd->free_items();
-    part_info = thd->work_part_info;
+    thd.free_items();
+    part_info = thd.work_part_info;
     *work_part_info_used = true;
   }
   table->part_info = part_info;
@@ -4019,11 +4018,11 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
       Or simply remove it and use part_expr->print() instead?
     */
     if ((part_func_len &&
-         !((part_func_string = (char *)thd->alloc(part_func_len)))) ||
+         !((part_func_string = (char *)thd.alloc(part_func_len)))) ||
         (subpart_func_len &&
-         !((subpart_func_string = (char *)thd->alloc(subpart_func_len))))) {
+         !((subpart_func_string = (char *)thd.alloc(subpart_func_len))))) {
       mem_alloc_error(part_func_len);
-      thd->free_items();
+      thd.free_items();
       goto end;
     }
     if (part_func_len)
@@ -4038,7 +4037,7 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
   result = false;
 end:
   end_lex_with_single_table(thd, table, old_lex);
-  thd->variables.character_set_client = old_character_set_client;
+  thd.variables.character_set_client = old_character_set_client;
   return result;
 }
 
@@ -4095,10 +4094,10 @@ static void set_engine_all_partitions(partition_info *part_info,
 */
 
 static bool check_native_partitioned(HA_CREATE_INFO *create_info, bool *ret_val,
-                                     partition_info *part_info, THD *thd) {
+                                     partition_info *part_info, THD &thd) {
   bool table_engine_set;
-  handlerton *engine_type = part_info->default_engine_type;
-  handlerton *old_engine_type = engine_type;
+  auto *engine_type = part_info->default_engine_type;
+  auto *old_engine_type = engine_type;
   DBUG_TRACE;
 
   if (create_info->used_fields & HA_CREATE_USED_ENGINE) {
@@ -4106,7 +4105,7 @@ static bool check_native_partitioned(HA_CREATE_INFO *create_info, bool *ret_val,
     engine_type = create_info->db_type;
   } else {
     table_engine_set = false;
-    if (thd->lex->sql_command != SQLCOM_CREATE_TABLE) {
+    if (thd.lex->sql_command != SQLCOM_CREATE_TABLE) {
       table_engine_set = true;
     }
   }
@@ -4292,7 +4291,7 @@ bool compare_partition_options(HA_CREATE_INFO *table_create_info,
     change patterns.
 */
 
-uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
+uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
                            HA_CREATE_INFO *create_info,
                            Alter_table_ctx *alter_ctx [[maybe_unused]],
                            bool *partition_changed,
@@ -4307,8 +4306,8 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
     return true;
   }
 
-  if (thd->work_part_info &&
-      !(thd->work_part_info = thd->lex->part_info->get_clone(thd, true)))
+  if (thd.work_part_info &&
+      !(thd.work_part_info = thd.lex->part_info->get_clone(thd, true)))
     return true;
 
   /* ALTER_ADMIN_PARTITION is handled in mysql_admin_table */
@@ -4320,7 +4319,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
        Alter_info::ALTER_REORGANIZE_PARTITION | Alter_info::ALTER_TABLE_REORG |
        Alter_info::ALTER_REBUILD_PARTITION)) {
     partition_info *tab_part_info;
-    partition_info *alt_part_info = thd->work_part_info;
+    auto *alt_part_info = thd.work_part_info;
     uint flags = 0;
     bool is_last_partition_reorged = false;
     part_elem_value *tab_max_elem_val = nullptr;
@@ -4344,7 +4343,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
       Open it as a copy of the original table, and modify its partition_info
       object to allow in-place ALTER implementation to perform the changes.
     */
-    assert(thd->mdl_context.owns_equal_or_stronger_lock(
+    assert(thd.mdl_context.owns_equal_or_stronger_lock(
         MDL_key::TABLE, alter_ctx->db, alter_ctx->table_name,
         MDL_INTENTION_EXCLUSIVE));
 
@@ -4396,7 +4395,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
           table->invalidate_dict();
         }
 
-        thd->work_part_info = tab_part_info;
+        thd.work_part_info = tab_part_info;
         return false;
       }
       if (new_part_no > curr_part_no) {
@@ -4405,7 +4404,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
           setting the flag for no default number of partitions
         */
         alter_info->flags |= Alter_info::ALTER_ADD_PARTITION;
-        thd->work_part_info->num_parts = new_part_no - curr_part_no;
+        thd.work_part_info->num_parts = new_part_no - curr_part_no;
       } else {
         /*
           We will remove hash partitions, we use the COALESCE PARTITION
@@ -4432,8 +4431,8 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
     DBUG_PRINT("info", ("*fast_alter_table flags: 0x%x", flags));
     if ((alter_info->flags & Alter_info::ALTER_ADD_PARTITION) ||
         (alter_info->flags & Alter_info::ALTER_REORGANIZE_PARTITION)) {
-      if (thd->work_part_info->part_type != tab_part_info->part_type) {
-        if (thd->work_part_info->part_type == partition_type::NONE) {
+      if (thd.work_part_info->part_type != tab_part_info->part_type) {
+        if (thd.work_part_info->part_type == partition_type::NONE) {
           if (tab_part_info->part_type == partition_type::RANGE) {
             my_error(ER_PARTITIONS_MUST_BE_DEFINED_ERROR, MYF(0), "RANGE");
             goto err;
@@ -4446,11 +4445,11 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
             that it is HASH partitioned. So no error here.
           */
         } else {
-          if (thd->work_part_info->part_type == partition_type::RANGE) {
+          if (thd.work_part_info->part_type == partition_type::RANGE) {
             my_error(ER_PARTITION_WRONG_VALUES_ERROR, MYF(0), "RANGE",
                      "LESS THAN");
-          } else if (thd->work_part_info->part_type == partition_type::LIST) {
-            assert(thd->work_part_info->part_type == partition_type::LIST);
+          } else if (thd.work_part_info->part_type == partition_type::LIST) {
+            assert(thd.work_part_info->part_type == partition_type::LIST);
             my_error(ER_PARTITION_WRONG_VALUES_ERROR, MYF(0), "LIST", "IN");
           } else if (tab_part_info->part_type == partition_type::RANGE) {
             my_error(ER_PARTITION_REQUIRES_VALUES_ERROR, MYF(0), "RANGE",
@@ -4494,7 +4493,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
         We allow quite a lot of values to be supplied by defaults, however we
         must know the number of new partitions in this case.
       */
-      if (thd->lex->no_write_to_binlog &&
+      if (thd.lex->no_write_to_binlog &&
           tab_part_info->part_type != partition_type::HASH) {
         my_error(ER_NO_BINLOG_ERROR, MYF(0));
         goto err;
@@ -4858,7 +4857,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
         This command can be used on RANGE and LIST partitions.
       */
       uint num_parts_reorged = alter_info->partition_names.elements;
-      uint num_parts_new = thd->work_part_info->partitions.elements;
+      uint num_parts_new = thd.work_part_info->partitions.elements;
       uint check_total_partitions;
 
       tab_part_info->is_auto_partitioned = false;
@@ -4994,7 +4993,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
       assert(false);
     }
     *partition_changed = true;
-    thd->work_part_info = tab_part_info;
+    thd.work_part_info = tab_part_info;
     if (alter_info->flags & Alter_info::ALTER_ADD_PARTITION ||
         alter_info->flags & Alter_info::ALTER_REORGANIZE_PARTITION) {
       if (tab_part_info->use_default_subpartitions &&
@@ -5117,9 +5116,9 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
         DBUG_PRINT("info",
                    ("New engine type: %s",
                     ha_resolve_storage_engine_name(create_info->db_type)));
-        thd->work_part_info = nullptr;
+        thd.work_part_info = nullptr;
         *partition_changed = true;
-      } else if (!thd->work_part_info) {
+      } else if (!thd.work_part_info) {
         /*
           Retain partitioning but possibly with a new storage engine
           beneath.
@@ -5127,7 +5126,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
           Create a copy of TABLE::part_info to be able to modify it freely.
         */
         if (!(tab_part_info = tab_part_info->get_clone(thd))) return true;
-        thd->work_part_info = tab_part_info;
+        thd.work_part_info = tab_part_info;
         if (create_info->used_fields & HA_CREATE_USED_ENGINE &&
             create_info->db_type != tab_part_info->default_engine_type) {
           /*
@@ -5139,20 +5138,20 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
               If the user originally didn't specify partitioning to be
               used we can remove it now.
             */
-            thd->work_part_info = nullptr;
+            thd.work_part_info = nullptr;
           } else {
             /*
               Ensure that all partitions have the proper engine set-up
             */
-            set_engine_all_partitions(thd->work_part_info,
+            set_engine_all_partitions(thd.work_part_info,
                                       create_info->db_type);
           }
           *partition_changed = true;
         }
       }
     }
-    if (thd->work_part_info) {
-      partition_info *part_info = thd->work_part_info;
+    if (thd.work_part_info) {
+      partition_info *part_info = thd.work_part_info;
       bool is_native_partitioned = false;
       /*
         Need to cater for engine types that can handle partition without

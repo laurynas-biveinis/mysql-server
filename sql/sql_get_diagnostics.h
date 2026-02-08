@@ -58,7 +58,7 @@ class Sql_cmd_get_diagnostics : public Sql_cmd {
     return SQLCOM_GET_DIAGNOSTICS;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /** The information to be obtained. */
@@ -98,7 +98,7 @@ class Diagnostics_information {
     @retval false on success.
     @retval true on error
   */
-  virtual bool aggregate(THD *thd, const Diagnostics_area *da) = 0;
+  virtual bool aggregate(THD &thd, const Diagnostics_area *da) = 0;
 
  protected:
   /**
@@ -118,7 +118,7 @@ class Diagnostics_information {
     @retval true on error.
   */
   template <typename Diag_item, typename Context>
-  bool evaluate(THD *thd, Diag_item *diag_item, Context ctx) {
+  bool evaluate(THD &thd, Diag_item *diag_item, Context ctx) {
     Item *value;
 
     /* Get this item's value. */
@@ -148,7 +148,7 @@ class Diagnostics_information_item {
     @retval false on success.
     @retval true on error.
   */
-  bool set_value(THD *thd, Item **value);
+  bool set_value(THD &thd, Item **value);
 
  protected:
   /**
@@ -187,7 +187,7 @@ class Statement_information_item : public Diagnostics_information_item {
       : Diagnostics_information_item(target), m_name(name) {}
 
   /** Obtain value of this statement information item. */
-  Item *get_value(THD *thd, const Diagnostics_area *da);
+  Item *get_value(THD &thd, const Diagnostics_area *da);
 
  private:
   /** The name of this statement information item. */
@@ -211,7 +211,7 @@ class Statement_information : public Diagnostics_information {
       : m_items(items) {}
 
   /** Obtain statement information in the context of a Diagnostics Area. */
-  bool aggregate(THD *thd, const Diagnostics_area *da) override;
+  bool aggregate(THD &thd, const Diagnostics_area *da) override;
 
  private:
   /* List of statement information items. */
@@ -252,14 +252,14 @@ class Condition_information_item : public Diagnostics_information_item {
       : Diagnostics_information_item(target), m_name(name) {}
 
   /** Obtain value of this condition information item. */
-  Item *get_value(THD *thd, const Sql_condition *cond);
+  Item *get_value(THD &thd, const Sql_condition *cond);
 
  private:
   /** The name of this condition information item. */
   Name m_name;
 
   /** Create an string item to represent a condition item string. */
-  Item *make_utf8_string_item(THD *thd, const String *str);
+  Item *make_utf8_string_item(THD &thd, const String *str);
 };
 
 /**
@@ -282,7 +282,7 @@ class Condition_information : public Diagnostics_information {
       : m_cond_number_expr(cond_number_expr), m_items(items) {}
 
   /** Obtain condition information in the context of a Diagnostics Area. */
-  bool aggregate(THD *thd, const Diagnostics_area *da) override;
+  bool aggregate(THD &thd, const Diagnostics_area *da) override;
 
  private:
   /**

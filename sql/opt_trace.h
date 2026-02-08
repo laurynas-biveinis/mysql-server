@@ -946,7 +946,7 @@ class Opt_trace_start {
     @note Each sub-statement is responsible for ending the trace which it
     has started; this class achieves this by keeping some memory inside.
   */
-  Opt_trace_start(THD *thd_arg, Table_ref *tbl,
+  Opt_trace_start(THD &thd_arg, Table_ref *tbl,
                   enum enum_sql_command sql_command,
                   List<set_var_base> *set_vars, const char *query,
                   size_t query_length, sp_printable *instr,
@@ -968,7 +968,7 @@ class Query_block;
    @param  query_block  query's parse tree
    @param  trace_object  Opt_trace_object to which the query will be added
 */
-void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
+void opt_trace_print_expanded_query(const THD &thd, Query_block *query_block,
                                     Opt_trace_object *trace_object);
 
 /**
@@ -1006,7 +1006,7 @@ void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
    Read access to I_S.OPTIMIZER_TRACE by another user than the connected user
    is restricted: @see fill_optimizer_trace_info().
 */
-void opt_trace_disable_if_no_security_context_access(THD *thd);
+void opt_trace_disable_if_no_security_context_access(THD &thd);
 
 /**
    If tracing is on, checks additional privileges for a view, to make sure
@@ -1023,7 +1023,7 @@ void opt_trace_disable_if_no_security_context_access(THD *thd);
    @param view              view to check
    @param underlying_tables underlying tables/views of 'view'
  */
-void opt_trace_disable_if_no_view_access(THD *thd, Table_ref *view,
+void opt_trace_disable_if_no_view_access(THD &thd, Table_ref *view,
                                          Table_ref *underlying_tables);
 
 /**
@@ -1042,14 +1042,14 @@ void opt_trace_disable_if_no_view_access(THD *thd, Table_ref *view,
   @param thd The THD
   @param sp  routine to check
  */
-void opt_trace_disable_if_no_stored_proc_func_access(THD *thd, sp_head *sp);
+void opt_trace_disable_if_no_stored_proc_func_access(THD &thd, sp_head *sp);
 
 /**
    Fills information_schema.OPTIMIZER_TRACE with rows (one per trace)
    @retval 0 ok
    @retval 1 error
 */
-int fill_optimizer_trace_info(THD *thd, Table_ref *tables, Item *);
+int fill_optimizer_trace_info(THD &thd, Table_ref *tables, Item *);
 
 //@}
 

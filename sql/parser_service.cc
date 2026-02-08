@@ -106,22 +106,22 @@ class Service_visitor : public Select_lex_visitor {
   @see mysql_parser_visit_tree
 */
 class Plugin_error_handler : public Internal_error_handler {
-  THD *m_thd;
+  THD &m_thd;
   const char *m_message;
   const sql_condition_handler_function m_handle_error;
   void *m_state;
 
  public:
-  Plugin_error_handler(THD *thd, sql_condition_handler_function handle_error,
+  Plugin_error_handler(THD &thd, sql_condition_handler_function handle_error,
                        void *state)
       : m_thd(thd),
         m_message(nullptr),
         m_handle_error(handle_error),
         m_state(state) {
-    if (handle_error != nullptr) thd->push_internal_handler(this);
+    if (handle_error != nullptr) thd.push_internal_handler(this);
   }
 
-  bool handle_condition(THD *, uint sql_errno_u, const char *sqlstate,
+  bool handle_condition(THD &, uint sql_errno_u, const char *sqlstate,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     const int sql_errno = static_cast<int>(sql_errno_u);
@@ -133,7 +133,7 @@ class Plugin_error_handler : public Internal_error_handler {
   const char *get_message() { return m_message; }
 
   ~Plugin_error_handler() override {
-    if (m_handle_error != nullptr) m_thd->pop_internal_handler();
+    if (m_handle_error != nullptr) m_thd.pop_internal_handler();
   }
 };
 
@@ -180,18 +180,18 @@ void *parser_service_start_routine(void *arg) {
     thd->store_globals();
     thd->set_time();
 
-    thd_manager->add_thd(thd);
+    thd_manager->add_thd(*thd);
     (tt->m_fun)(tt->m_arg);
 
-    trans_commit_stmt(thd);
-    trans_commit(thd);
-    close_thread_tables(thd);
+    trans_commit_stmt(*thd);
+    trans_commit(*thd);
+    close_thread_tables(*thd);
     thd->mdl_context.release_transactional_locks();
-    close_mysql_tables(thd);
+    close_mysql_tables(*thd);
 
     thd->release_resources();
     thd->restore_globals();
-    thd_manager->remove_thd(thd);
+    thd_manager->remove_thd(*thd);
 
     LEX *lex = thd->lex;
     delete thd;
@@ -245,13 +245,13 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
     thd->cleanup_after_query();
   }
 
-  lex_start(thd);
+  lex_start(*thd);
 
-  if (alloc_query(thd, query.str, query.length))
+  if (alloc_query(*thd, query.str, query.length))
     return 1;  // Fatal error flag set
 
   Parser_state parser_state;
-  if (parser_state.init(thd, query.str, query.length)) return 1;
+  if (parser_state.init(*thd, query.str, query.length)) return 1;
 
   parser_state.m_input.m_has_digest = true;
   parser_state.m_input.m_compute_digest = true;
@@ -264,10 +264,10 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
     thd->lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_PREPARE;
   }
 
-  const Plugin_error_handler error_handler(thd, handle_condition,
+  const Plugin_error_handler error_handler(*thd, handle_condition,
                                            condition_handler_state);
 
-  const int parse_status = parse_sql(thd, &parser_state, nullptr);
+  const int parse_status = parse_sql(*thd, &parser_state, nullptr);
 
   /*
     Handled conditions are thrown away at this point - they are supposedly
@@ -277,7 +277,7 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
   */
   if (handle_condition != nullptr) {
     thd->get_stmt_da()->reset_diagnostics_area();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
   }
 
   return parse_status;
@@ -339,7 +339,7 @@ int mysql_parser_visit_tree(MYSQL_THD thd, parse_node_visit_function processor,
 
 MYSQL_LEX_STRING mysql_parser_item_string(MYSQL_ITEM item) {
   String str;
-  static_cast<Item *>(item)->print(mysql_parser_current_session(), &str,
+  static_cast<Item *>(item)->print(*mysql_parser_current_session(), &str,
                                    QT_ORDINARY);
   MYSQL_LEX_STRING res = {new char[str.length()], 0};
   if (res.str != nullptr) {

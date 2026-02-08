@@ -58,7 +58,7 @@ class Sql_cmd_install_component : public Sql_cmd {
 
     @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   char **m_arg_list{nullptr};
   int m_arg_list_size{0};
@@ -88,7 +88,7 @@ class Sql_cmd_uninstall_component : public Sql_cmd {
 
     @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   const Mem_root_array_YY<LEX_STRING> m_urns;

@@ -116,7 +116,7 @@ Alter_table_ctx::Alter_table_ctx()
 {
 }
 
-Alter_table_ctx::Alter_table_ctx(THD *thd, Table_ref *table_list,
+Alter_table_ctx::Alter_table_ctx(THD &thd, Table_ref *table_list,
                                  uint tables_opened_arg, const char *new_db_arg,
                                  const char *new_name_arg)
     : datetime_field(nullptr),
@@ -174,7 +174,7 @@ Alter_table_ctx::Alter_table_ctx(THD *thd, Table_ref *table_list,
   }
 
   snprintf(tmp_name, sizeof(tmp_name), "%s-%lx_%x", tmp_file_prefix,
-           current_pid, thd->thread_id());
+           current_pid, thd.thread_id());
   /* Safety fix for InnoDB */
   if (lower_case_table_names) my_casedn_str(files_charset_info, tmp_name);
 
@@ -217,16 +217,16 @@ Alter_table_ctx::Alter_table_ctx(THD *thd, Table_ref *table_list,
 
 Alter_table_ctx::~Alter_table_ctx() = default;
 
-bool Sql_cmd_alter_table::execute(THD *thd) {
+bool Sql_cmd_alter_table::execute(THD &thd) {
   /* Verify that none one of the DISCARD and IMPORT flags are set. */
-  assert(!thd_tablespace_op(thd));
+  assert(!thd_tablespace_op(&thd));
   DBUG_EXECUTE_IF("delay_alter_table_by_one_second", { my_sleep(1000000); });
 
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   /* first Query_block (have special meaning for many of non-SELECTcommands) */
-  Query_block *query_block = lex->query_block;
+  auto *query_block = lex->query_block;
   /* first table of first Query_block */
-  Table_ref *first_table = query_block->get_table_list();
+  auto *first_table = query_block->get_table_list();
   /*
     Code in mysql_alter_table() may modify its HA_CREATE_INFO argument,
     so we have to use a copy of this structure to make execution
@@ -235,18 +235,18 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
     @todo move these into constructor...
   */
   HA_CREATE_INFO create_info(*lex->create_info);
-  Alter_info alter_info(*m_alter_info, thd->mem_root);
+  Alter_info alter_info(*m_alter_info, thd.mem_root);
   Access_bitmask priv = 0;
   Access_bitmask priv_needed = ALTER_ACL;
   bool result;
 
   DBUG_TRACE;
 
-  if (thd->is_fatal_error()) /* out of memory creating a copy of alter_info */
+  if (thd.is_fatal_error()) /* out of memory creating a copy of alter_info */
     return true;
 
   {
-    partition_info *part_info = thd->lex->part_info;
+    auto *part_info = thd.lex->part_info;
     if (part_info != nullptr && has_external_data_or_index_dir(*part_info) &&
         check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
 
@@ -341,19 +341,19 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
                         ER_THD(thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
   create_info.data_file_name = create_info.index_file_name = nullptr;
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
   /* Push Strict_error_handler for alter table*/
   Strict_error_handler strict_handler;
-  if (!thd->lex->is_ignore() && thd->is_strict_mode())
-    thd->push_internal_handler(&strict_handler);
+  if (!thd.lex->is_ignore() && thd.is_strict_mode())
+    thd.push_internal_handler(&strict_handler);
 
   result = mysql_alter_table(thd, alter_info.new_db_name.str,
                              alter_info.new_table_name.str, &create_info,
                              first_table, &alter_info);
 
-  if (!thd->lex->is_ignore() && thd->is_strict_mode())
-    thd->pop_internal_handler();
+  if (!thd.lex->is_ignore() && thd.is_strict_mode())
+    thd.pop_internal_handler();
   return result;
 }
 
@@ -369,7 +369,7 @@ bool Sql_cmd_alter_table::reprepare_on_execute_required() const {
   return true;
 }
 
-bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
+bool Sql_cmd_discard_import_tablespace::execute(THD &thd) {
   /* Verify that exactly one of the DISCARD and IMPORT flags are set. */
   assert((m_alter_info->flags & Alter_info::ALTER_DISCARD_TABLESPACE) ^
          (m_alter_info->flags & Alter_info::ALTER_IMPORT_TABLESPACE));
@@ -384,9 +384,9 @@ bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
                                    Alter_info::ALTER_ALL_PARTITION)));
 
   /* first Query_block (have special meaning for many of non-SELECTcommands) */
-  Query_block *query_block = thd->lex->query_block;
+  auto *query_block = thd.lex->query_block;
   /* first table of first Query_block */
-  Table_ref *table_list = query_block->get_table_list();
+  auto *table_list = query_block->get_table_list();
 
   if (check_access(thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
                    &table_list->grant.m_internal, false, false))
@@ -395,7 +395,7 @@ bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
   if (check_grant(thd, ALTER_ACL, table_list, false, UINT_MAX, false))
     return true;
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
   /*
     Check if we attempt to alter mysql.slow_log or
@@ -418,12 +418,12 @@ bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
     Add current database to the list of accessed databases
     for this statement. Needed for MTS.
   */
-  thd->add_to_binlog_accessed_dbs(table_list->db);
+  thd.add_to_binlog_accessed_dbs(table_list->db);
 
   return mysql_discard_or_import_tablespace(thd, table_list);
 }
 
-bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
+bool Sql_cmd_secondary_load_unload::execute(THD &thd) {
   // One of the SECONDARY_LOAD/SECONDARY_UNLOAD flags must have been set.
   assert(((m_alter_info->flags & Alter_info::ALTER_SECONDARY_LOAD) == 0) !=
          ((m_alter_info->flags & Alter_info::ALTER_SECONDARY_UNLOAD) == 0));
@@ -432,7 +432,7 @@ bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
   assert(!(m_alter_info->flags & ~(Alter_info::ALTER_SECONDARY_LOAD |
                                    Alter_info::ALTER_SECONDARY_UNLOAD)));
 
-  Table_ref *table_list = thd->lex->query_block->get_table_list();
+  auto *table_list = thd.lex->query_block->get_table_list();
 
   if (check_access(thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
                    &table_list->grant.m_internal, false, false))

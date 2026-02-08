@@ -156,7 +156,7 @@ void Server_initializer::SetUp() {
 
   m_thd->thread_stack = (char *)&stack_thd;
   m_thd->store_globals();
-  lex_start(m_thd);
+  lex_start(*m_thd);
   Fake_TABLE::reset_highest_table_id();
 }
 
@@ -185,7 +185,7 @@ Mock_error_handler::~Mock_error_handler() {
   }
 }
 
-bool Mock_error_handler::handle_condition(THD *, uint sql_errno, const char *,
+bool Mock_error_handler::handle_condition(THD &, uint sql_errno, const char *,
                                           Sql_condition::enum_severity_level *,
                                           const char *) {
   EXPECT_EQ(m_expected_error, sql_errno);

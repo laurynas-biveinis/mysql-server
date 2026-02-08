@@ -267,8 +267,8 @@ void Table_cache_manager::unlock_all_and_tdc() {
 
   @param thd Thread handle
 */
-void Table_cache_manager::assert_owner(THD *thd) {
-  Table_cache *tc = get_cache(thd);
+void Table_cache_manager::assert_owner(const THD &thd) {
+  auto *tc = get_cache(thd);
   tc->assert_owner();
 }
 
@@ -303,7 +303,7 @@ void Table_cache_manager::assert_owner_all_and_tdc() {
    @note Caller should own LOCK_open and locks on all table cache
          instances.
 */
-void Table_cache_manager::free_table(THD *thd [[maybe_unused]],
+void Table_cache_manager::free_table(const THD &thd [[maybe_unused]],
                                      enum_tdc_remove_table_type remove_type
                                      [[maybe_unused]],
                                      TABLE_SHARE *share) {
@@ -340,8 +340,9 @@ void Table_cache_manager::free_table(THD *thd [[maybe_unused]],
         empty (and avoid iterating through them) before proceeding to
         freeing TABLE objects.
       */
-      bool has_free_tables_slim = !cache_el[i]->free_tables_slim.is_empty();
-      bool has_free_tables_full_triggers =
+      const auto has_free_tables_slim =
+          !cache_el[i]->free_tables_slim.is_empty();
+      const auto has_free_tables_full_triggers =
           !cache_el[i]->free_tables_full_triggers.is_empty();
 
 #ifndef NDEBUG
@@ -352,7 +353,7 @@ void Table_cache_manager::free_table(THD *thd [[maybe_unused]],
         Table_cache_element::TABLE_list::Iterator it2(cache_el[i]->used_tables);
         TABLE *table;
         while ((table = it2++)) {
-          if (table->in_use != thd) assert(0);
+          if (table->in_use != &thd) assert(0);
         }
       }
 #endif

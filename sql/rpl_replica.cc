@@ -312,26 +312,26 @@ static inline bool wait_for_relay_log_space(Relay_log_info *rli,
 /// @retval false Current size + 'queued_size' is within limits
 static inline bool exceeds_relay_log_limit(Relay_log_info *rli,
                                            std::size_t queued_size);
-static inline bool io_slave_killed(THD *thd, Master_info *mi);
-static inline bool monitor_io_replica_killed(THD *thd, Master_info *mi);
-static inline bool is_autocommit_off(THD *thd);
+static inline bool io_slave_killed(THD &thd, Master_info *mi);
+static inline bool monitor_io_replica_killed(THD &thd, Master_info *mi);
+static inline bool is_autocommit_off(const THD &thd);
 static void print_replica_skip_errors(void);
-static int safe_connect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int safe_connect(THD &thd, MYSQL *mysql, Master_info *mi,
                         const std::string &host = std::string(),
                         const uint port = 0);
-static int safe_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int safe_reconnect(THD &thd, MYSQL *mysql, Master_info *mi,
                           bool suppress_warnings,
                           const std::string &host = std::string(),
                           const uint port = 0);
 static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi);
 static int get_master_uuid(MYSQL *mysql, Master_info *mi);
 int io_thread_init_commands(MYSQL *mysql, Master_info *mi);
-static int terminate_slave_thread(THD *thd, mysql_mutex_t *term_lock,
+static int terminate_slave_thread(THD &thd, mysql_mutex_t *term_lock,
                                   mysql_cond_t *term_cond,
                                   std::atomic<uint> *slave_running,
                                   ulong *stop_wait_timeout, bool need_lock_term,
                                   bool force = false);
-static bool check_io_slave_killed(THD *thd, Master_info *mi, const char *info);
+static bool check_io_slave_killed(THD &thd, Master_info *mi, const char *info);
 static int mts_event_coord_cmp(LOG_POS_COORD *id1, LOG_POS_COORD *id2);
 
 static int check_slave_sql_config_conflict(const Relay_log_info *rli);
@@ -621,7 +621,7 @@ int ReplicaInitializer::init_replica() {
            starting other channels if one channel fails clearly giving
            an error message by displaying failed channels.
 */
-bool start_slave(THD *thd) {
+bool start_slave(THD &thd) {
   DBUG_TRACE;
   Master_info *mi;
   bool channel_configured, error = false;
@@ -629,8 +629,8 @@ bool start_slave(THD *thd) {
   if (channel_map.get_num_instances() == 1) {
     mi = channel_map.get_default_channel_mi();
     assert(mi);
-    if (start_slave(thd, &thd->lex->replica_connection, &thd->lex->mi,
-                    thd->lex->replica_thd_opt, mi, true))
+    if (start_slave(thd, &thd.lex->replica_connection, &thd.lex->mi,
+                    thd.lex->replica_thd_opt, mi, true))
       return true;
   } else {
     /*
@@ -640,7 +640,7 @@ bool start_slave(THD *thd) {
     mysql_mutex_lock(&LOCK_sql_replica_skip_counter);
     /* sql_replica_skip_counter > 0 && !(START REPLICA IO_THREAD) */
     if (sql_replica_skip_counter > 0 &&
-        !(thd->lex->replica_thd_opt & REPLICA_IO)) {
+        !(thd.lex->replica_thd_opt & REPLICA_IO)) {
       my_error(ER_REPLICA_CHANNEL_SQL_SKIP_COUNTER, MYF(0));
       mysql_mutex_unlock(&LOCK_sql_replica_skip_counter);
       return true;
@@ -657,8 +657,8 @@ bool start_slave(THD *thd) {
           && mi->host[0];            // host is set
 
       if (channel_configured) {
-        if (start_slave(thd, &thd->lex->replica_connection, &thd->lex->mi,
-                        thd->lex->replica_thd_opt, mi, true)) {
+        if (start_slave(thd, &thd.lex->replica_connection, &thd.lex->mi,
+                        thd.lex->replica_thd_opt, mi, true)) {
           LogErr(ERROR_LEVEL, ER_RPL_REPLICA_CANT_START_REPLICA_FOR_CHANNEL,
                  mi->get_channel());
           error = true;
@@ -684,7 +684,7 @@ bool start_slave(THD *thd) {
     @todo  It is good to continue to stop other channels
            when a slave start failed for other channels.
 */
-int stop_slave(THD *thd) {
+int stop_slave(THD &thd) {
   DBUG_TRACE;
   bool push_temp_table_warning = true;
   Master_info *mi = nullptr;
@@ -695,7 +695,7 @@ int stop_slave(THD *thd) {
 
     assert(!strcmp(mi->get_channel(), channel_map.get_default_channel()));
 
-    error = stop_slave(thd, mi, true, false /*for_one_channel*/,
+    error = stop_slave(&thd, mi, true, false /*for_one_channel*/,
                        &push_temp_table_warning);
   } else {
     for (mi_map::iterator it = channel_map.begin(); it != channel_map.end();
@@ -703,7 +703,7 @@ int stop_slave(THD *thd) {
       mi = it->second;
 
       if (Master_info::is_configured(mi)) {
-        if (stop_slave(thd, mi, true, false /*for_one_channel*/,
+        if (stop_slave(&thd, mi, true, false /*for_one_channel*/,
                        &push_temp_table_warning)) {
           LogErr(ERROR_LEVEL, ER_RPL_REPLICA_CANT_STOP_REPLICA_FOR_CHANNEL,
                  mi->get_channel());
@@ -731,18 +731,18 @@ int stop_slave(THD *thd) {
   @retval      false      ok
   @retval      true       not ok.
 */
-bool start_slave_cmd(THD *thd) {
+bool start_slave_cmd(THD &thd) {
   DBUG_TRACE;
 
   Master_info *mi;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   bool res = true; /* default, an error */
 
-  DEBUG_SYNC(thd, "begin_start_replica");
+  DEBUG_SYNC(&thd, "begin_start_replica");
 
   channel_map.wrlock();
 
-  DEBUG_SYNC(thd, "after_locking_channel_map_in_start_replica");
+  DEBUG_SYNC(&thd, "after_locking_channel_map_in_start_replica");
 
   if (!is_slave_configured()) {
     my_error(ER_REPLICA_CONFIGURATION, MYF(0));
@@ -776,15 +776,15 @@ bool start_slave_cmd(THD *thd) {
     */
     if (mi &&
         channel_map.is_group_replication_channel_name(mi->get_channel()) &&
-        ((!thd->lex->replica_thd_opt ||
-          (thd->lex->replica_thd_opt & REPLICA_IO)) ||
+        ((!thd.lex->replica_thd_opt ||
+          (thd.lex->replica_thd_opt & REPLICA_IO)) ||
          (!(channel_map.is_group_replication_applier_channel_name(
               mi->get_channel())) &&
-          (thd->lex->replica_thd_opt & REPLICA_SQL)))) {
+          (thd.lex->replica_thd_opt & REPLICA_SQL)))) {
       const char *command = "START REPLICA FOR CHANNEL";
-      if (thd->lex->replica_thd_opt & REPLICA_IO)
+      if (thd.lex->replica_thd_opt & REPLICA_IO)
         command = "START REPLICA IO_THREAD FOR CHANNEL";
-      else if (thd->lex->replica_thd_opt & REPLICA_SQL)
+      else if (thd.lex->replica_thd_opt & REPLICA_SQL)
         command = "START REPLICA SQL_THREAD FOR CHANNEL";
 
       my_error(ER_REPLICA_CHANNEL_OPERATION_NOT_ALLOWED, MYF(0), command,
@@ -808,8 +808,8 @@ bool start_slave_cmd(THD *thd) {
     }
 
     if (mi)
-      res = start_slave(thd, &thd->lex->replica_connection, &thd->lex->mi,
-                        thd->lex->replica_thd_opt, mi, true);
+      res = start_slave(thd, &thd.lex->replica_connection, &thd.lex->mi,
+                        thd.lex->replica_thd_opt, mi, true);
     else if (strcmp(channel_map.get_default_channel(), lex->mi.channel))
       my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), lex->mi.channel);
 
@@ -830,12 +830,12 @@ err:
   @retval        false       ok
   @retval        true        not ok.
 */
-bool stop_slave_cmd(THD *thd) {
+bool stop_slave_cmd(THD &thd) {
   DBUG_TRACE;
 
   Master_info *mi;
   bool push_temp_table_warning = true;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   bool res = true; /*default, an error */
 
   channel_map.rdlock();
@@ -846,11 +846,11 @@ bool stop_slave_cmd(THD *thd) {
     return true;
   }
 
-  MDL_lock_guard backup_sentry{thd};
+  MDL_lock_guard backup_sentry{&thd};
   /* During provisioning we stop replica after acquiring backup lock. */
   if (!Clone_handler::is_provisioning() &&
-      (!thd->lex->replica_thd_opt ||
-       (thd->lex->replica_thd_opt & REPLICA_SQL))) {
+      (!thd.lex->replica_thd_opt ||
+       (thd.lex->replica_thd_opt & REPLICA_SQL))) {
     if (backup_sentry.lock(MDL_key::BACKUP_LOCK, MDL_INTENTION_EXCLUSIVE)) {
       my_error(ER_RPL_CANT_STOP_REPLICA_WHILE_LOCKED_BACKUP, MYF(0));
       channel_map.unlock();
@@ -876,15 +876,15 @@ bool stop_slave_cmd(THD *thd) {
     */
     if (mi &&
         channel_map.is_group_replication_channel_name(mi->get_channel()) &&
-        ((!thd->lex->replica_thd_opt ||
-          (thd->lex->replica_thd_opt & REPLICA_IO)) ||
+        ((!thd.lex->replica_thd_opt ||
+          (thd.lex->replica_thd_opt & REPLICA_IO)) ||
          (!(channel_map.is_group_replication_applier_channel_name(
               mi->get_channel())) &&
-          (thd->lex->replica_thd_opt & REPLICA_SQL)))) {
+          (thd.lex->replica_thd_opt & REPLICA_SQL)))) {
       const char *command = "STOP REPLICA FOR CHANNEL";
-      if (thd->lex->replica_thd_opt & REPLICA_IO)
+      if (thd.lex->replica_thd_opt & REPLICA_IO)
         command = "STOP REPLICA IO_THREAD FOR CHANNEL";
-      else if (thd->lex->replica_thd_opt & REPLICA_SQL)
+      else if (thd.lex->replica_thd_opt & REPLICA_SQL)
         command = "STOP REPLICA SQL_THREAD FOR CHANNEL";
 
       my_error(ER_REPLICA_CHANNEL_OPERATION_NOT_ALLOWED, MYF(0), command,
@@ -910,7 +910,7 @@ bool stop_slave_cmd(THD *thd) {
     }
 
     if (mi)
-      res = stop_slave(thd, mi, true /*net report */, true /*for_one_channel*/,
+      res = stop_slave(&thd, mi, true /*net report */, true /*for_one_channel*/,
                        &push_temp_table_warning);
     else if (strcmp(channel_map.get_default_channel(), lex->mi.channel))
       my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), lex->mi.channel);
@@ -919,7 +919,7 @@ bool stop_slave_cmd(THD *thd) {
   channel_map.unlock();
 
   DBUG_EXECUTE_IF("stop_replica_dont_release_backup_lock", {
-    rpl_replica_debug_point(DBUG_RPL_S_STOP_SLAVE_BACKUP_LOCK, thd);
+    rpl_replica_debug_point(DBUG_RPL_S_STOP_SLAVE_BACKUP_LOCK, &thd);
   });
 
   return res;
@@ -1283,9 +1283,9 @@ int load_mi_and_rli_from_repositories(
     bool skip_received_gtid_set_and_relaylog_recovery, bool force_load) {
   DBUG_TRACE;
   assert(mi != nullptr && mi->rli != nullptr);
-  int init_error = 0;
-  enum_return_check check_return = ERROR_CHECKING_REPOSITORY;
-  THD *thd = current_thd;
+  auto init_error = 0;
+  auto check_return = ERROR_CHECKING_REPOSITORY;
+  auto *thd = current_thd;
 
   /*
     We need a mutex while we are changing master info parameters to
@@ -1299,8 +1299,8 @@ int load_mi_and_rli_from_repositories(
     transaction start to avoid table access deadlocks when START REPLICA
     is executed after RESET REPLICA.
   */
-  if (is_autocommit_off(thd)) {
-    if (trans_begin(thd)) {
+  if (thd != nullptr && is_autocommit_off(*thd)) {
+    if (trans_begin(*thd)) {
       init_error = 1;
       goto end;
     }
@@ -1367,8 +1367,8 @@ end:
     commit to avoid table access deadlocks when START REPLICA is executed
     after RESET REPLICA.
   */
-  if (is_autocommit_off(thd))
-    if (trans_commit(thd)) init_error = 1;
+  if (thd != nullptr && is_autocommit_off(*thd))
+    if (trans_commit(*thd)) init_error = 1;
 
   mysql_mutex_unlock(&mi->rli->data_lock);
   mysql_mutex_unlock(&mi->data_lock);
@@ -1732,7 +1732,7 @@ int terminate_slave_threads(Master_info *mi, int thread_mask,
                "terminate_replica_threads_after_set_abort_replica");
 
     if ((error = terminate_slave_thread(
-             mi->rli->info_thd, sql_lock, &mi->rli->stop_cond,
+             *mi->rli->info_thd, sql_lock, &mi->rli->stop_cond,
              &mi->rli->slave_running, &total_stop_wait_timeout,
              need_lock_term)) &&
         !force_all) {
@@ -1803,7 +1803,7 @@ int terminate_slave_threads(Master_info *mi, int thread_mask,
     }
 
     if ((error = terminate_slave_thread(
-             mi->info_thd, io_lock, &mi->stop_cond, &mi->slave_running,
+             *mi->info_thd, io_lock, &mi->stop_cond, &mi->slave_running,
              &total_stop_wait_timeout, need_lock_term, force_io_stop)) &&
         !force_all) {
       if (error == 1) {
@@ -1901,7 +1901,7 @@ int terminate_slave_threads(Master_info *mi, int thread_mask,
           represent any issue therefore no error is reported.
 
  */
-static int terminate_slave_thread(THD *thd, mysql_mutex_t *term_lock,
+static int terminate_slave_thread(THD &thd, mysql_mutex_t *term_lock,
                                   mysql_cond_t *term_cond,
                                   std::atomic<uint> *slave_running,
                                   ulong *stop_wait_timeout, bool need_lock_term,
@@ -1924,8 +1924,7 @@ static int terminate_slave_thread(THD *thd, mysql_mutex_t *term_lock,
       return ER_REPLICA_CHANNEL_NOT_RUNNING;
     }
   }
-  assert(thd != nullptr);
-  THD_CHECK_SENTRY(thd);
+  THD_CHECK_SENTRY((&thd));
 
   /*
     Is is critical to test if the slave is running. Otherwise, we might
@@ -1936,21 +1935,21 @@ static int terminate_slave_thread(THD *thd, mysql_mutex_t *term_lock,
   {
     DBUG_PRINT("loop", ("killing replica thread"));
 
-    mysql_mutex_lock(&thd->LOCK_thd_data);
+    mysql_mutex_lock(&thd.LOCK_thd_data);
     /*
       Error codes from pthread_kill are:
       EINVAL: invalid signal number (can't happen)
       ESRCH: thread already killed (can happen, should be ignored)
     */
 #ifndef _WIN32
-    int err [[maybe_unused]] = pthread_kill(thd->real_id, SIGALRM);
+    int err [[maybe_unused]] = pthread_kill(thd.real_id, SIGALRM);
     assert(err != EINVAL);
 #endif
     if (force)
-      thd->awake(THD::KILL_CONNECTION);
+      thd.awake(THD::KILL_CONNECTION);
     else
-      thd->awake(THD::NOT_KILLED);
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+      thd.awake(THD::NOT_KILLED);
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
 
     DBUG_EXECUTE_IF("block_on_thread_stop_after_awake", {
       rpl_replica_debug_point(DBUG_RPL_R_WAIT_AFTER_AWAKE_ON_THREAD_STOP);
@@ -2070,7 +2069,7 @@ bool start_slave_threads(bool need_lock_slave, bool wait_for_start,
     int error = (!mi->inited ? ER_REPLICA_CM_INIT_REPOSITORY
                              : ER_REPLICA_AM_INIT_REPOSITORY);
     Rpl_info *info = (!mi->inited ? mi : static_cast<Rpl_info *>(mi->rli));
-    const char *prefix = current_thd ? ER_THD_NONCONST(current_thd, error)
+    const char *prefix = current_thd ? ER_THD_NONCONST(*current_thd, error)
                                      : ER_DEFAULT_NONCONST(error);
     info->report(ERROR_LEVEL,
                  (!mi->inited ? ER_SERVER_REPLICA_CM_INIT_REPOSITORY
@@ -2090,9 +2089,9 @@ bool start_slave_threads(bool need_lock_slave, bool wait_for_start,
       mi->rli->until_condition == Relay_log_info::UNTIL_SQL_AFTER_MTS_GAPS) {
     if (current_thd) {
       push_warning_printf(
-          current_thd, Sql_condition::SL_WARNING,
+          *current_thd, Sql_condition::SL_WARNING,
           ER_WARN_SQL_AFTER_MTS_GAPS_GAP_NOT_CALCULATED,
-          ER_THD(current_thd, ER_WARN_SQL_AFTER_MTS_GAPS_GAP_NOT_CALCULATED),
+          ER_THD(*current_thd, ER_WARN_SQL_AFTER_MTS_GAPS_GAP_NOT_CALCULATED),
           mi->get_channel());
     }
   }
@@ -2229,21 +2228,21 @@ void delete_slave_info_objects() {
    @retval true  Success
    @retval false Failure
 */
-static bool is_autocommit_off(THD *thd) {
+static bool is_autocommit_off(const THD &thd) {
   DBUG_TRACE;
-  return (thd && thd->in_multi_stmt_transaction_mode());
+  return thd.in_multi_stmt_transaction_mode();
 }
 
-static bool monitor_io_replica_killed(THD *thd, Master_info *mi) {
+static bool monitor_io_replica_killed(THD &thd, Master_info *mi) {
   return Source_IO_monitor::get_instance()->is_monitor_killed(thd, mi);
 }
 
-static bool io_slave_killed(THD *thd, Master_info *mi) {
+static bool io_slave_killed(THD &thd, Master_info *mi) {
   DBUG_TRACE;
 
-  assert(mi->info_thd == thd);
+  assert(mi->info_thd == &thd);
   assert(mi->slave_running);  // tracking buffer overrun
-  return mi->abort_slave || connection_events_loop_aborted() || thd->killed;
+  return mi->abort_slave || connection_events_loop_aborted() || thd.killed;
 }
 
 /**
@@ -2265,22 +2264,22 @@ static bool io_slave_killed(THD *thd, Master_info *mi) {
    @return true the killed status is recognized, false a possible killed
            status is deferred.
 */
-bool sql_slave_killed(THD *thd, Relay_log_info *rli) {
-  bool is_parallel_warn = false;
+bool sql_slave_killed(THD &thd, Relay_log_info *rli) {
+  auto is_parallel_warn = false;
 
   DBUG_TRACE;
 
-  assert(rli->info_thd == thd);
+  assert(rli->info_thd == &thd);
   assert(rli->slave_running == 1);
   if (rli->sql_thread_kill_accepted) return true;
   DBUG_EXECUTE_IF("stop_when_mta_in_group", rli->abort_slave = 1;
                   DBUG_SET("-d,stop_when_mta_in_group");
                   DBUG_SET("-d,simulate_stop_when_mta_in_group");
                   return false;);
-  if (connection_events_loop_aborted() || thd->killed || rli->abort_slave) {
+  if (connection_events_loop_aborted() || thd.killed || rli->abort_slave) {
     rli->sql_thread_kill_accepted = true;
     is_parallel_warn =
-        (rli->is_parallel_exec() && (rli->is_mts_in_group() || thd->killed));
+        (rli->is_parallel_exec() && (rli->is_mts_in_group() || thd.killed));
     /*
       Slave can execute stop being in one of two MTS or Single-Threaded mode.
       The modes define different criteria to accept the stop.
@@ -2289,7 +2288,7 @@ bool sql_slave_killed(THD *thd, Relay_log_info *rli) {
       possible consistency issue.
     */
     if (is_parallel_warn || (!rli->is_parallel_exec() &&
-                             thd->get_transaction()->cannot_safely_rollback(
+                             thd.get_transaction()->cannot_safely_rollback(
                                  Transaction_ctx::SESSION) &&
                              rli->is_in_group())) {
       char msg_stopped[] =
@@ -2433,7 +2432,7 @@ static enum_command_status io_thread_init_command(
   DBUG_PRINT("info", ("IO thread initialization command: '%s'", query));
   MYSQL *mysql = mi->mysql;
   int ret = mysql_real_query(mysql, query, static_cast<ulong>(strlen(query)));
-  if (io_slave_killed(mi->info_thd, mi)) {
+  if (io_slave_killed(*mi->info_thd, mi)) {
     LogErr(INFORMATION_LEVEL, ER_RPL_REPLICA_IO_THREAD_WAS_KILLED,
            mi->get_for_channel_str(), query);
     mysql_free_result(mysql_store_result(mysql));
@@ -2498,7 +2497,7 @@ int io_thread_init_commands(MYSQL *mysql, Master_info *mi) {
   sprintf(query, "SET @slave_uuid = '%s', @replica_uuid = '%s'", server_uuid,
           server_uuid);
   if (mysql_real_query(mysql, query, static_cast<ulong>(strlen(query))) &&
-      !check_io_slave_killed(mi->info_thd, mi, nullptr))
+      !check_io_slave_killed(*mi->info_thd, mi, nullptr))
     goto err;
 
   mysql_free_result(mysql_store_result(mysql));
@@ -2520,7 +2519,7 @@ err:
 
     sprintf(errmsg, errmsg_fmt, query);
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+               ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
     ret = 1;
   }
   mysql_free_result(mysql_store_result(mysql));
@@ -2569,7 +2568,7 @@ static int get_master_uuid(MYSQL *mysql, Master_info *mi) {
           "MySQL server UUIDs; these UUIDs must be different for "
           "replication to work.";
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+                 ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
       // Fatal error
       ret = 1;
     } else {
@@ -2623,7 +2622,7 @@ static int get_master_uuid(MYSQL *mysql, Master_info *mi) {
           "The replica I/O thread stops because a fatal error is encountered "
           "when it tries to get the value of SERVER_UUID variable from source.";
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+                 ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
       ret = 1;
     }
   } else {
@@ -2675,7 +2674,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
       version_number < 5) {
     errmsg = "Source reported unrecognized MySQL version";
     err_code = ER_REPLICA_FATAL_ERROR;
-    sprintf(err_buff, ER_THD_NONCONST(current_thd, err_code), errmsg);
+    sprintf(err_buff, ER_THD_NONCONST(*current_thd, err_code), errmsg);
     goto err;
   }
 
@@ -2688,7 +2687,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
     mysql_mutex_unlock(mi->rli->relay_log.get_log_lock());
     errmsg = "default Format_description_log_event";
     err_code = ER_REPLICA_CREATE_EVENT_FAILURE;
-    sprintf(err_buff, ER_THD_NONCONST(current_thd, err_code), errmsg);
+    sprintf(err_buff, ER_THD_NONCONST(*current_thd, err_code), errmsg);
     goto err;
   }
 
@@ -2757,7 +2756,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
     DBUG_EXECUTE_IF("dbug.mta.force_clock_diff_eq_0",
                     mi->clock_diff_with_master = 0;);
     mysql_mutex_unlock(&mi->data_lock);
-  } else if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+  } else if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
     goto slave_killed_err;
   else if (is_network_error(mysql_errno(mysql))) {
     mi->report(WARNING_LEVEL, mysql_errno(mysql),
@@ -2807,11 +2806,11 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
           "replica but this does not always make sense; please check the "
           "manual before using it).";
       err_code = ER_REPLICA_FATAL_ERROR;
-      sprintf(err_buff, ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+      sprintf(err_buff, ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
       goto err;
     }
   } else if (mysql_errno(mysql) != ER_UNKNOWN_SYSTEM_VARIABLE) {
-    if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+    if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
       goto slave_killed_err;
     else if (is_network_error(mysql_errno(mysql))) {
       mi->report(WARNING_LEVEL, mysql_errno(mysql),
@@ -2841,7 +2840,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
         "source "
         "server id.";
     err_code = ER_REPLICA_FATAL_ERROR;
-    sprintf(err_buff, ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+    sprintf(err_buff, ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
     goto err;
   }
 
@@ -2857,7 +2856,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
     sprintf(query, query_format, llbuf, llbuf);
 
     if (mysql_real_query(mysql, query, static_cast<ulong>(strlen(query)))) {
-      if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+      if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
         goto slave_killed_err;
 
       if (is_network_error(mysql_errno(mysql))) {
@@ -2908,7 +2907,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
     if (rc != 0) {
       mi->checksum_alg_before_fd =
           mysql::binlog::event::BINLOG_CHECKSUM_ALG_OFF;
-      if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+      if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
         goto slave_killed_err;
 
       if (mysql_errno(mysql) == ER_UNKNOWN_SYSTEM_VARIABLE) {
@@ -2968,7 +2967,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
                    mysql::binlog::event::BINLOG_CHECKSUM_ALG_OFF ||
                mi->checksum_alg_before_fd ==
                    mysql::binlog::event::BINLOG_CHECKSUM_ALG_CRC32);
-      } else if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+      } else if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
         goto slave_killed_err;
       else if (is_network_error(mysql_errno(mysql))) {
         mi->report(WARNING_LEVEL, mysql_errno(mysql),
@@ -3124,7 +3123,7 @@ static bool wait_for_relay_log_space(Relay_log_info *rli,
   thd->ENTER_COND(&rli->log_space_cond, &rli->log_space_lock,
                   &stage_waiting_for_relay_log_space, &old_stage);
   while (exceeds_relay_log_limit(rli, queued_size) &&
-         !(slave_killed = io_slave_killed(thd, mi)) &&
+         !(slave_killed = io_slave_killed(*thd, mi)) &&
          rli->coordinator_log_after_purge != receiver_log) {
     mysql_cond_wait(&rli->log_space_cond, &rli->log_space_lock);
   }
@@ -3151,13 +3150,13 @@ static bool wait_for_relay_log_space(Relay_log_info *rli,
 
   @return 0 if everything went fine, 1 otherwise.
 */
-static int write_rotate_to_master_pos_into_relay_log(THD *thd, Master_info *mi,
+static int write_rotate_to_master_pos_into_relay_log(THD &thd, Master_info *mi,
                                                      bool force_flush_mi_info) {
-  Relay_log_info *rli = mi->rli;
+  auto *const rli = mi->rli;
   int error = 0;
   DBUG_TRACE;
 
-  assert(thd == mi->info_thd);
+  assert(&thd == mi->info_thd);
   mysql_mutex_assert_owner(rli->relay_log.get_log_lock());
 
   DBUG_PRINT("info", ("writing a Rotate event to the relay log"));
@@ -3212,13 +3211,13 @@ static int write_rotate_to_master_pos_into_relay_log(THD *thd, Master_info *mi,
 
   @return 0 if everything went fine, 1 otherwise.
 */
-static int write_ignored_events_info_to_relay_log(THD *thd, Master_info *mi) {
-  Relay_log_info *rli = mi->rli;
-  mysql_mutex_t *end_pos_lock = rli->relay_log.get_binlog_end_pos_lock();
+static int write_ignored_events_info_to_relay_log(THD &thd, Master_info *mi) {
+  auto *const rli = mi->rli;
+  auto *const end_pos_lock = rli->relay_log.get_binlog_end_pos_lock();
   int error = 0;
   DBUG_TRACE;
 
-  assert(thd == mi->info_thd);
+  assert(&thd == mi->info_thd);
   mysql_mutex_lock(rli->relay_log.get_log_lock());
   mysql_mutex_lock(end_pos_lock);
 
@@ -3297,11 +3296,11 @@ static int register_slave_on_master(MYSQL *mysql, Master_info *mi,
     uint err{mysql_errno(mysql)};
     if (err == ER_NET_READ_INTERRUPTED) {
       *suppress_warnings = true;  // Suppress reconnect warning
-    } else if (!check_io_slave_killed(mi->info_thd, mi, nullptr)) {
+    } else if (!check_io_slave_killed(*mi->info_thd, mi, nullptr)) {
       std::stringstream ss;
       ss << mysql_error(mysql) << " (Errno: " << err << ")";
       mi->report(ERROR_LEVEL, ER_REPLICA_SOURCE_COM_FAILURE,
-                 ER_THD(current_thd, ER_REPLICA_SOURCE_COM_FAILURE),
+                 ER_THD(*current_thd, ER_REPLICA_SOURCE_COM_FAILURE),
                  "COM_REGISTER_REPLICA", ss.str().c_str());
     }
     if (is_network_error(err)) mi->set_network_error();
@@ -3442,12 +3441,12 @@ static void show_slave_status_metadata(mem_root_deque<Item *> *field_list,
     @retval        1     Error
 */
 
-static bool show_slave_status_send_data(THD *thd, Master_info *mi,
+static bool show_slave_status_send_data(THD &thd, Master_info *mi,
                                         char *io_gtid_set_buffer,
                                         char *sql_gtid_set_buffer) {
   DBUG_TRACE;
 
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
   char *slave_sql_running_state = nullptr;
   Rpl_filter *rpl_filter = mi->rli->rpl_filter;
 
@@ -3475,7 +3474,7 @@ static bool show_slave_status_send_data(THD *thd, Master_info *mi,
   mysql_mutex_lock(&mi->err_lock);
   mysql_mutex_lock(&mi->rli->err_lock);
 
-  DEBUG_SYNC(thd, "wait_after_lock_active_mi_and_rli_data_lock_is_acquired");
+  DEBUG_SYNC(&thd, "wait_after_lock_active_mi_and_rli_data_lock_is_acquired");
   protocol->store(mi->host, &my_charset_bin);
   protocol->store(mi->get_user(), &my_charset_bin);
   protocol->store((uint32)mi->port);
@@ -3719,9 +3718,9 @@ static bool show_slave_status_send_data(THD *thd, Master_info *mi,
    @retval          1           Error
 
 */
-bool show_slave_status(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
-  int sql_gtid_set_size = 0, io_gtid_set_size = 0;
+bool show_slave_status(THD &thd) {
+  auto *const protocol = thd.get_protocol();
+  auto sql_gtid_set_size = 0, io_gtid_set_size = 0;
   Master_info *mi = nullptr;
   char *sql_gtid_set_buffer = nullptr;
   char **io_gtid_set_buffer_array;
@@ -3798,12 +3797,12 @@ bool show_slave_status(THD *thd) {
     idx++;
   }
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   show_slave_status_metadata(&field_list, max_io_gtid_set_size,
                              sql_gtid_set_size);
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     goto err;
   }
 
@@ -3851,10 +3850,10 @@ err:
   replication. But using performance schema tables is better.
 
 */
-bool show_slave_status(THD *thd, Master_info *mi) {
-  Protocol *protocol = thd->get_protocol();
+bool show_slave_status(THD &thd, Master_info *mi) {
+  auto *const protocol = thd.get_protocol();
   char *sql_gtid_set_buffer = nullptr, *io_gtid_set_buffer = nullptr;
-  int sql_gtid_set_size = 0, io_gtid_set_size = 0;
+  auto sql_gtid_set_size = 0, io_gtid_set_size = 0;
   DBUG_TRACE;
 
   if (mi != nullptr) {
@@ -3878,11 +3877,11 @@ bool show_slave_status(THD *thd, Master_info *mi) {
 
   /* Fill the metadata required for show replica status. */
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   show_slave_status_metadata(&field_list, io_gtid_set_size, sql_gtid_set_size);
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     my_free(sql_gtid_set_buffer);
     my_free(io_gtid_set_buffer);
     return true;
@@ -3915,9 +3914,9 @@ bool show_slave_status(THD *thd, Master_info *mi) {
   @retval          false        ok
   @retval          true         not ok
 */
-bool show_slave_status_cmd(THD *thd) {
+bool show_slave_status_cmd(THD &thd) {
   Master_info *mi = nullptr;
-  LEX *lex = thd->lex;
+  auto *const lex = thd.lex;
   bool res;
 
   DBUG_TRACE;
@@ -3960,7 +3959,7 @@ bool show_slave_status_cmd(THD *thd) {
   return res;
 }
 
-void set_slave_thread_options(THD *thd) {
+void set_slave_thread_options(THD &thd) {
   DBUG_TRACE;
   /*
      It's nonsense to constrain the slave threads with max_join_size; if a
@@ -3971,17 +3970,17 @@ void set_slave_thread_options(THD *thd) {
      when max_join_size is 4G, OPTION_BIG_SELECTS is automatically set, but
      only for client threads.
   */
-  ulonglong options = thd->variables.option_bits | OPTION_BIG_SELECTS;
+  auto options = thd.variables.option_bits | OPTION_BIG_SELECTS;
   if (opt_log_replica_updates)
     options |= OPTION_BIN_LOG;
   else
     options &= ~OPTION_BIN_LOG;
-  thd->variables.option_bits = options;
-  thd->variables.completion_type = 0;
+  thd.variables.option_bits = options;
+  thd.variables.completion_type = 0;
 
   /* Do not track GTIDs for slave threads to avoid performance issues. */
-  thd->variables.session_track_gtids = SESSION_TRACK_GTIDS_OFF;
-  thd->rpl_thd_ctx.session_gtids_ctx()
+  thd.variables.session_track_gtids = SESSION_TRACK_GTIDS_OFF;
+  thd.rpl_thd_ctx.session_gtids_ctx()
       .update_tracking_activeness_from_session_variable(thd);
 
   /*
@@ -3990,31 +3989,31 @@ void set_slave_thread_options(THD *thd) {
     info tables updates which do not commit, like Rotate, Stop and
     skipped events handling.
   */
-  if ((thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT)) {
-    thd->variables.option_bits |= OPTION_AUTOCOMMIT;
-    thd->variables.option_bits &= ~OPTION_NOT_AUTOCOMMIT;
-    thd->server_status |= SERVER_STATUS_AUTOCOMMIT;
+  if ((thd.variables.option_bits & OPTION_NOT_AUTOCOMMIT)) {
+    thd.variables.option_bits |= OPTION_AUTOCOMMIT;
+    thd.variables.option_bits &= ~OPTION_NOT_AUTOCOMMIT;
+    thd.server_status |= SERVER_STATUS_AUTOCOMMIT;
   }
 
   /*
     Set thread InnoDB high priority.
   */
   DBUG_EXECUTE_IF("dbug_set_high_prio_sql_thread", {
-    if (thd->system_thread == SYSTEM_THREAD_SLAVE_SQL ||
-        thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER)
-      thd->thd_tx_priority = 1;
+    if (thd.system_thread == SYSTEM_THREAD_SLAVE_SQL ||
+        thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER)
+      thd.thd_tx_priority = 1;
   });
 }
 
-void set_slave_thread_default_charset(THD *thd, Relay_log_info const *rli) {
+void set_slave_thread_default_charset(THD &thd, Relay_log_info const *rli) {
   DBUG_TRACE;
 
-  thd->variables.character_set_client =
+  thd.variables.character_set_client =
       global_system_variables.character_set_client;
-  thd->variables.collation_connection =
+  thd.variables.collation_connection =
       global_system_variables.collation_connection;
-  thd->variables.collation_server = global_system_variables.collation_server;
-  thd->update_charset();
+  thd.variables.collation_server = global_system_variables.collation_server;
+  thd.update_charset();
 
   /*
     We use a const cast here since the conceptual (and externally
@@ -4029,18 +4028,18 @@ void set_slave_thread_default_charset(THD *thd, Relay_log_info const *rli) {
   init_replica_thread()
 */
 
-int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
+int init_replica_thread(THD &thd, SLAVE_THD_TYPE thd_type) {
   DBUG_TRACE;
 #if !defined(NDEBUG)
   int simulate_error = 0;
 #endif
-  thd->system_thread = (thd_type == SLAVE_THD_WORKER)
-                           ? SYSTEM_THREAD_SLAVE_WORKER
-                       : (thd_type == SLAVE_THD_SQL) ? SYSTEM_THREAD_SLAVE_SQL
-                                                     : SYSTEM_THREAD_SLAVE_IO;
-  thd->get_protocol_classic()->init_net(nullptr);
-  thd->slave_thread = true;
-  thd->enable_slow_log = opt_log_slow_replica_statements;
+  thd.system_thread = (thd_type == SLAVE_THD_WORKER)
+                          ? SYSTEM_THREAD_SLAVE_WORKER
+                      : (thd_type == SLAVE_THD_SQL) ? SYSTEM_THREAD_SLAVE_SQL
+                                                    : SYSTEM_THREAD_SLAVE_IO;
+  thd.get_protocol_classic()->init_net(nullptr);
+  thd.slave_thread = true;
+  thd.enable_slow_log = opt_log_slow_replica_statements;
   set_slave_thread_options(thd);
 
   /*
@@ -4049,21 +4048,21 @@ int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
     - yet still assigned a PROCESSLIST_ID,
       for historical reasons (displayed in SHOW PROCESSLIST).
   */
-  thd->set_new_thread_id();
+  thd.set_new_thread_id();
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
   /*
     Populate the PROCESSLIST_ID in the instrumentation.
   */
   struct PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-  PSI_THREAD_CALL(set_thread_id)(psi, thd->thread_id());
+  PSI_THREAD_CALL(set_thread_id)(psi, thd.thread_id());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
   DBUG_EXECUTE_IF("simulate_io_replica_error_on_init",
                   simulate_error |= (1 << SLAVE_THD_IO););
   DBUG_EXECUTE_IF("simulate_sql_replica_error_on_init",
                   simulate_error |= (1 << SLAVE_THD_SQL););
-  thd->store_globals();
+  thd.store_globals();
 #if !defined(NDEBUG)
   if (simulate_error & (1 << thd_type)) {
     return -1;
@@ -4071,15 +4070,15 @@ int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
 #endif
 
   if (thd_type == SLAVE_THD_SQL) {
-    THD_STAGE_INFO(thd, stage_waiting_for_the_next_event_in_relay_log);
-    thd->set_command(
+    THD_STAGE_INFO(&thd, stage_waiting_for_the_next_event_in_relay_log);
+    thd.set_command(
         COM_QUERY);  // the SQL thread does not use the server protocol
   } else {
-    THD_STAGE_INFO(thd, stage_waiting_for_source_update);
+    THD_STAGE_INFO(&thd, stage_waiting_for_source_update);
   }
-  thd->set_time();
+  thd.set_time();
   /* Do not use user-supplied timeout value for system threads. */
-  thd->variables.lock_wait_timeout = LONG_TIMEOUT;
+  thd.variables.lock_wait_timeout = LONG_TIMEOUT;
   return 0;
 }
 
@@ -4094,26 +4093,26 @@ int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
   @retval True if the thread has been killed, false otherwise.
 */
 template <typename killed_func, typename rpl_info>
-static inline bool slave_sleep(THD *thd, time_t seconds, killed_func func,
+static inline bool slave_sleep(THD &thd, time_t seconds, killed_func func,
                                rpl_info info) {
   bool ret;
   struct timespec abstime;
-  mysql_mutex_t *lock = &info->sleep_lock;
-  mysql_cond_t *cond = &info->sleep_cond;
+  auto *const lock = &info->sleep_lock;
+  auto *const cond = &info->sleep_cond;
 
   /* Absolute system time at which the sleep time expires. */
   set_timespec(&abstime, seconds);
 
   mysql_mutex_lock(lock);
-  thd->ENTER_COND(cond, lock, nullptr, nullptr);
+  thd.ENTER_COND(cond, lock, nullptr, nullptr);
 
   while (!(ret = func(thd, info))) {
-    int error = mysql_cond_timedwait(cond, lock, &abstime);
+    const auto error = mysql_cond_timedwait(cond, lock, &abstime);
     if (is_timeout(error)) break;
   }
 
   mysql_mutex_unlock(lock);
-  thd->EXIT_COND(nullptr);
+  thd.EXIT_COND(nullptr);
 
   return ret;
 }
@@ -4133,10 +4132,10 @@ static void fix_gtid_set(MYSQL_RPL *rpl, uchar *packet_gtid_set) {
   gtid_set->encode(packet_gtid_set, rpl->flags & MYSQL_RPL_SKIP_TAGGED_GTIDS);
 }
 
-static int request_dump(THD *thd, MYSQL *mysql, MYSQL_RPL *rpl, Master_info *mi,
+static int request_dump(THD &thd, MYSQL *mysql, MYSQL_RPL *rpl, Master_info *mi,
                         bool *suppress_warnings) {
   DBUG_TRACE;
-  enum_server_command command =
+  const auto command =
       mi->is_auto_position() ? COM_BINLOG_DUMP_GTID : COM_BINLOG_DUMP;
   /*
     Note: binlog_flags is always 0.  However, in versions up to 5.6
@@ -4151,7 +4150,7 @@ static int request_dump(THD *thd, MYSQL *mysql, MYSQL_RPL *rpl, Master_info *mi,
 
   *suppress_warnings = false;
   if (RUN_HOOK(binlog_relay_io, before_request_transmit,
-               (thd, mi, binlog_flags)))
+               (&thd, mi, binlog_flags)))
     return 1;
 
   rpl->server_id = server_id;
@@ -4292,15 +4291,15 @@ static ulong read_event(MYSQL *mysql, MYSQL_RPL *rpl, Master_info *mi,
 
   @retval nonzero If the delay was interrupted and the event shall be skipped.
 */
-static int sql_delay_event(Log_event *ev, THD *thd, Relay_log_info *rli) {
-  time_t sql_delay = rli->get_sql_delay();
+static int sql_delay_event(Log_event *ev, THD &thd, Relay_log_info *rli) {
+  const auto sql_delay = rli->get_sql_delay();
 
   DBUG_TRACE;
   mysql_mutex_assert_owner(&rli->data_lock);
   assert(!rli->belongs_to_client());
 
   if (sql_delay) {
-    auto type = ev->get_type_code();
+    const auto type = ev->get_type_code();
     time_t sql_delay_end = 0;
 
     if (rli->commit_timestamps_status == Relay_log_info::COMMIT_TS_UNKNOWN &&
@@ -4341,7 +4340,7 @@ static int sql_delay_event(Log_event *ev, THD *thd, Relay_log_info *rli) {
     }
     if (sql_delay_end != 0) {
       // The current time.
-      time_t now = time(nullptr);
+      const auto now = time(nullptr);
       // The amount of time we will have to sleep before executing the event.
       time_t nap_time = 0;
 
@@ -4430,11 +4429,11 @@ static int sql_delay_event(Log_event *ev, THD *thd, Relay_log_info *rli) {
           for successful enqueue on worker.
 */
 static enum enum_slave_apply_event_and_update_pos_retval
-apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
+apply_event_and_update_pos(Log_event **ptr_ev, THD &thd, Relay_log_info *rli) {
   int exec_res = 0;
   bool skip_event = false;
-  Log_event *ev = *ptr_ev;
-  Log_event::enum_skip_reason reason = Log_event::EVENT_SKIP_NOT;
+  auto *ev = *ptr_ev;
+  auto reason = Log_event::EVENT_SKIP_NOT;
 
   DBUG_TRACE;
 
@@ -4443,8 +4442,8 @@ apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
               ev->get_type_code(), ev->server_id));
   DBUG_PRINT("info",
              ("thd->options: %s%s; rli->last_event_start_time: %lu",
-              FLAGSTR(thd->variables.option_bits, OPTION_NOT_AUTOCOMMIT),
-              FLAGSTR(thd->variables.option_bits, OPTION_BEGIN),
+              FLAGSTR(thd.variables.option_bits, OPTION_NOT_AUTOCOMMIT),
+              FLAGSTR(thd.variables.option_bits, OPTION_BEGIN),
               (ulong)rli->last_event_start_time));
 
   /*
@@ -4473,13 +4472,13 @@ apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
   /*
      Set the unmasked and actual server ids from the event
    */
-  thd->server_id = ev->server_id;  // use the original server id for logging
-  thd->unmasked_server_id = ev->common_header->unmasked_server_id;
-  thd->set_time();  // time the query
-  thd->lex->set_current_query_block(nullptr);
+  thd.server_id = ev->server_id;  // use the original server id for logging
+  thd.unmasked_server_id = ev->common_header->unmasked_server_id;
+  thd.set_time();  // time the query
+  thd.lex->set_current_query_block(nullptr);
   if (!ev->common_header->when.tv_sec)
     my_micro_time_to_timeval(my_micro_time(), &ev->common_header->when);
-  ev->thd = thd;  // because up to this point, ev->thd == 0
+  ev->thd = &thd;  // because up to this point, ev->thd == 0
 
   if (!(rli->is_mts_recovery() &&
         bitmap_is_set(&rli->recovery_groups, rli->mts_recovery_index))) {
@@ -4629,7 +4628,7 @@ apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
           "skipped because event skip counter was non-zero"};
       DBUG_PRINT("info",
                  ("OPTION_BEGIN: %d; IN_STMT: %d",
-                  static_cast<bool>(thd->variables.option_bits & OPTION_BEGIN),
+                  static_cast<bool>(thd.variables.option_bits & OPTION_BEGIN),
                   rli->get_flag(Relay_log_info::IN_STMT)));
       DBUG_PRINT("skip_event",
                  ("%s event was %s", ev->get_type_str(), explain[reason]));
@@ -4651,7 +4650,7 @@ apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
         or Rows_log_event::do_apply_event when they find the end of
         the group event).
       */
-      if (skip_event) thd->mem_root->ClearForReuse();
+      if (skip_event) thd.mem_root->ClearForReuse();
 
 #ifndef NDEBUG
       DBUG_PRINT("info", ("update_pos error = %d", error));
@@ -4786,7 +4785,7 @@ static bool coord_handle_partial_binlogged_transaction(Relay_log_info *rli,
     begin_event->common_header->log_pos = ev->common_header->log_pos;
     begin_event->future_event_relay_log_pos = ev->future_event_relay_log_pos;
 
-    if (apply_event_and_update_pos(&begin_event, thd, rli) !=
+    if (apply_event_and_update_pos(&begin_event, *thd, rli) !=
         SLAVE_APPLY_EVENT_AND_UPDATE_POS_OK) {
       delete begin_event;
       return true;
@@ -4813,7 +4812,7 @@ static bool coord_handle_partial_binlogged_transaction(Relay_log_info *rli,
 
   ((Query_log_event *)rollback_event)->rollback_injected_by_coord = true;
 
-  if (apply_event_and_update_pos(&rollback_event, thd, rli) !=
+  if (apply_event_and_update_pos(&rollback_event, *thd, rli) !=
       SLAVE_APPLY_EVENT_AND_UPDATE_POS_OK) {
     delete rollback_event;
     return true;
@@ -4852,7 +4851,7 @@ static bool coord_handle_partial_binlogged_transaction(Relay_log_info *rli,
 
   @retval 1 The event was not applied.
 */
-static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
+static int exec_relay_log_event(THD &thd, Relay_log_info *rli,
                                 Rpl_applier_reader *applier_reader,
                                 Log_event *in) {
   DBUG_TRACE;
@@ -4996,13 +4995,13 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
       DBUG_EXECUTE_IF("dbug.calculate_sbm_after_previous_gtid_log_event", {
         if (ev->get_type_code() ==
             mysql::binlog::event::PREVIOUS_GTIDS_LOG_EVENT) {
-          rpl_replica_debug_point(DBUG_RPL_S_SBM_AFTER_PREVIOUS_GTID_EV, thd);
+          rpl_replica_debug_point(DBUG_RPL_S_SBM_AFTER_PREVIOUS_GTID_EV, &thd);
         }
       };);
       DBUG_EXECUTE_IF("dbug.calculate_sbm_after_fake_rotate_log_event", {
         if (ev->get_type_code() == mysql::binlog::event::ROTATE_EVENT &&
             ev->is_artificial_event()) {
-          rpl_replica_debug_point(DBUG_RPL_S_SBM_AFTER_FAKE_ROTATE_EV, thd);
+          rpl_replica_debug_point(DBUG_RPL_S_SBM_AFTER_FAKE_ROTATE_EV, &thd);
         }
       };);
       /*
@@ -5040,11 +5039,11 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
     }
 
     if (slave_trans_retries) {
-      int temp_err = 0;
-      bool silent = false;
+      auto temp_err = 0;
+      auto silent = false;
       if (exec_res && !is_mts_worker(thd) /* no reexecution in MTS mode */ &&
-          (temp_err = rli->has_temporary_error(thd, 0, &silent)) &&
-          !thd->get_transaction()->cannot_safely_rollback(
+          (temp_err = rli->has_temporary_error(&thd, 0, &silent)) &&
+          !thd.get_transaction()->cannot_safely_rollback(
               Transaction_ctx::SESSION)) {
         const char *errmsg;
         /*
@@ -5074,8 +5073,8 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
             open-and-lock slave system tables but store its number first for
             monitoring purposes.
           */
-          uint temp_trans_errno = thd->get_stmt_da()->mysql_errno();
-          thd->clear_error();
+          const auto temp_trans_errno = thd.get_stmt_da()->mysql_errno();
+          thd.clear_error();
           applier_reader->close();
           /*
              We need to figure out if there is a test case that covers
@@ -5118,8 +5117,8 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
                                 rli->trans_retries));
           }
         } else {
-          thd->fatal_error();
-          rli->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(),
+          thd.fatal_error();
+          rli->report(ERROR_LEVEL, thd.get_stmt_da()->mysql_errno(),
                       "Replica SQL thread retried transaction %lu time(s) "
                       "in vain, giving up. Consider raising the value of "
                       "the replica_transaction_retries variable.",
@@ -5183,7 +5182,7 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
   return SLAVE_APPLY_EVENT_AND_UPDATE_POS_APPLY_ERROR;
 }
 
-static bool check_io_slave_killed(THD *thd, Master_info *mi, const char *info) {
+static bool check_io_slave_killed(THD &thd, Master_info *mi, const char *info) {
   if (io_slave_killed(thd, mi)) {
     if (info)
       LogErr(INFORMATION_LEVEL, ER_RPL_IO_THREAD_KILLED, info,
@@ -5221,15 +5220,15 @@ static bool check_io_slave_killed(THD *thd, Master_info *mi, const char *info) {
   @retval        1                   There was an error.
 */
 
-static int try_to_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int try_to_reconnect(THD &thd, MYSQL *mysql, Master_info *mi,
                             uint *retry_count, bool suppress_warnings,
                             const Reconnect_messages &messages) {
   mi->slave_running = MYSQL_SLAVE_RUN_NOT_CONNECT;
-  THD_STAGE_INFO(thd, messages.stage_waiting_to_reconnect);
+  THD_STAGE_INFO(&thd, messages.stage_waiting_to_reconnect);
   DBUG_EXECUTE_IF("hang_in_stage_replica_waiting_to_reconnect", {
     while (!io_slave_killed(thd, mi)) my_sleep(100000);  // 0.1 second
   });
-  thd->clear_active_vio();
+  thd.clear_active_vio();
   end_server(mysql);
   if ((*retry_count)++) {
     if (*retry_count > mi->retry_count) return 1;  // Don't retry forever
@@ -5238,7 +5237,7 @@ static int try_to_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
   if (check_io_slave_killed(thd, mi,
                             messages.error_killed_while_waiting.c_str()))
     return 1;
-  THD_STAGE_INFO(thd, messages.stage_reconnecting);
+  THD_STAGE_INFO(&thd, messages.stage_reconnecting);
   DBUG_EXECUTE_IF("hang_in_stage_replica_reconnecting", {
     while (!io_slave_killed(thd, mi)) my_sleep(100000);  // 0.1 second
   });
@@ -5311,23 +5310,23 @@ extern "C" void *handle_slave_io(void *arg) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
     // save the instrumentation for IO thread in mi->info_thd
     struct PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-    thd_set_psi(mi->info_thd, psi);
+    thd_set_psi(*mi->info_thd, psi);
 #endif
     mysql_thread_set_psi_THD(thd);
 
     thd->thread_stack = (char *)&thd;  // remember where our stack is
     mi->clear_error();
     mi->slave_running = 1;
-    if (init_replica_thread(thd, SLAVE_THD_IO)) {
+    if (init_replica_thread(*thd, SLAVE_THD_IO)) {
       mysql_cond_broadcast(&mi->start_cond);
       mysql_mutex_unlock(&mi->run_lock);
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                 ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                  "Failed during replica I/O thread initialization ");
       goto err;
     }
 
-    thd_manager->add_thd(thd);
+    thd_manager->add_thd(*thd);
     thd_added = true;
 
     mi->abort_slave = false;
@@ -5344,7 +5343,7 @@ extern "C" void *handle_slave_io(void *arg) {
 
     if (RUN_HOOK(binlog_relay_io, thread_start, (thd, mi))) {
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                 ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                  "Failed to run 'thread_start' hook");
       goto err;
     }
@@ -5352,13 +5351,13 @@ extern "C" void *handle_slave_io(void *arg) {
     retry_count = 0;
     if (!(mi->mysql = mysql = mysql_init(nullptr))) {
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(thd, ER_REPLICA_FATAL_ERROR), "error in mysql_init()");
+                 ER_THD(*thd, ER_REPLICA_FATAL_ERROR), "error in mysql_init()");
       goto err;
     }
 
     THD_STAGE_INFO(thd, stage_connecting_to_source);
 
-    if (safe_connect(thd, mysql, mi)) {
+    if (safe_connect(*thd, mysql, mi)) {
       goto err;
     }
 
@@ -5449,14 +5448,14 @@ extern "C" void *handle_slave_io(void *arg) {
         break;
       case 2: {
         if (check_io_slave_killed(
-                mi->info_thd, mi,
+                *mi->info_thd, mi,
                 "Replica I/O thread killed "
                 "while calling get_master_version_and_clock(...)"))
           goto err;
         suppress_warnings = false;
         /* Try to reconnect because the error was caused by a transient network
          * problem */
-        if (try_to_reconnect(thd, mysql, mi, &retry_count, suppress_warnings,
+        if (try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
                              reconnect_messages_after_failed_registration))
           goto err;
         goto connected;
@@ -5469,11 +5468,11 @@ extern "C" void *handle_slave_io(void *arg) {
     */
     THD_STAGE_INFO(thd, stage_registering_replica_on_source);
     if (register_slave_on_master(mysql, mi, &suppress_warnings)) {
-      if (!check_io_slave_killed(thd, mi,
+      if (!check_io_slave_killed(*thd, mi,
                                  "Replica I/O thread killed "
                                  "while registering replica on source")) {
         LogErr(ERROR_LEVEL, ER_RPL_REPLICA_IO_THREAD_CANT_REGISTER_ON_SOURCE);
-        if (try_to_reconnect(thd, mysql, mi, &retry_count, suppress_warnings,
+        if (try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
                              reconnect_messages_after_failed_registration))
           goto err;
       } else
@@ -5482,19 +5481,19 @@ extern "C" void *handle_slave_io(void *arg) {
     }
 
     DBUG_PRINT("info", ("Starting reading binary log from source"));
-    while (!io_slave_killed(thd, mi)) {
+    while (!io_slave_killed(*thd, mi)) {
       MYSQL_RPL rpl;
 
       THD_STAGE_INFO(thd, stage_requesting_binlog_dump);
-      if (request_dump(thd, mysql, &rpl, mi, &suppress_warnings) ||
+      if (request_dump(*thd, mysql, &rpl, mi, &suppress_warnings) ||
           DBUG_EVALUATE_IF("simulate_reconnect_after_failed_binlog_dump", 1,
                            0)) {
         LogErr(ERROR_LEVEL, ER_RPL_REPLICA_ERROR_REQUESTING_BINLOG_DUMP,
                mi->get_for_channel_str());
-        if (check_io_slave_killed(thd, mi,
+        if (check_io_slave_killed(*thd, mi,
                                   "Replica I/O thread killed while "
                                   "requesting source dump") ||
-            try_to_reconnect(thd, mysql, mi, &retry_count, suppress_warnings,
+            try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
                              reconnect_messages_after_failed_dump))
           goto err;
         goto connected;
@@ -5503,7 +5502,7 @@ extern "C" void *handle_slave_io(void *arg) {
 
       assert(mi->last_error().number == 0);
 
-      while (!io_slave_killed(thd, mi)) {
+      while (!io_slave_killed(*thd, mi)) {
         ulong event_len;
         /*
            We say "waiting" because read_event() will wait if there's nothing to
@@ -5513,7 +5512,7 @@ extern "C" void *handle_slave_io(void *arg) {
         */
         THD_STAGE_INFO(thd, stage_waiting_for_source_to_send_event);
         event_len = read_event(mysql, &rpl, mi, &suppress_warnings);
-        if (check_io_slave_killed(thd, mi,
+        if (check_io_slave_killed(*thd, mi,
                                   "Replica I/O thread killed while "
                                   "reading event"))
           goto err;
@@ -5534,16 +5533,16 @@ extern "C" void *handle_slave_io(void *arg) {
             case ER_SOURCE_FATAL_ERROR_READING_BINLOG:
               mi->report(ERROR_LEVEL,
                          ER_SERVER_SOURCE_FATAL_ERROR_READING_BINLOG,
-                         ER_THD(thd, ER_SOURCE_FATAL_ERROR_READING_BINLOG),
+                         ER_THD(*thd, ER_SOURCE_FATAL_ERROR_READING_BINLOG),
                          mysql_error_number, mysql_error(mysql));
               goto err;
             case ER_OUT_OF_RESOURCES:
               LogErr(ERROR_LEVEL, ER_RPL_REPLICA_STOPPING_AS_SOURCE_OOM);
               mi->report(ERROR_LEVEL, ER_SERVER_OUT_OF_RESOURCES, "%s",
-                         ER_THD(thd, ER_SERVER_OUT_OF_RESOURCES));
+                         ER_THD(*thd, ER_SERVER_OUT_OF_RESOURCES));
               goto err;
           }
-          if (try_to_reconnect(thd, mysql, mi, &retry_count, suppress_warnings,
+          if (try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
                                reconnect_messages_after_failed_event_read))
             goto err;
           goto connected;
@@ -5559,7 +5558,7 @@ extern "C" void *handle_slave_io(void *arg) {
                      (thd, mi, (const char *)mysql->net.read_pos + 1, event_len,
                       &event_buf, &event_len))) {
           mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                     ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                     ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                      "Failed to run 'after_read_event' hook");
           goto err;
         }
@@ -5584,7 +5583,7 @@ extern "C" void *handle_slave_io(void *arg) {
           mysql_mutex_unlock(rli->relay_log.get_log_lock());
           if (!gtid_ev.is_valid()) {
             mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-                       ER_THD(thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+                       ER_THD(*thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                        "could not queue event from source");
             goto err;
           }
@@ -5618,7 +5617,7 @@ extern "C" void *handle_slave_io(void *arg) {
         QUEUE_EVENT_RESULT queue_res = queue_event(mi, event_buf, event_len);
         if (queue_res == QUEUE_EVENT_ERROR_QUEUING) {
           mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-                     ER_THD(thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+                     ER_THD(*thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                      "could not queue event from source");
           goto err;
         }
@@ -5632,7 +5631,7 @@ extern "C" void *handle_slave_io(void *arg) {
         if (RUN_HOOK(binlog_relay_io, after_queue_event,
                      (thd, mi, event_buf, event_len, synced))) {
           mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                     ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                     ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                      "Failed to run 'after_queue_event' hook");
           goto err;
         }
@@ -5640,7 +5639,7 @@ extern "C" void *handle_slave_io(void *arg) {
         /* The event was queued, but there was a failure flushing master info */
         if (queue_res == QUEUE_EVENT_ERROR_FLUSHING_INFO) {
           mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                     ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                     ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                      "Failed to flush connection metadata.");
           goto err;
         }
@@ -5734,7 +5733,7 @@ extern "C" void *handle_slave_io(void *arg) {
       connection to another source is attempted.
     */
     if (mi->is_source_connection_auto_failover() &&
-        !is_group_replication_member_secondary() && !io_slave_killed(thd, mi) &&
+        !is_group_replication_member_secondary() && !io_slave_killed(*thd, mi) &&
         (mi->is_network_error() ||
          quorum_status !=
              Async_conn_failover_manager::SourceQuorumStatus::no_error)) {
@@ -5776,7 +5775,7 @@ extern "C" void *handle_slave_io(void *arg) {
 
         /* After waiting, recheck that a STOP REPLICA did not happen. */
         if (!check_io_slave_killed(
-                thd, mi,
+                *thd, mi,
                 "Replica I/O thread killed while "
                 "attempting asynchronous connection failover")) {
           /* Reconnect. */
@@ -5826,7 +5825,7 @@ extern "C" void *handle_slave_io(void *arg) {
       mi->mysql = nullptr;
       mysql = nullptr;
     }
-    write_ignored_events_info_to_relay_log(thd, mi);
+    write_ignored_events_info_to_relay_log(*thd, mi);
     THD_STAGE_INFO(thd, stage_waiting_for_replica_mutex_on_exit);
     mysql_mutex_lock(&mi->run_lock);
     /*
@@ -5844,7 +5843,7 @@ extern "C" void *handle_slave_io(void *arg) {
 
     thd->release_resources();
     THD_CHECK_SENTRY(thd);
-    if (thd_added) thd_manager->remove_thd(thd);
+    if (thd_added) thd_manager->remove_thd(*thd);
 
     mi->abort_slave = false;
     mi->slave_running = 0;
@@ -5972,11 +5971,11 @@ static void *handle_slave_worker(void *arg) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
   // save the instrumentation for worker thread in w->info_thd
   psi = PSI_THREAD_CALL(get_thread)();
-  thd_set_psi(w->info_thd, psi);
+  thd_set_psi(*w->info_thd, psi);
 #endif
   mysql_thread_set_psi_THD(thd);
 
-  if (init_replica_thread(thd, SLAVE_THD_WORKER)) {
+  if (init_replica_thread(*thd, SLAVE_THD_WORKER)) {
     // todo make SQL thread killed
     LogErr(ERROR_LEVEL, ER_RPL_REPLICA_CANT_INITIALIZE_REPLICA_WORKER,
            rli->get_for_channel_str());
@@ -6027,12 +6026,12 @@ static void *handle_slave_worker(void *arg) {
 
   thd->variables.restrict_fk_on_non_standard_key = false;
 
-  thd_manager->add_thd(thd);
+  thd_manager->add_thd(*thd);
   thd_added = true;
 
   if (w->update_is_transactional()) {
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                 "Error checking if the worker repository is transactional.");
     goto err;
   }
@@ -6052,7 +6051,7 @@ static void *handle_slave_worker(void *arg) {
   // No need to report anything, all error handling will be performed in the
   // slave SQL thread.
   if (!rli->check_privilege_checks_user())
-    rli->initialize_security_context(w->info_thd);  // Worker security context
+    rli->initialize_security_context(*w->info_thd);  // Worker security context
                                                     // initialization with
                                                     // `PRIVILEGE_CHECKS_USER`
 
@@ -6065,7 +6064,7 @@ static void *handle_slave_worker(void *arg) {
      Otherwise assert(!all) in binlog_rollback()
   */
   thd->clear_error();
-  w->cleanup_context(thd, error);
+  w->cleanup_context(*thd, error);
 
   mysql_mutex_lock(&w->jobs_lock);
 
@@ -6121,7 +6120,7 @@ err:
     thd->release_resources();
 
     THD_CHECK_SENTRY(thd);
-    if (thd_added) thd_manager->remove_thd(thd);
+    if (thd_added) thd_manager->remove_thd(*thd);
     mysql_thread_set_psi_THD(nullptr);
     delete thd;
   }
@@ -6159,8 +6158,8 @@ bool mts_recovery_groups(Relay_log_info *rli) {
 
   Log_info linfo;
   my_off_t offset = 0;
-  MY_BITMAP *groups = &rli->recovery_groups;
-  THD *thd = current_thd;
+  auto *const groups = &rli->recovery_groups;
+  auto *thd = current_thd;
 
   DBUG_TRACE;
 
@@ -6207,15 +6206,15 @@ bool mts_recovery_groups(Relay_log_info *rli) {
     transaction start to avoid table access deadlocks when START REPLICA
     is executed after STOP REPLICA with MTS enabled.
   */
-  if (is_autocommit_off(thd))
-    if (trans_begin(thd)) goto err;
+  if (thd != nullptr && is_autocommit_off(*thd))
+    if (trans_begin(*thd)) goto err;
 
   for (uint id = 0; id < rli->recovery_parallel_workers; id++) {
     Slave_worker *worker =
         Rpl_info_factory::create_worker(INFO_REPOSITORY_TABLE, id, rli, true);
 
     if (!worker) {
-      if (is_autocommit_off(thd)) trans_rollback(thd);
+      if (thd != nullptr && is_autocommit_off(*thd)) trans_rollback(*thd);
       goto err;
     }
 
@@ -6247,8 +6246,8 @@ bool mts_recovery_groups(Relay_log_info *rli) {
     commit to avoid table access deadlocks when START REPLICA is executed
     after STOP REPLICA with MTS enabled.
   */
-  if (is_autocommit_off(thd))
-    if (trans_commit(thd)) goto err;
+  if (thd != nullptr && is_autocommit_off(*thd))
+    if (trans_commit(*thd)) goto err;
 
   /*
     In what follows, the group Recovery Bitmap is constructed.
@@ -6439,7 +6438,7 @@ bool mta_checkpoint_routine(Relay_log_info *rli, bool force) {
         cnt != opt_mta_checkpoint_period)
       LogErr(ERROR_LEVEL, ER_RPL_MTA_CHECKPOINT_PERIOD_DIFFERS_FROM_CNT);
 #endif
-  } while (!sql_slave_killed(rli->info_thd, rli) && cnt == 0 && force &&
+  } while (!sql_slave_killed(*rli->info_thd, rli) && cnt == 0 && force &&
            !DBUG_EVALUATE_IF("check_replica_debug_group", 1, 0) &&
            (my_sleep(rli->mts_coordinator_basic_nap), 1));
   /*
@@ -6454,7 +6453,7 @@ bool mta_checkpoint_routine(Relay_log_info *rli, bool force) {
      The workers have completed  cnt jobs from the gaq. This means that we
      should increment C->jobs_done by cnt.
    */
-  if (!is_mts_worker(rli->info_thd)) {
+  if (!is_mts_worker(*rli->info_thd)) {
     DBUG_PRINT("info", ("jobs_done this itr=%ld", cnt));
     static_cast<Mts_submode_logical_clock *>(rli->current_mts_submode)
         ->jobs_done += cnt;
@@ -6789,7 +6788,7 @@ static void slave_stop_workers(Relay_log_info *rli, bool *mts_inited) {
         &key_relay_log_info_stop_cond, &key_relay_log_info_sleep_cond,
 #endif
         w->id, rli->get_channel());
-    worker_copy->copy_values_for_PFS(w->id, w->running_status, w->info_thd,
+    worker_copy->copy_values_for_PFS(w->id, w->running_status, *w->info_thd,
                                      w->last_error(),
                                      w->get_gtid_monitoring_info());
     worker_copy->copy_worker_metrics(w);
@@ -6836,7 +6835,7 @@ end:
 
   @return the error code to bubble up in the execution stack.
  */
-static int report_apply_event_error(THD *thd, Relay_log_info *rli) {
+static int report_apply_event_error(const THD &thd, Relay_log_info *rli) {
   DBUG_TRACE;
   longlong slave_errno = 0;
 
@@ -6845,21 +6844,21 @@ static int report_apply_event_error(THD *thd, Relay_log_info *rli) {
     codes and warnings and print this to the error log as to
     allow the user to locate the error
   */
-  uint32 const last_errno = rli->last_error().number;
+  const auto last_errno = rli->last_error().number;
 
-  if (thd->is_error()) {
-    char const *const errmsg = thd->get_stmt_da()->message_text();
+  if (thd.is_error()) {
+    const auto *const errmsg = thd.get_stmt_da()->message_text();
 
-    DBUG_PRINT("info", ("thd->get_stmt_da()->get_mysql_errno()=%d; "
+    DBUG_PRINT("info", ("thd.get_stmt_da()->get_mysql_errno()=%d; "
                         "rli->last_error.number=%d",
-                        thd->get_stmt_da()->mysql_errno(), last_errno));
+                        thd.get_stmt_da()->mysql_errno(), last_errno));
     if (last_errno == 0) {
       /*
         This function is reporting an error which was not reported
         while executing exec_relay_log_event().
       */
-      rli->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(), "%s", errmsg);
-    } else if (last_errno != thd->get_stmt_da()->mysql_errno()) {
+      rli->report(ERROR_LEVEL, thd.get_stmt_da()->mysql_errno(), "%s", errmsg);
+    } else if (last_errno != thd.get_stmt_da()->mysql_errno()) {
       /*
        * An error was reported while executing exec_relay_log_event()
        * however the error code differs from what is in the thread.
@@ -6867,13 +6866,12 @@ static int report_apply_event_error(THD *thd, Relay_log_info *rli) {
        * what caused the problem.
        */
       LogErr(ERROR_LEVEL, ER_RPL_REPLICA_ADDITIONAL_ERROR_INFO_FROM_DA, errmsg,
-             thd->get_stmt_da()->mysql_errno());
+             thd.get_stmt_da()->mysql_errno());
     }
   }
 
   /* Print any warnings issued */
-  Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+  auto it = thd.get_stmt_da()->sql_conditions();
   const Sql_condition *err;
   /*
     Added controlled slave thread cancel for replication
@@ -6949,7 +6947,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
       // save the instrumentation for SQL thread in rli->info_thd
       struct PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-      thd_set_psi(rli->info_thd, psi);
+      thd_set_psi(*rli->info_thd, psi);
 #endif
       mysql_thread_set_psi_THD(thd);
 
@@ -6982,7 +6980,7 @@ extern "C" void *handle_slave_sql(void *arg) {
       rli->sql_thread_kill_accepted = false;
       rli->last_event_start_time = 0;
 
-      if (init_replica_thread(thd, SLAVE_THD_SQL)) {
+      if (init_replica_thread(*thd, SLAVE_THD_SQL)) {
         /*
           TODO: this is currently broken - slave start and change replication
           source will be stuck if we fail here
@@ -6990,7 +6988,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         mysql_cond_broadcast(&rli->start_cond);
         mysql_mutex_unlock(&rli->run_lock);
         rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                    ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                    ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                     "Failed during replica thread initialization");
         goto err;
       }
@@ -7032,7 +7030,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 
       rli->transaction_parser.reset();
 
-      thd_manager->add_thd(thd);
+      thd_manager->add_thd(*thd);
       thd_added = true;
 
       rli->get_applier_metrics().store_last_applier_start();
@@ -7041,7 +7039,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         mysql_cond_broadcast(&rli->start_cond);
         mysql_mutex_unlock(&rli->run_lock);
         rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                    ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                    ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                     "Failed to run 'applier_start' hook");
         goto err;
       }
@@ -7052,7 +7050,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         mysql_cond_broadcast(&rli->start_cond);
         mysql_mutex_unlock(&rli->run_lock);
         rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                    ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                    ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                     "Failed during replica workers initialization");
         goto err;
       }
@@ -7090,7 +7088,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         mysql_mutex_unlock(&rli->run_lock);
         rli->report(
             ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-            ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+            ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
             "Error checking if the relay log repository is transactional.");
         goto err;
       }
@@ -7164,10 +7162,10 @@ extern "C" void *handle_slave_sql(void *arg) {
 
       /* execute init_replica variable */
       if (opt_init_replica.length) {
-        execute_init_command(thd, &opt_init_replica, &LOCK_sys_init_replica);
+        execute_init_command(*thd, &opt_init_replica, &LOCK_sys_init_replica);
         if (thd->is_slave_error) {
           rli->report(ERROR_LEVEL, ER_SERVER_REPLICA_INIT_QUERY_FAILED,
-                      ER_THD(current_thd, ER_SERVER_REPLICA_INIT_QUERY_FAILED),
+                      ER_THD(*current_thd, ER_SERVER_REPLICA_INIT_QUERY_FAILED),
                       thd->get_stmt_da()->mysql_errno(),
                       thd->get_stmt_da()->message_text());
           goto err;
@@ -7195,7 +7193,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 
       /* Read queries from the IO/THREAD until this thread is killed */
 
-      while (!main_loop_error && !sql_slave_killed(thd, rli)) {
+      while (!main_loop_error && !sql_slave_killed(*thd, rli)) {
         Log_event *ev = nullptr;
         THD_STAGE_INFO(thd, stage_reading_event_from_the_relay_log);
         assert(rli->info_thd == thd);
@@ -7227,7 +7225,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         }
 
         // try to execute the event
-        switch (exec_relay_log_event(thd, rli, &applier_reader, ev)) {
+        switch (exec_relay_log_event(*thd, rli, &applier_reader, ev)) {
           case SLAVE_APPLY_EVENT_AND_UPDATE_POS_OK:
             /** success, we read the next event. */
             /** fall through */
@@ -7256,8 +7254,8 @@ extern "C" void *handle_slave_sql(void *arg) {
     err:
 
       // report error
-      if (main_loop_error == true && !sql_slave_killed(thd, rli))
-        slave_errno = report_apply_event_error(thd, rli);
+      if (main_loop_error == true && !sql_slave_killed(*thd, rli))
+        slave_errno = report_apply_event_error(*thd, rli);
     }
 
     /* At this point the SQL thread will not try to work anymore. */
@@ -7287,7 +7285,7 @@ extern "C" void *handle_slave_sql(void *arg) {
       must "proactively" clear playgrounds:
     */
     thd->clear_error();
-    rli->cleanup_context(thd, true);
+    rli->cleanup_context(*thd, true);
     /*
       Some extra safety, which should not been needed (normally, event deletion
       should already have done these assignments (each event which sets these
@@ -7354,7 +7352,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 
     thd->release_resources();
     THD_CHECK_SENTRY(thd);
-    if (thd_added) thd_manager->remove_thd(thd);
+    if (thd_added) thd_manager->remove_thd(*thd);
 
     /*
       The thd can only be destructed after indirect references
@@ -7432,7 +7430,7 @@ int heartbeat_queue_event(bool is_valid, Master_info *&mi,
                           unsigned long &inc_pos, bool &do_flush_mi) {
   if (!is_valid) {
     mi->report(ERROR_LEVEL, ER_REPLICA_HEARTBEAT_FAILURE,
-               ER_THD(current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
+               ER_THD(*current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
                "heartbeat event content seems corrupted");
     return 1;
   }
@@ -7463,7 +7461,7 @@ int heartbeat_queue_event(bool is_valid, Master_info *&mi,
           << binlog_name << "' which is different from '" << mi_log_filename
           << "' that was specified in earlier Rotate events.";
       mi->report(ERROR_LEVEL, ER_REPLICA_HEARTBEAT_FAILURE,
-                 ER_THD(current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
+                 ER_THD(*current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
                  oss.str().c_str());
       return 1;
     } else if (mi->get_master_log_pos() > position ||
@@ -7475,7 +7473,7 @@ int heartbeat_queue_event(bool is_valid, Master_info *&mi,
           << " that was computed from earlier events received in the stream. "
           << "The filename is '" << mi_log_filename << "'.";
       mi->report(ERROR_LEVEL, ER_REPLICA_HEARTBEAT_FAILURE,
-                 ER_THD(current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
+                 ER_THD(*current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
                  oss.str().c_str());
       return 1;
     }
@@ -7506,7 +7504,7 @@ int heartbeat_queue_event(bool is_valid, Master_info *&mi,
     */
     inc_pos = 0;
   }
-  if (write_rotate_to_master_pos_into_relay_log(mi->info_thd, mi, false
+  if (write_rotate_to_master_pos_into_relay_log(*mi->info_thd, mi, false
                                                 /* force_flush_mi_info */))
     return 0;
   do_flush_mi = false; /* write_rotate_... above flushed master info */
@@ -7548,7 +7546,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
     */
     DBUG_SET("-d,wait_in_the_middle_of_trx");
     const char dbug_wait[] = "now WAIT_FOR signal.rpl_requested_for_a_flush";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(dbug_wait)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(dbug_wait)));
   });
 
   /*
@@ -7623,7 +7621,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
           const_cast<uchar *>(pointer_cast<const uchar *>(buf)), event_len,
           checksum_alg)) {
     mi->report(ERROR_LEVEL, ER_NETWORK_READ_EVENT_CHECKSUM_FAILURE, "%s",
-               ER_THD(current_thd, ER_NETWORK_READ_EVENT_CHECKSUM_FAILURE));
+               ER_THD(*current_thd, ER_NETWORK_READ_EVENT_CHECKSUM_FAILURE));
     goto err;
   }
 
@@ -7904,7 +7902,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
       mysql_mutex_unlock(&mi->data_lock);
 
       if (write_rotate_to_master_pos_into_relay_log(
-              mi->info_thd, mi, true /* force_flush_mi_info */))
+              *mi->info_thd, mi, true /* force_flush_mi_info */))
         goto err;
 
       do_flush_mi = false; /* write_rotate_... above flushed master info */
@@ -7943,7 +7941,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
       if (global_gtid_mode.get() == Gtid_mode::OFF) {
         mi->report(
             ERROR_LEVEL, ER_CANT_REPLICATE_GTID_WITH_GTID_MODE_OFF,
-            ER_THD(current_thd, ER_CANT_REPLICATE_GTID_WITH_GTID_MODE_OFF),
+            ER_THD(*current_thd, ER_CANT_REPLICATE_GTID_WITH_GTID_MODE_OFF),
             mi->get_master_log_name(), mi->get_master_log_pos());
         goto err;
       }
@@ -7976,7 +7974,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
       if (mi->is_auto_position()) {
         mi->report(
             ERROR_LEVEL, ER_CANT_REPLICATE_ANONYMOUS_WITH_AUTO_POSITION,
-            ER_THD(current_thd, ER_CANT_REPLICATE_ANONYMOUS_WITH_AUTO_POSITION),
+            ER_THD(*current_thd, ER_CANT_REPLICATE_ANONYMOUS_WITH_AUTO_POSITION),
             mi->get_master_log_name(), mi->get_master_log_pos());
         goto err;
       }
@@ -7999,7 +7997,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
                                       enum_type::AGAT_OFF) {
         if (global_gtid_mode.get() == Gtid_mode::ON) {
           mi->report(ERROR_LEVEL, ER_CANT_REPLICATE_ANONYMOUS_WITH_GTID_MODE_ON,
-                     ER_THD(current_thd,
+                     ER_THD(*current_thd,
                             ER_CANT_REPLICATE_ANONYMOUS_WITH_GTID_MODE_ON),
                      mi->get_master_log_name(), mi->get_master_log_pos());
           goto err;
@@ -8244,7 +8242,7 @@ void slave_io_thread_detach_vio() {
   @retval 0   ok.
   @retval 1   not ok.
 */
-static int connect_to_master_via_namespace(THD *thd, MYSQL *mysql,
+static int connect_to_master_via_namespace(THD &thd, MYSQL *mysql,
                                            Master_info *mi, bool reconnect,
                                            bool suppress_warnings,
                                            const std::string &host,
@@ -8271,8 +8269,8 @@ static int connect_to_master_via_namespace(THD *thd, MYSQL *mysql,
     // Save default value of network namespace
     // Set network namespace before sockets be created
   }
-  int connect_res = connect_to_master(thd, mysql, mi, reconnect,
-                                      suppress_warnings, host, port);
+  const auto connect_res = connect_to_master(thd, mysql, mi, reconnect,
+                                             suppress_warnings, host, port);
   // we can get killed during safe_connect
 #ifdef HAVE_SETNS
   if (mi->is_set_network_namespace()) {
@@ -8297,7 +8295,7 @@ static int connect_to_master_via_namespace(THD *thd, MYSQL *mysql,
     0   ok
     #   Error
 */
-static int safe_connect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int safe_connect(THD &thd, MYSQL *mysql, Master_info *mi,
                         const std::string &host, const uint port) {
   DBUG_TRACE;
 
@@ -8307,7 +8305,7 @@ static int safe_connect(THD *thd, MYSQL *mysql, Master_info *mi,
                                          port);
 }
 
-int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
+int connect_to_master(THD &thd, MYSQL *mysql, Master_info *mi, bool reconnect,
                       bool suppress_warnings, const std::string &host,
                       const uint port, bool is_io_thread) {
   int last_errno = -2;  // impossible error
@@ -8316,7 +8314,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
   char password[MAX_PASSWORD_LENGTH + 1];
   size_t password_size = sizeof(password);
   DBUG_TRACE;
-  set_replica_max_allowed_packet(thd, mysql);
+  set_replica_max_allowed_packet(&thd, mysql);
   ulong client_flag = CLIENT_REMEMBER_OPTIONS;
 
   /* Always reset public key to remove cached copy */
@@ -8511,7 +8509,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
                                      mi->get_user(), tmp_host, tmp_port);
     }
 
-    thd->set_active_vio(mysql->net.vio);
+    thd.set_active_vio(mysql->net.vio);
   }
   DBUG_PRINT("exit", ("replica_was_killed: %d", replica_was_killed));
   return replica_was_killed;
@@ -8525,7 +8523,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
     mi->retry_count times
 */
 
-static int safe_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int safe_reconnect(THD &thd, MYSQL *mysql, Master_info *mi,
                           bool suppress_warnings, const std::string &host,
                           const uint port) {
   DBUG_TRACE;
@@ -8618,7 +8616,7 @@ int flush_relay_logs(Master_info *mi, THD *thd) {
       // Postpone the rotate action, delegating it to the I/O thread
       else {
         channel_map.unlock();
-        mi->request_rotate(thd);
+        mi->request_rotate(*thd);
         channel_map.rdlock();
         error = -1;
       }
@@ -8640,10 +8638,10 @@ int flush_relay_logs(Master_info *mi, THD *thd) {
    @retval            true             fail
    @retval            false            success
 */
-bool flush_relay_logs_cmd(THD *thd) {
+bool flush_relay_logs_cmd(THD &thd) {
   DBUG_TRACE;
   Master_info *mi = nullptr;
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   bool error = false;
 
   channel_map.rdlock();
@@ -8672,7 +8670,7 @@ bool flush_relay_logs_cmd(THD *thd) {
           mi = it->second;
           already_processed.insert(std::make_pair(it->first, mi));
 
-          int flush_status = flush_relay_logs(mi, thd);
+          int flush_status = flush_relay_logs(mi, &thd);
           flush_was_deferred = (flush_status == -1);
           error = (flush_status == 1);
 
@@ -8684,10 +8682,10 @@ bool flush_relay_logs_cmd(THD *thd) {
     mi = channel_map.get_mi(lex->mi.channel);
 
     if (mi) {
-      error = (flush_relay_logs(mi, thd) == 1);
+      error = (flush_relay_logs(mi, &thd) == 1);
     } else {
-      if (thd->system_thread == SYSTEM_THREAD_SLAVE_SQL ||
-          thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER) {
+      if (thd.system_thread == SYSTEM_THREAD_SLAVE_SQL ||
+          thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER) {
         /*
           Log warning on SQL or worker threads.
         */
@@ -8768,7 +8766,7 @@ uint sql_replica_skip_counter;
    @retval false success
    @retval true error
 */
-bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
+bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
                  LEX_SOURCE_INFO *master_param, int thread_mask_input,
                  Master_info *mi, bool set_mts_settings) {
   bool is_error = false;
@@ -8781,8 +8779,8 @@ bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
     options so that it can update 'mysql.slave_master_info' and
     'mysql.slave_relay_log_info' replication repository tables.
   */
-  thd->set_skip_readonly_check();
-  Security_context *sctx = thd->security_context();
+  thd.set_skip_readonly_check();
+  auto *sctx = thd.security_context();
   if (!sctx->check_access(SUPER_ACL) &&
       !sctx->has_global_grant(STRING_WITH_LEN("REPLICATION_SLAVE_ADMIN"))
            .first) {
@@ -8794,7 +8792,7 @@ bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
   mi->channel_wrlock();
 
   if (connection_param->user || connection_param->password) {
-    if (!thd->get_ssl()) {
+    if (!thd.get_ssl()) {
       push_warning(thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
                    ER_THD(thd, ER_INSECURE_PLAIN_TEXT));
     }
@@ -9017,8 +9015,8 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
     // no error if both threads are already stopped, only a warning
     slave_errno = 0;
     push_warning_printf(
-        thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING,
-        ER_THD(thd, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING), mi->get_channel());
+        *thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING,
+        ER_THD(*thd, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING), mi->get_channel());
   }
 
   /*
@@ -9030,9 +9028,9 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
   */
 
   if (mi->rli->atomic_channel_open_temp_tables && *push_temp_tables_warning) {
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(*thd, Sql_condition::SL_WARNING,
                  ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO,
-                 ER_THD(thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
+                 ER_THD(*thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
     *push_temp_tables_warning = false;
   }
 
@@ -9044,8 +9042,8 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
     if ((slave_errno == ER_STOP_REPLICA_SQL_THREAD_TIMEOUT) ||
         (slave_errno == ER_STOP_REPLICA_MONITOR_IO_THREAD_TIMEOUT) ||
         (slave_errno == ER_STOP_REPLICA_IO_THREAD_TIMEOUT)) {
-      push_warning(thd, Sql_condition::SL_NOTE, slave_errno,
-                   ER_THD_NONCONST(thd, slave_errno));
+      push_warning(*thd, Sql_condition::SL_NOTE, slave_errno,
+                   ER_THD_NONCONST(*thd, slave_errno));
 
       /*
         If new slave_errno is added in the if() condition above then make sure
@@ -9060,7 +9058,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
     if (net_report) my_error(slave_errno, MYF(0));
     return 1;
   } else if (net_report && for_one_channel)
-    my_ok(thd);
+    my_ok(*thd);
 
   return 0;
 }
@@ -9075,7 +9073,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
   @retval     1    error
  */
 
-int reset_slave(THD *thd) {
+int reset_slave(THD &thd) {
   DBUG_TRACE;
 
   channel_map.assert_some_wrlock();
@@ -9083,10 +9081,10 @@ int reset_slave(THD *thd) {
   Master_info *mi = nullptr;
   int result = 0;
   mi_map::iterator it, gr_channel_map_it;
-  if (thd->lex->reset_replica_info.all) {
+  if (thd.lex->reset_replica_info.all) {
     /* First do reset_slave for default channel */
     mi = channel_map.get_default_channel_mi();
-    if (mi && reset_slave(thd, mi, thd->lex->reset_replica_info.all)) return 1;
+    if (mi && reset_slave(thd, mi, thd.lex->reset_replica_info.all)) return 1;
     /* Do while iteration for rest of the channels */
     it = channel_map.begin();
     while (it != channel_map.end()) {
@@ -9096,7 +9094,7 @@ int reset_slave(THD *thd) {
       }
       mi = it->second;
       assert(mi);
-      if ((result = reset_slave(thd, mi, thd->lex->reset_replica_info.all)))
+      if ((result = reset_slave(thd, mi, thd.lex->reset_replica_info.all)))
         break;
       it = channel_map.begin();
     }
@@ -9114,7 +9112,7 @@ int reset_slave(THD *thd) {
                  "RESET REPLICA ALL FOR CHANNEL", mi->get_channel());
         return 1;
       }
-      if ((result = reset_slave(thd, mi, thd->lex->reset_replica_info.all)))
+      if ((result = reset_slave(thd, mi, thd.lex->reset_replica_info.all)))
         break;
       gr_channel_map_it = channel_map.begin(GROUP_REPLICATION_CHANNEL);
     }
@@ -9123,7 +9121,7 @@ int reset_slave(THD *thd) {
     while (it != channel_map.end()) {
       mi = it->second;
       assert(mi);
-      if ((result = reset_slave(thd, mi, thd->lex->reset_replica_info.all)))
+      if ((result = reset_slave(thd, mi, thd.lex->reset_replica_info.all)))
         break;
       it++;
     }
@@ -9142,7 +9140,7 @@ int reset_slave(THD *thd) {
                  "RESET REPLICA FOR CHANNEL", mi->get_channel());
         return 1;
       }
-      if ((result = reset_slave(thd, mi, thd->lex->reset_replica_info.all)))
+      if ((result = reset_slave(thd, mi, thd.lex->reset_replica_info.all)))
         break;
       gr_channel_map_it++;
     }
@@ -9169,7 +9167,7 @@ int reset_slave(THD *thd) {
   @retval 0   success
   @retval !=0 error
 */
-int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
+int reset_slave(THD &thd, Master_info *mi, bool reset_all) {
   int thread_mask = 0, error = 0;
   const char *errmsg = "Unknown error occurred while reseting replica";
   DBUG_TRACE;
@@ -9182,7 +9180,7 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
     options so that it can update 'mysql.slave_master_info' and
     'mysql.slave_relay_log_info' replication repository tables.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   mi->channel_wrlock();
 
   lock_slave_threads(mi);
@@ -9229,7 +9227,7 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
   }
   unlock_slave_threads(mi);
 
-  (void)RUN_HOOK(binlog_relay_io, after_reset_slave, (thd, mi));
+  (void)RUN_HOOK(binlog_relay_io, after_reset_slave, (&thd, mi));
 
   /*
      RESET REPLICA ALL deletes the channels(except default channel), so their mi
@@ -9280,11 +9278,11 @@ err:
   @retval              false        OK
   @retval              true         not OK
 */
-bool reset_slave_cmd(THD *thd) {
+bool reset_slave_cmd(THD &thd) {
   DBUG_TRACE;
 
   Master_info *mi;
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   bool res = true;  // default, an error
 
   channel_map.wrlock();
@@ -9315,7 +9313,7 @@ bool reset_slave_cmd(THD *thd) {
     }
 
     if (mi)
-      res = reset_slave(thd, mi, thd->lex->reset_replica_info.all);
+      res = reset_slave(thd, mi, thd.lex->reset_replica_info.all);
     else if (strcmp(channel_map.get_default_channel(), lex->mi.channel))
       my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), lex->mi.channel);
   }
@@ -9509,9 +9507,9 @@ static bool change_master_set_compression(THD *, const LEX_SOURCE_INFO *lex_mi,
   @retval 0    no error i.e., success.
   @retval !=0  error.
 */
-static int change_receive_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
+static int change_receive_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
                                   Master_info *mi) {
-  int ret = 0; /* return value. Set if there is an error. */
+  auto ret = 0; /* return value. Set if there is an error. */
 
   DBUG_TRACE;
 
@@ -9560,7 +9558,7 @@ static int change_receive_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
   DBUG_PRINT("info", ("source_log_pos: %lu", (ulong)mi->get_master_log_pos()));
 
   if (lex_mi->user || lex_mi->password) {
-    if (!thd->get_ssl()) {
+    if (!thd.get_ssl()) {
       push_warning(thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
                    ER_THD(thd, ER_INSECURE_PLAIN_TEXT));
     }
@@ -9671,7 +9669,7 @@ static int change_receive_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
   if (lex_mi->ssl_crlpath)
     strmake(mi->ssl_crlpath, lex_mi->ssl_crlpath, sizeof(mi->ssl_crlpath) - 1);
 
-  ret = change_master_set_compression(thd, lex_mi, mi);
+  ret = change_master_set_compression(&thd, lex_mi, mi);
   if (ret) goto err;
 
 err:
@@ -9782,7 +9780,7 @@ static bool change_execute_options(LEX_SOURCE_INFO *lex_mi, Master_info *mi) {
 
   @return       false if successfully set, true otherwise.
 */
-static bool change_applier_receiver_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
+static bool change_applier_receiver_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
                                             Master_info *mi) {
   if (lex_mi->m_source_connection_auto_failover !=
       LEX_SOURCE_INFO::LEX_MI_UNCHANGED) {
@@ -10275,7 +10273,7 @@ int evaluate_inter_option_dependencies(const LEX_SOURCE_INFO *lex_mi,
 
   @param mi     Pointer to Master_info object
 */
-static void log_invalid_position_warning(THD *thd,
+static void log_invalid_position_warning(THD &thd,
                                          const LEX_SOURCE_INFO *lex_mi,
                                          Master_info *mi) {
   if (lex_mi->m_gtid_only == LEX_SOURCE_INFO::LEX_MI_DISABLE ||
@@ -10350,9 +10348,9 @@ static std::pair<bool, bool> validate_change_replication_source_options(
   if ((lex_mi->host || lex_mi->port || lex_mi->log_file_name || lex_mi->pos ||
        lex_mi->relay_log_name || lex_mi->relay_log_pos) &&
       (mi->rli->atomic_channel_open_temp_tables > 0))
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(*thd, Sql_condition::SL_WARNING,
                  ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO,
-                 ER_THD(thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
+                 ER_THD(*thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
 
   /**
     Although this check is redone when the user is set, we do an early
@@ -10400,7 +10398,7 @@ static bool update_change_replication_source_options(
     bool have_both_receive_execute_option, bool have_execute_option,
     bool have_receive_option) {
   if (have_both_receive_execute_option) {
-    if (change_applier_receiver_options(thd, lex_mi, mi)) {
+    if (change_applier_receiver_options(*thd, lex_mi, mi)) {
       return true;
     }
   }
@@ -10414,7 +10412,7 @@ static bool update_change_replication_source_options(
   if (have_execute_option && change_execute_options(lex_mi, mi)) return true;
 
   if (have_receive_option) {
-    if (change_receive_options(thd, lex_mi, mi)) {
+    if (change_receive_options(*thd, lex_mi, mi)) {
       return true;
     }
   }
@@ -10452,7 +10450,7 @@ static bool update_change_replication_source_options(
   @retval 0   success
   @retval !=0 error
 */
-int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
+int change_master(THD &thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
                   bool preserve_logs) {
   int error = 0;
 
@@ -10492,7 +10490,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
     'super_read_only' options so that it can update 'mysql.slave_master_info'
     replication repository tables.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   mi->channel_wrlock();
   /*
     When we change replication source, we first decide which thread is running
@@ -10599,7 +10597,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
     need_relay_log_purge = false;
   }
 
-  THD_STAGE_INFO(thd, stage_changing_source);
+  THD_STAGE_INFO(&thd, stage_changing_source);
 
   int thread_mask_stopped_threads;
 
@@ -10619,7 +10617,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
   }
 
   std::tie(validation_error, mta_remove_worker_info) =
-      validate_change_replication_source_options(thd, lex_mi, mi, thread_mask);
+      validate_change_replication_source_options(&thd, lex_mi, mi, thread_mask);
 
   if (validation_error) {
     error = 1;
@@ -10643,7 +10641,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
   }
 
   if (update_change_replication_source_options(
-          thd, lex_mi, mi, have_both_receive_execute_option,
+          &thd, lex_mi, mi, have_both_receive_execute_option,
           have_execute_option, have_receive_option)) {
     error = 1;
     goto err;
@@ -10710,7 +10708,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
         purge_relay_log() assumes that we have run_lock and no slave threads
         are running.
       */
-      THD_STAGE_INFO(thd, stage_purging_old_relay_logs);
+      THD_STAGE_INFO(&thd, stage_purging_old_relay_logs);
       if (mi->rli->purge_relay_logs(thd, &errmsg)) {
         error = ER_RELAY_LOG_FAIL;
         my_error(ER_RELAY_LOG_FAIL, MYF(0), errmsg);
@@ -10958,11 +10956,11 @@ static bool is_invalid_change_master_for_group_replication_applier(
   @retval           true       fail
   @retval           false      success.
 */
-bool change_master_cmd(THD *thd) {
+bool change_master_cmd(THD &thd) {
   DBUG_TRACE;
 
   Master_info *mi = nullptr;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   bool res = false;
   bool replication_replica_enabled{false};
 
@@ -10981,7 +10979,7 @@ bool change_master_cmd(THD *thd) {
       If the chosen name is for group_replication_applier channel we allow the
       channel creation based on the check as to which field is being updated.
     */
-    LEX_SOURCE_INFO *lex_mi = &thd->lex->mi;
+    auto *lex_mi = &thd.lex->mi;
     if (is_invalid_change_master_for_group_replication_applier(lex_mi)) {
       my_error(ER_REPLICA_CHANNEL_OPERATION_NOT_ALLOWED, MYF(0),
                "CHANGE REPLICATION SOURCE with the given parameters",
@@ -11007,7 +11005,7 @@ bool change_master_cmd(THD *thd) {
   // If the channel being used is group_replication_recovery we allow the
   // channel creation based on the check as to which field is being updated.
   if (channel_map.is_group_replication_recovery_channel_name(lex->mi.channel)) {
-    LEX_SOURCE_INFO *lex_mi = &thd->lex->mi;
+    auto *lex_mi = &thd.lex->mi;
     if (is_invalid_change_master_for_group_replication_recovery(lex_mi)) {
       my_error(ER_REPLICA_CHANNEL_OPERATION_NOT_ALLOWED, MYF(0),
                "CHANGE REPLICATION SOURCE with the given parameters",
@@ -11039,7 +11037,7 @@ bool change_master_cmd(THD *thd) {
   if (mi) {
     bool configure_filters = !Master_info::is_configured(mi);
 
-    if (!(res = change_master(thd, mi, &thd->lex->mi))) {
+    if (!(res = change_master(thd, mi, &thd.lex->mi))) {
       /*
         If the channel was just created or not configured before this
         "CHANGE REPLICATION SOURCE", we need to configure rpl_filter for it.
@@ -11132,10 +11130,10 @@ static void group_replication_cleanup_after_clone() {
     Auto_THD thd;
 
     Master_info *mi = channel_map.get_mi("group_replication_applier");
-    if (nullptr != mi) reset_slave(thd.thd, mi, false);
+    if (nullptr != mi) reset_slave(*thd.thd, mi, false);
 
     mi = channel_map.get_mi("group_replication_recovery");
-    if (nullptr != mi) reset_slave(thd.thd, mi, false);
+    if (nullptr != mi) reset_slave(*thd.thd, mi, false);
   }
 }
 

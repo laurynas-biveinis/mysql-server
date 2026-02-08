@@ -311,7 +311,7 @@ static_assert((IS_DD_VERSION <= MYSQL_VERSION_ID) ||
 
   @return       Upon failure, return true, otherwise false.
 */
-bool initialize(THD *thd);
+bool initialize(THD &thd);
 
 /**
   Initialize non DD based INFORMATION_SCHEMA system views.
@@ -320,7 +320,7 @@ bool initialize(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool init_non_dd_based_system_view(THD *thd);
+bool init_non_dd_based_system_view(THD &thd);
 
 /**
   Create INFORMATION_SCHEMA system views.
@@ -329,7 +329,7 @@ bool init_non_dd_based_system_view(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool create_system_views(THD *thd);
+bool create_system_views(THD &thd);
 
 /**
   Store the server I_S table metadata into dictionary, once during MySQL
@@ -339,7 +339,7 @@ bool create_system_views(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool store_server_I_S_metadata(THD *thd);
+bool store_server_I_S_metadata(THD &thd);
 
 /**
   Store I_S table metadata into dictionary, during MySQL server startup.
@@ -348,7 +348,7 @@ bool store_server_I_S_metadata(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool update_I_S_metadata(THD *thd);
+bool update_I_S_metadata(THD &thd);
 
 /**
   Store dynamic I_S plugin table metadata into dictionary, during INSTALL
@@ -359,7 +359,7 @@ bool update_I_S_metadata(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool store_dynamic_plugin_I_S_metadata(THD *thd, st_plugin_int *plugin_int);
+bool store_dynamic_plugin_I_S_metadata(THD &thd, st_plugin_int *plugin_int);
 
 /**
   Remove I_S view metadata from dictionary. This is used
@@ -370,7 +370,7 @@ bool store_dynamic_plugin_I_S_metadata(THD *thd, st_plugin_int *plugin_int);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool remove_I_S_view_metadata(THD *thd, const dd::String_type &view_name);
+bool remove_I_S_view_metadata(THD &thd, const dd::String_type &view_name);
 
 /**
   Get create view definition for the given I_S system view.

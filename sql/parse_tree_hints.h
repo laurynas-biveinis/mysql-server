@@ -76,7 +76,7 @@ class PT_hint : public Parse_tree_node {
     @param key_name_arg    key name
     @param hint            Pointer to hint object
   */
-  virtual void print_warn(THD *thd, uint err_code,
+  virtual void print_warn(THD &thd, uint err_code,
                           const LEX_CSTRING *qb_name_arg,
                           LEX_CSTRING *table_name_arg,
                           LEX_CSTRING *key_name_arg, PT_hint *hint) const;
@@ -86,7 +86,7 @@ class PT_hint : public Parse_tree_node {
     @param thd             Pointer to THD object
     @param str             Pointer to String object
   */
-  virtual void append_args(const THD *thd [[maybe_unused]],
+  virtual void append_args(const THD &thd [[maybe_unused]],
                            String *str [[maybe_unused]]) const {}
   bool supports_view() {
     /*
@@ -168,7 +168,7 @@ class PT_qb_level_hint : public PT_hint {
     @param thd             Pointer to THD object
     @param str             Pointer to String object
   */
-  void append_args(const THD *thd, String *str) const override;
+  void append_args(const THD &thd, String *str) const override;
   virtual Hint_param_table_list *get_table_list() { return &table_list; }
 };
 
@@ -233,7 +233,7 @@ class PT_key_level_hint : public PT_hint {
              false otherwise
   */
   bool do_contextualize(Parse_context *pc) override;
-  void append_args(const THD *thd, String *str) const override;
+  void append_args(const THD &thd, String *str) const override;
 };
 
 /**
@@ -258,7 +258,7 @@ class PT_hint_qb_name : public PT_hint {
              false otherwise
   */
   bool do_contextualize(Parse_context *pc) override;
-  void append_args(const THD *thd, String *str) const override {
+  void append_args(const THD &thd, String *str) const override {
     append_identifier(thd, str, qb_name.str, qb_name.length);
   }
 };
@@ -285,7 +285,7 @@ class PT_hint_max_execution_time : public PT_hint {
              false otherwise
   */
   bool do_contextualize(Parse_context *pc) override;
-  void append_args(const THD *, String *str) const override {
+  void append_args(const THD &, String *str) const override {
     str->append_ulonglong(milliseconds);
   }
 };
@@ -346,7 +346,7 @@ class PT_hint_resource_group : public PT_hint {
     @param str      Pointer to String object.
   */
 
-  void append_args(const THD *thd, String *str) const override {
+  void append_args(const THD &thd, String *str) const override {
     append_identifier(thd, str, m_resource_group_name.str,
                       m_resource_group_name.length);
   }

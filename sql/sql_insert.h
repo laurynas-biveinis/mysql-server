@@ -50,11 +50,11 @@ struct MY_BITMAP;
 using List_item = mem_root_deque<Item *>;
 struct MYSQL_LOCK;
 
-bool check_that_all_fields_are_given_values(THD *thd, TABLE *entry,
+bool check_that_all_fields_are_given_values(THD &thd, TABLE *entry,
                                             Table_ref *table_list);
-void prepare_triggers_for_insert_stmt(THD *thd, TABLE *table);
-bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update);
-bool validate_default_values_of_unset_fields(THD *thd, TABLE *table);
+void prepare_triggers_for_insert_stmt(THD &thd, TABLE *table);
+bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update);
+bool validate_default_values_of_unset_fields(THD &thd, TABLE *table);
 
 class Query_result_insert : public Query_result_interceptor {
  public:
@@ -146,13 +146,13 @@ are found inside the COPY_INFO.
 
  public:
   bool need_explain_interceptor() const override { return true; }
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
-  bool start_execution(THD *thd) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  virtual void store_values(THD *thd, const mem_root_deque<Item *> &values);
-  bool send_eof(THD *thd) override;
-  void abort_result_set(THD *thd) override;
+  bool start_execution(THD &thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  virtual void store_values(THD &thd, const mem_root_deque<Item *> &values);
+  bool send_eof(THD &thd) override;
+  void abort_result_set(THD &thd) override;
   void cleanup() override;
 
  private:
@@ -196,13 +196,13 @@ class Query_result_create final : public Query_result_insert {
                       mem_root_deque<Item *> *fields, enum_duplicates duplic,
                       Table_ref *select_tables_arg);
 
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
-  void store_values(THD *thd, const mem_root_deque<Item *> &values) override;
-  bool send_eof(THD *thd) override;
-  void abort_result_set(THD *thd) override;
-  bool create_table_for_query_block(THD *thd) override;
-  bool start_execution(THD *thd) override;
+  void store_values(THD &thd, const mem_root_deque<Item *> &values) override;
+  bool send_eof(THD &thd) override;
+  void abort_result_set(THD &thd) override;
+  bool create_table_for_query_block(THD &thd) override;
+  bool start_execution(THD &thd) override;
   void set_two_fields(HA_CREATE_INFO *create_info_arg,
                       Alter_info *alter_info_arg) {
     create_info = create_info_arg;
@@ -214,8 +214,8 @@ class Query_result_create final : public Query_result_insert {
 
  private:
   bool stmt_binlog_is_trans() const override;
-  int binlog_show_create_table(THD *thd);
-  void drop_open_table(THD *thd);
+  int binlog_show_create_table(THD &thd);
+  void drop_open_table(THD &thd);
 };
 
 /**
@@ -225,11 +225,11 @@ class Query_result_create final : public Query_result_insert {
 
 class Sql_cmd_insert_base : public Sql_cmd_dml {
  protected:
-  bool precheck(THD *thd) override;
-  bool check_privileges(THD *thd) override;
-  bool prepare_inner(THD *thd) override;
-  bool restore_cmd_properties(THD *thd) override;
-  bool prune_partitions(THD *thd, bool prune_needs_default_values,
+  bool precheck(THD &thd) override;
+  bool check_privileges(THD &thd) override;
+  bool prepare_inner(THD &thd) override;
+  bool restore_cmd_properties(THD &thd) override;
+  bool prune_partitions(THD &thd, bool prune_needs_default_values,
                         const mem_root_deque<Item *> &insert_field_list,
                         MY_BITMAP *used_partitions, TABLE *const insert_table,
                         COPY_INFO &info,
@@ -237,10 +237,10 @@ class Sql_cmd_insert_base : public Sql_cmd_dml {
                         bool tables_locked);
 
  private:
-  bool resolve_update_expressions(THD *thd);
-  bool prepare_values_table(THD *thd);
-  bool resolve_values_table_columns(THD *thd);
-  bool get_default_columns(THD *thd, TABLE *table,
+  bool resolve_update_expressions(THD &thd);
+  bool prepare_values_table(THD &thd);
+  bool resolve_values_table_columns(THD &thd);
+  bool get_default_columns(THD &thd, TABLE *table,
                            MY_BITMAP **m_function_default_columns);
 
  protected:
@@ -313,7 +313,7 @@ class Sql_cmd_insert_base : public Sql_cmd_dml {
         values_field_list(*THR_MALLOC),
         duplicates(duplicates_arg) {}
 
-  bool accept(THD *thd, Select_lex_visitor *visitor) override;
+  bool accept(THD &thd, Select_lex_visitor *visitor) override;
 };
 
 /**
@@ -333,7 +333,7 @@ class Sql_cmd_insert_values : public Sql_cmd_insert_base {
   bool is_single_table_plan() const override { return true; }
 
  protected:
-  bool execute_inner(THD *thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /**
@@ -350,7 +350,7 @@ class Sql_cmd_insert_select : public Sql_cmd_insert_base {
     return is_replace ? SQLCOM_REPLACE_SELECT : SQLCOM_INSERT_SELECT;
   }
   const MYSQL_LEX_CSTRING *eligible_secondary_storage_engine(
-      THD *thd) const override;
+      THD &thd) const override;
 };
 
 #endif /* SQL_INSERT_INCLUDED */

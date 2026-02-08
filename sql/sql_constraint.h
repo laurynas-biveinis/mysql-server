@@ -72,7 +72,7 @@ class Constraint_type_resolver {
     @retval           false                    Success.
     @retval           true                     Failure.
   */
-  virtual bool resolve_constraints_type(THD *thd, const TABLE *src_table,
+  virtual bool resolve_constraints_type(THD &thd, const TABLE *src_table,
                                         const dd::Table *dd_src_table) = 0;
 
  protected:
@@ -154,7 +154,7 @@ class Drop_constraint_type_resolver final : public Constraint_type_resolver {
     @retval           false                    Success.
     @retval           true                     Failure.
   */
-  bool resolve_constraints_type(THD *thd, const TABLE *src_table,
+  bool resolve_constraints_type(THD &thd, const TABLE *src_table,
                                 const dd::Table *dd_src_table) override;
 
  private:
@@ -171,7 +171,7 @@ class Drop_constraint_type_resolver final : public Constraint_type_resolver {
     @retval           false                    Success.
     @retval           true                     Failure.
   */
-  bool resolve_constraint_type(THD *thd, const TABLE *src_table,
+  bool resolve_constraint_type(THD &thd, const TABLE *src_table,
                                const dd::Table *dd_src_table,
                                const Alter_drop *drop);
 
@@ -224,7 +224,7 @@ class Enforce_constraint_type_resolver final : public Constraint_type_resolver {
     @retval           false                    Success.
     @retval           true                     Failure.
   */
-  bool resolve_constraints_type(THD *thd, const TABLE *src_table,
+  bool resolve_constraints_type(THD &thd, const TABLE *src_table,
                                 const dd::Table *dd_src_table) override;
 
  private:
@@ -243,7 +243,7 @@ class Enforce_constraint_type_resolver final : public Constraint_type_resolver {
     @retval           true                     Failure.
   */
   bool resolve_constraint_type(
-      THD *thd, const TABLE *src_table, const dd::Table *dd_src_table,
+      THD &thd, const TABLE *src_table, const dd::Table *dd_src_table,
       const Alter_constraint_enforcement *alter_constraint);
 
  private:

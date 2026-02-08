@@ -81,7 +81,7 @@ size_t max_pack_length(const List<Create_field> &create_fields);
   @retval         false     Success.
 */
 
-bool prepare_default_value(THD *thd, uchar *buf, TABLE *table,
+bool prepare_default_value(THD &thd, uchar *buf, TABLE *table,
                            const Create_field &field, dd::Column *col_obj);
 
 /**
@@ -110,6 +110,6 @@ bool prepare_default_value(THD *thd, uchar *buf, TABLE *table,
 */
 
 bool prepare_default_value_buffer_and_table_share(
-    THD *thd, const dd::Abstract_table *table, TABLE_SHARE *share);
+    THD &thd, const dd::Abstract_table *table, TABLE_SHARE *share);
 
 #endif /* DEFAULT_VALUES_INCLUDED */

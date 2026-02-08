@@ -93,7 +93,7 @@
 
 using std::max;
 using std::min;
-static bool alloc_record_buffers(THD *thd, TABLE *table);
+static bool alloc_record_buffers(THD &thd, TABLE *table);
 
 /**
   Lifecycle management of internal temporary tables.
@@ -187,10 +187,10 @@ static bool alloc_record_buffers(THD *thd, TABLE *table);
     new_created field
 */
 
-Field *create_tmp_field_from_field(THD *thd, const Field *org_field,
+Field *create_tmp_field_from_field(THD &thd, const Field *org_field,
                                    const char *name, TABLE *table,
                                    Item_field *item) {
-  Field *new_field = org_field->new_field(thd->mem_root, table);
+  auto *new_field = org_field->new_field(thd.mem_root, table);
   if (new_field == nullptr) return nullptr;
 
   new_field->init(table);
@@ -373,7 +373,7 @@ static Field *create_tmp_field_for_schema(const Item *item, TABLE *table) {
   @retval new_created field
 */
 
-Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
+Field *create_tmp_field(THD &thd, TABLE *table, Item *item, Item::Type type,
                         Func_ptr_array *copy_func, Field **from_field,
                         Field **default_field, bool group, bool modify_item,
                         bool make_copy_field) {
@@ -509,11 +509,11 @@ Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
       break;
     case Item::TYPE_HOLDER_ITEM:
       result = down_cast<Item_aggregate_type *>(item)->make_field_by_type(
-          table, thd->is_strict_mode());
+          table, thd.is_strict_mode());
       break;
     case Item::VALUES_COLUMN_ITEM:
       result = down_cast<Item_values_column *>(item)->make_field_by_type(
-          table, thd->is_strict_mode());
+          table, thd.is_strict_mode());
       if (result == nullptr) return nullptr;
       if (copy_func != nullptr && !make_copy_field) {
         if (copy_func->emplace_back(item, result)) return nullptr;
@@ -576,17 +576,17 @@ class Cache_temp_engine_properties {
   static uint TEMPTABLE_MAX_KEY_PARTS;
   static uint INNODB_MAX_KEY_PARTS;
 
-  static void init(THD *thd);
+  static void init(THD &thd);
 };
 
-void Cache_temp_engine_properties::init(THD *thd) {
+void Cache_temp_engine_properties::init(THD &thd) {
   handler *handler;
   plugin_ref db_plugin;
 
   // Cache HEAP engine's
   db_plugin = ha_lock_engine(nullptr, heap_hton);
   handler =
-      get_new_handler((TABLE_SHARE *)nullptr, false, thd->mem_root, heap_hton);
+      get_new_handler((TABLE_SHARE *)nullptr, false, thd.mem_root, heap_hton);
   HEAP_MAX_KEY_LENGTH = handler->max_key_length();
   HEAP_MAX_KEY_PART_LENGTH = handler->max_key_part_length(nullptr);
   HEAP_MAX_KEY_PARTS = handler->max_key_parts();
@@ -594,7 +594,7 @@ void Cache_temp_engine_properties::init(THD *thd) {
   plugin_unlock(nullptr, db_plugin);
   // Cache TempTable engine's
   db_plugin = ha_lock_engine(nullptr, temptable_hton);
-  handler = get_new_handler((TABLE_SHARE *)nullptr, false, thd->mem_root,
+  handler = get_new_handler((TABLE_SHARE *)nullptr, false, thd.mem_root,
                             temptable_hton);
   TEMPTABLE_MAX_KEY_LENGTH = handler->max_key_length();
   TEMPTABLE_MAX_KEY_PART_LENGTH = handler->max_key_part_length(nullptr);
@@ -603,7 +603,7 @@ void Cache_temp_engine_properties::init(THD *thd) {
   plugin_unlock(nullptr, db_plugin);
   // Cache INNODB engine's
   db_plugin = ha_lock_engine(nullptr, innodb_hton);
-  handler = get_new_handler((TABLE_SHARE *)nullptr, false, thd->mem_root,
+  handler = get_new_handler((TABLE_SHARE *)nullptr, false, thd.mem_root,
                             innodb_hton);
   INNODB_MAX_KEY_LENGTH = handler->max_key_length();
   /*
@@ -638,10 +638,10 @@ uint Cache_temp_engine_properties::INNODB_MAX_KEY_PARTS = 0;
 */
 void init_cache_tmp_engine_properties() {
   assert(!current_thd);
-  THD *thd = new THD();
+  auto *thd = new THD();
   thd->thread_stack = pointer_cast<char *>(&thd);
   thd->store_globals();
-  Cache_temp_engine_properties::init(thd);
+  Cache_temp_engine_properties::init(*thd);
   delete thd;
 }
 
@@ -677,15 +677,15 @@ void get_max_key_and_part_length(uint *max_key_length,
   @param item         Item to name the field after
 */
 
-static const char *create_tmp_table_field_tmp_name(THD *thd, Item *item) {
+static const char *create_tmp_table_field_tmp_name(THD &thd, Item *item) {
   StringBuffer<STRING_BUFFER_USUAL_SIZE> field_name;
-  const ulonglong save_bits = thd->variables.option_bits;
-  thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
+  const ulonglong save_bits = thd.variables.option_bits;
+  thd.variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
   item->print(
       thd, &field_name,
       enum_query_type(QT_NO_DEFAULT_DB | QT_SUBSELECT_AS_ONLY_SELECT_NUMBER));
-  thd->variables.option_bits = save_bits;
-  return thd->mem_strdup(field_name.c_ptr_safe());
+  thd.variables.option_bits = save_bits;
+  return thd.mem_strdup(field_name.c_ptr_safe());
 }
 
 /**
@@ -896,7 +896,7 @@ inline void relocate_field(Field *field, uchar *pos, uchar *null_flags,
 #define AVG_STRING_LENGTH_TO_PACK_ROWS 64
 #define RATIO_TO_PACK_ROWS 2
 
-TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
+TABLE *create_tmp_table(THD &thd, Temp_table_param *param,
                         const mem_root_deque<Item *> &fields, ORDER *group,
                         bool distinct, bool save_sum_fields,
                         ulonglong select_options, ha_rows rows_limit,
@@ -1079,7 +1079,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
       }
 
       if (hidden_field_count <= 0) {
-        if (thd->lex->current_query_block()->is_implicitly_grouped() &&
+        if (thd.lex->current_query_block()->is_implicitly_grouped() &&
             (item->used_tables() & ~(RAND_TABLE_BIT | INNER_TABLE_BIT)) == 0) {
           /*
             This will be evaluated exactly once, regardless of the number
@@ -1088,7 +1088,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           continue;
         } else if (item->const_for_execution() &&
                    evaluate_during_optimization(
-                       item, thd->lex->current_query_block())) {
+                       item, thd.lex->current_query_block())) {
           /*
              Constant for the duration of the query, so no need to store in
              temporary table.
@@ -1127,7 +1127,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           }
 
           arg = sum_item->set_arg(thd, i,
-                                  new (thd->mem_root) Item_field(new_field));
+                                  new (thd.mem_root) Item_field(new_field));
 
           if (!new_field->is_flag_set(NOT_NULL_FLAG)) {
             null_count++;
@@ -1168,7 +1168,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
       }
 
       if (new_field == nullptr) {
-        assert(thd->is_fatal_error());
+        assert(thd.is_fatal_error());
         return nullptr;  // Got OOM
       }
       /*
@@ -1397,7 +1397,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           Field_longlong(sizeof(ulonglong), false, "<set counter>", true);
       if (set_counter == nullptr) {
         /* purecov: begin inspected */
-        assert(thd->is_fatal_error());
+        assert(thd.is_fatal_error());
         return nullptr;  // Got OOM
                          /* purecov: end */
       }
@@ -1419,14 +1419,14 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
                         param->m_operation == Temp_table_param::TTP_EXCEPT,
                         param->m_last_operation_is_distinct);
       table->set_use_hash_map(
-          thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS));
+          thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS));
     }
 
     Field_longlong *field = new (&share->mem_root)
         Field_longlong(sizeof(ulonglong), false, "<hash_field>", true);
     if (!field) {
       /* purecov: begin inspected */
-      assert(thd->is_fatal_error());
+      assert(thd.is_fatal_error());
       return nullptr;  // Got OOM
                        /* purecov: end */
     }
@@ -1513,7 +1513,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
 
   param->func_count = param->items_to_copy->size();
   assert(param->func_count <= copy_func_count);  // Used <= allocated
-  sort_copy_func(thd->lex->current_query_block(), param->items_to_copy);
+  sort_copy_func(thd.lex->current_query_block(), param->items_to_copy);
   uchar *bitmaps = static_cast<uchar *>(share->mem_root.Alloc(
       bitmap_buffer_size(field_count + extra_fields) * 3));
   if (bitmaps == nullptr) return nullptr;
@@ -1662,8 +1662,8 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
     param->keyinfo = hash_key;
   }
 
-  if (thd->is_fatal_error())  // If end of memory
-    return nullptr;           /* purecov: inspected */
+  if (thd.is_fatal_error())  // If end of memory
+    return nullptr;          /* purecov: inspected */
 
   set_real_row_type(table);
 
@@ -1671,7 +1671,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
     if (instantiate_tmp_table(thd, table)) return nullptr;
   }
 
-  DEBUG_SYNC(thd, "tmp_table_created");
+  DEBUG_SYNC(&thd, "tmp_table_created");
 
   free_tmp_table_guard.release();
 
@@ -1713,7 +1713,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
     NULL on error
 */
 
-TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
+TABLE *create_duplicate_weedout_tmp_table(THD &thd, uint uniq_tuple_length_arg,
                                           SJ_TMP_TABLE *sjtbl) {
   TABLE *table;
   TABLE_SHARE *share;
@@ -1767,7 +1767,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
     Field_longlong *field_ll = new (&share->mem_root)
         Field_longlong(sizeof(ulonglong), false, "<hash_field>", true);
     if (!field_ll) {
-      assert(thd->is_fatal_error());
+      assert(thd.is_fatal_error());
       goto err;  // Got OOM
     }
     // Mark hash_field as NOT NULL
@@ -1786,7 +1786,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
       For the sake of uniformity, always use Field_varstring (although we could
       use Field_string for shorter keys)
     */
-    field = new (thd->mem_root) Field_varstring(
+    field = new (thd.mem_root) Field_varstring(
         uniq_tuple_length_arg, false, "rowids", share, &my_charset_bin);
     if (!field) return nullptr;
     field->table = table;
@@ -1879,7 +1879,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
     table->key_info->name = "weedout_key";
   }
 
-  if (thd->is_fatal_error())  // If end of memory
+  if (thd.is_fatal_error())  // If end of memory
     goto err;
 
   set_real_row_type(table);
@@ -1933,7 +1933,7 @@ err:
     0 if out of memory, TABLE object in case of success
 */
 
-TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
+TABLE *create_tmp_table_from_fields(THD &thd, List<Create_field> &field_list,
                                     bool is_virtual, ulonglong select_options,
                                     const char *alias) {
   uint field_count = field_list.elements;
@@ -1957,7 +1957,7 @@ TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
   if (!is_virtual) {
     m_root = &own_root;
   } else {
-    m_root = thd->mem_root;
+    m_root = thd.mem_root;
   }
 
   if (!multi_alloc_root(m_root, &table, sizeof(*table), &share, sizeof(*share),
@@ -2010,7 +2010,7 @@ TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
       that.
     */
     share->rec_buff_length = ALIGN_SIZE(share->reclength + 1);
-    table->record[0] = (uchar *)thd->alloc(share->rec_buff_length);
+    table->record[0] = (uchar *)thd.alloc(share->rec_buff_length);
     if (!table->record[0]) goto error;
     if (null_pack_length) {
       table->null_flags = table->record[0];
@@ -2064,8 +2064,8 @@ error:
     false if disk storage engine is not required
  */
 static bool use_tmp_disk_storage_engine(
-    THD *thd, TABLE *table, ulonglong select_options, bool force_disk_table,
-    enum_internal_tmp_mem_storage_engine mem_engine) {
+    const THD &thd, TABLE *table, ulonglong select_options,
+    bool force_disk_table, enum_internal_tmp_mem_storage_engine mem_engine) {
   TABLE_SHARE *share = table->s;
 
   /* Caller needs SE to be disk-based (@see create_tmp_table()). */
@@ -2080,7 +2080,7 @@ static bool use_tmp_disk_storage_engine(
     older DD tables which involves execution of UPDATE queries to adjust
     metadata of DD tables.
   */
-  if (opt_initialize || thd->is_dd_system_thread()) {
+  if (opt_initialize || thd.is_dd_system_thread()) {
     return true;
   }
 
@@ -2094,7 +2094,7 @@ static bool use_tmp_disk_storage_engine(
   }
 
   /* User said the result would be big, so may not fit in memory */
-  if ((thd->variables.big_tables) && !(select_options & SELECT_SMALL_RESULT)) {
+  if ((thd.variables.big_tables) && !(select_options & SELECT_SMALL_RESULT)) {
     return true;
   }
 
@@ -2121,7 +2121,7 @@ static bool use_tmp_disk_storage_engine(
   - schema_table=true is for schema tables, and they're re-created at each
   execution.
 */
-bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
+bool setup_tmp_table_handler(THD &thd, TABLE *table, ulonglong select_options,
                              bool force_disk_table, bool schema_table) {
   TABLE_SHARE *share = table->s;
 
@@ -2130,9 +2130,8 @@ bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
   if (share->db_plugin == nullptr) {
     handlerton *hton;
 
-    enum_internal_tmp_mem_storage_engine mem_engine =
-        static_cast<enum_internal_tmp_mem_storage_engine>(
-            thd->variables.internal_tmp_mem_storage_engine);
+    auto mem_engine = static_cast<enum_internal_tmp_mem_storage_engine>(
+        thd.variables.internal_tmp_mem_storage_engine);
 
     // Except for special conditions, tmp table engine will be chosen by user.
 
@@ -2171,7 +2170,7 @@ bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
   }
   assert(share->db_plugin != nullptr);
 
-  share->alloc_for_tmp_file_handler = thd->mem_root;
+  share->alloc_for_tmp_file_handler = thd.mem_root;
 
   table->file = get_new_handler(share, false, share->alloc_for_tmp_file_handler,
                                 share->db_type());
@@ -2188,7 +2187,7 @@ bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
   }
 
   // Initialize cost model for this table
-  table->init_cost_model(thd->cost_model());
+  table->init_cost_model(thd.cost_model());
 
   return false;
 }
@@ -2205,8 +2204,8 @@ bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
   @returns false on success, true on error
 */
 
-static bool alloc_record_buffers(THD *thd, TABLE *table) {
-  TABLE_SHARE *share = table->s;
+static bool alloc_record_buffers(THD &thd, TABLE *table) {
+  TABLE_SHARE *const share = table->s;
   /*
     Same as MI_UNIQUE_HASH_LENGTH,
     allows to exclude "myisam.h" from include files.
@@ -2232,13 +2231,13 @@ static bool alloc_record_buffers(THD *thd, TABLE *table) {
     memset(table->record[0], 255, share->null_bytes);  // Set null fields
   }
 
-  if (thd->variables.tmp_table_size == ~(ulonglong)0)  // No limit
+  if (thd.variables.tmp_table_size == ~(ulonglong)0)  // No limit
     share->max_rows = ~(ha_rows)0;
   else
     share->max_rows = (ha_rows)(((share->db_type() == heap_hton)
-                                     ? min(thd->variables.tmp_table_size,
-                                           thd->variables.max_heap_table_size)
-                                     : thd->variables.tmp_table_size) /
+                                     ? min(thd.variables.tmp_table_size,
+                                           thd.variables.max_heap_table_size)
+                                     : thd.variables.tmp_table_size) /
                                 share->reclength);
   share->max_rows =
       std::max(share->max_rows, ha_rows(1));  // For dummy start options
@@ -2290,8 +2289,8 @@ bool open_tmp_table(TABLE *table) {
   @retval false OK
   @retval true Error
 */
-static bool create_tmp_table_with_fallback(THD *thd, TABLE *table) {
-  TABLE_SHARE *share = table->s;
+static bool create_tmp_table_with_fallback(THD &thd, TABLE *table) {
+  TABLE_SHARE *const share = table->s;
 
   DBUG_TRACE;
 
@@ -2332,7 +2331,7 @@ static bool create_tmp_table_with_fallback(THD *thd, TABLE *table) {
     return true;
   } else {
     if (table->s->db_type() != temptable_hton) {
-      thd->inc_status_created_tmp_disk_tables();
+      thd.inc_status_created_tmp_disk_tables();
     }
     return false;
   }
@@ -2387,10 +2386,10 @@ static void trace_tmp_table(Opt_trace_context *trace, const TABLE *table) {
   @returns false if success, true if error
 */
 
-bool instantiate_tmp_table(THD *thd, TABLE *table) {
+bool instantiate_tmp_table(THD &thd, TABLE *table) {
   // Ensure that "in_use" is synchronized with the current session
-  assert(table->in_use == nullptr || table->in_use == thd);
-  table->in_use = thd;
+  assert(table->in_use == nullptr || table->in_use == &thd);
+  table->in_use = &thd;
 
   TABLE_SHARE *const share = table->s;
   if (table->uses_hash_map()) share->keys = 0;
@@ -2400,7 +2399,7 @@ bool instantiate_tmp_table(THD *thd, TABLE *table) {
     assert(table->field[i]->gcol_info == nullptr &&
            table->field[i]->stored_in_db);
 #endif
-  thd->inc_status_created_tmp_tables();
+  thd.inc_status_created_tmp_tables();
 
   // @todo WL#6570 Unsure if this is wise: We may choose a different engine on
   // repeated execution.
@@ -2438,7 +2437,7 @@ bool instantiate_tmp_table(THD *thd, TABLE *table) {
     share->find_first_unused_tmp_key(Key_map(share->keys));
   }
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (unlikely(trace->is_started())) {
     const Opt_trace_object wrapper(trace);
     const Opt_trace_object convert(trace, "creating_tmp_table");
@@ -2604,7 +2603,7 @@ void free_tmp_table(TABLE *table) {
   @returns true if error.
 */
 
-bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
+bool create_ondisk_from_heap(THD &thd, TABLE *wtable, int error,
                              bool insert_last_record, bool ignore_last_dup,
                              bool *is_duplicate) {
   int write_err = 0;
@@ -2633,8 +2632,8 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
     to be converted into on-disk temporary tables */
   }
 
-  const char *save_proc_info = thd->proc_info();
-  THD_STAGE_INFO(thd, stage_converting_heap_to_ondisk);
+  const auto *save_proc_info = thd.proc_info();
+  THD_STAGE_INFO(&thd, stage_converting_heap_to_ondisk);
 
   TABLE_SHARE *const old_share = wtable->s;
   const plugin_ref old_plugin = old_share->db_plugin;
@@ -2648,7 +2647,7 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
   TABLE_SHARE share = std::move(*old_share);
   assert(share.ha_share == nullptr);
 
-  share.db_plugin = ha_lock_engine(thd, innodb_hton);
+  share.db_plugin = ha_lock_engine(&thd, innodb_hton);
 
   Table_ref *const wtable_list = wtable->pos_in_table_list;
   Derived_refs_iterator ref_it(wtable_list);
@@ -2740,8 +2739,8 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
       if (table == wtable) {
         // The table receiving writes; migrate rows before closing/dropping.
 
-        if (unlikely(thd->opt_trace.is_started())) {
-          Opt_trace_context *trace = &thd->opt_trace;
+        if (unlikely(thd.opt_trace.is_started())) {
+          auto *trace = &thd.opt_trace;
           const Opt_trace_object wrapper(trace);
           Opt_trace_object convert(trace, "converting_tmp_table_to_ondisk");
           assert(error == HA_ERR_RECORD_FILE_FULL);
@@ -2886,9 +2885,9 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
   assert(initial_open_count == old_share->tmp_open_count);
 
   if (save_proc_info)
-    thd_proc_info(thd, (!strcmp(save_proc_info, "Copying to tmp table")
-                            ? "Copying to tmp table on disk"
-                            : save_proc_info));
+    thd_proc_info(&thd, (!strcmp(save_proc_info, "Copying to tmp table")
+                             ? "Copying to tmp table on disk"
+                             : save_proc_info));
   return false;
 
 err_after_open:
@@ -2903,7 +2902,7 @@ err_after_create:
 err_after_alloc:
   ::destroy_at(new_table.file);
 err_after_proc_info:
-  thd_proc_info(thd, save_proc_info);
+  thd_proc_info(&thd, save_proc_info);
   // New share took control of old share mem_root; regain control:
   old_share->mem_root = std::move(share.mem_root);
   return true;

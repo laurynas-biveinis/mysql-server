@@ -99,34 +99,34 @@ class Event_parse_data {
   Event_parse_data(const Event_parse_data &) = delete;
   void operator=(Event_parse_data &) = delete;
 
-  bool resolve(THD *);
-  bool check_for_execute(THD *);
-  bool check_dates(THD *thd, enum_on_completion previous_on_completion);
+  bool resolve(THD &thd);
+  bool check_for_execute(THD &thd);
+  bool check_dates(THD &thd, enum_on_completion previous_on_completion);
 
  private:
-  void init_definer(THD *thd);
+  void init_definer(THD &thd);
 
-  void init_name(THD *thd, sp_name *spn);
+  void init_name(THD &thd, sp_name *spn);
 
-  bool init_execute_at(THD *thd);
+  bool init_execute_at(THD &thd);
 
-  bool init_interval(THD *thd);
+  bool init_interval(THD &thd);
 
-  bool init_starts(THD *thd);
+  bool init_starts(THD &thd);
 
-  bool init_ends(THD *thd);
+  bool init_ends(THD &thd);
 
-  void report_bad_value(THD *thd, const char *item_name, Item *bad_item);
+  void report_bad_value(THD &thd, const char *item_name, Item *bad_item);
 
   [[nodiscard("Need to check for errors!")]] bool check_if_in_the_past(
-      THD *thd, my_time_t ltime_utc);
+      THD &thd, my_time_t ltime_utc);
 
-  void check_originator_id(THD *thd);
+  void check_originator_id(THD &thd);
 };
 
-Sql_cmd *make_create_event_sql_cmd(THD *, sp_name *);
-Sql_cmd *make_alter_event_sql_cmd(THD *, sp_name *);
-Sql_cmd *make_drop_event_sql_cmd(THD *, sp_name *);
+Sql_cmd *make_create_event_sql_cmd(THD &thd, sp_name *);
+Sql_cmd *make_alter_event_sql_cmd(THD &thd, sp_name *);
+Sql_cmd *make_drop_event_sql_cmd(THD &thd, sp_name *);
 Event_parse_data *get_event_parse_data(LEX *);
 void cleanup_event_parse_data(LEX *);
 #endif

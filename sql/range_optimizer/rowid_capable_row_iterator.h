@@ -35,7 +35,7 @@
  */
 class RowIDCapableRowIterator : public TableRowIterator {
  public:
-  RowIDCapableRowIterator(THD *thd, TABLE *table)
+  RowIDCapableRowIterator(THD &thd, TABLE *table)
       : TableRowIterator(thd, table) {}
 
   /*

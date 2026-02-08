@@ -112,7 +112,7 @@ class Sql_cmd_install_plugin : public Sql_cmd {
 
     @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   LEX_CSTRING m_comment;
@@ -141,7 +141,7 @@ class Sql_cmd_uninstall_plugin : public Sql_cmd {
 
     @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   LEX_CSTRING m_comment;
@@ -181,12 +181,12 @@ extern plugin_ref plugin_lock_by_name(THD *thd, const LEX_CSTRING &name,
                                       int type);
 extern void plugin_unlock(THD *thd, plugin_ref plugin);
 extern void plugin_unlock_list(THD *thd, plugin_ref *list, size_t count);
-extern void plugin_thdvar_init(THD *thd, bool enable_plugins);
-extern void plugin_thdvar_cleanup(THD *thd, bool enable_plugins);
+extern void plugin_thdvar_init(THD &thd, bool enable_plugins);
+extern void plugin_thdvar_cleanup(THD &thd, bool enable_plugins);
 extern void plugin_thdvar_safe_update(THD *thd, SYS_VAR *var, char **dest,
                                       const char *value);
 extern bool check_valid_path(const char *path, size_t length);
-extern void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock);
+extern void alloc_and_copy_thd_dynamic_variables(THD &thd, bool global_lock);
 
 typedef bool(plugin_foreach_func)(THD *thd, plugin_ref plugin, void *arg);
 #define plugin_foreach(A, B, C, D) \
@@ -195,7 +195,7 @@ extern bool plugin_foreach_with_mask(THD *thd, plugin_foreach_func *func,
                                      int type, uint state_mask, void *arg);
 extern bool plugin_foreach_with_mask(THD *thd, plugin_foreach_func **funcs,
                                      int type, uint state_mask, void *arg);
-bool end_transaction(THD *thd, bool error);
+bool end_transaction(THD &thd, bool error);
 
 /**
   Initialize one plugin.

@@ -707,7 +707,7 @@ void innobase_discard_table(THD *thd, dict_table_t *table) {
   char errstr[ERROR_STR_LENGTH];
   if (dict_stats_drop_table(table->name.m_name, errstr, sizeof(errstr)) !=
       DB_SUCCESS) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
                         "Deleting persistent statistics"
                         " for table '%s' in"
                         " InnoDB failed: %s",
@@ -1111,7 +1111,7 @@ enum_alter_inplace_result ha_innobase::check_if_supported_inplace_alter(
   NULL to a NOT NULL value. */
   if ((ha_alter_info->handler_flags &
        Alter_inplace_info::ALTER_COLUMN_NOT_NULLABLE) &&
-      !thd_is_strict_mode(m_user_thd)) {
+      !thd_is_strict_mode(*m_user_thd)) {
     ha_alter_info->unsupported_reason =
         innobase_get_err_msg(ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_NOT_NULL);
     return HA_ALTER_INPLACE_NOT_SUPPORTED;
@@ -3762,7 +3762,7 @@ static dberr_t innobase_check_gis_columns(Alter_inplace_info *ha_alter_info,
 @return false Success */
 static bool prepare_inplace_change_implicit_tablespace_option(
     THD *thd, Alter_inplace_info *ha_alter_info, const dict_table_t *table) {
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   dd::Object_id space_id = table->dd_space_id;
@@ -4149,7 +4149,7 @@ template <typename Table>
     return false;
   }
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   uint64_t autoextend_size{};
@@ -4531,7 +4531,7 @@ template <typename Table>
     /* This should have been blocked in
     check_if_supported_inplace_alter(). */
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
-             thd_query_unsafe(ctx->prebuilt->trx->mysql_thd).str);
+             thd_query_unsafe(*ctx->prebuilt->trx->mysql_thd).str);
     ut_d(ut_error);
     ut_o(goto error_handled);
   }
@@ -5744,7 +5744,7 @@ bool ha_innobase::prepare_inplace_alter_table_impl(
           dict_table_get_index_on_name(indexed_table, key->name);
 
       if (!index) {
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             HA_ERR_WRONG_INDEX,
                             "InnoDB could not find key"
                             " with name %s",
@@ -5973,7 +5973,7 @@ bool ha_innobase::prepare_inplace_alter_table_impl(
       add_fts_doc_id = true;
       add_fts_doc_id_idx = true;
 
-      push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                           HA_ERR_WRONG_INDEX,
                           "InnoDB rebuilding table to add"
                           " column " FTS_DOC_ID_COL_NAME);
@@ -6797,7 +6797,7 @@ after the changes to data dictionary tables were committed.
   dictionary cache (work around the lack of WL#6049). */
   dict_names_t fk_tables;
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(user_thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*user_thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
   err =
       dd_table_load_fk(client, user_table->name.m_name, ctx->col_names,
@@ -6817,7 +6817,7 @@ after the changes to data dictionary tables were committed.
     the user that the foreign key has loaded with mis-matched
     charset */
     if (err == DB_SUCCESS) {
-      push_warning_printf(user_thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
+      push_warning_printf(*user_thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
                           "Foreign key constraints for table '%s'"
                           " are loaded with charset check off",
                           user_table->name.m_name);
@@ -6829,7 +6829,7 @@ after the changes to data dictionary tables were committed.
 
   while (err == DB_SUCCESS && !fk_tables.empty()) {
     dict_sys_mutex_exit();
-    dd::cache::Dictionary_client *client = dd::get_dd_client(user_thd);
+    dd::cache::Dictionary_client *client = dd::get_dd_client(*user_thd);
 
     dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
@@ -7338,7 +7338,7 @@ static void alter_stats_norebuild(Alter_inplace_info *ha_alter_info,
 
     if (dict_stats_drop_index(ctx->new_table->name.m_name, key->name, errstr,
                               sizeof errstr) != DB_SUCCESS) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_LOCK_WAIT_TIMEOUT,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_LOCK_WAIT_TIMEOUT,
                    errstr);
     }
   }
@@ -7351,7 +7351,7 @@ static void alter_stats_norebuild(Alter_inplace_info *ha_alter_info,
                                   pair->new_key->name);
 
     if (err != DB_SUCCESS) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ERROR_ON_RENAME,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ERROR_ON_RENAME,
                           "Error renaming an index of table '%s'"
                           " from '%s' to '%s' in InnoDB persistent"
                           " statistics storage: %s",
@@ -7402,7 +7402,7 @@ void alter_stats_rebuild(dict_table_t *table, const char *table_name,
                   table->ibd_file_missing = ibd_file_missing_orig;);
 
   if (ret != DB_SUCCESS) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
                         "Error updating stats for table '%s'"
                         " after table rebuild: %s",
                         table_name, ut_strerr(ret));
@@ -7557,7 +7557,7 @@ bool ha_innobase::commit_inplace_alter_table_impl(
 
       /* Acquire mdl lock on the temporary table name. */
       MDL_ticket *mdl_ticket = nullptr;
-      if (dd::acquire_exclusive_table_mdl(thd, db_str.c_str(), tbl_str.c_str(),
+      if (dd::acquire_exclusive_table_mdl(*thd, db_str.c_str(), tbl_str.c_str(),
                                           false, &mdl_ticket)) {
         return true;
       }
@@ -7753,7 +7753,7 @@ rollback_trx:
         kill and restart the server,
         but the *.frm file has not
         been replaced yet. */
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             ER_ALTER_INFO,
                             "InnoDB: Could not add foreign"
                             " key constraints.");
@@ -7887,7 +7887,7 @@ rollback_trx:
 
       if (dict_stats_drop_table(ctx->new_table->name.m_name, errstr,
                                 sizeof(errstr)) != DB_SUCCESS) {
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             ER_ALTER_INFO,
                             "Deleting persistent statistics"
                             " for rebuilt table '%s' in"
@@ -8783,7 +8783,7 @@ class alter_part_add : public alter_part {
 
     ulonglong autoextend_size{};
 
-    dd::get_implicit_tablespace_options(current_thd, &part_table,
+    dd::get_implicit_tablespace_options(*current_thd, &part_table,
                                         &autoextend_size);
 
     int error =
@@ -9052,7 +9052,7 @@ class alter_part_drop : public alter_part {
 
       /* Acquire mdl lock on the temporary table name. */
       MDL_ticket *mdl_ticket = nullptr;
-      if (dd::acquire_exclusive_table_mdl(thd, db_str.c_str(), tbl_str.c_str(),
+      if (dd::acquire_exclusive_table_mdl(*thd, db_str.c_str(), tbl_str.c_str(),
                                           false, &mdl_ticket)) {
         mem_heap_free(heap);
         return (HA_ERR_GENERIC);
@@ -9199,7 +9199,7 @@ int alter_part_change::prepare(TABLE *altered_table,
 
   ulonglong autoextend_size{};
 
-  dd::get_implicit_tablespace_options(current_thd, &part_table,
+  dd::get_implicit_tablespace_options(*current_thd, &part_table,
                                       &autoextend_size);
 
   int error =
@@ -9253,7 +9253,7 @@ int alter_part_change::try_commit(const TABLE *table [[maybe_unused]],
 
   /* Acquire mdl lock on the temporary table name. */
   MDL_ticket *mdl_ticket = nullptr;
-  if (dd::acquire_exclusive_table_mdl(thd, db_str.c_str(), tbl_str.c_str(),
+  if (dd::acquire_exclusive_table_mdl(*thd, db_str.c_str(), tbl_str.c_str(),
                                       false, &mdl_ticket)) {
     return (HA_ERR_GENERIC);
   }

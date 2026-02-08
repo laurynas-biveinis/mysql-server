@@ -377,9 +377,9 @@ bool Protocol_callback::end_result_metadata() {
   in_meta_sending = false;
 
   if (callbacks.end_result_metadata) {
-    THD *t = current_thd;
-    const uint status = t->server_status;
-    const uint warn_count = t->get_stmt_da()->current_statement_cond_count();
+    auto &t = *current_thd;
+    const auto status = t.server_status;
+    const auto warn_count = t.get_stmt_da()->current_statement_cond_count();
 
     return callbacks.end_result_metadata(callbacks_ctx, status, warn_count);
   }
@@ -434,15 +434,15 @@ bool Protocol_callback::send_error(uint sql_errno, const char *err_msg,
 
 bool Protocol_callback::store_ps_status(ulong stmt_id, uint column_count,
                                         uint param_count, ulong cond_count) {
-  THD *thd = current_thd;
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  auto &thd = *current_thd;
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("stmt_id", MY_CS_NAME_SIZE));
   field_list.push_back(new Item_empty_string("column_no", MY_CS_NAME_SIZE));
   field_list.push_back(new Item_empty_string("param_no", MY_CS_NAME_SIZE));
   field_list.push_back(new Item_empty_string("warning_no", MY_CS_NAME_SIZE));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   start_row();
@@ -476,38 +476,38 @@ bool Protocol_callback::send_parameters(List<Item_param> *parameters,
   // Empty list
   if (out_param_lst.empty()) return false;
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   /*
     We have to set SERVER_PS_OUT_PARAMS in THD::server_status, because it
     is used in send_result_metadata().
   */
-  thd->server_status |= SERVER_PS_OUT_PARAMS | SERVER_MORE_RESULTS_EXISTS;
+  thd.server_status |= SERVER_PS_OUT_PARAMS | SERVER_MORE_RESULTS_EXISTS;
 
   // Send meta-data.
-  if (thd->send_result_metadata(out_param_lst,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(out_param_lst,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true; /* purecov: inspected */
 
   // Send data.
   start_row();
-  if (thd->send_result_set_row(out_param_lst) || end_row())
+  if (thd.send_result_set_row(out_param_lst) || end_row())
     return true; /* purecov: inspected */
 
   // Restore THD::server_status.
-  thd->server_status &= ~SERVER_PS_OUT_PARAMS;
-  thd->server_status &= ~SERVER_MORE_RESULTS_EXISTS;
+  thd.server_status &= ~SERVER_PS_OUT_PARAMS;
+  thd.server_status &= ~SERVER_MORE_RESULTS_EXISTS;
 
   return send_ok(
-      (thd->server_status | SERVER_PS_OUT_PARAMS | SERVER_MORE_RESULTS_EXISTS),
-      thd->get_stmt_da()->current_statement_cond_count(), 0, 0, nullptr);
+      (thd.server_status | SERVER_PS_OUT_PARAMS | SERVER_MORE_RESULTS_EXISTS),
+      thd.get_stmt_da()->current_statement_cond_count(), 0, 0, nullptr);
 }
 
 bool Protocol_callback::set_variables_from_parameters(
     List<Item_param> *parameters) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   List_iterator_fast<Item_param> item_param_it(*parameters);
   List_iterator_fast<LEX_STRING> user_var_name_it(
-      thd->lex->prepared_stmt_params);
+      thd.lex->prepared_stmt_params);
 
   Item_param *item_param;
   LEX_STRING *user_var_name;

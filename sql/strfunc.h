@@ -49,11 +49,11 @@ uint find_type2(const TYPELIB *lib, const char *find, size_t length,
                 const CHARSET_INFO *cs);
 uint check_word(TYPELIB *lib, const char *val, const char *end,
                 const char **end_of_word);
-char *flagset_to_string(THD *thd, LEX_STRING *result, ulonglong set,
+char *flagset_to_string(const THD &thd, LEX_STRING *result, ulonglong set,
                         const char *lib[]);
-char *set_to_string(THD *thd, LEX_STRING *result, ulonglong set,
+char *set_to_string(const THD &thd, LEX_STRING *result, ulonglong set,
                     const char *lib[]);
-char *set_to_string(THD *thd, LEX_STRING *result, ulonglong set,
+char *set_to_string(const THD &thd, LEX_STRING *result, ulonglong set,
                     const char *lib[], bool quoted);
 
 size_t strconvert(const CHARSET_INFO *from_cs, const char *from,

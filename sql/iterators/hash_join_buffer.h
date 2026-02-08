@@ -150,7 +150,7 @@ class HashJoinRowBuffer {
   /// @retval FATAL_ERROR an unrecoverable error occurred (most likely,
   ///         malloc failed). It is the caller's responsibility to call
   ///         my_error().
-  StoreRowResult StoreRow(THD *thd, bool reject_duplicate_keys);
+  StoreRowResult StoreRow(THD &thd, bool reject_duplicate_keys);
 
   size_t size() const;
 

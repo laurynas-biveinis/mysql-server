@@ -141,7 +141,7 @@ struct Mem_compare_queue_key {
 /* functions defined in this file */
 
 static ha_rows read_all_rows(
-    THD *thd, Sort_param *param, const Mem_root_array<TABLE *> &tables,
+    THD &thd, Sort_param *param, const Mem_root_array<TABLE *> &tables,
     table_map tables_to_get_rowid_for, Filesort_info *fs_info,
     IO_CACHE *chunk_file, IO_CACHE *tempfile,
     Bounded_queue<uchar *, uchar *, Sort_param, Mem_compare_queue_key> *pq,
@@ -149,7 +149,7 @@ static ha_rows read_all_rows(
     size_t *longest_addon);
 static int write_keys(Sort_param *param, Filesort_info *fs_info, uint count,
                       IO_CACHE *buffer_file, IO_CACHE *tempfile);
-static int merge_index(THD *thd, Sort_param *param, Sort_buffer sort_buffer,
+static int merge_index(THD &thd, Sort_param *param, Sort_buffer sort_buffer,
                        Merge_chunk_array chunk_array, IO_CACHE *tempfile,
                        IO_CACHE *outfile);
 static bool save_index(Sort_param *param, uint count, Filesort_info *table_sort,
@@ -364,12 +364,12 @@ static void trace_filesort_information(Opt_trace_context *trace,
   @returns   False if success, true if error
 */
 
-bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
+bool filesort(THD &thd, Filesort *filesort, RowIterator *source_iterator,
               table_map tables_to_get_rowid_for, ha_rows num_rows_estimate,
               Filesort_info *fs_info, Sort_result *sort_result,
               ha_rows *found_rows) {
   int error;
-  const ulong memory_available = thd->variables.sortbuff_size;
+  const auto memory_available = thd.variables.sortbuff_size;
   ha_rows num_rows_found = HA_POS_ERROR;
   IO_CACHE tempfile;    // Temporary file for storing intermediate results.
   IO_CACHE chunk_file;  // For saving Merge_chunk structs.
@@ -383,7 +383,7 @@ bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
   if (!(s_length = filesort->sort_order_length()))
     return true; /* purecov: inspected */
 
-  DEBUG_SYNC(thd, "filesort_start");
+  DEBUG_SYNC(&thd, "filesort_start");
 
   assert(sort_result->sorted_result == nullptr);
   sort_result->sorted_result_in_fsbuf = false;
@@ -414,7 +414,7 @@ bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
     We need a nameless wrapper, since we may be inside the "steps" of
     "join_execution".
   */
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper(trace);
   if (filesort->tables.size() == 1) {
     trace_wrapper.add_alnum("sorting_table", filesort->tables[0]->alias);
@@ -429,7 +429,7 @@ bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
 
   fs_info->addon_fields = param->addon_fields;
 
-  thd->inc_status_sort_scan();
+  thd.inc_status_sort_scan();
 
   Bounded_queue<uchar *, uchar *, Sort_param, Mem_compare_queue_key> pq(
       param->max_record_length(),
@@ -466,7 +466,7 @@ bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
       */
       DBUG_PRINT("info", ("failed to allocate PQ"));
       fs_info->free_sort_buffer();
-      assert(thd->is_error());
+      assert(thd.is_error());
       goto err;
     }
     filesort->using_pq = true;
@@ -528,7 +528,7 @@ bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
     // If deduplicating, we'll need to remember the previous key somehow.
     if (filesort->m_remove_duplicates) {
       param->m_last_key_seen =
-          static_cast<uchar *>(thd->mem_root->Alloc(longest_key));
+          static_cast<uchar *>(thd.mem_root->Alloc(longest_key));
     }
 
     // We will need an extra buffer in SortFileIndirectIterator
@@ -563,10 +563,9 @@ bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
     if (flush_io_cache(&tempfile) ||
         reinit_io_cache(&tempfile, READ_CACHE, 0L, false, false))
       goto err;
-    if (merge_index(
-            thd, param, merge_buf,
-            Merge_chunk_array(fs_info->merge_chunks.begin(), num_chunks),
-            &tempfile, outfile))
+    if (merge_index(thd, param, merge_buf,
+                    Merge_chunk_array(fs_info->merge_chunks.begin(), num_chunks),
+                    &tempfile, outfile))
       goto err;
 
     sort_result->found_records = num_rows_found;
@@ -630,9 +629,9 @@ err:
     }
   }
   if (error) {
-    assert(thd->is_error() || thd->killed);
+    assert(thd.is_error() || thd.killed);
   } else
-    thd->inc_status_sort_rows(num_rows_found);
+    thd.inc_status_sort_rows(num_rows_found);
 
   return error;
 } /* filesort */
@@ -657,7 +656,7 @@ void filesort_free_buffers(TABLE *table, bool full) {
   }
 }
 
-Filesort::Filesort(THD *thd, Mem_root_array<TABLE *> tables_arg,
+Filesort::Filesort(THD &thd, Mem_root_array<TABLE *> tables_arg,
                    bool keep_buffers_arg, ORDER *order, ha_rows limit_arg,
                    bool remove_duplicates, bool force_sort_rowids,
                    bool unwrap_rollup)
@@ -792,7 +791,7 @@ unlock_file_and_quit:
 
 /// Error handler for filesort.
 class Filesort_error_handler : public Internal_error_handler {
-  THD *m_thd;                 ///< The THD in which filesort is executed.
+  THD &m_thd;                 ///< The THD in which filesort is executed.
   bool m_seen_not_supported;  ///< Has a not supported warning has been seen?
  public:
   /**
@@ -800,15 +799,15 @@ class Filesort_error_handler : public Internal_error_handler {
     stack. The handler will be automatically popped from the error
     handler stack when it is destroyed.
   */
-  Filesort_error_handler(THD *thd) : m_thd(thd), m_seen_not_supported(false) {
-    thd->push_internal_handler(this);
+  Filesort_error_handler(THD &thd) : m_thd(thd), m_seen_not_supported(false) {
+    thd.push_internal_handler(this);
   }
 
   /**
     Pop the error handler from the error handler stack, and destroy
     it.
   */
-  ~Filesort_error_handler() override { m_thd->pop_internal_handler(); }
+  ~Filesort_error_handler() override { m_thd.pop_internal_handler(); }
 
   /**
     Handle a condition.
@@ -820,7 +819,7 @@ class Filesort_error_handler : public Internal_error_handler {
     for. It is sufficient for the higher layers to report this warning
     only once per sort.
   */
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     if (*level == Sql_condition::SL_WARNING &&
@@ -921,7 +920,7 @@ static bool alloc_and_make_sortkey(Sort_param *param, Filesort_info *fs_info,
 */
 
 static ha_rows read_all_rows(
-    THD *thd, Sort_param *param, const Mem_root_array<TABLE *> &tables,
+    THD &thd, Sort_param *param, const Mem_root_array<TABLE *> &tables,
     table_map tables_to_get_rowid_for, Filesort_info *fs_info,
     IO_CACHE *chunk_file, IO_CACHE *tempfile,
     Bounded_queue<uchar *, uchar *, Sort_param, Mem_compare_queue_key> *pq,
@@ -961,7 +960,7 @@ static ha_rows read_all_rows(
   // ideally be done before optimization, where we set them up), so that
   // each iterator can use the right read set for its time.
 
-  DEBUG_SYNC(thd, "after_index_merge_phase1");
+  DEBUG_SYNC(&thd, "after_index_merge_phase1");
   ha_rows num_total_records = 0, num_records_this_chunk = 0;
   uint num_written_chunks = 0;
   if (pq == nullptr) {
@@ -993,7 +992,7 @@ static ha_rows read_all_rows(
       }
     });
 
-    if (thd->killed) {
+    if (thd.killed) {
       DBUG_PRINT("info", ("Sort killed by user"));
       return HA_POS_ERROR;
     }
@@ -1007,7 +1006,7 @@ static ha_rows read_all_rows(
       bool out_of_mem_or_error = alloc_and_make_sortkey(
           param, fs_info, tables, &key_length, &longest_addon_so_far);
       if (out_of_mem_or_error) {
-        if (thd->is_error()) {
+        if (thd.is_error()) {
           return HA_POS_ERROR;
         }
         // Out of room, so flush chunk to disk (if there's anything to flush).
@@ -1027,7 +1026,7 @@ static ha_rows read_all_rows(
 
         // If we're still out of memory after flushing to disk, give up.
         if (out_of_mem_or_error) {
-          if (thd->is_error()) {
+          if (thd.is_error()) {
             return HA_POS_ERROR;
           }
           my_error(ER_OUT_OF_SORTMEMORY, ME_FATALERROR);
@@ -1040,10 +1039,10 @@ static ha_rows read_all_rows(
       num_records_this_chunk++;
     }
     /* It does not make sense to read more keys in case of a fatal error */
-    if (thd->is_error()) break;
+    if (thd.is_error()) break;
   }
 
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     return HA_POS_ERROR;
   }
 
@@ -1908,7 +1907,7 @@ static int copy_row(IO_CACHE *to_file, IO_CACHE *from_file,
   @returns
     other  error
 */
-static int merge_buffers(THD *thd, Sort_param *param, IO_CACHE *from_file,
+static int merge_buffers(THD &thd, Sort_param *param, IO_CACHE *from_file,
                          IO_CACHE *to_file, Sort_buffer sort_buffer,
                          Merge_chunk *last_chunk, Merge_chunk_array chunk_array,
                          bool include_keys) {
@@ -1918,7 +1917,7 @@ static int merge_buffers(THD *thd, Sort_param *param, IO_CACHE *from_file,
   Merge_chunk *merge_chunk;
   DBUG_TRACE;
 
-  thd->inc_status_sort_merge_passes();
+  thd.inc_status_sort_merge_passes();
 
   const my_off_t to_start_filepos = my_b_tell(to_file);
   strpos = sort_buffer.array();
@@ -1964,7 +1963,7 @@ static int merge_buffers(THD *thd, Sort_param *param, IO_CACHE *from_file,
 
   bool seen_any_records = false;  // Used for deduplication only.
   while (queue.size() > 1) {
-    if (thd->killed) {
+    if (thd.killed) {
       return 1; /* purecov: inspected */
     }
     for (;;) {
@@ -2066,7 +2065,7 @@ end:
 
 /* Do a merge to output-file (save only positions) */
 
-static int merge_index(THD *thd, Sort_param *param, Sort_buffer sort_buffer,
+static int merge_index(THD &thd, Sort_param *param, Sort_buffer sort_buffer,
                        Merge_chunk_array chunk_array, IO_CACHE *tempfile,
                        IO_CACHE *outfile) {
   DBUG_TRACE;
@@ -2096,11 +2095,11 @@ static int merge_index(THD *thd, Sort_param *param, Sort_buffer sort_buffer,
     Total length of sort buffer in bytes
 */
 
-uint sortlength(THD *thd, st_sort_field *sortorder, uint s_length) {
+uint sortlength(THD &thd, st_sort_field *sortorder, uint s_length) {
   uint total_length = 0;
 
   // Heed the contract that strnxfrm() needs an even number of bytes.
-  const uint max_sort_length_even = (thd->variables.max_sort_length + 1) & ~1;
+  const uint max_sort_length_even = (thd.variables.max_sort_length + 1) & ~1;
 
   for (; s_length--; sortorder++) {
     bool is_string_type = false;

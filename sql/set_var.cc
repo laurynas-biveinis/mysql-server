@@ -204,8 +204,8 @@ void sys_var_end() {
   @return 0 Success
   @return 1 Failure
 */
-bool check_priv(THD *thd, bool static_variable) {
-  Security_context *sctx = thd->security_context();
+bool check_priv(THD &thd, bool static_variable) {
+  auto *sctx = thd.security_context();
   /* for dynamic variables user needs SUPER_ACL or SYSTEM_VARIABLES_ADMIN */
   if (!static_variable) {
     if (!sctx->check_access(SUPER_ACL) &&
@@ -338,13 +338,13 @@ sys_var::sys_var(sys_var_chain *chain, const char *name_arg,
   chain->last = this;
 }
 
-bool sys_var::update(THD *thd, set_var *var) {
+bool sys_var::update(THD &thd, set_var *var) {
   /*
     Invoke preparatory step for updating a system variable. Doing this action
     before we have acquired any locks allows to invoke code which acquires other
     locks without introducing deadlocks.
   */
-  if (pre_update && pre_update(this, thd, var)) return true;
+  if (pre_update && pre_update(this, &thd, var)) return true;
 
   const enum_var_type type = var->type;
   if (type == OPT_GLOBAL || type == OPT_PERSIST || scope() == GLOBAL) {
@@ -357,15 +357,15 @@ bool sys_var::update(THD *thd, set_var *var) {
     const AutoWLock lock1(&PLock_global_system_variables);
     const AutoWLock lock2(guard);
     return global_update(thd, var) ||
-           (on_update && on_update(this, thd, OPT_GLOBAL));
+           (on_update && on_update(this, &thd, OPT_GLOBAL));
   } else {
     /* Block reads from other threads. */
-    mysql_mutex_lock(&thd->LOCK_thd_sysvar);
+    mysql_mutex_lock(&thd.LOCK_thd_sysvar);
 
     const bool ret = session_update(thd, var) ||
-                     (on_update && on_update(this, thd, OPT_SESSION));
+                     (on_update && on_update(this, &thd, OPT_SESSION));
 
-    mysql_mutex_unlock(&thd->LOCK_thd_sysvar);
+    mysql_mutex_unlock(&thd.LOCK_thd_sysvar);
 
     /*
       Make sure we don't session-track variables that are not actually
@@ -373,15 +373,15 @@ bool sys_var::update(THD *thd, set_var *var) {
       exist as GLOBAL, SESSION, and one-shot ("for next transaction only").
     */
     if ((var->type == OPT_SESSION) || !is_trilevel()) {
-      if ((!ret) && thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
+      if ((!ret) && thd.session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
                         ->is_enabled())
-        thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
+        thd.session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
             ->mark_as_changed(thd, name);
 
       if ((!ret) &&
-          thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+          thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
               ->is_enabled())
-        thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+        thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
             ->mark_as_changed(thd, name);
     }
 
@@ -389,27 +389,27 @@ bool sys_var::update(THD *thd, set_var *var) {
   }
 }
 
-const uchar *sys_var::session_value_ptr(THD *, THD *target_thd,
+const uchar *sys_var::session_value_ptr(THD &, THD &target_thd,
                                         std::string_view) {
   return session_var_ptr(target_thd);
 }
 
-const uchar *sys_var::global_value_ptr(THD *, std::string_view) {
+const uchar *sys_var::global_value_ptr(THD &, std::string_view) {
   return global_var_ptr();
 }
 
-uchar *sys_var::session_var_ptr(THD *thd) {
-  return ((uchar *)&(thd->variables)) + offset;
+uchar *sys_var::session_var_ptr(THD &thd) {
+  return ((uchar *)&(thd.variables)) + offset;
 }
 
 uchar *sys_var::global_var_ptr() {
   return ((uchar *)&global_system_variables) + offset;
 }
 
-bool sys_var::check(THD *thd, set_var *var) {
+bool sys_var::check(THD &thd, set_var *var) {
   if ((var->value && do_check(thd, var)) ||
-      (on_check && on_check(this, thd, var))) {
-    if (!thd->is_error()) {
+      (on_check && on_check(this, &thd, var))) {
+    if (!thd.is_error()) {
       char buff[STRING_BUFFER_USUAL_SIZE];
       String str(buff, sizeof(buff), system_charset_info), *res;
 
@@ -428,7 +428,7 @@ bool sys_var::check(THD *thd, set_var *var) {
   return false;
 }
 
-const uchar *sys_var::value_ptr(THD *running_thd, THD *target_thd,
+const uchar *sys_var::value_ptr(THD &running_thd, THD &target_thd,
                                 enum_var_type type,
                                 std::string_view keycache_name) {
   if (type == OPT_GLOBAL || type == OPT_PERSIST || scope() == GLOBAL) {
@@ -439,12 +439,12 @@ const uchar *sys_var::value_ptr(THD *running_thd, THD *target_thd,
     return session_value_ptr(running_thd, target_thd, keycache_name);
 }
 
-const uchar *sys_var::value_ptr(THD *thd, enum_var_type type,
+const uchar *sys_var::value_ptr(THD &thd, enum_var_type type,
                                 std::string_view keycache_name) {
   return value_ptr(thd, thd, type, keycache_name);
 }
 
-bool sys_var::set_default(THD *thd, set_var *var) {
+bool sys_var::set_default(THD &thd, set_var *var) {
   DBUG_TRACE;
   if (var->is_global_persist() || scope() == GLOBAL)
     global_save_default(thd, var);
@@ -455,13 +455,13 @@ bool sys_var::set_default(THD *thd, set_var *var) {
   return ret;
 }
 
-void sys_var::set_user_host(THD *thd) {
+void sys_var::set_user_host(THD &thd) {
   memset(user, 0, sizeof(user));
   memset(host, 0, sizeof(host));
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   bool truncated = false;
   if (sctx->user().length > 0) {
-    truncated = set_and_truncate(user, thd->security_context()->user().str,
+    truncated = set_and_truncate(user, thd.security_context()->user().str,
                                  sizeof(user));
     if (truncated) {
       LogErr(WARNING_LEVEL, ER_USERNAME_TRUNKATED, sctx->user().str,
@@ -469,7 +469,7 @@ void sys_var::set_user_host(THD *thd) {
     }
   }
   if (sctx->host().length > 0) {
-    truncated = set_and_truncate(host, thd->security_context()->host().str,
+    truncated = set_and_truncate(host, thd.security_context()->host().str,
                                  sizeof(host));
     if (truncated) {
       LogErr(WARNING_LEVEL, ER_HOSTNAME_TRUNKATED, sctx->host().str,
@@ -478,7 +478,7 @@ void sys_var::set_user_host(THD *thd) {
   }
 }
 
-void sys_var::do_deprecated_warning(THD *thd) {
+void sys_var::do_deprecated_warning(THD &thd) {
   if (deprecation_substitute != nullptr) {
     char buf1[NAME_CHAR_LEN + 3];
     strxnmov(buf1, sizeof(buf1) - 1, "@@", name.str, 0);
@@ -490,16 +490,14 @@ void sys_var::do_deprecated_warning(THD *thd) {
     const uint errmsg = deprecation_substitute[0] == '\0'
                             ? ER_DEPRECATE_MSG_NO_REPLACEMENT
                             : ER_DEPRECATE_MSG_WITH_REPLACEMENT;
-    if (thd)
-      push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
-          ER_THD_NONCONST(thd, errmsg), buf1, deprecation_substitute);
-    else
-      LogErr(WARNING_LEVEL, errmsg, buf1, deprecation_substitute);
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
+                        ER_WARN_DEPRECATED_SYNTAX,
+                        ER_THD_NONCONST(thd, errmsg), buf1,
+                        deprecation_substitute);
   }
 }
 
-Item *sys_var::copy_value(THD *thd) {
+Item *sys_var::copy_value(THD &thd) {
   const uchar *val_ptr = session_value_ptr(thd, thd, {});
   switch (get_var_type()) {
     case GET_INT:
@@ -551,7 +549,7 @@ Item *sys_var::copy_value(THD *thd) {
 
   @retval         true on error, false otherwise (warning or ok)
  */
-bool throw_bounds_warning(THD *thd, const char *name, bool fixed,
+bool throw_bounds_warning(THD &thd, const char *name, bool fixed,
                           bool is_unsigned, longlong v) {
   if (fixed) {
     char buf[22];
@@ -561,7 +559,7 @@ bool throw_bounds_warning(THD *thd, const char *name, bool fixed,
     else
       llstr(v, buf);
 
-    if (thd->variables.sql_mode & MODE_STRICT_ALL_TABLES) {
+    if (thd.variables.sql_mode & MODE_STRICT_ALL_TABLES) {
       my_error(ER_WRONG_VALUE_FOR_VAR, MYF(0), name, buf);
       return true;
     }
@@ -572,14 +570,14 @@ bool throw_bounds_warning(THD *thd, const char *name, bool fixed,
   return false;
 }
 
-bool throw_bounds_warning(THD *thd, const char *name, bool fixed, double v) {
+bool throw_bounds_warning(THD &thd, const char *name, bool fixed, double v) {
   if (fixed) {
     char buf[64];
 
     my_gcvt(v, MY_GCVT_ARG_DOUBLE, static_cast<int>(sizeof(buf)) - 1, buf,
             nullptr);
 
-    if (thd->variables.sql_mode & MODE_STRICT_ALL_TABLES) {
+    if (thd.variables.sql_mode & MODE_STRICT_ALL_TABLES) {
       my_error(ER_WRONG_VALUE_FOR_VAR, MYF(0), name, buf);
       return true;
     }
@@ -590,8 +588,8 @@ bool throw_bounds_warning(THD *thd, const char *name, bool fixed, double v) {
   return false;
 }
 
-const CHARSET_INFO *sys_var::charset(THD *thd) {
-  return is_os_charset ? thd->variables.character_set_filesystem
+const CHARSET_INFO *sys_var::charset(THD &thd) {
+  return is_os_charset ? thd.variables.character_set_filesystem
                        : system_charset_info;
 }
 
@@ -770,23 +768,29 @@ bool System_variable_tracker::access_system_variable(
     Is_single_thread is_single_thread) const {
   switch (m_tag) {
     case STATIC:
-      cache_metadata(thd, m_static.m_static_var);
-      if (force_sensitive_variable_access !=
-              Force_sensitive_system_variable_access::YES &&
-          m_static.m_static_var->check_if_sensitive_in_context(
-              thd, suppress_not_found_error == Suppress_not_found_error::YES))
-        return true;
+      if (thd) {
+        cache_metadata(*thd, m_static.m_static_var);
+        if (force_sensitive_variable_access !=
+                Force_sensitive_system_variable_access::YES &&
+            m_static.m_static_var->check_if_sensitive_in_context(
+                *thd,
+                suppress_not_found_error == Suppress_not_found_error::YES))
+          return true;
+      }
       if (f) {
         f(*this, m_static.m_static_var);
       }
       return false;
     case KEYCACHE:
-      cache_metadata(thd, m_keycache.m_keycache_var);
-      if (force_sensitive_variable_access !=
-              Force_sensitive_system_variable_access::YES &&
-          m_keycache.m_keycache_var->check_if_sensitive_in_context(
-              thd, suppress_not_found_error == Suppress_not_found_error::YES))
-        return true;
+      if (thd) {
+        cache_metadata(*thd, m_keycache.m_keycache_var);
+        if (force_sensitive_variable_access !=
+                Force_sensitive_system_variable_access::YES &&
+            m_keycache.m_keycache_var->check_if_sensitive_in_context(
+                *thd,
+                suppress_not_found_error == Suppress_not_found_error::YES))
+          return true;
+      }
       if (f) {
         f(*this, m_keycache.m_keycache_var);
       }
@@ -801,12 +805,15 @@ bool System_variable_tracker::access_system_variable(
       auto wrapper = [this, thd, suppress_not_found_error,
                       force_sensitive_variable_access,
                       f](sys_var *var) -> bool {
-        cache_metadata(thd, var);
-        if (force_sensitive_variable_access !=
-                Force_sensitive_system_variable_access::YES &&
-            var->check_if_sensitive_in_context(
-                thd, suppress_not_found_error == Suppress_not_found_error::YES))
-          return true;
+        if (thd) {
+          cache_metadata(*thd, var);
+          if (force_sensitive_variable_access !=
+                  Force_sensitive_system_variable_access::YES &&
+              var->check_if_sensitive_in_context(
+                  *thd,
+                  suppress_not_found_error == Suppress_not_found_error::YES))
+            return true;
+        }
         m_plugin.m_plugin_var_cache = var;
         if (f) {
           f(*this, var);
@@ -827,12 +834,15 @@ bool System_variable_tracker::access_system_variable(
       auto wrapper = [this, thd, suppress_not_found_error,
                       force_sensitive_variable_access,
                       f](sys_var *var) -> bool {
-        cache_metadata(thd, var);
-        if (force_sensitive_variable_access !=
-                Force_sensitive_system_variable_access::YES &&
-            var->check_if_sensitive_in_context(
-                thd, suppress_not_found_error == Suppress_not_found_error::YES))
-          return true;
+        if (thd) {
+          cache_metadata(*thd, var);
+          if (force_sensitive_variable_access !=
+                  Force_sensitive_system_variable_access::YES &&
+              var->check_if_sensitive_in_context(
+                  *thd,
+                  suppress_not_found_error == Suppress_not_found_error::YES))
+            return true;
+        }
         m_component.m_component_var_cache = var;
         if (f) {
           f(*this, var);
@@ -1285,7 +1295,7 @@ bool System_variable_tracker::visit_component_variable(
   return result;
 }
 
-void System_variable_tracker::cache_metadata(THD *thd, sys_var *v) const {
+void System_variable_tracker::cache_metadata(THD &thd, sys_var *v) const {
   if (m_cache.has_value()) {
     return;
   }
@@ -1293,7 +1303,7 @@ void System_variable_tracker::cache_metadata(THD *thd, sys_var *v) const {
       v->show_type(), v->is_sensitive(),
       v->is_persist_readonly() || v->is_readonly() || v->is_parse_early()};
   if (v->is_sensitive()) {
-    thd->lex->set_rewrite_required();
+    thd.lex->set_rewrite_required();
   }
 }
 
@@ -1364,9 +1374,9 @@ sys_var *intern_find_sys_var(const char *str, size_t length) {
   return find_dynamic_system_variable(name);
 }
 
-bool sys_var::check_if_sensitive_in_context(THD *thd,
+bool sys_var::check_if_sensitive_in_context(THD &thd,
                                             bool suppress_errors) const {
-  if (is_sensitive() && thd->security_context()
+  if (is_sensitive() && thd.security_context()
                                 ->has_global_grant(STRING_WITH_LEN(
                                     "SENSITIVE_VARIABLES_OBSERVER"))
                                 .first == false) {
@@ -1416,18 +1426,18 @@ sys_var *check_find_sys_var(THD *thd, const char *str, size_t length,
     -1  ERROR, message not sent
 */
 
-int sql_set_variables(THD *thd, List<set_var_base> *var_list, bool opened) {
+int sql_set_variables(THD &thd, List<set_var_base> *var_list, bool opened) {
   int error;
   List_iterator_fast<set_var_base> it(*var_list);
   DBUG_TRACE;
 
-  DEBUG_SYNC(thd, "after_error_checking");
+  DEBUG_SYNC(&thd, "after_error_checking");
 
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   set_var_base *var;
-  if (!thd->lex->unit->is_prepared()) {
+  if (!thd.lex->unit->is_prepared()) {
     lex->set_using_hypergraph_optimizer(
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
     const Prepare_error_tracker tracker(thd);
@@ -1435,15 +1445,15 @@ int sql_set_variables(THD *thd, List<set_var_base> *var_list, bool opened) {
     while ((var = it++)) {
       if ((error = var->resolve(thd))) goto err;
     }
-    if ((error = thd->is_error())) goto err;
-    thd->lex->unit->set_prepared();
-    if (!thd->stmt_arena->is_regular()) thd->lex->save_cmd_properties(thd);
+    if ((error = thd.is_error())) goto err;
+    thd.lex->unit->set_prepared();
+    if (!thd.stmt_arena->is_regular()) thd.lex->save_cmd_properties(thd);
   }
   if (opened && lock_tables(thd, lex->query_tables, lex->table_count, 0)) {
     error = 1;
     goto err;
   }
-  thd->lex->set_exec_started();
+  thd.lex->set_exec_started();
   it.rewind();
   while ((var = it++)) {
     if ((error = var->check(thd))) goto err;
@@ -1507,12 +1517,12 @@ int sql_set_variables(THD *thd, List<set_var_base> *var_list, bool opened) {
             error = 1;
           }
         };
-        setvar->m_var_tracker.access_system_variable(thd, f);
+        setvar->m_var_tracker.access_system_variable(&thd, f);
         if (error) goto err;
       }
     }
   }
-  if ((error = thd->is_error())) goto err;
+  if ((error = thd.is_error())) goto err;
 
   it.rewind();
   while ((var = it++)) {
@@ -1553,7 +1563,7 @@ err:
   for (set_var_base &v : *var_list) {
     v.cleanup();
   }
-  free_underlaid_joins(thd->lex->query_block);
+  free_underlaid_joins(thd.lex->query_block);
   return error;
 }
 
@@ -1608,9 +1618,8 @@ char *sys_var_persist_only_admin_x509_subject = nullptr;
 
   @sa sys_variables_admin_dn
 */
-static bool can_persist_non_persistent_var(THD *thd, sys_var *var,
+static bool can_persist_non_persistent_var(THD &thd, sys_var *var,
                                            enum_var_type setvar_type) {
-  SSL *ssl = nullptr;
   X509 *cert = nullptr;
   char *ptr = nullptr;
   bool result = false;
@@ -1631,7 +1640,7 @@ static bool can_persist_non_persistent_var(THD *thd, sys_var *var,
       never_persistable_vars->end())
     return false;
 
-  ssl = thd->get_ssl();
+  SSL *const ssl = thd.get_ssl();
   if (!ssl) return false;
 
   cert = SSL_get_peer_certificate(ssl);
@@ -1657,10 +1666,10 @@ Resolve the variable assignment
 @retval 0 Success
 */
 
-int set_var::resolve(THD *thd) {
+int set_var::resolve(THD &thd) {
   DBUG_TRACE;
 
-  auto f = [this, thd](const System_variable_tracker &, sys_var *var) -> int {
+  auto f = [this, &thd](const System_variable_tracker &, sys_var *var) -> int {
     var->do_deprecated_warning(thd);
     if (var->is_readonly()) {
       if (type != OPT_PERSIST_ONLY) {
@@ -1726,7 +1735,7 @@ int set_var::resolve(THD *thd) {
   };
 
   return m_var_tracker
-      .access_system_variable<int>(thd, f, Suppress_not_found_error::NO)
+      .access_system_variable<int>(&thd, f, Suppress_not_found_error::NO)
       .value_or(-1);
 }
 
@@ -1740,16 +1749,16 @@ int set_var::resolve(THD *thd) {
    @retval 0 Success
 */
 
-int set_var::check(THD *thd) {
+int set_var::check(THD &thd) {
   DBUG_TRACE;
-  DEBUG_SYNC(thd, "after_error_checking");
+  DEBUG_SYNC(&thd, "after_error_checking");
 
   /* value is a NULL pointer if we are using SET ... = DEFAULT */
   if (value == nullptr) {
     return 0;
   }
 
-  auto f = [this, thd](const System_variable_tracker &, sys_var *var) -> int {
+  auto f = [this, &thd](const System_variable_tracker &, sys_var *var) -> int {
     if (var->is_readonly()) {
       if (type != OPT_PERSIST_ONLY) {
         my_error(ER_INCORRECT_GLOBAL_LOCAL_VAR, MYF(0), var->name.str,
@@ -1772,12 +1781,12 @@ int set_var::check(THD *thd) {
 
   int ret =
       m_var_tracker
-          .access_system_variable<int>(thd, f, Suppress_not_found_error::NO)
+          .access_system_variable<int>(&thd, f, Suppress_not_found_error::NO)
           .value_or(-1);
 
   if (!ret && (is_global_persist())) {
     ret = mysql_event_tracking_global_variable_notify(
-        thd, AUDIT_EVENT(EVENT_TRACKING_GLOBAL_VARIABLE_SET),
+        &thd, AUDIT_EVENT(EVENT_TRACKING_GLOBAL_VARIABLE_SET),
         m_var_tracker.get_var_name(), value->item_name.ptr(),
         value->item_name.length());
   }
@@ -1797,7 +1806,7 @@ int set_var::check(THD *thd) {
   @retval
     -1   ERROR, message not sent
 */
-int set_var::light_check(THD *thd) {
+int set_var::light_check(THD &thd) {
   auto f = [this](const System_variable_tracker &, sys_var *var) -> bool {
     if (!var->check_scope(type)) {
       const int err =
@@ -1807,10 +1816,10 @@ int set_var::light_check(THD *thd) {
     }
     return false;
   };
-  if (m_var_tracker.access_system_variable<bool>(thd, f).value_or(true)) {
+  if (m_var_tracker.access_system_variable<bool>(&thd, f).value_or(true)) {
     return -1;
   }
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   if ((type == OPT_GLOBAL || type == OPT_PERSIST) &&
       !(sctx->check_access(SUPER_ACL) ||
         sctx->has_global_grant(STRING_WITH_LEN("SYSTEM_VARIABLES_ADMIN"))
@@ -1848,7 +1857,7 @@ int set_var::light_check(THD *thd) {
   Update variable source, user, host and timestamp values.
 */
 
-void set_var::update_source_user_host_timestamp(THD *thd, sys_var *var) {
+void set_var::update_source_user_host_timestamp(THD &thd, sys_var *var) {
   var->set_source(enum_variable_source::DYNAMIC);
   var->set_source_name(EMPTY_CSTR.str);
   var->set_user_host(thd);
@@ -1867,8 +1876,8 @@ void set_var::update_source_user_host_timestamp(THD *thd, sys_var *var) {
   Consider set_var::check() method if there is a need to return
   an error due to logics.
 */
-int set_var::update(THD *thd) {
-  auto f = [this, thd](const System_variable_tracker &, sys_var *var) -> bool {
+int set_var::update(THD &thd) {
+  auto f = [this, &thd](const System_variable_tracker &, sys_var *var) -> bool {
     bool ret = false;
     /* for persist only syntax do not update the value */
     if (type != OPT_PERSIST_ONLY) {
@@ -1888,14 +1897,14 @@ int set_var::update(THD *thd) {
     return ret;
   };
   return m_var_tracker
-                 .access_system_variable<bool>(thd, f,
+                 .access_system_variable<bool>(&thd, f,
                                                Suppress_not_found_error::NO)
                  .value_or(true)
              ? 1
              : 0;
 }
 
-void set_var::print_short(const THD *thd, String *str) {
+void set_var::print_short(const THD &thd, String *str) {
   str->append(m_var_tracker.get_var_name());
   str->append(STRING_WITH_LEN("="));
   if (value) {
@@ -1916,7 +1925,7 @@ void set_var::print_short(const THD *thd, String *str) {
 
   @returns status of rewritten
 */
-bool set_var::print(const THD *thd, String *str) {
+bool set_var::print(const THD &thd, String *str) {
   switch (type) {
     case OPT_PERSIST:
       str->append("PERSIST ");
@@ -1951,16 +1960,16 @@ bool set_var::is_sensitive() const {
   Functions to handle SET @user_variable=const_expr
 *****************************************************************************/
 
-int set_var_user::resolve(THD *thd) {
+int set_var_user::resolve(THD &thd) {
   /*
     Item_func_set_user_var can't substitute something else on its place =>
     NULL can be passed as last argument (reference on item)
   */
   return !user_var_item->fixed && user_var_item->fix_fields(thd, nullptr) ? -1
-                                                                          : 0;
+                                                                           : 0;
 }
 
-int set_var_user::check(THD *) {
+int set_var_user::check(THD &) {
   /*
     Item_func_set_user_var can't substitute something else on its place =>
     0 can be passed as last argument (reference on item)
@@ -1980,7 +1989,7 @@ int set_var_user::check(THD *) {
   @retval
     -1   ERROR, message not sent
 */
-int set_var_user::light_check(THD *thd) {
+int set_var_user::light_check(THD &thd) {
   /*
     Item_func_set_user_var can't substitute something else on its place =>
     0 can be passed as last argument (reference on item)
@@ -1988,20 +1997,20 @@ int set_var_user::light_check(THD *thd) {
   return (user_var_item->fix_fields(thd, (Item **)nullptr));
 }
 
-int set_var_user::update(THD *thd) {
+int set_var_user::update(THD &thd) {
   if (user_var_item->update()) {
     /* Give an error if it's not given already */
     my_error(ER_SET_CONSTANTS_ONLY, MYF(0));
     return -1;
   }
-  if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+  if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->is_enabled())
-    thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+    thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
         ->mark_as_changed(thd, {});
   return 0;
 }
 
-bool set_var_user::print(const THD *thd, String *str) {
+bool set_var_user::print(const THD &thd, String *str) {
   user_var_item->print_assignment(thd, str, QT_ORDINARY);
   return true;
 }
@@ -2040,7 +2049,7 @@ set_var_password::~set_var_password() {
   @retval 0    failure
   @retval 1    success
 */
-int set_var_password::check(THD *thd) {
+int set_var_password::check(THD &thd) {
   /* Returns 1 as the function sends error to client */
   return check_change_password(thd, user->host.str, user->user.str,
                                retain_current_password)
@@ -2048,12 +2057,12 @@ int set_var_password::check(THD *thd) {
              : 0;
 }
 
-int set_var_password::update(THD *thd) {
+int set_var_password::update(THD &thd) {
   if (generate_password) {
-    thd->m_disable_password_validation = true;
+    thd.m_disable_password_validation = true;
     std::string generated_password;
     generate_random_password(&generated_password,
-                             thd->variables.generated_random_password_length);
+                             thd.variables.generated_random_password_length);
     /*
       We need to copy the password buffer here because it will be set to \0
       later by change_password() and since we're generated a random password
@@ -2061,8 +2070,8 @@ int set_var_password::update(THD *thd) {
       Because set_var_password never will get its destructor called we also
       need to move the string allocated memory to the THD mem root.
     */
-    password = thd->mem_strdup(generated_password.c_str());
-    str_generated_password = thd->mem_strdup(generated_password.c_str());
+    password = thd.mem_strdup(generated_password.c_str());
+    str_generated_password = thd.mem_strdup(generated_password.c_str());
   }
   /* Returns 1 as the function sends error to client */
   auto res = change_password(thd, user, password, current_password,
@@ -2072,7 +2081,7 @@ int set_var_password::update(THD *thd) {
   return res;
 }
 
-bool set_var_password::print(const THD *thd, String *str) {
+bool set_var_password::print(const THD &thd, String *str) {
   if (user->user.str != nullptr && user->user.length > 0) {
     str->append(STRING_WITH_LEN("PASSWORD FOR "));
     append_identifier(thd, str, user->user.str, user->user.length);
@@ -2097,7 +2106,7 @@ bool set_var_password::print(const THD *thd, String *str) {
   Functions to handle SET NAMES and SET CHARACTER SET
 *****************************************************************************/
 
-int set_var_collation_client::check(THD *) {
+int set_var_collation_client::check(THD &) {
   /* Currently, UCS-2 cannot be used as a client character set */
   if (!is_supported_parser_charset(character_set_client)) {
     my_error(ER_WRONG_VALUE_FOR_VAR, MYF(0), "character_set_client",
@@ -2107,35 +2116,35 @@ int set_var_collation_client::check(THD *) {
   return 0;
 }
 
-int set_var_collation_client::update(THD *thd) {
-  thd->variables.character_set_client = character_set_client;
-  thd->variables.character_set_results = character_set_results;
-  thd->variables.collation_connection = collation_connection;
-  thd->update_charset();
+int set_var_collation_client::update(THD &thd) {
+  thd.variables.character_set_client = character_set_client;
+  thd.variables.character_set_results = character_set_results;
+  thd.variables.collation_connection = collation_connection;
+  thd.update_charset();
 
   /* Mark client collation variables as changed */
-  if (thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)->is_enabled()) {
+  if (thd.session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)->is_enabled()) {
     const LEX_CSTRING cs_client = {STRING_WITH_LEN("character_set_client")};
-    thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
+    thd.session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
         ->mark_as_changed(thd, cs_client);
     const LEX_CSTRING cs_results = {STRING_WITH_LEN("character_set_results")};
-    thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
+    thd.session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
         ->mark_as_changed(thd, cs_results);
     const LEX_CSTRING cs_connection = {
         STRING_WITH_LEN("character_set_connection")};
-    thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
+    thd.session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
         ->mark_as_changed(thd, cs_connection);
   }
-  if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+  if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->is_enabled())
-    thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+    thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
         ->mark_as_changed(thd, {});
-  thd->protocol_text->init(thd);
-  thd->protocol_binary->init(thd);
+  thd.protocol_text->init(thd);
+  thd.protocol_binary->init(thd);
   return 0;
 }
 
-bool set_var_collation_client::print(const THD *, String *str) {
+bool set_var_collation_client::print(const THD &, String *str) {
   str->append((set_cs_flags & SET_CS_NAMES) ? "NAMES " : "CHARACTER SET ");
   if (set_cs_flags & SET_CS_DEFAULT)
     str->append("DEFAULT");

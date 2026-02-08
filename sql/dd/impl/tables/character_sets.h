@@ -68,7 +68,7 @@ class Character_sets : public Entity_object_table_impl {
 
   Character_sets();
 
-  bool populate(THD *thd) const override;
+  bool populate(THD &thd) const override;
 
   // Charset objects are not created and cached, the keys are just referenced
   // in FK constraints from other tables. Accessing charset information from

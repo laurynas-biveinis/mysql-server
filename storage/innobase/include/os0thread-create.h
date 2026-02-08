@@ -122,7 +122,7 @@ class MySQL_thread {
 
   /** Destroy a THD instance.
   @param[in,out] thd            Instance to destroy. */
-  void destroy_mysql_thd(THD *thd) noexcept { destroy_thd(thd); }
+  void destroy_mysql_thd(THD *thd) noexcept { destroy_thd(*thd); }
 
  protected:
 #ifdef UNIV_PFS_THREAD

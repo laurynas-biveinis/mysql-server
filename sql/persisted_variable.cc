@@ -208,11 +208,11 @@ st_persist_var::st_persist_var() {
   is_null = false;
 }
 
-st_persist_var::st_persist_var(THD *thd) {
-  const my_timeval tv = thd->query_start_timeval_trunc(DATETIME_MAX_DECIMALS);
+st_persist_var::st_persist_var(THD &thd) {
+  const my_timeval tv = thd.query_start_timeval_trunc(DATETIME_MAX_DECIMALS);
   timestamp = tv.m_tv_sec * 1000000ULL + tv.m_tv_usec;
-  user = thd->security_context()->user().str;
-  host = thd->security_context()->host().str;
+  user = thd.security_context()->user().str;
+  host = thd.security_context()->host().str;
   is_null = false;
 }
 
@@ -423,15 +423,15 @@ void Persisted_variables_cache::remove_persisted_variable_from_all(
   this new values. If value is default then remove this entry from
   in-memory copy, else update existing key with new value
 
-   @param [in] thd           Pointer to connection handler
+   @param [in] thd           Reference to connection handler
    @param [in] setvar        Pointer to set_var which is being SET
 
    @return true  Failure
    @return false Success
 */
-bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
-  auto f = [this, thd, setvar](const System_variable_tracker &,
-                               sys_var *system_var) -> bool {
+bool Persisted_variables_cache::set_variable(THD &thd, set_var *setvar) {
+  auto f = [this, &thd, setvar](const System_variable_tracker &,
+                                sys_var *system_var) -> bool {
     char val_buf[1024] = {0};
     String utf8_str;
     bool is_null = false;
@@ -519,7 +519,7 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
       */
       remove_persisted_variable_from_all(name);
 
-      DEBUG_SYNC(thd, "in_set_persist_variables");
+      DEBUG_SYNC(&thd, "in_set_persist_variables");
       if ((setvar->type == OPT_PERSIST_ONLY && system_var->is_readonly()) ||
           system_var->is_persist_readonly()) {
         /* if present update variable with new value else insert into hash */
@@ -573,14 +573,14 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
     return false;
   };
 
-  return setvar->m_var_tracker.access_system_variable<bool>(thd, f).value_or(
+  return setvar->m_var_tracker.access_system_variable<bool>(&thd, f).value_or(
       true);
 }
 
 /**
   Retrieve variables value from sys_var
 
-   @param [in] thd           Pointer to connection handler
+   @param [in] thd           Reference to connection handler
    @param [in] system_var    Pointer to sys_var which is being SET
    @param [in] str           Pointer to String instance into which value
                              is copied
@@ -589,7 +589,7 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
    @return
      Pointer to String instance holding the value
 */
-String *Persisted_variables_cache::get_variable_value(THD *thd,
+String *Persisted_variables_cache::get_variable_value(THD &thd,
                                                       sys_var *system_var,
                                                       String *str,
                                                       bool *is_null) {
@@ -1014,12 +1014,12 @@ bool Persisted_variables_cache::set_persisted_options(
     thd->thread_stack = (char *)&thd;
     thd->set_new_thread_id();
     thd->store_globals();
-    lex_start(thd);
+    lex_start(*thd);
     /* create security context for bootstrap auth id */
     Security_context_factory default_factory(
-        thd, "bootstrap", "localhost", Default_local_authid(thd),
-        Grant_temporary_dynamic_privileges(thd, priv_list),
-        Grant_temporary_static_privileges(thd, static_priv_list),
+        *thd, "bootstrap", "localhost", Default_local_authid(*thd),
+        Grant_temporary_dynamic_privileges(*thd, priv_list),
+        Grant_temporary_static_privileges(*thd, static_priv_list),
         Drop_temporary_dynamic_privileges(priv_list));
     ctx = default_factory.create();
     /* attach this auth id to current security_context */
@@ -1029,7 +1029,7 @@ bool Persisted_variables_cache::set_persisted_options(
     thd->for_debug_only_is_set_persist_options = true;
 #endif
     new_thd = true;
-    alloc_and_copy_thd_dynamic_variables(thd, !plugin_options);
+    alloc_and_copy_thd_dynamic_variables(*thd, !plugin_options);
   }
   if (plugin_options) {
     assert(!new_thd);
@@ -1146,8 +1146,8 @@ bool Persisted_variables_cache::set_persisted_options(
         tmp_var_list.push_back(var);
         LEX *saved_lex = thd->lex, lex_tmp;
         thd->lex = &lex_tmp;
-        lex_start(thd);
-        if (sql_set_variables(thd, &tmp_var_list, false)) {
+        lex_start(*thd);
+        if (sql_set_variables(*thd, &tmp_var_list, false)) {
           thd->lex = saved_lex;
           /*
            If there is a connection and an error occurred during install
@@ -2191,7 +2191,7 @@ err:
   @return 0 Success
   @return 1 Failure
 */
-bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
+bool Persisted_variables_cache::reset_persisted_variables(THD &thd,
                                                           const char *name,
                                                           bool if_exists) {
   bool result = false, found = false;
@@ -2323,11 +2323,11 @@ Persisted_variables_cache::get_persisted_dynamic_variables() {
   Get SENSITIVE persisted variables
 */
 Persisted_variables_uset *
-Persisted_variables_cache::get_persisted_dynamic_sensitive_variables(THD *thd) {
-  if (thd != nullptr && thd->security_context()
-                                ->has_global_grant(STRING_WITH_LEN(
-                                    "SENSITIVE_VARIABLES_OBSERVER"))
-                                .first == true) {
+Persisted_variables_cache::get_persisted_dynamic_sensitive_variables(THD &thd) {
+  if (thd.security_context()
+              ->has_global_grant(STRING_WITH_LEN(
+                  "SENSITIVE_VARIABLES_OBSERVER"))
+              .first == true) {
     return &m_persisted_dynamic_sensitive_variables;
   }
   return nullptr;
@@ -2353,11 +2353,11 @@ Persisted_variables_cache::get_persisted_static_variables() {
   Get SENSITIVE persisted static variables
 */
 Persisted_variables_umap *
-Persisted_variables_cache::get_persisted_static_sensitive_variables(THD *thd) {
-  if (thd != nullptr && thd->security_context()
-                                ->has_global_grant(STRING_WITH_LEN(
-                                    "SENSITIVE_VARIABLES_OBSERVER"))
-                                .first == true) {
+Persisted_variables_cache::get_persisted_static_sensitive_variables(THD &thd) {
+  if (thd.security_context()
+              ->has_global_grant(STRING_WITH_LEN(
+                  "SENSITIVE_VARIABLES_OBSERVER"))
+              .first == true) {
     return &m_persisted_static_sensitive_variables;
   }
   return nullptr;

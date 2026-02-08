@@ -379,7 +379,7 @@ bool fetch_schema_component_names_by_criteria(
       T::DD_table::create_key_by_schema_id(schema->id()));
 
   // Setup read only DD transaction.
-  dd::Transaction_ro trx(thd, ISO_READ_COMMITTED);
+  dd::Transaction_ro trx(*thd, ISO_READ_COMMITTED);
 
   trx.otx.register_tables<T>();
   dd::Raw_table *table = trx.otx.get_table<T>();
@@ -622,16 +622,16 @@ void Dictionary_client::Auto_releaser::dump() const {
 
 class Timestamp_timezone_guard {
  public:
-  Timestamp_timezone_guard(THD *thd) : m_thd(thd) {
-    m_tz = m_thd->variables.time_zone;
-    m_thd->variables.time_zone = my_tz_OFFSET0;
+  Timestamp_timezone_guard(THD &thd) : m_thd(thd) {
+    m_tz = m_thd.variables.time_zone;
+    m_thd.variables.time_zone = my_tz_OFFSET0;
   }
 
-  ~Timestamp_timezone_guard() { m_thd->variables.time_zone = m_tz; }
+  ~Timestamp_timezone_guard() { m_thd.variables.time_zone = m_tz; }
 
  private:
   ::Time_zone *m_tz;
-  THD *m_thd;
+  THD &m_thd;
 };
 
 // Get a dictionary object.
@@ -645,7 +645,7 @@ bool Dictionary_client::acquire(const K &key, const T **object,
   *object = nullptr;
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   DBUG_EXECUTE_IF("fail_while_acquiring_dd_object", {
     my_error(ER_LOCK_WAIT_TIMEOUT, MYF(0));
     return true;
@@ -687,7 +687,7 @@ bool Dictionary_client::acquire(const K &key, const T **object,
   *local_committed = false;
 
   // Get the object from the shared cache.
-  if (Shared_dictionary_cache::instance()->get(m_thd, key, &element)) {
+  if (Shared_dictionary_cache::instance()->get(*m_thd, key, &element)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
     return true;
   }
@@ -825,9 +825,8 @@ size_t Dictionary_client::release(Object_registry *registry) {
 }
 
 // Initialize an instance with a default auto releaser.
-Dictionary_client::Dictionary_client(THD *thd)
-    : m_thd(thd), m_current_releaser(&m_default_releaser) {
-  assert(m_thd);
+Dictionary_client::Dictionary_client(THD &thd)
+    : m_thd(&thd), m_current_releaser(&m_default_releaser) {
   // We cannot fully initialize the m_default_releaser in the member
   // initialization list since 'this' isn't fully initialized at that point.
   // Thus, we do it here.
@@ -871,7 +870,7 @@ bool Dictionary_client::acquire(Object_id id, const T **object) {
   Auto_releaser releaser(this);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   bool local_committed = false;
   bool local_uncommitted = false;
@@ -902,7 +901,7 @@ bool Dictionary_client::acquire_for_modification(Object_id id, T **object) {
   Auto_releaser releaser(this);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   bool local_committed = false;
   bool local_uncommitted = false;
@@ -935,7 +934,7 @@ bool Dictionary_client::acquire_uncached_impl(Object_id id, T **object) {
 
   // Read the uncached dictionary object.
   bool error = Shared_dictionary_cache::instance()->get_uncached(
-      m_thd, key, ISO_READ_COMMITTED, &stored_object);
+      *m_thd, key, ISO_READ_COMMITTED, &stored_object);
   if (!error) {
     // We do not verify proper MDL locking here since the
     // returned object is owned by the caller.
@@ -1007,7 +1006,7 @@ bool Dictionary_client::acquire_uncached_uncommitted_impl(Object_id id,
   // isolation level.
   const typename T::Cache_partition *stored_object = nullptr;
   bool error = Shared_dictionary_cache::instance()->get_uncached(
-      m_thd, key, ISO_READ_UNCOMMITTED, &stored_object);
+      *m_thd, key, ISO_READ_UNCOMMITTED, &stored_object);
   if (!error) {
     // Here, stored_object is a newly created instance, so we do not need to
     // clone() it, but we must delete it if dynamic cast fails.
@@ -1056,7 +1055,7 @@ bool Dictionary_client::acquire(const String_type &object_name,
   Auto_releaser releaser(this);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   const typename T::Cache_partition *cached_object = nullptr;
 
   bool local_committed = false;
@@ -1093,7 +1092,7 @@ bool Dictionary_client::acquire_for_modification(const String_type &object_name,
   Auto_releaser releaser(this);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   const typename T::Cache_partition *cached_object = nullptr;
 
   bool local_committed = false;
@@ -1127,7 +1126,7 @@ bool Dictionary_client::acquire(const String_type &schema_name,
   assert(m_current_releaser->m_prev != nullptr);
 
   // We must make sure the schema is released and unlocked in the right order.
-  Schema_MDL_locker mdl_locker(m_thd);
+  Schema_MDL_locker mdl_locker(*m_thd);
   Auto_releaser releaser(this);
 
   assert(object);
@@ -1156,7 +1155,7 @@ bool Dictionary_client::acquire(const String_type &schema_name,
   // Acquire the dictionary object.
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   const typename T::Cache_partition *cached_object = nullptr;
 
   bool local_committed = false;
@@ -1183,7 +1182,7 @@ bool Dictionary_client::acquire_for_modification(const String_type &schema_name,
                                                  const String_type &object_name,
                                                  T **object) {
   // We must make sure the schema is released and unlocked in the right order.
-  Schema_MDL_locker mdl_locker(m_thd);
+  Schema_MDL_locker mdl_locker(*m_thd);
   Auto_releaser releaser(this);
 
   assert(object);
@@ -1211,7 +1210,7 @@ bool Dictionary_client::acquire_for_modification(const String_type &schema_name,
   const typename T::Cache_partition *cached_object = nullptr;
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   bool local_committed = false;
   bool local_uncommitted = false;
@@ -1242,7 +1241,7 @@ bool Dictionary_client::acquire(const String_type &schema_name,
                                 const String_type &object_name,
                                 const typename T::Cache_partition **object) {
   // We must make sure the schema is released and unlocked in the right order.
-  Schema_MDL_locker mdl_locker(m_thd);
+  Schema_MDL_locker mdl_locker(*m_thd);
   Auto_releaser releaser(this);
 
   assert(object);
@@ -1269,7 +1268,7 @@ bool Dictionary_client::acquire(const String_type &schema_name,
   T::update_name_key(&key, schema->id(), object_name);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   // Acquire the dictionary object.
   bool local_committed = false;
@@ -1292,7 +1291,7 @@ bool Dictionary_client::acquire_for_modification(
     const String_type &schema_name, const String_type &object_name,
     typename T::Cache_partition **object) {
   // We must make sure the schema is released and unlocked in the right order.
-  Schema_MDL_locker mdl_locker(m_thd);
+  Schema_MDL_locker mdl_locker(*m_thd);
   Auto_releaser releaser(this);
 
   assert(object);
@@ -1317,7 +1316,7 @@ bool Dictionary_client::acquire_for_modification(
   T::update_name_key(&key, schema->id(), object_name);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   // Acquire the dictionary object.
   const typename T::Cache_partition *cached_object = nullptr;
@@ -1365,7 +1364,7 @@ bool Dictionary_client::acquire_uncached_table_by_se_private_id(
 
   // Read the uncached dictionary object.
   if (Shared_dictionary_cache::instance()->get_uncached(
-          m_thd, key, ISO_READ_COMMITTED, &stored_object)) {
+          *m_thd, key, ISO_READ_COMMITTED, &stored_object)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
     return true;
   }
@@ -1411,7 +1410,7 @@ bool Dictionary_client::acquire_uncached_table_by_partition_se_private_id(
   // Read record directly from the tables.
   Object_id table_id;
   if (tables::Table_partitions::get_partition_table_id(
-          m_thd, engine, se_partition_id, &table_id)) {
+          *m_thd, engine, se_partition_id, &table_id)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
     return true;
   }
@@ -1444,7 +1443,7 @@ static bool get_index_statistics_entries(
     Use READ UNCOMMITTED isolation, so this method works correctly when
     called from the middle of atomic ALTER TABLE statement.
   */
-  dd::Transaction_ro trx(thd, ISO_READ_UNCOMMITTED);
+  dd::Transaction_ro trx(*thd, ISO_READ_UNCOMMITTED);
 
   // Open the DD tables holding dynamic table statistics.
   trx.otx.register_tables<dd::Table_stat>();
@@ -1521,7 +1520,7 @@ bool Dictionary_client::remove_table_dynamic_statistics(
         Use READ UNCOMMITTED isolation, so this method works correctly when
         called from the middle of atomic ALTER TABLE statement.
       */
-      if (Storage_adapter::get(m_thd, *key, ISO_READ_UNCOMMITTED, false,
+      if (Storage_adapter::get(*m_thd, *key, ISO_READ_UNCOMMITTED, false,
                                &idx_stat)) {
         assert(m_thd->is_error() || m_thd->killed);
         return true;
@@ -1529,7 +1528,7 @@ bool Dictionary_client::remove_table_dynamic_statistics(
 
       // Drop the entry.
       if (idx_stat &&
-          Storage_adapter::drop(m_thd, const_cast<Index_stat *>(idx_stat))) {
+          Storage_adapter::drop(*m_thd, const_cast<Index_stat *>(idx_stat))) {
         assert(m_thd->is_error() || m_thd->killed);
         return true;
       }
@@ -1555,7 +1554,7 @@ bool Dictionary_client::remove_table_dynamic_statistics(
     called from the middle of atomic ALTER TABLE statement.
   */
   const Table_stat *tab_stat = nullptr;
-  if (Storage_adapter::get(m_thd, *key, ISO_READ_UNCOMMITTED, false,
+  if (Storage_adapter::get(*m_thd, *key, ISO_READ_UNCOMMITTED, false,
                            &tab_stat)) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
@@ -1563,7 +1562,7 @@ bool Dictionary_client::remove_table_dynamic_statistics(
 
   // Drop the entry.
   if (tab_stat &&
-      Storage_adapter::drop(m_thd, const_cast<Table_stat *>(tab_stat))) {
+      Storage_adapter::drop(*m_thd, const_cast<Table_stat *>(tab_stat))) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
   }
@@ -1671,7 +1670,7 @@ bool Dictionary_client::get_table_name_by_trigger_name(
 
   // Read record directly from the tables.
   Object_id table_id;
-  if (tables::Triggers::get_trigger_table_id(m_thd, schema.id(), trigger_name,
+  if (tables::Triggers::get_trigger_table_id(*m_thd, schema.id(), trigger_name,
                                              &table_id)) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
@@ -1681,7 +1680,7 @@ bool Dictionary_client::get_table_name_by_trigger_name(
   const Table::Cache_partition *stored_object = nullptr;
 
   bool error = Shared_dictionary_cache::instance()->get_uncached(
-      m_thd, key, ISO_READ_COMMITTED, &stored_object);
+      *m_thd, key, ISO_READ_COMMITTED, &stored_object);
 
   if (!error) {
     // Dynamic cast may legitimately return nullptr if the stored
@@ -1725,7 +1724,7 @@ bool Dictionary_client::check_foreign_key_exists(
 
   // Get info directly from the tables.
   if (tables::Foreign_keys::check_foreign_key_exists(
-          m_thd, schema.id(), foreign_key_name, exists)) {
+          *m_thd, schema.id(), foreign_key_name, exists)) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
   }
@@ -1750,7 +1749,7 @@ bool Dictionary_client::check_constraint_exists(
 
   // Get info directly from the tables.
   if (tables::Check_constraints::check_constraint_exists(
-          m_thd, schema.id(), check_cons_name, exists)) {
+          *m_thd, schema.id(), check_cons_name, exists)) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
   }
@@ -1761,7 +1760,7 @@ bool Dictionary_client::check_constraint_exists(
 template <typename T>
 bool fetch_raw_record(THD *thd,
                       std::function<bool(Raw_record *)> const &processor) {
-  Transaction_ro trx(thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
 
   trx.otx.register_tables<T>();
   Raw_table *table = trx.otx.get_table<T>();
@@ -1945,7 +1944,7 @@ bool Dictionary_client::foreach (
     const Object_key *object_key,
     std::function<bool(std::unique_ptr<Object_type> &)> const &processor)
     const {
-  Transaction_ro trx(m_thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(*m_thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<typename Object_type::Cache_partition>();
   Raw_table *table = trx.otx.get_table<typename Object_type::Cache_partition>();
   assert(table);
@@ -1974,7 +1973,7 @@ bool Dictionary_client::foreach (
       // transaction to avoid opening the same index twice, which we would
       // otherwise do for e.g. tables.
       {
-        Transaction_ro sub_trx(m_thd, ISO_READ_COMMITTED);
+        Transaction_ro sub_trx(*m_thd, ISO_READ_COMMITTED);
         sub_trx.otx.register_tables<typename Object_type::Cache_partition>();
 
         if (sub_trx.otx.open_tables()) {
@@ -2072,7 +2071,7 @@ template <typename T>
 bool Dictionary_client::is_user_definer(const LEX_USER &user,
                                         bool *is_definer) const {
   // Start RO transaction.
-  dd::Transaction_ro trx(m_thd, ISO_READ_COMMITTED);
+  dd::Transaction_ro trx(*m_thd, ISO_READ_COMMITTED);
 
   // Register and open tables.
   trx.otx.register_tables<T>();
@@ -2111,7 +2110,7 @@ bool Dictionary_client::fetch_referencing_views_object_id(
     called from the middle of atomic DROP TABLE/DATABASE or
     RENAME TABLE statements.
   */
-  dd::Transaction_ro trx(m_thd, ISO_READ_UNCOMMITTED);
+  dd::Transaction_ro trx(*m_thd, ISO_READ_UNCOMMITTED);
 
   // Register View_table_usage/View_routine_usage.
   trx.otx.register_tables<T>();
@@ -2155,7 +2154,7 @@ bool Dictionary_client::fetch_fk_children_uncached(
     std::vector<String_type> *children_schemas,
     std::vector<String_type> *children_names) {
   dd::Transaction_ro trx(
-      m_thd, uncommitted ? ISO_READ_UNCOMMITTED : ISO_READ_COMMITTED);
+      *m_thd, uncommitted ? ISO_READ_UNCOMMITTED : ISO_READ_COMMITTED);
 
   trx.otx.register_tables<Foreign_key>();
   Raw_table *foreign_keys_table = trx.otx.get_table<Foreign_key>();
@@ -2310,26 +2309,26 @@ void Dictionary_client::invalidate(const T *object) {
 */
 
 template <typename T>
-static bool is_backup_lock_and_grl_acquired(THD *thd) {
-  return !mysqld_server_started || thd->is_dd_system_thread() ||
-         (thd->mdl_context.owns_equal_or_stronger_lock(
+static bool is_backup_lock_and_grl_acquired(THD &thd) {
+  return !mysqld_server_started || thd.is_dd_system_thread() ||
+         (thd.mdl_context.owns_equal_or_stronger_lock(
               MDL_key::BACKUP_LOCK, "", "", MDL_INTENTION_EXCLUSIVE) &&
-          thd->mdl_context.owns_equal_or_stronger_lock(
+          thd.mdl_context.owns_equal_or_stronger_lock(
               MDL_key::GLOBAL, "", "", MDL_INTENTION_EXCLUSIVE));
 }
 
 template <>
-bool is_backup_lock_and_grl_acquired<Charset>(THD *) {
+bool is_backup_lock_and_grl_acquired<Charset>(THD &) {
   return true;
 }
 
 template <>
-bool is_backup_lock_and_grl_acquired<Collation>(THD *) {
+bool is_backup_lock_and_grl_acquired<Collation>(THD &) {
   return true;
 }
 
 template <>
-bool is_backup_lock_and_grl_acquired<Column_statistics>(THD *) {
+bool is_backup_lock_and_grl_acquired<Column_statistics>(THD &) {
   return true;
 }
 #endif
@@ -2340,9 +2339,9 @@ bool Dictionary_client::drop(const T *object) {
   // Check proper MDL lock.
   assert(MDL_checker::is_write_locked(m_thd, object));
 
-  assert(is_backup_lock_and_grl_acquired<T>(m_thd));
+  assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
-  if (Storage_adapter::drop(m_thd, object)) {
+  if (Storage_adapter::drop(*m_thd, object)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
     return true;
   }
@@ -2380,10 +2379,10 @@ bool Dictionary_client::store(T *object) {
   assert(!element);
 #endif
 
-  assert(is_backup_lock_and_grl_acquired<T>(m_thd));
+  assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
   // Store dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   // Most DD objects have invalid object IDs when they're created. The ID is
   // replaced with an auto-generated (AUTO_INCREMENT) value when they are
@@ -2397,7 +2396,7 @@ bool Dictionary_client::store(T *object) {
 
   // Check proper MDL lock.
   assert(MDL_checker::is_write_locked(m_thd, object));
-  if (Storage_adapter::store(m_thd, object)) return true;
+  if (Storage_adapter::store(*m_thd, object)) return true;
 
   assert(object->id() != INVALID_OBJECT_ID);
   register_uncommitted_object(object->clone());
@@ -2408,15 +2407,15 @@ bool Dictionary_client::store(T *object) {
 template <>
 bool Dictionary_client::store(Table_stat *object) {
   // Store dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
-  return Storage_adapter::store<Table_stat>(m_thd, object);
+  Timestamp_timezone_guard ts(*m_thd);
+  return Storage_adapter::store<Table_stat>(*m_thd, object);
 }
 
 template <>
 bool Dictionary_client::store(Index_stat *object) {
   // Store dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
-  return Storage_adapter::store<Index_stat>(m_thd, object);
+  Timestamp_timezone_guard ts(*m_thd);
+  return Storage_adapter::store<Index_stat>(*m_thd, object);
 }
 
 // Update a persisted dictionary object, but keep the shared cache unchanged.
@@ -2440,10 +2439,10 @@ bool Dictionary_client::update(T *new_object) {
   assert(!element);
 #endif
 
-  assert(is_backup_lock_and_grl_acquired<T>(m_thd));
+  assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
   // Store dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   // new_object->id() may or may not be reflected in the uncommitted registry.
   const typename T::Id_key id_key(new_object->id());
@@ -2474,7 +2473,7 @@ bool Dictionary_client::update(T *new_object) {
     We first store the new object. If store() fails, there is not a
     lot to do except returning true.
   */
-  if (Storage_adapter::store(m_thd, new_object)) return true;
+  if (Storage_adapter::store(*m_thd, new_object)) return true;
 
   /*
     Remove the old sdi after store() has successfully written the
@@ -2485,7 +2484,7 @@ bool Dictionary_client::update(T *new_object) {
     does not depend on the name and the store is a transactional
     update).
   */
-  if (sdi::drop_after_update(m_thd, old_object, new_object)) {
+  if (sdi::drop_after_update(*m_thd, old_object, new_object)) {
     return true;
   }
 
@@ -2634,7 +2633,7 @@ void Dictionary_client::remove_uncommitted_objects(
         DBUG_EVALUATE_IF("skip_dd_table_access_check", false, true)) {
       const typename T::Cache_partition *stored_object = nullptr;
       if (!Shared_dictionary_cache::instance()->get_uncached(
-              m_thd, id_key, ISO_READ_UNCOMMITTED, &stored_object))
+              *m_thd, id_key, ISO_READ_UNCOMMITTED, &stored_object))
         assert(stored_object == nullptr);
     }
 

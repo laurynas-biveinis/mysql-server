@@ -63,7 +63,7 @@ size_t normalize_string(const CHARSET_INFO *cs, const String_type &src,
 
   @returns false on success, otherwise true.
 */
-bool check_if_server_ddse_readonly(THD *thd, const char *schema_name = nullptr);
+bool check_if_server_ddse_readonly(THD &thd, const char *schema_name = nullptr);
 
 ///////////////////////////////////////////////////////////////////////////
 

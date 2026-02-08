@@ -317,7 +317,7 @@ class LogicalOrderings {
   friend class OrderingElementsGuard;
 
  public:
-  explicit LogicalOrderings(THD *thd);
+  explicit LogicalOrderings(THD &thd);
 
   // Maps the Item to an opaque integer handle. Deduplicates items as we go,
   // inserting new ones if needed.
@@ -354,7 +354,7 @@ class LogicalOrderings {
   // all tables).
   //
   // The empty ordering/grouping is always index 0.
-  int AddOrdering(THD *thd, Ordering order, bool interesting, bool used_at_end,
+  int AddOrdering(THD &thd, Ordering order, bool interesting, bool used_at_end,
                   table_map homogenize_tables) {
     return AddOrderingInternal(thd, order,
                                interesting ? OrderingWithInfo::INTERESTING
@@ -377,7 +377,7 @@ class LogicalOrderings {
   // Add a functional dependency that may be applied at some point
   // during the query planning. Same guarantees as AddOrdering().
   // The special “decay” FD is always index 0.
-  int AddFunctionalDependency(THD *thd, FunctionalDependency fd);
+  int AddFunctionalDependency(THD &thd, FunctionalDependency fd);
 
   // NOTE: Will include the decay (epsilon) FD.
   int num_fds() const { return m_fds.size(); }
@@ -411,7 +411,7 @@ class LogicalOrderings {
   // actual interesting order later, after the FDs have been applied). These are
   // usually at the end, but may also be deduplicated against uninteresting
   // orders, which will then be marked as interesting.
-  void Build(THD *thd);
+  void Build(THD &thd);
 
   // These are only available after Build() has been called.
   // They are stateless and used in the actual planning phase.
@@ -729,14 +729,14 @@ class LogicalOrderings {
   }
 
   // Helper for AddOrdering().
-  int AddOrderingInternal(THD *thd, Ordering order, OrderingWithInfo::Type type,
+  int AddOrderingInternal(THD &thd, Ordering order, OrderingWithInfo::Type type,
                           bool used_at_end, table_map homogenize_tables);
 
   // See comment in .cc file.
-  void PruneUninterestingOrders(THD *thd);
+  void PruneUninterestingOrders(THD &thd);
 
   // See comment in .cc file.
-  void PruneFDs(THD *thd);
+  void PruneFDs(THD &thd);
 
   // See comment in .cc file.
   bool ImpliedByEarlierElements(ItemHandle item, Ordering::Elements prefix,
@@ -749,27 +749,27 @@ class LogicalOrderings {
   void RecanonicalizeGroupings();
 
   // See comment in .cc file.
-  void AddFDsFromComputedItems(THD *thd);
+  void AddFDsFromComputedItems(THD &thd);
 
   // See comment in .cc file.
-  void AddFDsFromAggregateItems(THD *thd);
+  void AddFDsFromAggregateItems(THD &thd);
 
   // See comment in .cc file.
   Bounds_checked_array<ItemHandle> CollectHeadForStaticWindowFunction(
-      THD *thd, ItemHandle argument_item, Window *window);
+      THD &thd, ItemHandle argument_item, Window *window);
 
   // See comment in .cc file.
-  void AddFDsFromConstItems(THD *thd);
+  void AddFDsFromConstItems(THD &thd);
 
   // Populates ItemInfo::can_be_added_by_fd.
   void FindElementsThatCanBeAddedByFDs();
 
-  void PreReduceOrderings(THD *thd);
-  void CreateOrderingsFromGroupings(THD *thd);
-  void CreateOrderingsFromRollups(THD *thd);
-  void CreateHomogenizedOrderings(THD *thd);
+  void PreReduceOrderings(THD &thd);
+  void CreateOrderingsFromGroupings(THD &thd);
+  void CreateOrderingsFromRollups(THD &thd);
+  void CreateHomogenizedOrderings(THD &thd);
   void AddHomogenizedOrderingIfPossible(
-      THD *thd, const Ordering &reduced_ordering, bool used_at_end,
+      THD &thd, const Ordering &reduced_ordering, bool used_at_end,
       int table_idx,
       Bounds_checked_array<std::pair<ItemHandle, ItemHandle>>
           reverse_canonical);
@@ -781,21 +781,21 @@ class LogicalOrderings {
   // See comment in .cc file.
   bool CouldBecomeInterestingOrdering(const Ordering &ordering) const;
 
-  void BuildNFSM(THD *thd);
-  void AddRollupFromOrder(THD *thd, int state_idx, const Ordering &ordering);
-  void AddGroupingFromOrder(THD *thd, int state_idx, const Ordering &ordering);
-  void AddGroupingFromRollup(THD *thd, int state_idx, const Ordering &ordering);
-  void TryAddingOrderWithElementInserted(THD *thd, int state_idx, int fd_idx,
+  void BuildNFSM(THD &thd);
+  void AddRollupFromOrder(THD &thd, int state_idx, const Ordering &ordering);
+  void AddGroupingFromOrder(THD &thd, int state_idx, const Ordering &ordering);
+  void AddGroupingFromRollup(THD &thd, int state_idx, const Ordering &ordering);
+  void TryAddingOrderWithElementInserted(THD &thd, int state_idx, int fd_idx,
                                          Ordering old_ordering,
                                          size_t start_point,
                                          ItemHandle item_to_add,
                                          enum_order direction);
-  void PruneNFSM(THD *thd);
+  void PruneNFSM(THD &thd);
   bool AlwaysActiveFD(int fd_idx);
-  void FinalizeDFSMState(THD *thd, int state_idx);
+  void FinalizeDFSMState(THD &thd, int state_idx);
   void ExpandThroughAlwaysActiveFDs(Mem_root_array<int> *nfsm_states,
                                     int *generation, int extra_allowed_fd_idx);
-  void ConvertNFSMToDFSM(THD *thd);
+  void ConvertNFSMToDFSM(THD &thd);
 
   // Populates state_idx for every ordering in m_ordering.
   void FindInitialStatesForOrdering();
@@ -803,12 +803,12 @@ class LogicalOrderings {
   // If a state with the given ordering already exists (artificial or not),
   // returns its index. Otherwise, adds an artificial state with the given
   // order and returns its index.
-  int AddArtificialState(THD *thd, const Ordering &ordering);
+  int AddArtificialState(THD &thd, const Ordering &ordering);
 
   // Add an edge from state_idx to an state with the given ordering; if there is
   // no such state, adds an artificial state with it (taking a copy, so does not
   // need to take ownership).
-  void AddEdge(THD *thd, int state_idx, int required_fd_idx,
+  void AddEdge(THD &thd, int state_idx, int required_fd_idx,
                const Ordering &ordering);
 
   // Returns true if the given (non-DECAY) functional dependency applies to the

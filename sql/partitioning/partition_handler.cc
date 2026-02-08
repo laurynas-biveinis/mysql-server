@@ -84,8 +84,8 @@ namespace dd {
 class Table;
 }  // namespace dd
 
-// In sql_class.cc:
-int thd_binlog_format(const MYSQL_THD thd);
+// In sql_thd_internal_api.cc:
+int thd_binlog_format(const THD &thd);
 
 /** operation names for the enum_part_operation. */
 static const char *opt_op_name[] = {
@@ -727,7 +727,7 @@ void Partition_helper::get_auto_increment_first_field(
     this first one, we must exclusively lock the generator until the statement
     is done.
   */
-  const int binlog_format = thd_binlog_format(thd);
+  const int binlog_format = thd_binlog_format(*thd);
   if (!m_auto_increment_safe_stmt_log_lock &&
       thd->lex->sql_command != SQLCOM_INSERT &&
       binlog_format != BINLOG_FORMAT_UNSPEC &&
@@ -915,7 +915,7 @@ bool Partition_helper::print_partition_error(int error) {
   if ((error == HA_ERR_NO_PARTITION_FOUND) &&
       (thd->lex->alter_info == nullptr ||
        !(thd->lex->alter_info->flags & Alter_info::ALTER_TRUNCATE_PARTITION))) {
-    m_part_info->print_no_partition_found(thd, m_table);
+    m_part_info->print_no_partition_found(*thd, m_table);
     // print_no_partition_found() reports an error, so we can just return here.
     return false;
   } else if (error == HA_ERR_ROW_IN_WRONG_PARTITION) {
@@ -958,7 +958,7 @@ bool Partition_helper::print_partition_error(int error) {
              m_table->s->table_name.str, str.c_ptr_safe());
 
       max_length =
-          (MYSQL_ERRMSG_SIZE - strlen(ER_THD(thd, ER_ROW_IN_WRONG_PARTITION)));
+          (MYSQL_ERRMSG_SIZE - strlen(ER_THD(*thd, ER_ROW_IN_WRONG_PARTITION)));
       if (str.length() >= max_length) {
         str.length(max_length - 4);
         str.append(STRING_WITH_LEN("..."));

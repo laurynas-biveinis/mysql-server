@@ -33,7 +33,7 @@
 #include "sql/table.h"
 
 ReverseIndexRangeScanIterator::ReverseIndexRangeScanIterator(
-    THD *thd, TABLE *table, ha_rows *examined_rows, double expected_rows,
+    THD &thd, TABLE *table, ha_rows *examined_rows, double expected_rows,
     uint index, MEM_ROOT *return_mem_root, uint mrr_flags,
     Bounds_checked_array<QUICK_RANGE *> ranges, bool using_extended_key_parts)
     : TableRowIterator(thd, table),

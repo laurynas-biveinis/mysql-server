@@ -98,13 +98,13 @@ class Modification_plan {
   bool zero_result;           ///< true <=> plan will not be executed
   ha_rows examined_rows;  ///< # of rows expected to be examined in the table
 
-  Modification_plan(THD *thd_arg, enum_mod_type mt, TABLE *table_arg,
+  Modification_plan(THD &thd_arg, enum_mod_type mt, TABLE *table_arg,
                     enum join_type type_arg, AccessPath *quick_arg,
                     Item *condition_arg, uint key_arg, ha_rows limit_arg,
                     bool need_tmp_table_arg, bool need_sort_arg,
                     bool used_key_is_modified_arg, ha_rows rows);
 
-  Modification_plan(THD *thd_arg, enum_mod_type mt, TABLE *table_arg,
+  Modification_plan(THD &thd_arg, enum_mod_type mt, TABLE *table_arg,
                     const char *message_arg, bool zero_result_arg,
                     ha_rows rows);
 
@@ -150,13 +150,13 @@ class Query_result_explain : public Query_result_send {
   bool use_protocol_adapter() const override { return false; }
 
  protected:
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override {
     return Query_result_send::prepare(thd, list, u) ||
            interceptor->prepare(thd, list, u);
   }
 
-  bool start_execution(THD *thd) override {
+  bool start_execution(THD &thd) override {
     return Query_result_send::start_execution(thd) ||
            interceptor->start_execution(thd);
   }
@@ -179,25 +179,25 @@ class Query_result_explain_into_var final : public Query_result_explain {
                                 std::string_view variable_name)
       : Query_result_explain(expr, child), m_variable_name(variable_name) {}
 
-  bool send_result_set_metadata(THD *, const mem_root_deque<Item *> &,
+  bool send_result_set_metadata(THD &, const mem_root_deque<Item *> &,
                                 uint) override {
     return false;
   }
 
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
 
-  bool send_eof(THD *thd) override;
+  bool send_eof(THD &thd) override;
 
  private:
   std::string_view m_variable_name;
 };
 
-bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
+bool explain_single_table_modification(THD &explain_thd, const THD &query_thd,
                                        const Modification_plan *plan,
                                        Query_block *select);
-bool explain_query(THD *explain_thd, const THD *query_thd,
+bool explain_query(THD &explain_thd, const THD &query_thd,
                    Query_expression *unit);
-bool explain_query_specification(THD *explain_thd, const THD *query_thd,
+bool explain_query_specification(THD &explain_thd, const THD &query_thd,
                                  Query_term *query_term,
                                  enum_parsing_context ctx);
 
@@ -210,7 +210,7 @@ class Sql_cmd_explain_other_thread final : public Sql_cmd {
     return SQLCOM_EXPLAIN_OTHER;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /// connection_id in EXPLAIN FOR CONNECTION \<connection_id\>
@@ -218,7 +218,7 @@ class Sql_cmd_explain_other_thread final : public Sql_cmd {
 };
 
 // Used to generate the "query" field in JSON explain object.
-void print_query_for_explain(const THD *query_thd, Query_expression *unit,
+void print_query_for_explain(const THD &query_thd, Query_expression *unit,
                              String *str);
 
 #endif /* OPT_EXPLAIN_INCLUDED */

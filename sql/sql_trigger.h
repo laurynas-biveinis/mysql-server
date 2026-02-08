@@ -71,7 +71,7 @@ class Table;
     @retval true  Otherwise.
 */
 
-bool get_table_for_trigger(THD *thd, const LEX_CSTRING &db_name,
+bool get_table_for_trigger(THD &thd, const LEX_CSTRING &db_name,
                            const LEX_STRING &trigger_name,
                            bool continue_if_not_exist, Table_ref **table);
 
@@ -112,7 +112,7 @@ bool check_table_triggers_are_not_in_the_same_schema(const char *db_name,
     @retval true  Failure
 */
 
-bool acquire_mdl_for_trigger(THD *thd, const char *db, const char *trg_name,
+bool acquire_mdl_for_trigger(THD &thd, const char *db, const char *trg_name,
                              enum_mdl_type trigger_name_mdl_type);
 
 /**
@@ -127,7 +127,7 @@ bool acquire_mdl_for_trigger(THD *thd, const char *db, const char *trg_name,
     @retval true  Failure
 */
 
-bool acquire_exclusive_mdl_for_trigger(THD *thd, const char *db,
+bool acquire_exclusive_mdl_for_trigger(THD &thd, const char *db,
                                        const char *trg_name);
 /**
   Acquire shared MDL lock for a trigger in specified schema.
@@ -141,7 +141,7 @@ bool acquire_exclusive_mdl_for_trigger(THD *thd, const char *db,
     @retval true  Failure
 */
 
-inline bool acquire_shared_mdl_for_trigger(THD *thd, const char *db,
+inline bool acquire_shared_mdl_for_trigger(THD &thd, const char *db,
                                            const char *trg_name) {
   return acquire_mdl_for_trigger(thd, db, trg_name, MDL_SHARED_HIGH_PRIO);
 }
@@ -178,8 +178,8 @@ class Sql_cmd_ddl_trigger_common : public Sql_cmd_ddl {
  protected:
   Sql_cmd_ddl_trigger_common() : m_trigger_table(nullptr) {}
 
-  bool check_trg_priv_on_subj_table(THD *thd, Table_ref *table) const;
-  TABLE *open_and_lock_subj_table(THD *thd, Table_ref *tables,
+  bool check_trg_priv_on_subj_table(THD &thd, Table_ref *table) const;
+  TABLE *open_and_lock_subj_table(THD &thd, Table_ref *tables,
                                   MDL_ticket **mdl_ticket) const;
 
   /**
@@ -189,7 +189,7 @@ class Sql_cmd_ddl_trigger_common : public Sql_cmd_ddl {
     @param mdl_ticket  granted metadata lock
   */
 
-  void restore_original_mdl_state(THD *thd, MDL_ticket *mdl_ticket) const;
+  void restore_original_mdl_state(THD &thd, MDL_ticket *mdl_ticket) const;
 
   Table_ref *m_trigger_table{nullptr};
 };
@@ -208,7 +208,7 @@ class Sql_cmd_create_trigger : public Sql_cmd_ddl_trigger_common {
     return SQLCOM_CREATE_TRIGGER;
   }
 
-  bool execute(THD *thd) final;
+  bool execute(THD &thd) final;
 };
 
 /**
@@ -225,7 +225,7 @@ class Sql_cmd_drop_trigger : public Sql_cmd_ddl_trigger_common {
     return SQLCOM_DROP_TRIGGER;
   }
 
-  bool execute(THD *thd) final;
+  bool execute(THD &thd) final;
 };
 
 #endif /* SQL_TRIGGER_INCLUDED */

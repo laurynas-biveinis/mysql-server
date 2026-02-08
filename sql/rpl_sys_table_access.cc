@@ -145,7 +145,7 @@ bool Rpl_sys_table_access::open(enum thr_lock_type lock_type) {
   uint flags =
       (MYSQL_OPEN_IGNORE_GLOBAL_READ_LOCK | MYSQL_LOCK_IGNORE_GLOBAL_READ_ONLY |
        MYSQL_OPEN_IGNORE_FLUSH | MYSQL_LOCK_IGNORE_TIMEOUT);
-  if (open_and_lock_tables(m_thd, m_table_list, flags)) {
+  if (open_and_lock_tables(*m_thd, m_table_list, flags)) {
     /* purecov: begin inspected */
     m_error = true;
     goto err;
@@ -178,15 +178,15 @@ bool Rpl_sys_table_access::close(bool error, bool ignore_global_read_lock) {
   if (!m_thd) return false;
 
   if (error || m_error) {
-    trans_rollback_stmt(m_thd);
-    trans_rollback(m_thd);
+    trans_rollback_stmt(*m_thd);
+    trans_rollback(*m_thd);
     m_error = true;
   } else {
-    m_error = trans_commit_stmt(m_thd, ignore_global_read_lock) ||
-              trans_commit(m_thd, ignore_global_read_lock);
+    m_error = trans_commit_stmt(*m_thd, ignore_global_read_lock) ||
+              trans_commit(*m_thd, ignore_global_read_lock);
   }
 
-  close_thread_tables(m_thd);
+  close_thread_tables(*m_thd);
   delete[] m_table_list;
   m_table_list = nullptr;
 

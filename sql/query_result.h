@@ -94,7 +94,7 @@ class Query_result {
     @retval false Success
     @retval true  Error
   */
-  virtual bool change_query_result(THD *, Query_result *) { return false; }
+  virtual bool change_query_result(THD &, Query_result *) { return false; }
   /// @return true if an interceptor object is needed for EXPLAIN
   virtual bool need_explain_interceptor() const { return false; }
 
@@ -103,7 +103,7 @@ class Query_result {
 
     @returns false if success, true if error
   */
-  virtual bool prepare(THD *, const mem_root_deque<Item *> &,
+  virtual bool prepare(THD &, const mem_root_deque<Item *> &,
                        Query_expression *u) {
     unit = u;
     return false;
@@ -118,21 +118,21 @@ class Query_result {
 
     @returns false if success, true if error
   */
-  virtual bool start_execution(THD *) { return false; }
+  virtual bool start_execution(THD &) { return false; }
 
   /// Create table, only needed to support CREATE TABLE ... SELECT
-  virtual bool create_table_for_query_block(THD *) { return false; }
+  virtual bool create_table_for_query_block(THD &) { return false; }
   /*
     Because of peculiarities of prepared statements protocol
     we need to know number of columns in the result set (if
     there is a result set) apart from sending columns metadata.
   */
   virtual uint field_count(const mem_root_deque<Item *> &fields) const;
-  virtual bool send_result_set_metadata(THD *thd,
+  virtual bool send_result_set_metadata(THD &thd,
                                         const mem_root_deque<Item *> &list,
                                         uint flags) = 0;
-  virtual bool send_data(THD *thd, const mem_root_deque<Item *> &items) = 0;
-  virtual bool send_eof(THD *thd) = 0;
+  virtual bool send_data(THD &thd, const mem_root_deque<Item *> &items) = 0;
+  virtual bool send_eof(THD &thd) = 0;
   /**
     Check if this query result set supports cursors
 
@@ -142,7 +142,7 @@ class Query_result {
     my_error(ER_SP_BAD_CURSOR_QUERY, MYF(0));
     return true;
   }
-  virtual void abort_result_set(THD *) {}
+  virtual void abort_result_set(THD &) {}
   /**
     Cleanup after one execution of the unit, to be ready for a next execution
     inside the same statement.
@@ -192,7 +192,7 @@ class Query_result_interceptor : public Query_result {
  public:
   Query_result_interceptor() : Query_result() {}
   uint field_count(const mem_root_deque<Item *> &) const override { return 0; }
-  bool send_result_set_metadata(THD *, const mem_root_deque<Item *> &,
+  bool send_result_set_metadata(THD &, const mem_root_deque<Item *> &,
                                 uint) override {
     return false;
   }
@@ -208,12 +208,12 @@ class Query_result_send : public Query_result {
 
  public:
   Query_result_send() : Query_result(), is_result_set_started(false) {}
-  bool send_result_set_metadata(THD *thd, const mem_root_deque<Item *> &list,
+  bool send_result_set_metadata(THD &thd, const mem_root_deque<Item *> &list,
                                 uint flags) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  bool send_eof(THD *thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  bool send_eof(THD &thd) override;
   bool check_supports_cursor() const override { return false; }
-  void abort_result_set(THD *thd) override;
+  void abort_result_set(THD &thd) override;
   void cleanup() override { is_result_set_started = false; }
   /**
     An alternative implementation may provide an optimized protocol adapter
@@ -241,7 +241,7 @@ class Query_result_to_file : public Query_result_interceptor {
 
   bool needs_file_privilege() const override { return true; }
   bool check_supports_cursor() const override;
-  bool send_eof(THD *thd) override;
+  bool send_eof(THD &thd) override;
   void cleanup() override;
 };
 
@@ -253,10 +253,10 @@ class Query_result_to_object_store : public Query_result_interceptor {
   explicit Query_result_to_object_store(sql_exchange *ex)
       : Query_result_interceptor(), exchange(ex) {}
 
-  bool send_data(THD *, const mem_root_deque<Item *> &) override {
+  bool send_data(THD &, const mem_root_deque<Item *> &) override {
     return false;
   }
-  bool send_eof(THD *thd) override;
+  bool send_eof(THD &thd) override;
   void cleanup() override;
   bool export_result_to_object_storage() const override { return true; }
   bool use_protocol_adapter() const override { return true; }
@@ -296,20 +296,20 @@ class Query_result_export final : public Query_result_to_file {
   const CHARSET_INFO *write_cs;  // output charset
  public:
   explicit Query_result_export(sql_exchange *ex) : Query_result_to_file(ex) {}
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
-  bool start_execution(THD *thd) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
+  bool start_execution(THD &thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
   void cleanup() override;
 };
 
 class Query_result_dump : public Query_result_to_file {
  public:
   explicit Query_result_dump(sql_exchange *ex) : Query_result_to_file(ex) {}
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
-  bool start_execution(THD *thd) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
+  bool start_execution(THD &thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
 };
 
 class Query_dumpvar final : public Query_result_interceptor {
@@ -320,10 +320,10 @@ class Query_dumpvar final : public Query_result_interceptor {
   Query_dumpvar() : Query_result_interceptor(), row_count(0) {
     var_list.clear();
   }
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  bool send_eof(THD *thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  bool send_eof(THD &thd) override;
   bool check_supports_cursor() const override;
   void cleanup() override { row_count = 0; }
   /**
@@ -344,8 +344,8 @@ class Query_result_subquery : public Query_result_interceptor {
  public:
   explicit Query_result_subquery(Item_subselect *item_arg)
       : Query_result_interceptor(), item(item_arg) {}
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override = 0;
-  bool send_eof(THD *) override { return false; }
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override = 0;
+  bool send_eof(THD &) override { return false; }
 };
 
 #endif  // QUERY_RESULT_INCLUDED

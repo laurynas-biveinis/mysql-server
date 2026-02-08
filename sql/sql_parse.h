@@ -61,13 +61,13 @@ enum class enum_sp_type;
 
 extern "C" int test_if_data_home_dir(const char *dir);
 
-bool stmt_causes_implicit_commit(const THD *thd, uint mask);
+bool stmt_causes_implicit_commit(const THD &thd, uint mask);
 
 #ifndef NDEBUG
 extern void turn_parser_debug_on();
 #endif
 
-bool parse_sql(THD *thd, Parser_state *parser_state,
+bool parse_sql(THD &thd, Parser_state *parser_state,
                Object_creation_ctx *creation_ctx);
 
 void free_items(Item *item);
@@ -82,11 +82,11 @@ Comp_creator *comp_le_creator(bool invert);
 Comp_creator *comp_lt_creator(bool invert);
 Comp_creator *comp_ne_creator(bool invert);
 
-int prepare_schema_table(THD *thd, LEX *lex, Table_ident *table_ident,
+int prepare_schema_table(THD &thd, LEX *lex, Table_ident *table_ident,
                          enum enum_schema_tables schema_table_idx);
-void get_default_definer(THD *thd, LEX_USER *definer);
-LEX_USER *create_default_definer(THD *thd);
-LEX_USER *get_current_user(THD *thd, LEX_USER *user);
+void get_default_definer(THD &thd, LEX_USER *definer);
+LEX_USER *create_default_definer(THD &thd);
+LEX_USER *get_current_user(THD &thd, LEX_USER *user);
 bool check_string_char_length(const LEX_CSTRING &str, const char *err_msg,
                               size_t max_char_length, const CHARSET_INFO *cs,
                               bool no_error);
@@ -97,30 +97,30 @@ bool merge_sp_var_charset_and_collation(const CHARSET_INFO *charset,
                                         const CHARSET_INFO *collation,
                                         const CHARSET_INFO **to);
 bool check_host_name(const LEX_CSTRING &str);
-bool mysql_test_parse_for_slave(THD *thd);
+bool mysql_test_parse_for_slave(THD &thd);
 bool is_update_query(enum enum_sql_command command);
 bool is_explainable_query(enum enum_sql_command command);
 bool is_log_table_write_query(enum enum_sql_command command);
-bool alloc_query(THD *thd, const char *packet, size_t packet_length);
-void dispatch_sql_command(THD *thd, Parser_state *parser_state,
+bool alloc_query(THD &thd, const char *packet, size_t packet_length);
+void dispatch_sql_command(THD &thd, Parser_state *parser_state,
                           bool is_retry = false);
-void mysql_reset_thd_for_next_command(THD *thd);
+void mysql_reset_thd_for_next_command(THD &thd);
 void create_table_set_open_action_and_adjust_tables(LEX *lex);
-void add_automatic_sp_privileges(THD *thd, enum_sp_type sp_type,
+void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
                                  const char *db_name, const char *sp_name);
-bool remove_automatic_sp_privileges(THD *thd, enum_sp_type sp_type,
+bool remove_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
                                     bool sp_did_not_exist, const char *db_name,
                                     const char *sp_name);
-int mysql_execute_command(THD *thd, bool first_level = false);
-bool do_command(THD *thd);
-bool dispatch_command(THD *thd, const COM_DATA *com_data,
+int mysql_execute_command(THD &thd, bool first_level = false);
+bool do_command(THD &thd);
+bool dispatch_command(THD &thd, const COM_DATA *com_data,
                       enum enum_server_command command);
-bool prepare_index_and_data_dir_path(THD *thd, const char **data_file_name,
+bool prepare_index_and_data_dir_path(THD &thd, const char **data_file_name,
                                      const char **index_file_name,
                                      const char *table_name);
-int append_file_to_dir(THD *thd, const char **filename_ptr,
+int append_file_to_dir(THD &thd, const char **filename_ptr,
                        const char *table_name);
-void execute_init_command(THD *thd, LEX_STRING *init_command,
+void execute_init_command(THD &thd, LEX_STRING *init_command,
                           mysql_rwlock_t *var_lock);
 void add_to_list(SQL_I_List<ORDER> &list, ORDER *order);
 void add_join_on(Table_ref *b, Item *expr);
@@ -128,10 +128,10 @@ bool push_new_name_resolution_context(Parse_context *pc, Table_ref *left_op,
                                       Table_ref *right_op);
 void init_sql_command_flags(void);
 const CHARSET_INFO *get_bin_collation(const CHARSET_INFO *cs);
-void killall_non_super_threads(THD *thd);
-bool shutdown(THD *thd, enum mysql_enum_shutdown_level level);
-bool show_precheck(THD *thd, LEX *lex, bool lock);
-void statement_id_to_session(THD *thd);
+void killall_non_super_threads(THD &thd);
+bool shutdown(THD &thd, enum mysql_enum_shutdown_level level);
+bool show_precheck(THD &thd, LEX *lex, bool lock);
+void statement_id_to_session(THD &thd);
 
 /* Variables */
 
@@ -292,8 +292,8 @@ bool is_normal_transaction_boundary_stmt(enum enum_sql_command command);
  */
 bool is_xa_transaction_boundary_stmt(enum enum_sql_command command);
 
-bool all_tables_not_ok(THD *thd, Table_ref *tables);
-bool some_non_temp_table_to_be_updated(THD *thd, Table_ref *tables);
+bool all_tables_not_ok(THD &thd, Table_ref *tables);
+bool some_non_temp_table_to_be_updated(THD &thd, Table_ref *tables);
 
 // TODO: remove after refactoring of ALTER DATABASE:
 bool set_default_charset(HA_CREATE_INFO *create_info,
@@ -302,7 +302,7 @@ bool set_default_charset(HA_CREATE_INFO *create_info,
 bool set_default_collation(HA_CREATE_INFO *create_info,
                            const CHARSET_INFO *value);
 
-bool sp_process_definer(THD *);
+bool sp_process_definer(THD &);
 
 /* Bits in sql_command_flags */
 

@@ -151,7 +151,7 @@ static Component_db_intact table_intact;
     stack.
   @retval false success
 */
-static bool open_component_table(THD *thd, enum thr_lock_type lock_type,
+static bool open_component_table(THD &thd, enum thr_lock_type lock_type,
                                  TABLE **table, Access_bitmask acl_to_check) {
   Table_ref tables("mysql", "component", lock_type);
 
@@ -232,28 +232,28 @@ bool mysql_persistent_dynamic_loader_imp::init(void *thdp) {
     mysql_persistent_dynamic_loader_imp::s_group_id = 0;
 
     /* Open component table and scan read all records. */
-    if (open_component_table(thd, TL_READ, &component_table, SELECT_ACL)) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
-                   ER_THD(thd, ER_COMPONENT_TABLE_INCORRECT));
+    if (open_component_table(*thd, TL_READ, &component_table, SELECT_ACL)) {
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
+                   ER_THD(*thd, ER_COMPONENT_TABLE_INCORRECT));
       mysql_persistent_dynamic_loader_imp::is_initialized = true;
       return false;
     }
 
     auto guard =
-        create_scope_guard([&thd]() { commit_and_close_mysql_tables(thd); });
+        create_scope_guard([&thd]() { commit_and_close_mysql_tables(*thd); });
 
     unique_ptr_destroy_only<RowIterator> iterator = init_table_iterator(
-        thd, component_table, /*ignore_not_found_rows=*/false,
+        *thd, component_table, /*ignore_not_found_rows=*/false,
         /*count_examined_rows=*/false);
     if (iterator == nullptr) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
-                   ER_THD(thd, ER_COMPONENT_TABLE_INCORRECT));
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
+                   ER_THD(*thd, ER_COMPONENT_TABLE_INCORRECT));
       return false;
     }
 
     if (component_table->s->fields < CT_FIELD_COUNT) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
-                   ER_THD(thd, ER_COMPONENT_TABLE_INCORRECT));
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
+                   ER_THD(*thd, ER_COMPONENT_TABLE_INCORRECT));
       return false;
     }
 
@@ -380,15 +380,15 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::load,
     MUTEX_LOCK(lock, &component_id_by_urn_mutex);
 
     /* We don't replicate INSTALL COMPONENT */
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(*thd);
 
     TABLE *component_table;
     auto guard_close_tables = create_scope_guard([&thd] {
-      trans_rollback_stmt(thd);
-      close_mysql_tables(thd);
+      trans_rollback_stmt(*thd);
+      close_mysql_tables(*thd);
     });
 
-    if (open_component_table(thd, TL_WRITE, &component_table, INSERT_ACL)) {
+    if (open_component_table(*thd, TL_WRITE, &component_table, INSERT_ACL)) {
       my_error(ER_COMPONENT_TABLE_INCORRECT, MYF(0));
       return true;
     }
@@ -444,7 +444,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::load,
 
     guard.release();
     guard_close_tables.release();
-    trans_commit_stmt(thd);
+    trans_commit_stmt(*thd);
     return false;
   } catch (...) {
     mysql_components_handle_std_exception(__func__);
@@ -486,13 +486,13 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
     MUTEX_LOCK(lock, &component_id_by_urn_mutex);
 
     TABLE *component_table;
-    if (open_component_table(thd, TL_WRITE, &component_table, DELETE_ACL)) {
+    if (open_component_table(*thd, TL_WRITE, &component_table, DELETE_ACL)) {
       my_error(ER_COMPONENT_TABLE_INCORRECT, MYF(0));
       return true;
     }
 
     /* We don't replicate UNINSTALL_COMPONENT */
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(*thd);
 
     /* Making component_id_by_urn copy so, that if any error occurs it will
        be restored
@@ -502,8 +502,8 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
     auto guard_close_tables = create_scope_guard([&thd, &copy_urn_map]() {
       /* Restoring back the component_id_by_urn */
       mysql_persistent_dynamic_loader_imp::component_id_by_urn = copy_urn_map;
-      trans_rollback_stmt(thd);
-      close_mysql_tables(thd);
+      trans_rollback_stmt(*thd);
+      close_mysql_tables(*thd);
     });
 
     assert(component_table->key_info != nullptr);
@@ -517,8 +517,8 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
         /* Component was loaded with persistence bypassed? If we continue, the
           state will be still consistent. */
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_WARN_UNLOAD_THE_NOT_PERSISTED,
-            ER_THD(thd, ER_WARN_UNLOAD_THE_NOT_PERSISTED), urns[i]);
+            *thd, Sql_condition::SL_WARNING, ER_WARN_UNLOAD_THE_NOT_PERSISTED,
+            ER_THD(*thd, ER_WARN_UNLOAD_THE_NOT_PERSISTED), urns[i]);
         continue;
       }
       component_table->field[CT_FIELD_COMPONENT_ID]->store(it->second, true);
@@ -553,7 +553,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
     }
 
     guard_close_tables.release();
-    trans_commit_stmt(thd);
+    trans_commit_stmt(*thd);
     return false;
   } catch (...) {
     mysql_components_handle_std_exception(__func__);

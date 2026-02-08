@@ -138,7 +138,7 @@ static Opt_hints_qb *find_qb_hints(Parse_context *pc,
   }
 
   if (qb == nullptr && hint != nullptr)
-    hint->print_warn(pc->thd, ER_WARN_UNKNOWN_QB_NAME, qb_name, nullptr,
+    hint->print_warn(*pc->thd, ER_WARN_UNKNOWN_QB_NAME, qb_name, nullptr,
                      nullptr, nullptr);
 
   return qb;
@@ -170,7 +170,7 @@ static Opt_hints_table *get_table_hints(Parse_context *pc,
   return tab;
 }
 
-void PT_hint::print_warn(THD *thd, uint err_code,
+void PT_hint::print_warn(THD &thd, uint err_code,
                          const LEX_CSTRING *qb_name_arg,
                          LEX_CSTRING *table_name_arg, LEX_CSTRING *key_name_arg,
                          PT_hint *hint) const {
@@ -278,13 +278,13 @@ bool PT_qb_level_hint::do_contextualize(Parse_context *pc) {
   if (conflict ||
       // Set hint or detect if hint has been set before
       (qb->set_switch(switch_on(), type(), false) && !no_warn))
-    print_warn(pc->thd, ER_WARN_CONFLICTING_HINT, &qb_name, nullptr, nullptr,
+    print_warn(*pc->thd, ER_WARN_CONFLICTING_HINT, &qb_name, nullptr, nullptr,
                this);
 
   return false;
 }
 
-void PT_qb_level_hint::append_args(const THD *thd, String *str) const {
+void PT_qb_level_hint::append_args(const THD &thd, String *str) const {
   switch (type()) {
     case SEMIJOIN_HINT_ENUM: {
       int count = 0;
@@ -322,7 +322,7 @@ void PT_qb_level_hint::append_args(const THD *thd, String *str) const {
     case JOIN_SUFFIX_HINT_ENUM:
     case JOIN_ORDER_HINT_ENUM:
       for (uint i = 0; i < table_list.size(); i++) {
-        const Hint_param_table *table_name = &table_list.at(i);
+        const auto *table_name = &table_list.at(i);
         if (i != 0) str->append(',');
         append_table_name(thd, str, &table_name->opt_query_block,
                           &table_name->table);
@@ -369,7 +369,7 @@ bool PT_table_level_hint::do_contextualize(Parse_context *pc) {
     if (qb == nullptr) return false;
 
     if (qb->set_switch(switch_on(), type(), false))
-      print_warn(pc->thd, ER_WARN_CONFLICTING_HINT, &qb_name, nullptr, nullptr,
+      print_warn(*pc->thd, ER_WARN_CONFLICTING_HINT, &qb_name, nullptr, nullptr,
                  this);
     return false;
   }
@@ -391,7 +391,7 @@ bool PT_table_level_hint::do_contextualize(Parse_context *pc) {
     if (!tab) return true;
 
     if (tab->set_switch(switch_on(), type(), true))
-      print_warn(pc->thd, ER_WARN_CONFLICTING_HINT,
+      print_warn(*pc->thd, ER_WARN_CONFLICTING_HINT,
                  &table_name->opt_query_block, &table_name->table, nullptr,
                  this);
   }
@@ -399,10 +399,10 @@ bool PT_table_level_hint::do_contextualize(Parse_context *pc) {
   return false;
 }
 
-void PT_key_level_hint::append_args(const THD *thd, String *str) const {
+void PT_key_level_hint::append_args(const THD &thd, String *str) const {
   if (is_compound_hint(type())) {
     for (uint i = 0; i < key_list.size(); i++) {
-      const LEX_CSTRING *key_name = &key_list.at(i);
+      const auto *key_name = &key_list.at(i);
       str->append(STRING_WITH_LEN(" "));
       append_identifier(thd, str, key_name->str, key_name->length);
       if (i < key_list.size() - 1) {
@@ -416,13 +416,13 @@ bool PT_key_level_hint::do_contextualize(Parse_context *pc) {
   Opt_hints_qb *qb = find_qb_hints(pc, &table_name.opt_query_block, nullptr);
   if (qb == nullptr &&
       pc->thd->lex->opt_hints_global->deferred_hints_flag == true) {
-    this->print_warn(pc->thd, ER_WARN_UNKNOWN_QB_NAME,
+    this->print_warn(*pc->thd, ER_WARN_UNKNOWN_QB_NAME,
                      &table_name.opt_query_block, nullptr, nullptr, nullptr);
     if (super::do_contextualize(pc)) return true;
     return false;
   }
   if (qb == nullptr && this->type() != INDEX_HINT_ENUM) {
-    this->print_warn(pc->thd, ER_WARN_UNKNOWN_QB_NAME,
+    this->print_warn(*pc->thd, ER_WARN_UNKNOWN_QB_NAME,
                      &table_name.opt_query_block, nullptr, nullptr, nullptr);
     if (super::do_contextualize(pc)) return true;
     return false;
@@ -440,14 +440,14 @@ bool PT_key_level_hint::do_contextualize(Parse_context *pc) {
          tab->get_compound_key_hint(type())->is_hint_conflicting(tab,
                                                                  nullptr)) ||
         tab->set_switch(switch_on(), type(), false)) {
-      print_warn(pc->thd, ER_WARN_CONFLICTING_HINT, &table_name.opt_query_block,
+      print_warn(*pc->thd, ER_WARN_CONFLICTING_HINT, &table_name.opt_query_block,
                  &table_name.table, nullptr, this);
       return false;
     }
   }
 
   if (type() == INDEX_MERGE_HINT_ENUM && key_list.size() == 1 && switch_on()) {
-    print_warn(pc->thd, ER_WARN_INVALID_HINT, &table_name.opt_query_block,
+    print_warn(*pc->thd, ER_WARN_INVALID_HINT, &table_name.opt_query_block,
                &table_name.table, nullptr, this);
     return false;
   }
@@ -466,7 +466,7 @@ bool PT_key_level_hint::do_contextualize(Parse_context *pc) {
 
     bool is_specified = tab->is_specified(type()) || key->is_specified(type());
     if (is_specified && !is_compound_hint(type())) {
-      print_warn(pc->thd, ER_WARN_CONFLICTING_HINT, &table_name.opt_query_block,
+      print_warn(*pc->thd, ER_WARN_CONFLICTING_HINT, &table_name.opt_query_block,
                  &table_name.table, key_name, this);
       continue;
     }
@@ -475,7 +475,7 @@ bool PT_key_level_hint::do_contextualize(Parse_context *pc) {
         (is_compound_hint(type()) &&
          tab->get_compound_key_hint(type())->is_hint_conflicting(tab, key))) {
       is_conflicting = true;
-      print_warn(pc->thd, ER_WARN_CONFLICTING_HINT, &table_name.opt_query_block,
+      print_warn(*pc->thd, ER_WARN_CONFLICTING_HINT, &table_name.opt_query_block,
                  &table_name.table, nullptr, this);
       break;
     }
@@ -506,7 +506,7 @@ bool PT_hint_qb_name::do_contextualize(Parse_context *pc) {
   if (qb->get_name() ||                         // QB name is already set
       qb->get_parent()->find_by_name(&qb_name,  // Name is already used
                                      system_charset_info)) {
-    print_warn(pc->thd, ER_WARN_CONFLICTING_HINT, nullptr, nullptr, nullptr,
+    print_warn(*pc->thd, ER_WARN_CONFLICTING_HINT, nullptr, nullptr, nullptr,
                this);
     return false;
   }
@@ -522,16 +522,16 @@ bool PT_hint_max_execution_time::do_contextualize(Parse_context *pc) {
       pc->thd->lex->sphead ||                        // or in a SP/trigger/event
       pc->select != pc->thd->lex->query_block)       // or in a subquery
   {
-    push_warning(pc->thd, Sql_condition::SL_WARNING,
+    push_warning(*pc->thd, Sql_condition::SL_WARNING,
                  ER_WARN_UNSUPPORTED_MAX_EXECUTION_TIME,
-                 ER_THD(pc->thd, ER_WARN_UNSUPPORTED_MAX_EXECUTION_TIME));
+                 ER_THD(*pc->thd, ER_WARN_UNSUPPORTED_MAX_EXECUTION_TIME));
     return false;
   }
 
   Opt_hints_global *global_hint = get_global_hints(pc);
   if (global_hint->is_specified(type())) {
     // Hint duplication: /*+ MAX_EXECUTION_TIME ... MAX_EXECUTION_TIME */
-    print_warn(pc->thd, ER_WARN_CONFLICTING_HINT, nullptr, nullptr, nullptr,
+    print_warn(*pc->thd, ER_WARN_CONFLICTING_HINT, nullptr, nullptr, nullptr,
                this);
     return false;
   }
@@ -557,8 +557,8 @@ bool PT_hint_sys_var::do_contextualize(Parse_context *pc) {
     str.append(sys_var_name);
     str.append(STRING_WITH_LEN("'"));
     push_warning_printf(
-        pc->thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
-        ER_THD(pc->thd, ER_UNRESOLVED_HINT_NAME), str.c_ptr_safe(), "SET_VAR");
+        *pc->thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
+        ER_THD(*pc->thd, ER_UNRESOLVED_HINT_NAME), str.c_ptr_safe(), "SET_VAR");
     return false;
   }
 
@@ -568,8 +568,8 @@ bool PT_hint_sys_var::do_contextualize(Parse_context *pc) {
     str.append(sys_var_name.str, sys_var_name.length);
     str.append(STRING_WITH_LEN("'"));
     push_warning_printf(
-        pc->thd, Sql_condition::SL_WARNING, ER_NOT_HINT_UPDATABLE_VARIABLE,
-        ER_THD(pc->thd, ER_NOT_HINT_UPDATABLE_VARIABLE), str.c_ptr_safe());
+        *pc->thd, Sql_condition::SL_WARNING, ER_NOT_HINT_UPDATABLE_VARIABLE,
+        ER_THD(*pc->thd, ER_NOT_HINT_UPDATABLE_VARIABLE), str.c_ptr_safe());
     return false;
   }
 
@@ -580,7 +580,7 @@ bool PT_hint_sys_var::do_contextualize(Parse_context *pc) {
         new (pc->thd->mem_root) Sys_var_hint(pc->thd->mem_root);
   if (!global_hint->sys_var_hint) return true;
 
-  return global_hint->sys_var_hint->add_var(pc->thd, var_tracker,
+  return global_hint->sys_var_hint->add_var(*pc->thd, var_tracker,
                                             sys_var_value);
 }
 

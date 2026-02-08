@@ -78,7 +78,7 @@ class MDLSyncTest : public ::testing::Test {
 
 /** Wrapper function which simplify usage of debug_sync_set_action(). */
 
-static bool debug_sync_set_action(THD *thd, const char *sync) {
+static bool debug_sync_set_action(THD &thd, const char *sync) {
   return debug_sync_set_action(thd, sync, strlen(sync));
 }
 
@@ -125,7 +125,7 @@ class MDLSyncThread : public Thread {
       Mock_error_handler error_handler(m_thd, 0);
 
       if (m_pre_sync) {
-        EXPECT_FALSE(debug_sync_set_action(m_thd, m_pre_sync));
+        EXPECT_FALSE(debug_sync_set_action(*m_thd, m_pre_sync));
       }
 
       /* Pre-acquire lock on auxiliary table if requested. */
@@ -147,7 +147,7 @@ class MDLSyncThread : public Thread {
       Mock_error_handler error_handler(m_thd, 0);
 
       if (m_sync) {
-        EXPECT_FALSE(debug_sync_set_action(m_thd, m_sync));
+        EXPECT_FALSE(debug_sync_set_action(*m_thd, m_sync));
       }
 
       MDL_request request;
@@ -210,7 +210,7 @@ TEST_F(MDLSyncTest, IsDestroyedFastPath) {
 
   /* Wait until MDL_lock object is marked as destroyed. */
   Mock_error_handler error_handler(m_thd, 0);
-  EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR marked"));
+  EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR marked"));
   /* The above should not generate warnings about timeouts. */
   EXPECT_EQ(0, error_handler.handle_called());
 
@@ -253,7 +253,7 @@ TEST_F(MDLSyncTest, IsDestroyedSlowPath) {
 
   /* Wait until MDL_lock object is marked as destroyed. */
   Mock_error_handler error_handler(m_thd, 0);
-  EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR marked"));
+  EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR marked"));
   /* The above should not generate warnings about timeouts. */
   EXPECT_EQ(0, error_handler.handle_called());
 
@@ -292,7 +292,7 @@ TEST_F(MDLSyncTest, DoubleDestroyTakeOne) {
 
   /* Wait until thread stops before searching for unused object. */
   Mock_error_handler error_handler(m_thd, 0);
-  EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR before_search"));
+  EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR before_search"));
   /* The above should not generate warnings about timeouts. */
   EXPECT_EQ(0, error_handler.handle_called());
 
@@ -309,7 +309,7 @@ TEST_F(MDLSyncTest, DoubleDestroyTakeOne) {
     Resume the first thread. At this point it should find no unused objects.
     Check that it finishes succesfully.
   */
-  EXPECT_FALSE(debug_sync_set_action(m_thd, "now SIGNAL start_search"));
+  EXPECT_FALSE(debug_sync_set_action(*m_thd, "now SIGNAL start_search"));
   thread1.join();
 }
 
@@ -340,7 +340,7 @@ TEST_F(MDLSyncTest, DoubleDestroyTakeTwo) {
 
   /* Wait until thread finds unused object. */
   Mock_error_handler error_handler(m_thd, 0);
-  EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR found"));
+  EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR found"));
   /* The above should not generate warnings about timeouts. */
   EXPECT_EQ(0, error_handler.handle_called());
 
@@ -390,7 +390,7 @@ TEST_F(MDLSyncTest, DestroyUsed) {
 
   /* Wait until thread finds unused object. */
   Mock_error_handler error_handler(m_thd, 0);
-  EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR found"));
+  EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR found"));
   /* The above should not generate warnings about timeouts. */
   EXPECT_EQ(0, error_handler.handle_called());
 
@@ -406,7 +406,7 @@ TEST_F(MDLSyncTest, DestroyUsed) {
     Resume the first thread. It should discover that the MDL_lock object
     it has found is used again and can't be destroyed.
   */
-  EXPECT_FALSE(debug_sync_set_action(m_thd, "now SIGNAL resume_destroy"));
+  EXPECT_FALSE(debug_sync_set_action(*m_thd, "now SIGNAL resume_destroy"));
 
   /* Still it should complete successfully.*/
   thread1.join();
@@ -451,7 +451,7 @@ TEST_F(MDLSyncTest, PriorityDeadlock) {
   /* Wait until the thread gets blocked creating pending SNRW lock. */
   {
     Mock_error_handler error_handler(m_thd, 0);
-    EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR snrw_blocked"));
+    EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR snrw_blocked"));
     EXPECT_EQ(0, error_handler.handle_called());
   }
 
@@ -467,7 +467,7 @@ TEST_F(MDLSyncTest, PriorityDeadlock) {
   */
   {
     Mock_error_handler error_handler(m_thd, 0);
-    EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR sr_blocked"));
+    EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR sr_blocked"));
     EXPECT_EQ(0, error_handler.handle_called());
   }
 
@@ -487,7 +487,7 @@ TEST_F(MDLSyncTest, PriorityDeadlock) {
   */
   {
     Mock_error_handler error_handler(m_thd, 0);
-    EXPECT_FALSE(debug_sync_set_action(m_thd, "now SIGNAL sr_resume"));
+    EXPECT_FALSE(debug_sync_set_action(*m_thd, "now SIGNAL sr_resume"));
     EXPECT_EQ(0, error_handler.handle_called());
   }
   thread3.join();
@@ -545,7 +545,7 @@ TEST_F(MDLSyncTest, PriorityDeadlock2) {
   /* Wait until the thread gets blocked creating pending SNRW lock. */
   {
     Mock_error_handler error_handler(m_thd, 0);
-    EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR snrw_blocked"));
+    EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR snrw_blocked"));
     EXPECT_EQ(0, error_handler.handle_called());
   }
 
@@ -561,7 +561,7 @@ TEST_F(MDLSyncTest, PriorityDeadlock2) {
   */
   {
     Mock_error_handler error_handler(m_thd, 0);
-    EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR sr_blocked"));
+    EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR sr_blocked"));
     EXPECT_EQ(0, error_handler.handle_called());
   }
 
@@ -577,7 +577,7 @@ TEST_F(MDLSyncTest, PriorityDeadlock2) {
   */
   {
     Mock_error_handler error_handler(m_thd, 0);
-    EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR snw_blocked"));
+    EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR snw_blocked"));
     EXPECT_EQ(0, error_handler.handle_called());
   }
 
@@ -600,7 +600,7 @@ TEST_F(MDLSyncTest, PriorityDeadlock2) {
   */
   {
     Mock_error_handler error_handler(m_thd, 0);
-    EXPECT_FALSE(debug_sync_set_action(m_thd, "now SIGNAL sr_resume"));
+    EXPECT_FALSE(debug_sync_set_action(*m_thd, "now SIGNAL sr_resume"));
     EXPECT_EQ(0, error_handler.handle_called());
   }
   thread4.join();
@@ -650,7 +650,7 @@ TEST_F(MDLSyncTest, IsDestroyedFindLockOwner) {
 
   /* Wait until MDL_lock object is marked as destroyed. */
   Mock_error_handler error_handler(m_thd, 0);
-  EXPECT_FALSE(debug_sync_set_action(m_thd, "now WAIT_FOR marked"));
+  EXPECT_FALSE(debug_sync_set_action(*m_thd, "now WAIT_FOR marked"));
   /* The above should not generate warnings about timeouts. */
   EXPECT_EQ(0, error_handler.handle_called());
 
@@ -659,7 +659,7 @@ TEST_F(MDLSyncTest, IsDestroyedFindLockOwner) {
     as destroyed it resumes the above thread.
   */
   EXPECT_FALSE(debug_sync_set_action(
-      m_thd, "mdl_find_lock_owner_is_destroyed SIGNAL resume_removal"));
+      *m_thd, "mdl_find_lock_owner_is_destroyed SIGNAL resume_removal"));
   EXPECT_EQ(0, error_handler.handle_called());
 
   /*

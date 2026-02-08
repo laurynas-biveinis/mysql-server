@@ -42,7 +42,7 @@ namespace performance_schema {
   @return       Return true upon failure, otherwise false.
 */
 
-bool create_pfs_schema(THD *thd);
+bool create_pfs_schema(THD &thd);
 
 /**
   Creates performance schema tables in the Data Dictionary.

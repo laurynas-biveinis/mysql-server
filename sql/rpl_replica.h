@@ -430,14 +430,14 @@ class ReplicaInitializer {
 #define SLAVE_FORCE_ALL 4
 
 /* @todo: see if you can change to int */
-bool start_slave_cmd(THD *thd);
-bool stop_slave_cmd(THD *thd);
-bool change_master_cmd(THD *thd);
-int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
+bool start_slave_cmd(THD &thd);
+bool stop_slave_cmd(THD &thd);
+bool change_master_cmd(THD &thd);
+int change_master(THD &thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
                   bool preserve_logs = false);
-bool reset_slave_cmd(THD *thd);
-bool show_slave_status_cmd(THD *thd);
-bool flush_relay_logs_cmd(THD *thd);
+bool reset_slave_cmd(THD &thd);
+bool show_slave_status_cmd(THD &thd);
+bool flush_relay_logs_cmd(THD &thd);
 /**
   Re-encrypt previous relay logs with current master key for all slave channels.
 
@@ -446,8 +446,8 @@ bool flush_relay_logs_cmd(THD *thd);
 */
 bool reencrypt_relay_logs();
 int flush_relay_logs(Master_info *mi, THD *thd);
-int reset_slave(THD *thd, Master_info *mi, bool reset_all);
-int reset_slave(THD *thd);
+int reset_slave(THD &thd, Master_info *mi, bool reset_all);
+int reset_slave(THD &thd);
 int init_recovery(Master_info *mi);
 /**
   Call mi->init_info() and/or mi->rli->init_info(), which will read
@@ -559,9 +559,9 @@ int terminate_slave_threads(Master_info *mi, int thread_mask,
                             bool need_lock_term = true);
 bool start_slave_threads(bool need_lock_slave, bool wait_for_start,
                          Master_info *mi, int thread_mask);
-bool start_slave(THD *thd);
-int stop_slave(THD *thd);
-bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
+bool start_slave(THD &thd);
+int stop_slave(THD &thd);
+bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
                  LEX_SOURCE_INFO *master_param, int thread_mask_input,
                  Master_info *mi, bool set_mts_settings);
 int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
@@ -578,15 +578,15 @@ bool start_slave_thread(PSI_thread_key thread_key, my_start_routine h_func,
                         std::atomic<uint> *slave_running,
                         std::atomic<ulong> *slave_run_id, Master_info *mi);
 
-bool show_slave_status(THD *thd, Master_info *mi);
-bool show_slave_status(THD *thd);
+bool show_slave_status(THD &thd, Master_info *mi);
+bool show_slave_status(THD &thd);
 
 const char *print_slave_db_safe(const char *db);
 
 void end_slave();                 /* release slave threads */
 void delete_slave_info_objects(); /* clean up slave threads data */
-void set_slave_thread_options(THD *thd);
-void set_slave_thread_default_charset(THD *thd, Relay_log_info const *rli);
+void set_slave_thread_options(THD &thd);
+void set_slave_thread_default_charset(THD &thd, Relay_log_info const *rli);
 
 /// @brief Rotates the relay log
 /// @details Locking order:
@@ -640,7 +640,7 @@ extern "C" void *handle_slave_sql(void *arg);
     @retval 0    Success connecting to the source.
     @retval #    Error connecting to the source.
 */
-int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
+int connect_to_master(THD &thd, MYSQL *mysql, Master_info *mi, bool reconnect,
                       bool suppress_warnings,
                       const std::string &host = std::string(),
                       const uint port = 0, bool is_io_thread = true);
@@ -665,7 +665,7 @@ bool mts_recovery_groups(Relay_log_info *rli);
    @retval    true     Error
 */
 bool mta_checkpoint_routine(Relay_log_info *rli, bool force);
-bool sql_slave_killed(THD *thd, Relay_log_info *rli);
+bool sql_slave_killed(THD &thd, Relay_log_info *rli);
 
 /*
   Check if the error is caused by network.
@@ -676,7 +676,7 @@ bool sql_slave_killed(THD *thd, Relay_log_info *rli);
 */
 bool is_network_error(uint errorno);
 
-int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type);
+int init_replica_thread(THD &thd, SLAVE_THD_TYPE thd_type);
 
 /// @brief Enables metric collection for replication structures
 /// It affects new and already created and running channels

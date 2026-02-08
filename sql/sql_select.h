@@ -83,16 +83,16 @@ class Sql_cmd_select : public Sql_cmd_dml {
 
   bool is_data_change_stmt() const override { return false; }
 
-  bool accept(THD *thd, Select_lex_visitor *visitor) override;
+  bool accept(THD &thd, Select_lex_visitor *visitor) override;
 
   const MYSQL_LEX_CSTRING *eligible_secondary_storage_engine(
-      THD *thd) const override;
+      THD &thd) const override;
 
  protected:
   bool may_use_cursor() const override { return true; }
-  bool precheck(THD *thd) override;
-  bool check_privileges(THD *thd) override;
-  bool prepare_inner(THD *thd) override;
+  bool precheck(THD &thd) override;
+  bool check_privileges(THD &thd) override;
+  bool prepare_inner(THD &thd) override;
 };
 
 /**
@@ -791,7 +791,7 @@ enum aggregate_evaluated {
   AGGR_EMPTY      // Source tables empty, aggregates are NULL or 0 (for COUNT)
 };
 
-bool optimize_aggregated_query(THD *thd, Query_block *select,
+bool optimize_aggregated_query(THD &thd, Query_block *select,
                                const mem_root_deque<Item *> &all_fields,
                                Item *conds, aggregate_evaluated *decision);
 
@@ -802,10 +802,10 @@ extern "C" int refpos_order_cmp(const void *arg, const void *a, const void *b);
 constexpr const char *STORE_KEY_CONST_NAME = "const";
 
 /// Check privileges for all columns referenced from join expression
-bool check_privileges_for_join(THD *thd, mem_root_deque<Table_ref *> *tables);
+bool check_privileges_for_join(THD &thd, mem_root_deque<Table_ref *> *tables);
 
 /// Check privileges for all columns referenced from an expression list
-bool check_privileges_for_list(THD *thd, const mem_root_deque<Item *> &items,
+bool check_privileges_for_list(THD &thd, const mem_root_deque<Item *> &items,
                                Access_bitmask privileges);
 
 /** class to copying an field/item to a key struct */
@@ -814,7 +814,7 @@ class store_key {
  public:
   bool null_key{false}; /* true <=> the value of the key has a null part */
   enum store_key_result { STORE_KEY_OK, STORE_KEY_FATAL, STORE_KEY_CONV };
-  store_key(THD *thd, Field *to_field_arg, uchar *ptr, uchar *null_ptr_arg,
+  store_key(THD &thd, Field *to_field_arg, uchar *ptr, uchar *null_ptr_arg,
             uint length, Item *item_arg);
   virtual ~store_key() = default;
   virtual const char *name() const {
@@ -851,7 +851,7 @@ class store_key_hash_item final : public store_key {
   ulonglong *hash;
 
  public:
-  store_key_hash_item(THD *thd, Field *to_field_arg, uchar *ptr,
+  store_key_hash_item(THD &thd, Field *to_field_arg, uchar *ptr,
                       uchar *null_ptr_arg, uint length, Item *item_arg,
                       ulonglong *hash_arg)
       : store_key(thd, to_field_arg, ptr, null_ptr_arg, length, item_arg),
@@ -863,8 +863,8 @@ class store_key_hash_item final : public store_key {
 };
 
 // Statement timeout function(s)
-bool set_statement_timer(THD *thd);
-void reset_statement_timer(THD *thd);
+bool set_statement_timer(THD &thd);
+void reset_statement_timer(THD &thd);
 
 void free_underlaid_joins(Query_block *select);
 
@@ -953,15 +953,15 @@ void calc_length_and_keyparts(Key_use *keyuse, JOIN_TAB *tab, const uint key,
   for arrays. Call init_ref_part() for each keypart (index field) that is to
   take part in the ref lookup.
  */
-bool init_ref(THD *thd, unsigned keyparts, unsigned length, unsigned keyno,
+bool init_ref(THD &thd, unsigned keyparts, unsigned length, unsigned keyno,
               Index_lookup *ref);
 
 /**
   Initialize a given keypart in the table ref. In particular, sets up the
-  right function pointer to copy the value from “val” into the ref at
+  right function pointer to copy the value from "val" into the ref at
   execution time (or copies the value right now, if it is constant).
  */
-bool init_ref_part(THD *thd, unsigned part_no, Item *val, bool *cond_guard,
+bool init_ref_part(THD &thd, unsigned part_no, Item *val, bool *cond_guard,
                    bool null_rejecting, table_map const_tables,
                    table_map used_tables, bool nullable,
                    const KEY_PART_INFO *key_part_info, uchar *key_buff,
@@ -977,7 +977,7 @@ bool init_ref_part(THD *thd, unsigned part_no, Item *val, bool *cond_guard,
   @param first_tab first table in row key (inclusive)
   @param last_tab last table in row key (exclusive)
  */
-SJ_TMP_TABLE *create_sj_tmp_table(THD *thd, JOIN *join,
+SJ_TMP_TABLE *create_sj_tmp_table(THD &thd, JOIN *join,
                                   SJ_TMP_TABLE_TAB *first_tab,
                                   SJ_TMP_TABLE_TAB *last_tab);
 
@@ -1021,7 +1021,7 @@ bool equality_has_no_implicit_casts(const Item_func_comparison *func,
                                     const Item *item1, const Item *item2);
 
 bool CreateFramebufferTable(
-    THD *thd, const Temp_table_param &tmp_table_param,
+    THD &thd, const Temp_table_param &tmp_table_param,
     const Query_block &query_block, const mem_root_deque<Item *> &source_fields,
     const mem_root_deque<Item *> &window_output_fields,
     Func_ptr_array *mapping_from_source_to_window_output, Window *window);
@@ -1045,7 +1045,7 @@ bool validate_use_secondary_engine(const LEX *lex);
   @param thd      the current session
   @return true on error, false on success
 */
-bool optimize_secondary_engine(THD *thd);
+bool optimize_secondary_engine(THD &thd);
 
 /**
   Returns secondary_engine handler for the statement.
@@ -1069,7 +1069,7 @@ void set_external_engine_fail_reason(const LEX *lex, const char *reason);
   @param thd the current session
   @param cmd command to be notified about
 */
-void notify_plugins_after_select(THD *thd, const Sql_cmd *cmd);
+void notify_plugins_after_select(THD &thd, const Sql_cmd *cmd);
 
 std::string_view get_secondary_engine_fail_reason(const LEX *lex);
 

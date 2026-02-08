@@ -108,7 +108,7 @@ static const enum_walk walk_options =
 
    @returns true if rejected (my_error() is called)
 */
-bool Distinct_check::check_query(THD *thd) {
+bool Distinct_check::check_query(THD &thd) {
   uint number_in_list = 1;
   for (ORDER *order = select->order_list.first; order;
        ++number_in_list, order = order->next) {
@@ -177,7 +177,7 @@ bool Distinct_check::check_query(THD *thd) {
    its SELECT list, ORDER BY clause, HAVING condition, or window functions
    may vary inside a group (are not "group-invariant").
 */
-bool Group_check::check_query(THD *thd) {
+bool Group_check::check_query(THD &thd) {
   ORDER *order = select->order_list.first;
 
   // Validate SELECT list
@@ -254,10 +254,10 @@ err:
     applications used to it.
   */
   if (select->is_explicitly_grouped()) {
-    code = ER_WRONG_FIELD_WITH_GROUP;                  // old code
+    code = ER_WRONG_FIELD_WITH_GROUP;                   // old code
     text = ER_THD(thd, ER_WRONG_FIELD_WITH_GROUP_V2);  // new text
   } else {
-    code = ER_MIX_OF_GROUP_FUNC_AND_FIELDS;                  // old code
+    code = ER_MIX_OF_GROUP_FUNC_AND_FIELDS;                   // old code
     text = ER_THD(thd, ER_MIX_OF_GROUP_FUNC_AND_FIELDS_V2);  // new text
   }
   my_printf_error(code, text, MYF(0), number_in_list, place,
@@ -272,7 +272,7 @@ err:
    @param  in_select_list  whether this expression is coming from the SELECT
    list.
 */
-bool Group_check::check_expression(THD *thd, Item *expr, bool in_select_list) {
+bool Group_check::check_expression(THD &thd, Item *expr, bool in_select_list) {
   assert(!is_child());
   if (!in_select_list) {
     uint counter;
@@ -1150,9 +1150,9 @@ void Group_check::find_fd_in_joined_table(
 }
 
 /// Writes "check information" to the optimizer trace
-void Group_check::to_opt_trace(THD *thd) {
+void Group_check::to_opt_trace(THD &thd) {
   if (fd.empty() && !whole_tables_fd) return;
-  Opt_trace_context *ctx = &thd->opt_trace;
+  auto *ctx = &thd.opt_trace;
   if (!ctx->is_started()) return;
   const Opt_trace_object trace_wrapper(ctx);
   Opt_trace_object trace_fds(ctx, "functional_dependencies_of_GROUP_columns");

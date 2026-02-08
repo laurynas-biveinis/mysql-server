@@ -468,10 +468,10 @@ using std::max;
 using std::min;
 
 static const unsigned int PACKET_BUFFER_EXTRA_ALLOC = 1024;
-static bool net_send_error_packet(THD *, uint, const char *, const char *);
+static bool net_send_error_packet(THD &, uint, const char *, const char *);
 static bool net_send_error_packet(NET *, uint, const char *, const char *, bool,
                                   ulong, const CHARSET_INFO *);
-static bool write_eof_packet(THD *, NET *, uint, uint);
+static bool write_eof_packet(THD &, NET *, uint, uint);
 static ulong get_ps_param_len(enum enum_field_types, uchar *, ulong, ulong *,
                               bool *);
 
@@ -610,11 +610,11 @@ bool Protocol_classic::net_store_data_with_conversion(
   @retval true An error occurred and the message wasn't sent properly
 */
 
-bool net_send_error(THD *thd, uint sql_errno, const char *err) {
+bool net_send_error(THD &thd, uint sql_errno, const char *err) {
   bool error;
   DBUG_TRACE;
 
-  assert(!thd->sp_runtime_ctx);
+  assert(!thd.sp_runtime_ctx);
   assert(sql_errno);
   assert(err);
 
@@ -624,15 +624,15 @@ bool net_send_error(THD *thd, uint sql_errno, const char *err) {
     It's one case when we can push an error even though there
     is an OK or EOF already.
   */
-  thd->get_stmt_da()->set_overwrite_status(true);
+  thd.get_stmt_da()->set_overwrite_status(true);
 
   /* Abort multi-result sets */
-  thd->server_status &= ~SERVER_MORE_RESULTS_EXISTS;
+  thd.server_status &= ~SERVER_MORE_RESULTS_EXISTS;
 
   error = net_send_error_packet(thd, sql_errno, err,
                                 mysql_errno_to_sqlstate(sql_errno));
 
-  thd->get_stmt_da()->set_overwrite_status(false);
+  thd.get_stmt_da()->set_overwrite_status(false);
 
   return error;
 }
@@ -859,11 +859,11 @@ bool net_send_error(NET *net, uint sql_errno, const char *err) {
   @retval true An error occurred and the messages wasn't sent properly
 */
 
-static bool net_send_ok(THD *thd, uint server_status, uint statement_warn_count,
+static bool net_send_ok(THD &thd, uint server_status, uint statement_warn_count,
                         ulonglong affected_rows, ulonglong id,
                         const char *message, bool eof_identifier) {
-  Protocol *protocol = thd->get_protocol();
-  NET *net = thd->get_protocol_classic()->get_net();
+  auto *const protocol = thd.get_protocol();
+  auto *const net = thd.get_protocol_classic()->get_net();
   uchar buff[MYSQL_ERRMSG_SIZE + 10];
   uchar *pos, *start;
 
@@ -901,8 +901,8 @@ static bool net_send_ok(THD *thd, uint server_status, uint statement_warn_count,
   pos = net_store_length(pos, id);
 
   if (protocol->has_client_capability(CLIENT_SESSION_TRACK) &&
-      thd->session_tracker.enabled_any() &&
-      thd->session_tracker.changed_any()) {
+      thd.session_tracker.enabled_any() &&
+      thd.session_tracker.changed_any()) {
     server_status |= SERVER_SESSION_STATE_CHANGED;
     state_changed = true;
   }
@@ -926,7 +926,7 @@ static bool net_send_ok(THD *thd, uint server_status, uint statement_warn_count,
     pos += 2;
   }
 
-  thd->get_stmt_da()->set_overwrite_status(true);
+  thd.get_stmt_da()->set_overwrite_status(true);
 
   if (protocol->has_client_capability(CLIENT_SESSION_TRACK)) {
     /* the info field */
@@ -935,7 +935,7 @@ static bool net_send_ok(THD *thd, uint server_status, uint statement_warn_count,
                            message ? strlen(message) : 0);
     /* session state change information */
     if (unlikely(state_changed)) {
-      store.set_charset(thd->variables.collation_database);
+      store.set_charset(thd.variables.collation_database);
 
       /*
         First append the fields collected so far. In case of malloc, memory
@@ -944,7 +944,7 @@ static bool net_send_ok(THD *thd, uint server_status, uint statement_warn_count,
       store.append((const char *)start, (pos - start), MYSQL_ERRMSG_SIZE);
 
       /* .. and then the state change information. */
-      thd->session_tracker.store(thd, store);
+      thd.session_tracker.store(thd, store);
 
       start = (uchar *)store.ptr();
       pos = start + store.length();
@@ -966,7 +966,7 @@ static bool net_send_ok(THD *thd, uint server_status, uint statement_warn_count,
   error = my_net_write(net, start, (size_t)(pos - start));
   if (!error) error = net_flush(net);
 
-  thd->get_stmt_da()->set_overwrite_status(false);
+  thd.get_stmt_da()->set_overwrite_status(false);
   DBUG_PRINT("info", ("OK sent, so no more error sending allowed"));
 
   return error;
@@ -1051,17 +1051,17 @@ static uchar eof_buff[1] = {(uchar)254}; /* Marker for end of fields */
   @retval true An error occurred and the message wasn't sent properly
 */
 
-static bool net_send_eof(THD *thd, uint server_status,
+static bool net_send_eof(THD &thd, uint server_status,
                          uint statement_warn_count) {
-  NET *net = thd->get_protocol_classic()->get_net();
+  auto *const net = thd.get_protocol_classic()->get_net();
   bool error = false;
   DBUG_TRACE;
   /* Set to true if no active vio, to work well in case of --init-file */
   if (net->vio != nullptr) {
-    thd->get_stmt_da()->set_overwrite_status(true);
+    thd.get_stmt_da()->set_overwrite_status(true);
     error = write_eof_packet(thd, net, server_status, statement_warn_count);
     if (!error) error = net_flush(net);
-    thd->get_stmt_da()->set_overwrite_status(false);
+    thd.get_stmt_da()->set_overwrite_status(false);
     DBUG_PRINT("info", ("EOF sent, so no more error sending allowed"));
   }
   return error;
@@ -1083,10 +1083,10 @@ static bool net_send_eof(THD *thd, uint server_status,
   @retval true An error occurred and the messages wasn't sent properly
 */
 
-static bool write_eof_packet(THD *thd, NET *net, uint server_status,
+static bool write_eof_packet(THD &thd, NET *net, uint server_status,
                              uint statement_warn_count) {
   bool error;
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
   if (protocol->has_client_capability(CLIENT_PROTOCOL_41)) {
     uchar buff[5];
     /*
@@ -1101,7 +1101,7 @@ static bool write_eof_packet(THD *thd, NET *net, uint server_status,
       because if 'is_fatal_error' is set the server is not going to execute
       other queries (see the if test in dispatch_command / COM_QUERY)
     */
-    if (thd->is_fatal_error()) server_status &= ~SERVER_MORE_RESULTS_EXISTS;
+    if (thd.is_fatal_error()) server_status &= ~SERVER_MORE_RESULTS_EXISTS;
     int2store(buff + 3, server_status);
     error = my_net_write(net, buff, 5);
   } else
@@ -1172,13 +1172,13 @@ static bool write_eof_packet(THD *thd, NET *net, uint server_status,
   See also @ref page_protocol_basic_err_packet
 */
 
-static bool net_send_error_packet(THD *thd, uint sql_errno, const char *err,
+static bool net_send_error_packet(THD &thd, uint sql_errno, const char *err,
                                   const char *sqlstate) {
-  return net_send_error_packet(thd->get_protocol_classic()->get_net(),
+  return net_send_error_packet(thd.get_protocol_classic()->get_net(),
                                sql_errno, err, sqlstate,
-                               thd->is_bootstrap_system_thread(),
-                               thd->get_protocol()->get_client_capabilities(),
-                               thd->variables.character_set_results);
+                               thd.is_bootstrap_system_thread(),
+                               thd.get_protocol()->get_client_capabilities(),
+                               thd.variables.character_set_results);
 }
 
 /**
@@ -1275,8 +1275,8 @@ uchar *net_store_data(uchar *to, const uchar *from, size_t length) {
   Protocol_classic functions
 *****************************************************************************/
 
-void Protocol_classic::init(THD *thd_arg) {
-  m_thd = thd_arg;
+void Protocol_classic::init(THD &thd_arg) {
+  m_thd = &thd_arg;
   packet = &m_thd->packet;
 #ifndef NDEBUG
   field_types = nullptr;
@@ -1301,7 +1301,7 @@ bool Protocol_classic::send_ok(uint server_status, uint statement_warn_count,
                                ulonglong last_insert_id, const char *message) {
   DBUG_TRACE;
   const bool retval =
-      net_send_ok(m_thd, server_status, statement_warn_count, affected_rows,
+      net_send_ok(*m_thd, server_status, statement_warn_count, affected_rows,
                   last_insert_id, message, false);
   // Reclaim some memory
   convert.shrink(m_thd->variables.net_buffer_length);
@@ -1325,10 +1325,10 @@ bool Protocol_classic::send_eof(uint server_status, uint statement_warn_count) {
   if (has_client_capability(CLIENT_DEPRECATE_EOF) &&
       (m_thd->get_command() != COM_BINLOG_DUMP &&
        m_thd->get_command() != COM_BINLOG_DUMP_GTID))
-    retval = net_send_ok(m_thd, server_status, statement_warn_count, 0, 0,
+    retval = net_send_ok(*m_thd, server_status, statement_warn_count, 0, 0,
                          nullptr, true);
   else
-    retval = net_send_eof(m_thd, server_status, statement_warn_count);
+    retval = net_send_eof(*m_thd, server_status, statement_warn_count);
   // Reclaim some memory
   convert.shrink(m_thd->variables.net_buffer_length);
   return retval;
@@ -1344,7 +1344,7 @@ bool Protocol_classic::send_error(uint sql_errno, const char *err_msg,
                                   const char *sql_state) {
   DBUG_TRACE;
   const bool retval =
-      net_send_error_packet(m_thd, sql_errno, err_msg, sql_state);
+      net_send_error_packet(*m_thd, sql_errno, err_msg, sql_state);
   // Reclaim some memory
   convert.shrink(m_thd->variables.net_buffer_length);
   return retval;
@@ -2930,7 +2930,7 @@ uint Protocol_classic::get_rw_status() { return m_thd->net.reading_or_writing; }
 */
 
 void Protocol_classic::end_partial_result_set() {
-  net_send_eof(m_thd, m_thd->server_status,
+  net_send_eof(*m_thd, m_thd->server_status,
                0 /* no warnings, we're inside SP */);
 }
 
@@ -3034,7 +3034,7 @@ bool Protocol_classic::end_result_metadata() {
         Send no warning information, as it will be sent at statement end.
       */
       if (write_eof_packet(
-              m_thd, &m_thd->net, m_thd->server_status,
+              *m_thd, &m_thd->net, m_thd->server_status,
               m_thd->get_stmt_da()->current_statement_cond_count())) {
         return true;
       }
@@ -3613,7 +3613,7 @@ bool Protocol_binary::send_parameters(List<Item_param> *parameters,
   m_thd->server_status &= ~SERVER_MORE_RESULTS_EXISTS;
 
   if (has_client_capability(CLIENT_DEPRECATE_EOF))
-    return net_send_ok(m_thd,
+    return net_send_ok(*m_thd,
                        (m_thd->server_status | SERVER_PS_OUT_PARAMS |
                         SERVER_MORE_RESULTS_EXISTS),
                        m_thd->get_stmt_da()->current_statement_cond_count(), 0,
@@ -3653,7 +3653,7 @@ bool Protocol_text::send_parameters(List<Item_param> *parameters, bool) {
       Item_func_set_user_var is not fixed after construction,
       call fix_fields().
     */
-    if (suv->fix_fields(m_thd, nullptr)) return true;
+    if (suv->fix_fields(*m_thd, nullptr)) return true;
 
     if (suv->check(false)) return true;
 

@@ -142,7 +142,7 @@ Object_key *Foreign_keys::create_key_by_referenced_name(
 
 ///////////////////////////////////////////////////////////////////////////
 
-bool Foreign_keys::check_foreign_key_exists(THD *thd, Object_id schema_id,
+bool Foreign_keys::check_foreign_key_exists(THD &thd, Object_id schema_id,
                                             const String_type &foreign_key_name,
                                             bool *exists) {
   DBUG_TRACE;

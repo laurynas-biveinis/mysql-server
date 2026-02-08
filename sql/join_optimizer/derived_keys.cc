@@ -58,9 +58,9 @@
      we need this.
    @returns true if there was an error.
 */
-static bool AddKeyField(THD *thd, const Query_block *query_block,
+static bool AddKeyField(THD &thd, const Query_block *query_block,
                         const Item_field *field_item, Item *equal_to) {
-  Table_ref *const table_ref{field_item->m_table_ref};
+  auto *const table_ref{field_item->m_table_ref};
 
   if (table_ref->query_block != query_block ||
       !table_ref->is_view_or_derived() ||
@@ -69,7 +69,7 @@ static bool AddKeyField(THD *thd, const Query_block *query_block,
     return false;
   }
 
-  Field *const field{field_item->field};
+  auto *const field{field_item->field};
 
   assert(std::find(field->table->field,
                    field->table->field + field->table->s->fields,
@@ -88,7 +88,7 @@ static bool AddKeyField(THD *thd, const Query_block *query_block,
    @param eq The predicate to search for fields of derived tables.
    @returns true if there was an error.
 */
-static bool AddKeyFieldsFromEqual(THD *thd, const Query_block *query_block,
+static bool AddKeyFieldsFromEqual(THD &thd, const Query_block *query_block,
                                   const Item_func_eq *eq) {
   for (int i : {0, 1}) {
     if (eq->arguments()[i]->type() != Item::FIELD_ITEM) {
@@ -114,7 +114,7 @@ static bool AddKeyFieldsFromEqual(THD *thd, const Query_block *query_block,
    @param equal The predicate to search for fields of derived tables.
    @returns true if there was an error.
 */
-static bool AddKeyFieldsFromMultiEqual(THD *thd, const Query_block *query_block,
+static bool AddKeyFieldsFromMultiEqual(THD &thd, const Query_block *query_block,
                                        Item_multi_eq *equal) {
   for (const Item_field &left : Item_multi_eq::ConstFieldProxy(equal)) {
     if (left.m_table_ref->query_block != query_block ||
@@ -142,7 +142,7 @@ static bool AddKeyFieldsFromMultiEqual(THD *thd, const Query_block *query_block,
   return false;
 }
 
-bool MakeDerivedKeys(THD *thd, JOIN *join) {
+bool MakeDerivedKeys(THD &thd, JOIN *join) {
   assert(join->query_block->materialized_derived_table_count);
 
   auto extract_keys{[&](Item *item) {
@@ -238,17 +238,17 @@ static TableShareInfo *FindTableShareInfo(TableShareInfoCollection *collection,
      use.
 */
 static void FindUsedDerivedKeys(
-    THD *thd, const Query_block &query_block, const AccessPath *root_path,
+    THD &thd, const Query_block &query_block, const AccessPath *root_path,
     TableShareInfoCollection *share_info_collection) {
   // Collect all keys used by AccessPath objects.
   auto examine_path{[&](const AccessPath *path, const JOIN *) {
     const std::optional<GetDerivedKeyResult> path_key{GetDerivedKey(*path)};
     if (path_key.has_value()) {
-      TableShareInfo *const share_info{
-          FindTableShareInfo(share_info_collection, path_key.value().share)};
+      auto *const share_info =
+          FindTableShareInfo(share_info_collection, path_key.value().share);
 
       if (share_info == nullptr) {
-        KeyMap map{thd->mem_root, path_key.value().share->keys};
+        KeyMap map{thd.mem_root, path_key.value().share->keys};
         for (uint i = 0; i < path_key.value().share->first_unused_tmp_key;
              i++) {
           map.SetBit(i);
@@ -275,7 +275,7 @@ static void FindUsedDerivedKeys(
      use.
 */
 static void FindUniqueAndHashKeys(
-    THD *thd, const Query_block &query_block,
+    THD &thd, const Query_block &query_block,
     TableShareInfoCollection *share_info_collection) {
   for (const Table_ref *table_ref{query_block.leaf_tables};
        table_ref != nullptr; table_ref = table_ref->next_leaf) {
@@ -292,7 +292,7 @@ static void FindUniqueAndHashKeys(
 
             if (share_info == nullptr) {
               share_info_collection->emplace_back(TableShareInfo{
-                  derived_tab->s, KeyMap{thd->mem_root, derived_tab->s->keys}});
+                  derived_tab->s, KeyMap{thd.mem_root, derived_tab->s->keys}});
 
               return share_info_collection->back().used_keys;
             } else {
@@ -384,22 +384,22 @@ static void RemoveUnusedKeys(const Query_block &query_block,
    Print the set of keys defined on derived table 'table_ref' to the
    optimizer trace for.
 */
-static void TraceDerivedKeys(THD *thd, const Table_ref *table_ref) {
+static void TraceDerivedKeys(THD &thd, const Table_ref *table_ref) {
   assert(table_ref->is_view_or_derived());
-  const TABLE_SHARE &share{*table_ref->table->s};
+  const auto &share{*table_ref->table->s};
 
   if (share.keys > 0) {
     if (table_ref->common_table_expr() == nullptr) {
       Trace(thd) << "Keys for derived table '" << table_ref->alias
-                 << "' considered during planning':\n";
+                  << "' considered during planning':\n";
     } else {
       // For CTEs there is a single TABLE_SHARE common to all aliases. So we
       // use the name of the CTE rather than the first alias.
       Trace(thd) << "Keys for CTE '" << table_ref->table_name
-                 << "' considered during planning':\n";
+                  << "' considered during planning':\n";
     }
 
-    for (const KEY &key : Bounds_checked_array(share.key_info, share.keys)) {
+    for (const auto &key : Bounds_checked_array(share.key_info, share.keys)) {
       Trace(thd) << " - " << key.name << " : {";
 
       for (uint i = 0; i < key.actual_key_parts; i++) {
@@ -414,7 +414,7 @@ static void TraceDerivedKeys(THD *thd, const Table_ref *table_ref) {
   }
 }
 
-void FinalizeDerivedKeys(THD *thd, const Query_block &query_block,
+void FinalizeDerivedKeys(THD &thd, const Query_block &query_block,
                          AccessPath *root_path) {
   // Find used keys.
   TableShareInfoCollection share_info_collection{PSI_NOT_INSTRUMENTED};

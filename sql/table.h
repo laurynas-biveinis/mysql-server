@@ -212,16 +212,16 @@ enum class Ident_name_check { OK, WRONG, TOO_LONG };
 
 class Object_creation_ctx {
  public:
-  Object_creation_ctx *set_n_backup(THD *thd);
+  Object_creation_ctx *set_n_backup(THD &thd);
 
-  void restore_env(THD *thd, Object_creation_ctx *backup_ctx);
+  void restore_env(THD &thd, Object_creation_ctx *backup_ctx);
 
  protected:
   Object_creation_ctx() = default;
-  virtual Object_creation_ctx *create_backup_ctx(THD *thd) const = 0;
+  virtual Object_creation_ctx *create_backup_ctx(THD &thd) const = 0;
   virtual void delete_backup_ctx() = 0;
 
-  virtual void change_env(THD *thd) const = 0;
+  virtual void change_env(THD &thd) const = 0;
 
  public:
   virtual ~Object_creation_ctx() = default;
@@ -241,16 +241,16 @@ class Default_object_creation_ctx : public Object_creation_ctx {
   const CHARSET_INFO *get_connection_cl() { return m_connection_cl; }
 
  protected:
-  Default_object_creation_ctx(THD *thd);
+  Default_object_creation_ctx(THD &thd);
 
   Default_object_creation_ctx(const CHARSET_INFO *client_cs,
                               const CHARSET_INFO *connection_cl);
 
  protected:
-  Object_creation_ctx *create_backup_ctx(THD *thd) const override;
+  Object_creation_ctx *create_backup_ctx(THD &thd) const override;
   void delete_backup_ctx() override;
 
-  void change_env(THD *thd) const override;
+  void change_env(THD &thd) const override;
 
  protected:
   /**
@@ -281,12 +281,12 @@ class Default_object_creation_ctx : public Object_creation_ctx {
 
 class View_creation_ctx : public Default_object_creation_ctx {
  public:
-  static View_creation_ctx *create(THD *thd);
+  static View_creation_ctx *create(THD &thd);
 
-  static View_creation_ctx *create(THD *thd, Table_ref *view);
+  static View_creation_ctx *create(THD &thd, Table_ref *view);
 
  private:
-  View_creation_ctx(THD *thd) : Default_object_creation_ctx(thd) {}
+  View_creation_ctx(THD &thd) : Default_object_creation_ctx(thd) {}
 };
 
 /*************************************************************************/
@@ -639,7 +639,7 @@ class Table_check_intact {
     @retval  false  OK
     @retval  true   There was an error.
    */
-  bool check(THD *thd, TABLE *table, const TABLE_FIELD_DEF *table_def);
+  bool check(THD &thd, TABLE *table, const TABLE_FIELD_DEF *table_def);
 };
 
 /**
@@ -1243,14 +1243,14 @@ struct TABLE_SHARE {
   bool visit_subgraph(Wait_for_flush *waiting_ticket,
                       MDL_wait_for_graph_visitor *gvisitor);
 
-  bool wait_for_old_version(THD *thd, struct timespec *abstime,
+  bool wait_for_old_version(THD &thd, struct timespec *abstime,
                             uint deadlock_weight);
 
   /**
     The set of indexes that the optimizer may use when creating an execution
     plan.
    */
-  Key_map usable_indexes(const THD *thd) const;
+  Key_map usable_indexes(const THD &thd) const;
 
   /** Release resources and free memory occupied by the table share. */
   void destroy();
@@ -2012,8 +2012,8 @@ struct TABLE {
 #endif
  public:
   void reset();
-  void init(THD *thd, Table_ref *tl);
-  bool init_tmp_table(THD *thd, TABLE_SHARE *share, MEM_ROOT *m_root,
+  void init(THD &thd, Table_ref *tl);
+  bool init_tmp_table(THD &thd, TABLE_SHARE *share, MEM_ROOT *m_root,
                       CHARSET_INFO *charset, const char *alias, Field **fld,
                       uint *blob_fld, bool is_virtual);
   bool fill_item_list(mem_root_deque<Item *> *item_list) const;
@@ -2025,10 +2025,10 @@ struct TABLE {
                                            uint key_parts = 0) const;
   void mark_columns_used_by_index(uint index);
   void mark_auto_increment_column(void);
-  void mark_columns_needed_for_update(THD *thd, bool mark_binlog_columns);
-  void mark_columns_needed_for_delete(THD *thd);
-  void mark_columns_needed_for_insert(THD *thd);
-  void mark_columns_per_binlog_row_image(THD *thd);
+  void mark_columns_needed_for_update(THD &thd, bool mark_binlog_columns);
+  void mark_columns_needed_for_delete(THD &thd);
+  void mark_columns_needed_for_insert(THD &thd);
+  void mark_columns_per_binlog_row_image(THD &thd);
   void mark_generated_columns(bool is_update);
   void mark_gcol_in_maps(const Field *field);
   void mark_check_constraint_columns(bool is_update);
@@ -2612,10 +2612,10 @@ struct ST_SCHEMA_TABLE {
   const char *table_name;
   ST_FIELD_INFO *fields_info;
   /* Fill table with data */
-  int (*fill_table)(THD *thd, Table_ref *tables, Item *cond);
+  int (*fill_table)(THD &thd, Table_ref *tables, Item *cond);
   /* Handle fields for old SHOW */
-  int (*old_format)(THD *thd, ST_SCHEMA_TABLE *schema_table);
-  int (*process_table)(THD *thd, Table_ref *tables, TABLE *table, bool res,
+  int (*old_format)(THD &thd, ST_SCHEMA_TABLE *schema_table);
+  int (*process_table)(THD &thd, Table_ref *tables, TABLE *table, bool res,
                        LEX_CSTRING db_name, LEX_CSTRING table_name);
   bool hidden;
 };
@@ -2689,7 +2689,7 @@ class Natural_join_column {
   Natural_join_column(Field_translator *field_param, Table_ref *tab);
   Natural_join_column(Item_field *field_param, Table_ref *tab);
   const char *name();
-  Item_ident *create_item(THD *thd);
+  Item_ident *create_item(THD &thd);
   Field *field();
   const char *table_name();
   const char *db_name();
@@ -2866,13 +2866,13 @@ struct LEX_USER {
     rather allocating the memory in the THD and initializing the members
     explicitly.
   */
-  static LEX_USER *alloc(THD *thd);
-  static LEX_USER *alloc(THD *thd, LEX_STRING *user, LEX_STRING *host);
+  static LEX_USER *alloc(THD &thd);
+  static LEX_USER *alloc(THD &thd, LEX_STRING *user, LEX_STRING *host);
   /*
     Initialize the members of this struct. It is preferable to use this method
     to initialize a LEX_USER rather initializing the members explicitly.
   */
-  static LEX_USER *init(LEX_USER *to_init, THD *thd, LEX_STRING *user,
+  static LEX_USER *init(LEX_USER *to_init, THD &thd, LEX_STRING *user,
                         LEX_STRING *host);
 };
 
@@ -3158,10 +3158,10 @@ class Table_ref {
   void reset();
 
   /// Evaluate the check option of a view
-  int view_check_option(THD *thd) const;
+  int view_check_option(const THD &thd) const;
 
   /// Produce a textual identification of this object
-  void print(const THD *thd, String *str, enum_query_type query_type) const;
+  void print(const THD &thd, String *str, enum_query_type query_type) const;
 
   /// Check which single table inside a view that matches a table map
   bool check_single_table(Table_ref **table_ref, table_map map);
@@ -3202,13 +3202,13 @@ class Table_ref {
   }
 
   /// Prepare check option for a view
-  bool prepare_check_option(THD *thd, bool is_cascaded = false);
+  bool prepare_check_option(THD &thd, bool is_cascaded = false);
 
   /// Merge WHERE condition of view or derived table into outer query
-  bool merge_where(THD *thd);
+  bool merge_where(THD &thd);
 
   /// Prepare replace filter for a view (used for REPLACE command)
-  bool prepare_replace_filter(THD *thd);
+  bool prepare_replace_filter(THD &thd);
 
   /// Return true if this represents a named view
   bool is_view() const { return view != nullptr; }
@@ -3283,7 +3283,7 @@ class Table_ref {
     during execution. The hypergraph optimizer does not care about const tables,
     so such tables are not executed during optimization time when it is active.
   */
-  bool materializable_is_const(THD *thd) const;
+  bool materializable_is_const(const THD &thd) const;
 
   /// @returns true if this is a derived table containing a stored function.
   bool has_stored_program() const;
@@ -3437,36 +3437,36 @@ class Table_ref {
   }
 
   /// Resolve a derived table or view reference
-  bool resolve_derived(THD *thd, bool apply_semijoin);
+  bool resolve_derived(THD &thd, bool apply_semijoin);
 
   /// Optimize the query expression representing a derived table/view
-  bool optimize_derived(THD *thd);
+  bool optimize_derived(THD &thd);
 
   /// Create result table for a materialized derived table/view
-  bool create_materialized_table(THD *thd);
+  bool create_materialized_table(THD &thd);
 
   /// Materialize derived table
-  bool materialize_derived(THD *thd);
+  bool materialize_derived(THD &thd);
 
   /// Check if we can push outer where condition to this derived table
-  bool can_push_condition_to_derived(THD *thd);
+  bool can_push_condition_to_derived(THD &thd);
 
   /// Return the number of hidden fields added for the temporary table
   /// created for this derived table.
   uint get_hidden_field_count_for_derived() const;
 
   /// Prepare security context for a view
-  bool prepare_security(THD *thd);
+  bool prepare_security(THD &thd);
 
-  Security_context *find_view_security_context(THD *thd);
-  bool prepare_view_security_context(THD *thd);
+  Security_context *find_view_security_context(THD &thd);
+  bool prepare_view_security_context(THD &thd);
 
   /**
     Compiles the tagged hints list and fills up TABLE::keys_in_use_for_query,
     TABLE::keys_in_use_for_group_by, TABLE::keys_in_use_for_order_by,
     TABLE::force_index and TABLE::covering_keys.
   */
-  bool process_index_hints(const THD *thd, TABLE *table);
+  bool process_index_hints(const THD &thd, TABLE *table);
 
   /**
     Compare the version of metadata from the previous execution
@@ -3524,17 +3524,17 @@ class Table_ref {
   const char *get_table_name() const { return table_name; }
   int fetch_number_of_rows(
       ha_rows fallback_estimate = PLACEHOLDER_TABLE_ROW_ESTIMATE);
-  bool update_derived_keys(THD *, Field *, Item **, uint, bool *);
-  bool generate_keys(THD *thd);
+  bool update_derived_keys(THD &, Field *, Item **, uint, bool *);
+  bool generate_keys(THD &thd);
 
   /// Setup a derived table to use materialization
-  bool setup_materialized_derived(THD *thd);
-  bool setup_materialized_derived_tmp_table(THD *thd);
+  bool setup_materialized_derived(THD &thd);
+  bool setup_materialized_derived_tmp_table(THD &thd);
 
   /// Setup a table function to use materialization
-  bool setup_table_function(THD *thd);
+  bool setup_table_function(THD &thd);
 
-  bool create_field_translation(THD *thd);
+  bool create_field_translation(THD &thd);
 
   /**
     @brief Returns the outer join nest that this Table_ref belongs to, if
@@ -3766,7 +3766,7 @@ class Table_ref {
      For a view or derived table: Add materialize_path and table_path to
      m_materialized_path_cache.
   */
-  void AddMaterializedPathToCache(THD *thd, AccessPath *materialize_path,
+  void AddMaterializedPathToCache(THD &thd, AccessPath *materialize_path,
                                   const AccessPath *table_path);
 
   /**
@@ -3908,7 +3908,7 @@ class Table_ref {
 
   double get_sampling_percentage() const;
 
-  bool validate_tablesample_clause(THD *thd);
+  bool validate_tablesample_clause(THD &thd);
 
   tablesample_type get_sampling_type() const { return sampling_type; }
 
@@ -4234,7 +4234,7 @@ class Field_iterator {
   virtual void next() = 0;
   virtual bool end_of_fields() = 0; /* Return 1 at end of list */
   virtual const char *name() = 0;
-  virtual Item_ident *create_item(THD *) = 0;
+  virtual Item_ident *create_item(THD &) = 0;
   virtual Field *field() = 0;
 };
 
@@ -4253,7 +4253,7 @@ class Field_iterator_table : public Field_iterator {
   void next() override { ptr++; }
   bool end_of_fields() override { return *ptr == nullptr; }
   const char *name() override;
-  Item_ident *create_item(THD *thd) override;
+  Item_ident *create_item(THD &thd) override;
   Field *field() override { return *ptr; }
 };
 
@@ -4271,7 +4271,7 @@ class Field_iterator_view : public Field_iterator {
   void next() override { ptr++; }
   bool end_of_fields() override { return ptr == array_end; }
   const char *name() override;
-  Item_ident *create_item(THD *thd) override;
+  Item_ident *create_item(THD &thd) override;
   Item **item_ptr() { return &ptr->item; }
   Field *field() override { return nullptr; }
   inline Item *item() { return ptr->item; }
@@ -4294,7 +4294,7 @@ class Field_iterator_natural_join : public Field_iterator {
   void next() override;
   bool end_of_fields() override { return !cur_column_ref; }
   const char *name() override { return cur_column_ref->name(); }
-  Item_ident *create_item(THD *thd) override {
+  Item_ident *create_item(THD &thd) override {
     return cur_column_ref->create_item(thd);
   }
   Field *field() override { return cur_column_ref->field(); }
@@ -4334,11 +4334,11 @@ class Field_iterator_table_ref : public Field_iterator {
   const char *get_table_name();
   const char *get_db_name();
   GRANT_INFO *grant();
-  Item_ident *create_item(THD *thd) override {
+  Item_ident *create_item(THD &thd) override {
     return field_it->create_item(thd);
   }
   Field *field() override { return field_it->field(); }
-  Natural_join_column *get_or_create_column_ref(THD *thd,
+  Natural_join_column *get_or_create_column_ref(THD &thd,
                                                 Table_ref *parent_table_ref);
   Natural_join_column *get_natural_column_ref();
 };
@@ -4440,7 +4440,7 @@ void init_mdl_requests(Table_ref *table_list);
   @retval false Success.
 */
 
-bool unpack_value_generator(THD *thd, TABLE *table,
+bool unpack_value_generator(THD &thd, TABLE *table,
                             Value_generator **val_generator,
                             Value_generator_source source,
                             const char *source_name, Field *field,
@@ -4461,17 +4461,17 @@ bool unpack_value_generator(THD *thd, TABLE *table,
   @retval false Success.
 */
 
-bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
+bool unpack_partition_info(THD &thd, TABLE *outparam, TABLE_SHARE *share,
                            handlerton *engine_type, bool is_create_table);
 
-int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
+int open_table_from_share(THD &thd, TABLE_SHARE *share, const char *alias,
                           uint db_stat, uint prgflag, uint ha_open_flags,
                           TABLE *outparam, bool is_create_table,
                           const dd::Table *table_def_param);
 TABLE_SHARE *alloc_table_share(const char *db, const char *table_name,
                                const char *key, size_t key_length,
                                bool open_secondary);
-void init_tmp_table_share(THD *thd, TABLE_SHARE *share, const char *key,
+void init_tmp_table_share(THD &thd, TABLE_SHARE *share, const char *key,
                           size_t key_length, const char *table_name,
                           const char *path, MEM_ROOT *mem_root);
 void free_table_share(TABLE_SHARE *share);
@@ -4606,8 +4606,8 @@ class Common_table_expr {
  public:
   Common_table_expr(MEM_ROOT *mem_root)
       : references(mem_root), recursive(false), tmp_tables(mem_root) {}
-  TABLE *clone_tmp_table(THD *thd, Table_ref *tl);
-  bool substitute_recursive_reference(THD *thd, Query_block *sl);
+  TABLE *clone_tmp_table(THD &thd, Table_ref *tl);
+  bool substitute_recursive_reference(THD &thd, Query_block *sl);
   /// Remove one table reference.
   void remove_table(Table_ref *tr);
   /// Empties the materialized CTE and informs all of its clones.
@@ -4799,7 +4799,7 @@ class FRM_context {
   @retval -1           ON FAILURE
   @retval -2           ON LESS SEVER FAILURE (see read_frm_file)
 */
-int create_table_share_for_upgrade(THD *thd, const char *path,
+int create_table_share_for_upgrade(THD &thd, const char *path,
                                    TABLE_SHARE *share, FRM_context *frm_context,
                                    const char *db, const char *table,
                                    bool is_fix_view_cols_and_deps);

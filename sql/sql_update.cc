@@ -127,7 +127,7 @@ static bool prepare_partial_update(Opt_trace_context *trace,
                                    const mem_root_deque<Item *> &fields,
                                    const mem_root_deque<Item *> &values);
 
-bool Sql_cmd_update::precheck(THD *thd) {
+bool Sql_cmd_update::precheck(THD &thd) {
   DBUG_TRACE;
 
   if (!multitable) {
@@ -193,7 +193,7 @@ bool Sql_cmd_update::precheck(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_update::check_privileges(THD *thd) {
+bool Sql_cmd_update::check_privileges(THD &thd) {
   DBUG_TRACE;
 
   Query_block *const select = lex->query_block;
@@ -208,10 +208,10 @@ bool Sql_cmd_update::check_privileges(THD *thd) {
       check_privileges_for_join(thd, select->m_current_table_nest))
     return true;
 
-  thd->want_privilege = SELECT_ACL;
+  thd.want_privilege = SELECT_ACL;
   if (select->where_cond() != nullptr &&
       select->where_cond()->walk(&Item::check_column_privileges,
-                                 enum_walk::PREFIX, pointer_cast<uchar *>(thd)))
+                                 enum_walk::PREFIX, pointer_cast<uchar *>(&thd)))
     return true;
 
   if (check_privileges_for_list(thd, original_fields, UPDATE_ACL)) return true;
@@ -222,11 +222,11 @@ bool Sql_cmd_update::check_privileges(THD *thd) {
   for (ORDER *order = select->order_list.first; order; order = order->next) {
     if ((*order->item)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
 
-  thd->want_privilege = SELECT_ACL;
+  thd.want_privilege = SELECT_ACL;
   if (select->check_privileges_for_subqueries(thd)) return true;
 
   return false;
@@ -310,7 +310,7 @@ bool compare_records(const TABLE *table) {
   @return false if success, true if error (OOM)
 */
 
-bool Sql_cmd_update::make_base_table_fields(THD *thd,
+bool Sql_cmd_update::make_base_table_fields(THD &thd,
                                             mem_root_deque<Item *> *items) {
   for (auto it = items->begin(); it != items->end(); ++it) {
     Item *item = *it;
@@ -326,12 +326,12 @@ bool Sql_cmd_update::make_base_table_fields(THD *thd,
     Item_field *const base_table_field = item->field_for_view_update();
     assert(base_table_field != nullptr);
 
-    Item_field *const cloned_field = new Item_field(thd, base_table_field);
+    auto *const cloned_field = new Item_field(thd, base_table_field);
     if (cloned_field == nullptr) return true; /* purecov: inspected */
 
     *it = cloned_field;
     // WL#6570 remove-after-qa
-    assert(thd->stmt_arena->is_regular() || !thd->lex->is_exec_started());
+    assert(thd.stmt_arena->is_regular() || !thd.lex->is_exec_started());
   }
   return false;
 }
@@ -366,7 +366,7 @@ static bool check_constant_expressions(const mem_root_deque<Item *> &values) {
   @returns false if success, true if error
 */
 
-bool Sql_cmd_update::update_single_table(THD *thd) {
+bool Sql_cmd_update::update_single_table(THD &thd) {
   DBUG_TRACE;
 
   myf error_flags = MYF(0); /**< Flag for fatal errors */
@@ -403,7 +403,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       has_update_triggers &&
       table->triggers->has_triggers(TRG_EVENT_UPDATE, TRG_ACTION_AFTER);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
 
   if (unit->set_limit(thd, unit->global_parameters()))
     return true; /* purecov: inspected */
@@ -411,7 +411,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
   ha_rows limit = unit->select_limit_cnt;
   const bool using_limit = limit != HA_POS_ERROR;
 
-  if (limit == 0 && thd->lex->is_explain()) {
+  if (limit == 0 && thd.lex->is_explain()) {
     Modification_plan plan(thd, MT_UPDATE, table, "LIMIT is zero", true, 0);
     bool err = explain_single_table_modification(thd, thd, &plan, query_block);
     return err;
@@ -426,7 +426,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
                    update_value_list);
   if (update.add_function_default_columns(table, table->write_set)) return true;
 
-  const bool safe_update = thd->variables.option_bits & OPTION_SAFE_UPDATES;
+  const bool safe_update = thd.variables.option_bits & OPTION_SAFE_UPDATES;
 
   assert(!(table->all_partitions_pruned_away || m_empty_query));
 
@@ -461,7 +461,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
     if (result == Item::COND_FALSE) {
       no_rows = true;  // Impossible WHERE
-      if (thd->lex->is_explain()) {
+      if (thd.lex->is_explain()) {
         Modification_plan plan(thd, MT_UPDATE, table, "Impossible WHERE", true,
                                0);
         bool err =
@@ -487,7 +487,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     if (table->all_partitions_pruned_away) {
       no_rows = true;
 
-      if (thd->lex->is_explain()) {
+      if (thd.lex->is_explain()) {
         Modification_plan plan(thd, MT_UPDATE, table,
                                "No matching rows after partition pruning", true,
                                0);
@@ -500,7 +500,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     }
   }
   // Initialize the cost model that will be used for this table
-  table->init_cost_model(thd->cost_model());
+  table->init_cost_model(thd.cost_model());
 
   /* Update the table->file->stats.records number */
   table->file->info(HA_STATUS_VARIABLE | HA_STATUS_NO_LOCK);
@@ -520,27 +520,27 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
   });
 
   if (conds &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_ENGINE_CONDITION_PUSHDOWN)) {
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_ENGINE_CONDITION_PUSHDOWN)) {
     table->file->cond_push(conds);
   }
 
   {  // Enter scope for optimizer trace wrapper
-    Opt_trace_object wrapper(&thd->opt_trace);
+    Opt_trace_object wrapper(&thd.opt_trace);
     wrapper.add_utf8_table(update_table_ref);
 
     if (!no_rows && conds != nullptr) {
       Key_map keys_to_use(Key_map::ALL_BITS), needed_reg_dummy;
       MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                             thd->variables.range_alloc_block_size);
+                             thd.variables.range_alloc_block_size);
       no_rows = test_quick_select(
-                    thd, thd->mem_root, &temp_mem_root, keys_to_use, 0, 0,
+                    thd, thd.mem_root, &temp_mem_root, keys_to_use, 0, 0,
                     limit, safe_update, ORDER_NOT_RELEVANT, table,
                     /*skip_records_in_range=*/false, conds, &needed_reg_dummy,
                     table->force_index, query_block, &range_scan) < 0;
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
     }
     if (no_rows) {
-      if (thd->lex->is_explain()) {
+      if (thd.lex->is_explain()) {
         Modification_plan plan(thd, MT_UPDATE, table, "Impossible WHERE", true,
                                0);
         bool err =
@@ -550,7 +550,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
       char buff[MYSQL_ERRMSG_SIZE];
       snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), 0L, 0L,
-               (long)thd->get_stmt_da()->current_statement_cond_count());
+               (long)thd.get_stmt_da()->current_statement_cond_count());
       my_ok(thd, 0, 0, buff);
 
       DBUG_PRINT("info", ("0 records updated"));
@@ -560,7 +560,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
   /* If running in safe sql mode, don't allow updates without keys */
   if (table->quick_keys.is_clear_all()) {
-    thd->server_status |= SERVER_QUERY_NO_INDEX_USED;
+    thd.server_status |= SERVER_QUERY_NO_INDEX_USED;
 
     /*
       No safe update error will be returned if:
@@ -572,7 +572,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     */
     if (!lex->is_explain() && safe_update && !using_limit) {
       my_error(ER_UPDATE_WITHOUT_KEY_IN_SAFE_MODE, MYF(0),
-               thd->get_stmt_da()->get_first_condition_message());
+               thd.get_stmt_da()->get_first_condition_message());
       return true;
     }
   }
@@ -642,19 +642,19 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       update_table_ref->fetch_number_of_rows();
       rows = table->file->stats.records;
     }
-    DEBUG_SYNC(thd, "before_single_update");
+    DEBUG_SYNC(&thd, "before_single_update");
     Modification_plan plan(thd, MT_UPDATE, table, type, range_scan, conds,
                            used_index, limit,
                            (!using_filesort && (used_key_is_modified || order)),
                            using_filesort, used_key_is_modified, rows);
-    DEBUG_SYNC(thd, "planned_single_update");
-    if (thd->lex->is_explain()) {
+    DEBUG_SYNC(&thd, "planned_single_update");
+    if (thd.lex->is_explain()) {
       bool err =
           explain_single_table_modification(thd, thd, &plan, query_block);
       return err;
     }
 
-    if (thd->lex->is_ignore()) table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
+    if (thd.lex->is_ignore()) table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
 
     if (used_key_is_modified || order) {
       /*
@@ -679,7 +679,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         }
 
         // Force filesort to sort by position.
-        fsort.reset(new (thd->mem_root) Filesort(
+        fsort.reset(new (thd.mem_root) Filesort(
             thd, {table}, /*keep_buffers=*/false, order, limit,
             /*remove_duplicates=*/false,
             /*force_sort_rowids=*/true, /*unwrap_rollup=*/false));
@@ -692,7 +692,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         table->sorting_iterator = nullptr;
 
         if (iterator == nullptr || iterator->Init()) return true;
-        thd->inc_examined_row_count(join.examined_rows);
+        thd.inc_examined_row_count(join.examined_rows);
 
         /*
           Filesort has already found and selected the rows we want to update,
@@ -757,7 +757,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           return true;
         }
 
-        THD_STAGE_INFO(thd, stage_searching_rows_for_update);
+        THD_STAGE_INFO(&thd, stage_searching_rows_for_update);
         ha_rows tmp_limit = limit;
 
         IO_CACHE *tempfile =
@@ -770,13 +770,13 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           return true;
         }
 
-        while (!(error = iterator->Read()) && !thd->killed) {
-          assert(!thd->is_error());
-          thd->inc_examined_row_count(1);
+        while (!(error = iterator->Read()) && !thd.killed) {
+          assert(!thd.is_error());
+          thd.inc_examined_row_count(1);
 
           if (conds != nullptr) {
             const bool skip_record = conds->val_int() == 0;
-            if (thd->is_error()) {
+            if (thd.is_error()) {
               error = 1;
               /*
                 Don't try unlocking the row if skip_record reported an error
@@ -804,7 +804,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           }
         }
 
-        if (thd->killed && !error)  // Aborted
+        if (thd.killed && !error)  // Aborted
           error = 1;                /* purecov: inspected */
         limit = tmp_limit;
         end_semi_consistent_read.reset();
@@ -824,7 +824,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         }
 
         iterator = NewIterator<SortFileIndirectIterator>(
-            thd, thd->mem_root, Mem_root_array<TABLE *>{table}, tempfile,
+            thd, thd.mem_root, Mem_root_array<TABLE *>{table}, tempfile,
             /*ignore_not_found_rows=*/false, /*has_null_flags=*/false,
             /*examined_rows=*/nullptr);
         if (iterator->Init()) return true;
@@ -853,9 +853,9 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       Generate an error (in TRADITIONAL mode) or warning
       when trying to set a NOT NULL field to NULL.
     */
-    thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-    thd->num_truncated_fields = 0L;
-    THD_STAGE_INFO(thd, stage_updating);
+    thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+    thd.num_truncated_fields = 0L;
+    THD_STAGE_INFO(&thd, stage_updating);
 
     bool will_batch;
     /// read_removal is only used by NDB storage engine
@@ -874,7 +874,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       will_batch = !table->file->start_bulk_update();
     }
     if ((table->file->ha_table_flags() & HA_READ_BEFORE_WRITE_REMOVAL) &&
-        !thd->lex->is_ignore() && !using_limit && !has_update_triggers &&
+        !thd.lex->is_ignore() && !using_limit && !has_update_triggers &&
         range_scan && ::used_index(range_scan) != MAX_KEY &&
         check_constant_expressions(*update_value_list))
       read_removal = table->check_read_removal(::used_index(range_scan));
@@ -886,22 +886,22 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
     while (true) {
       error = iterator->Read();
-      if (error || thd->killed) break;
-      thd->inc_examined_row_count(1);
+      if (error || thd.killed) break;
+      thd.inc_examined_row_count(1);
       if (conds != nullptr) {
         const bool skip_record = conds->val_int() == 0;
-        if (thd->is_error()) {
+        if (thd.is_error()) {
           error = 1;
           break;
         }
         if (skip_record) {
           table->file
               ->unlock_row();  // Row failed condition check, release lock
-          thd->get_stmt_da()->inc_current_row_for_condition();
+          thd.get_stmt_da()->inc_current_row_for_condition();
           continue;
         }
       }
-      assert(!thd->is_error());
+      assert(!thd.is_error());
 
       if (table->file->was_semi_consistent_read())
         /*
@@ -933,9 +933,9 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
         found_rows++;
 
-        if (jdv::jdv_update(thd, table_list, &query_block->fields,
+        if (jdv::jdv_update(&thd, table_list, &query_block->fields,
                             update_value_list, &jdv_affected_rows)) {
-          assert(thd->is_error());
+          assert(thd.is_error());
           error = 1;
           break;
         }
@@ -984,7 +984,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           to current behavior.
         */
         if (invoke_table_check_constraints(thd, table)) {
-          if (thd->is_error()) {
+          if (thd.is_error()) {
             error = 1;
             break;
           }
@@ -996,7 +996,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           if (check_all_child_fk_ref(thd, table, enum_fk_dml_type::FK_UPDATE) ||
               check_all_parent_fk_ref(thd, table,
                                       enum_fk_dml_type::FK_UPDATE)) {
-            if (thd->is_error()) {
+            if (thd.is_error()) {
               error = 1;
               break;
             }
@@ -1050,7 +1050,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           table->file->print_error(error, error_flags);
 
           // The error can have been downgraded to warning by IGNORE.
-          if (thd->is_error()) break;
+          if (thd.is_error()) break;
         }
       }
 
@@ -1109,9 +1109,9 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         }
       }
 
-      thd->get_stmt_da()->inc_current_row_for_condition();
-      assert(!thd->is_error());
-      if (thd->is_error()) {
+      thd.get_stmt_da()->inc_current_row_for_condition();
+      assert(!thd.is_error());
+      if (thd.is_error()) {
         error = 1;
         break;
       }
@@ -1127,10 +1127,10 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       It's assumed that if an error was set in combination with an effective
       killed status then the error is due to killing.
     */
-    killed_status = thd->killed;  // get the status of the atomic
+    killed_status = thd.killed;  // get the status of the atomic
     // simulated killing after the loop must be ineffective for binlogging
     DBUG_EXECUTE_IF("simulate_kill_bug27571",
-                    { thd->killed = THD::KILL_QUERY; };);
+                    { thd.killed = THD::KILL_QUERY; };);
     if (killed_status != THD::NOT_KILLED) error = 1;
 
     int loc_error;
@@ -1165,7 +1165,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
   }  // End of scope for Modification_plan
 
   if (!transactional_table && updated_rows > 0)
-    thd->get_transaction()->mark_modified_non_trans_table(
+    thd.get_transaction()->mark_modified_non_trans_table(
         Transaction_ctx::STMT);
 
   iterator.reset();
@@ -1175,12 +1175,12 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       char buff[MYSQL_ERRMSG_SIZE];
       snprintf(buff, sizeof(buff), ER_THD(thd, ER_JDV_DML_INFO),
                static_cast<long>(jdv_affected_rows),
-               (long)thd->get_stmt_da()->current_statement_cond_count());
+               (long)thd.get_stmt_da()->current_statement_cond_count());
       my_ok(thd, jdv_affected_rows, 0, buff);
       DBUG_PRINT("info", ("%ld records affected",
                           static_cast<long>(jdv_affected_rows)));
     }
-    return error >= 0 || thd->is_error();
+    return error >= 0 || thd.is_error();
   }
 
   /*
@@ -1193,49 +1193,49 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     it to be sure master and slave are in same state.
   */
   if ((error < 0) ||
-      thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
+      thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
     if (mysql_bin_log.is_open()) {
       int errcode = 0;
       if (error < 0)
-        thd->clear_error();
+        thd.clear_error();
       else
         errcode = query_error_code(thd, killed_status == THD::NOT_KILLED);
 
-      if (thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
-                            thd->query().length, transactional_table, false,
+      if (thd.binlog_query(THD::ROW_QUERY_TYPE, thd.query().str,
+                            thd.query().length, transactional_table, false,
                             false, errcode)) {
         error = 1;  // Rollback update
       }
     }
   }
   assert(transactional_table || updated_rows == 0 ||
-         thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+         thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
 
   // If LAST_INSERT_ID(X) was used, report X
-  const ulonglong id = thd->arg_of_last_insert_id_function
-                           ? thd->first_successful_insert_id_in_prev_stmt
+  const ulonglong id = thd.arg_of_last_insert_id_function
+                           ? thd.first_successful_insert_id_in_prev_stmt
                            : 0;
 
   if (error < 0) {
     char buff[MYSQL_ERRMSG_SIZE];
     snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), (long)found_rows,
              (long)updated_rows,
-             (long)thd->get_stmt_da()->current_statement_cond_count());
+             (long)thd.get_stmt_da()->current_statement_cond_count());
     my_ok(thd,
-          thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+          thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
               ? found_rows
               : updated_rows,
           id, buff);
     DBUG_PRINT("info", ("%ld records updated", (long)updated_rows));
   }
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
-  thd->current_found_rows = found_rows;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.current_found_rows = found_rows;
 
   assert(CountHiddenFields(*update_value_list) == 0);
 
   // Following test is disabled, as we get RQG errors that are hard to debug
-  // assert((error >= 0) == thd->is_error());
-  return error >= 0 || thd->is_error();
+  // assert((error >= 0) == thd.is_error());
+  return error >= 0 || thd.is_error();
 }
 
 /***************************************************************************
@@ -1493,7 +1493,7 @@ static bool prepare_partial_update(Opt_trace_context *trace,
   @param table_list  Table to modify
   @returns true if we should switch
  */
-bool should_switch_to_multi_table_if_subqueries(const THD *thd,
+bool should_switch_to_multi_table_if_subqueries(const THD &thd,
                                                 const Query_block *qb,
                                                 const Table_ref *table_list) {
   TABLE *t = table_list->updatable_base_table()->table;
@@ -1517,7 +1517,7 @@ bool should_switch_to_multi_table_if_subqueries(const THD *thd,
         (qe->item->subquery_type() == Item_subselect::IN_SUBQUERY ||
          qe->item->subquery_type() == Item_subselect::EXISTS_SUBQUERY)) {
       Query_block *sub_query_block = qe->first_query_block();
-      Subquery_strategy subq_mat = sub_query_block->subquery_strategy(thd);
+      auto subq_mat = sub_query_block->subquery_strategy(thd);
       if (subq_mat == Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT ||
           subq_mat == Subquery_strategy::SUBQ_MATERIALIZATION)
         return true;
@@ -1527,7 +1527,7 @@ bool should_switch_to_multi_table_if_subqueries(const THD *thd,
   return false;
 }
 
-bool Sql_cmd_update::prepare_inner(THD *thd) {
+bool Sql_cmd_update::prepare_inner(THD &thd) {
   DBUG_TRACE;
 
   Query_block *const select = lex->query_block;
@@ -1535,16 +1535,16 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
 
   Table_ref *single_table_updated = nullptr;
 
-  const bool using_lock_tables = thd->locked_tables_mode != LTM_NONE;
+  const bool using_lock_tables = thd.locked_tables_mode != LTM_NONE;
   const bool is_single_table_syntax = !multitable;
 
   bool is_jdv = table_list->is_json_duality_view();
   assert(select->fields.size() == select->num_visible_fields());
   assert(select->num_visible_fields() == update_value_list->size());
 
-  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd->mem_root);
+  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd.mem_root);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_prepare(trace, "update_preparation");
   trace_prepare.add_select_number(select->select_number);
@@ -1555,9 +1555,9 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   if (select->setup_tables(thd, table_list, false))
     return true; /* purecov: inspected */
 
-  thd->want_privilege = SELECT_ACL;
-  enum enum_mark_columns mark_used_columns_saved = thd->mark_used_columns;
-  thd->mark_used_columns = MARK_COLUMNS_READ;
+  thd.want_privilege = SELECT_ACL;
+  enum enum_mark_columns mark_used_columns_saved = thd.mark_used_columns;
+  thd.mark_used_columns = MARK_COLUMNS_READ;
   if (select->derived_table_count || select->table_func_count) {
     /*
       A view's CHECK OPTION is incompatible with semi-join.
@@ -1594,7 +1594,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
                                           (checked in unique_table)
   */
   if (is_jdv) {
-    if (jdv::jdv_prepare_update(thd, table_list, is_single_table_plan())) {
+    if (jdv::jdv_prepare_update(&thd, table_list, is_single_table_plan())) {
       return true;
     }
   }
@@ -1646,7 +1646,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
                                 OPTION_BUFFER_RESULT);
 
     Prepared_stmt_arena_holder ps_holder(thd);
-    result = new (thd->mem_root)
+    result = new (thd.mem_root)
         Query_result_update(&select->fields, update_value_list);
     if (result == nullptr) return true; /* purecov: inspected */
 
@@ -1692,7 +1692,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     Calculate map of tables that are updated based on resolved columns
     in the update field list.
   */
-  thd->table_map_for_update = tables_for_update = get_table_map(select->fields);
+  thd.table_map_for_update = tables_for_update = get_table_map(select->fields);
 
   const int update_table_count_local = std::popcount(tables_for_update);
 
@@ -1713,7 +1713,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
                    Ref_item_array()))
     return true; /* purecov: inspected */
 
-  thd->mark_used_columns = mark_used_columns_saved;
+  thd.mark_used_columns = mark_used_columns_saved;
 
   if (select->resolve_limits(thd)) return true;
 
@@ -1852,7 +1852,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     }
   }
   if (select->order_list.first) {
-    mem_root_deque<Item *> fields(thd->mem_root);
+    mem_root_deque<Item *> fields(thd.mem_root);
     if (setup_order(thd, select->base_ref_items, table_list, &fields,
                     select->order_list.first))
       return true;
@@ -1888,9 +1888,9 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_update::execute_inner(THD *thd) {
+bool Sql_cmd_update::execute_inner(THD &thd) {
   // Binary logging happens at execution, and needs this information:
-  thd->table_map_for_update = tables_for_update;
+  thd.table_map_for_update = tables_for_update;
 
   if (is_empty_query()) {
     if (lex->is_explain()) {
@@ -1911,7 +1911,7 @@ bool Sql_cmd_update::execute_inner(THD *thd) {
   Connect fields with tables and create list of tables that are updated
 */
 
-bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
+bool Query_result_update::prepare(THD &thd, const mem_root_deque<Item *> &,
                                   Query_expression *u) {
   SQL_I_List<Table_ref> update_list;
   DBUG_TRACE;
@@ -1955,7 +1955,7 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
   for (Table_ref *tr = leaves; tr; tr = tr->next_leaf) {
     /* TODO: add support of view of join support */
     if (tables_to_update & tr->map()) {
-      auto dup = new (thd->mem_root) Table_ref(*tr);
+      auto dup = new (thd.mem_root) Table_ref(*tr);
       if (dup == nullptr) return true;
 
       update_list.link_in_list(dup, &dup->next_local);
@@ -1975,25 +1975,25 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
   update_table_count = update_list.elements;
   update_tables = update_list.first;
 
-  tmp_tables = (TABLE **)thd->mem_calloc(sizeof(TABLE *) * update_table_count);
+  tmp_tables = (TABLE **)thd.mem_calloc(sizeof(TABLE *) * update_table_count);
   if (tmp_tables == nullptr) return true;
-  tmp_table_param = new (thd->mem_root) Temp_table_param[update_table_count];
+  tmp_table_param = new (thd.mem_root) Temp_table_param[update_table_count];
   if (tmp_table_param == nullptr) return true;
-  fields_for_table = thd->mem_root->ArrayAlloc<List_item *>(update_table_count);
+  fields_for_table = thd.mem_root->ArrayAlloc<List_item *>(update_table_count);
   if (fields_for_table == nullptr) return true;
-  values_for_table = thd->mem_root->ArrayAlloc<List_item *>(update_table_count);
+  values_for_table = thd.mem_root->ArrayAlloc<List_item *>(update_table_count);
   if (values_for_table == nullptr) return true;
 
   assert(update_operations == nullptr);
   update_operations =
-      (COPY_INFO **)thd->mem_calloc(sizeof(COPY_INFO *) * update_table_count);
+      (COPY_INFO **)thd.mem_calloc(sizeof(COPY_INFO *) * update_table_count);
 
   if (update_operations == nullptr) return true;
   for (uint i = 0; i < update_table_count; i++) {
-    fields_for_table[i] = new (thd->mem_root) List_item(thd->mem_root);
-    values_for_table[i] = new (thd->mem_root) List_item(thd->mem_root);
+    fields_for_table[i] = new (thd.mem_root) List_item(thd.mem_root);
+    values_for_table[i] = new (thd.mem_root) List_item(thd.mem_root);
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   /* Split fields into fields_for_table[] and values_by_table[] */
 
@@ -2007,14 +2007,14 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
     fields_for_table[offset]->push_back(field);
     values_for_table[offset]->push_back(value);
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   /* Allocate copy fields */
   size_t max_fields = 0;
   for (uint i = 0; i < update_table_count; i++)
     max_fields = std::max(max_fields, size_t(fields_for_table[i]->size() +
                                              select->leaf_table_count));
-  copy_field = new (thd->mem_root) Copy_field[max_fields];
+  copy_field = new (thd.mem_root) Copy_field[max_fields];
 
   for (Table_ref *ref = leaves; ref != nullptr; ref = ref->next_leaf) {
     if (tables_to_update & ref->map()) {
@@ -2023,7 +2023,7 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
       mem_root_deque<Item *> *vals = values_for_table[position];
       TABLE *const table = ref->table;
 
-      COPY_INFO *update = new (thd->mem_root)
+      COPY_INFO *update = new (thd.mem_root)
           COPY_INFO(COPY_INFO::UPDATE_OPERATION, cols, vals);
       if (update == nullptr ||
           update->add_function_default_columns(table, table->write_set))
@@ -2047,7 +2047,7 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
     }
   }
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -2179,7 +2179,7 @@ static bool safe_update_on_fly(const QEP_TAB *join_tab,
 }
 
 /// Adds a field for storing row IDs from "table" to "fields".
-static bool AddRowIdAsTempTableField(THD *thd, TABLE *table,
+static bool AddRowIdAsTempTableField(THD &thd, TABLE *table,
                                      mem_root_deque<Item *> *fields) {
   /*
     Signal each table (including tables referenced by WITH CHECK OPTION
@@ -2193,11 +2193,11 @@ static bool AddRowIdAsTempTableField(THD *thd, TABLE *table,
     and InnoDB does not support fixed length string fields bigger
     than 1024 bytes, so use a variable length string field.
   */
-  Field_varstring *field = new (thd->mem_root) Field_varstring(
+  auto *const field = new (thd.mem_root) Field_varstring(
       table->file->ref_length, false, table->alias, table->s, &my_charset_bin);
   if (field == nullptr) return true;
   field->init(table);
-  Item_field *ifield = new (thd->mem_root) Item_field(field);
+  auto *const ifield = new (thd.mem_root) Item_field(field);
   if (ifield == nullptr) return true;
   ifield->set_nullable(false);
   return fields->push_back(ifield);
@@ -2273,7 +2273,7 @@ bool Query_result_update::optimize() {
 
   Query_block *const select = unit->first_query_block();
   JOIN *const join = select->join;
-  THD *thd = join->thd;
+  auto &thd = *join->thd;
 
   Table_ref *leaves = select->leaf_tables;
 
@@ -2304,7 +2304,7 @@ bool Query_result_update::optimize() {
   // Skip remaining optimization if no plan is generated
   if (select->join->zero_result_cause) return false;
 
-  if (!thd->lex->is_explain() && CheckSqlSafeUpdate(thd, join)) {
+  if (!thd.lex->is_explain() && CheckSqlSafeUpdate(thd, join)) {
     return true;
   }
 
@@ -2322,14 +2322,14 @@ bool Query_result_update::optimize() {
     table_to_update = nullptr;
   }
 
-  if (prepare_partial_update(&thd->opt_trace, *fields, *values))
+  if (prepare_partial_update(&thd.opt_trace, *fields, *values))
     return true; /* purecov: inspected */
 
   /* Any update has at least one pair (field, value) */
   assert(!fields->empty());
 
   // Allocate temporary table structs per execution (they use the mem_root)
-  tmp_table_param = new (thd->mem_root) Temp_table_param[update_table_count];
+  tmp_table_param = new (thd.mem_root) Temp_table_param[update_table_count];
   if (tmp_table_param == nullptr) return true;
 
   /*
@@ -2346,11 +2346,11 @@ bool Query_result_update::optimize() {
        table_ref = table_ref->next_local) {
     TABLE *table = table_ref->table;
     uint cnt = table_ref->shared;
-    mem_root_deque<Item *> temp_fields(thd->mem_root);
+    mem_root_deque<Item *> temp_fields(thd.mem_root);
     ORDER *group = nullptr;
     Temp_table_param *tmp_param;
 
-    if (thd->lex->is_ignore()) table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
+    if (thd.lex->is_ignore()) table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
     if (table == main_table)  // First table in join
     {
       if (table == table_to_update) {
@@ -2367,7 +2367,7 @@ bool Query_result_update::optimize() {
 
     if (table != table_to_update &&
         table->has_columns_marked_for_partial_update()) {
-      Opt_trace_context *trace = &thd->opt_trace;
+      auto *const trace = &thd.opt_trace;
       if (trace->is_started()) {
         Opt_trace_object trace_wrapper(trace);
         Opt_trace_object trace_partial_update(trace, "json_partial_update");
@@ -2435,7 +2435,7 @@ bool Query_result_update::optimize() {
     temp_fields.insert(temp_fields.end(), fields_for_table[cnt]->begin(),
                        fields_for_table[cnt]->end());
 
-    group = new (thd->mem_root) ORDER;
+    group = new (thd.mem_root) ORDER;
     /* Make an unique key over the first field to avoid duplicated updates */
     group->direction = ORDER_ASC;
     group->item = &temp_fields.front();
@@ -2462,9 +2462,9 @@ bool Query_result_update::optimize() {
   return false;
 }
 
-bool Query_result_update::start_execution(THD *thd) {
-  thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-  thd->num_truncated_fields = 0L;
+bool Query_result_update::start_execution(THD &thd) {
+  thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+  thd.num_truncated_fields = 0L;
   return false;
 }
 
@@ -2496,7 +2496,7 @@ void Query_result_update::cleanup() {
   unupdated_check_opt_tables.clear();
 }
 
-bool Query_result_update::send_data(THD *, const mem_root_deque<Item *> &) {
+bool Query_result_update::send_data(THD &, const mem_root_deque<Item *> &) {
   DBUG_TRACE;
   assert(false);  // UPDATE does not return any data.
   return false;
@@ -2541,7 +2541,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
       store_record(table, record[1]);
       bool is_row_changed = false;
       if (fill_record_n_invoke_before_triggers(
-              thd(), m_update_operations[offset], *m_fields_for_table[offset],
+              *thd(), m_update_operations[offset], *m_fields_for_table[offset],
               *m_values_for_table[offset], table, TRG_EVENT_UPDATE, 0, false,
               &is_row_changed))
         return true;
@@ -2549,7 +2549,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
       ++m_found_rows;
       int error = 0;
       if (is_row_changed) {
-        if ((error = cur_table->view_check_option(thd())) != VIEW_CHECK_OK) {
+        if ((error = cur_table->view_check_option(*thd())) != VIEW_CHECK_OK) {
           if (error == VIEW_CHECK_SKIP)
             continue;
           else if (error == VIEW_CHECK_ERROR)
@@ -2568,16 +2568,16 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
           valid and is probably going to be confusing for users. So it makes
           sense to stick to current behavior.
         */
-        if (invoke_table_check_constraints(thd(), table)) {
+        if (invoke_table_check_constraints(*thd(), table)) {
           if (thd()->is_error()) return true;
           // continue when IGNORE clause is used.
           continue;
         }
 
-        if (use_sql_fk_checks_for_table(thd(), table)) {
-          if (check_all_child_fk_ref(thd(), table,
+        if (use_sql_fk_checks_for_table(*thd(), table)) {
+          if (check_all_child_fk_ref(*thd(), table,
                                      enum_fk_dml_type::FK_UPDATE) ||
-              check_all_parent_fk_ref(thd(), table,
+              check_all_parent_fk_ref(*thd(), table,
                                       enum_fk_dml_type::FK_UPDATE)) {
             if (thd()->is_error()) {
               return true;
@@ -2625,7 +2625,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
         }
       }
       if (!error && table->triggers &&
-          table->triggers->process_triggers(thd(), TRG_EVENT_UPDATE,
+          table->triggers->process_triggers(*thd(), TRG_EVENT_UPDATE,
                                             TRG_ACTION_AFTER, true))
         return true;
     } else {
@@ -2654,7 +2654,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
       }
 
       /* Store regular updated fields in the row. */
-      if (fill_record(thd(), tmp_table,
+      if (fill_record(*thd(), tmp_table,
                       tmp_table->visible_field_ptr() + 1 +
                           m_unupdated_check_opt_tables.size(),
                       *m_values_for_table[offset], nullptr, nullptr, false)) {
@@ -2669,7 +2669,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
       error = tmp_table->file->ha_write_row(tmp_table->record[0]);
       if (error != HA_ERR_FOUND_DUPP_KEY && error != HA_ERR_FOUND_DUPP_UNIQUE) {
         if (error && (create_ondisk_from_heap(
-                          thd(), tmp_table, error, /*insert_last_record=*/true,
+                          *thd(), tmp_table, error, /*insert_last_record=*/true,
                           /*ignore_last_dup=*/true, /*is_duplicate=*/nullptr) ||
                       tmp_table->file->ha_index_init(0, false /*sorted*/))) {
           return true;  // Not a table_is_full error
@@ -2820,7 +2820,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
         goto err;
 
       if (table->triggers) {
-        bool rc = table->triggers->process_triggers(thd(), TRG_EVENT_UPDATE,
+        bool rc = table->triggers->process_triggers(*thd(), TRG_EVENT_UPDATE,
                                                     TRG_ACTION_BEFORE, true);
 
         // Trigger might have changed dependencies of generated columns
@@ -2837,7 +2837,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
 
         table->triggers->disable_fields_temporary_nullability();
 
-        if (rc || check_record(thd(), table->field)) goto err;
+        if (rc || check_record(*thd(), table->field)) goto err;
       }
 
       if (!records_are_comparable(table) || compare_records(table)) {
@@ -2858,7 +2858,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
           the CHECK OPTION.
         */
         int error;
-        if ((error = cur_table->view_check_option(thd())) != VIEW_CHECK_OK) {
+        if ((error = cur_table->view_check_option(*thd())) != VIEW_CHECK_OK) {
           if (error == VIEW_CHECK_SKIP)
             continue;
           else if (error == VIEW_CHECK_ERROR)
@@ -2878,16 +2878,16 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
           probably going to be confusing for users. So it makes sense to stick
           to current behavior.
         */
-        if (invoke_table_check_constraints(thd(), table)) {
+        if (invoke_table_check_constraints(*thd(), table)) {
           if (thd()->is_error()) goto err;
           // continue when IGNORE clause is used.
           continue;
         }
 
-        if (use_sql_fk_checks_for_table(thd(), table)) {
-          if (check_all_child_fk_ref(thd(), table,
+        if (use_sql_fk_checks_for_table(*thd(), table)) {
+          if (check_all_child_fk_ref(*thd(), table,
                                      enum_fk_dml_type::FK_UPDATE) ||
-              check_all_parent_fk_ref(thd(), table,
+              check_all_parent_fk_ref(*thd(), table,
                                       enum_fk_dml_type::FK_UPDATE)) {
             if (thd()->is_error()) goto err;
             // continue when IGNORE clause is used.
@@ -2912,7 +2912,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
       }
 
       if (!local_error && table->triggers &&
-          table->triggers->process_triggers(thd(), TRG_EVENT_UPDATE,
+          table->triggers->process_triggers(*thd(), TRG_EVENT_UPDATE,
                                             TRG_ACTION_AFTER, true))
         goto err;
     }
@@ -3029,7 +3029,7 @@ int UpdateRowsIterator::DoRead() {
       if (!local_error)
         thd()->clear_error();
       else
-        errcode = query_error_code(thd(), killed_status == THD::NOT_KILLED);
+        errcode = query_error_code(*thd(), killed_status == THD::NOT_KILLED);
       if (thd()->binlog_query(THD::ROW_QUERY_TYPE, thd()->query().str,
                               thd()->query().length, transactional_tables,
                               false, false, errcode)) {
@@ -3050,10 +3050,10 @@ int UpdateRowsIterator::DoRead() {
   return local_error ? 1 : -1;
 }
 
-bool Query_result_update::send_eof(THD *thd) {
+bool Query_result_update::send_eof(THD &thd) {
   char buff[STRING_BUFFER_USUAL_SIZE];
-  const ulonglong id = thd->arg_of_last_insert_id_function
-                           ? thd->first_successful_insert_id_in_prev_stmt
+  const ulonglong id = thd.arg_of_last_insert_id_function
+                           ? thd.first_successful_insert_id_in_prev_stmt
                            : 0;
   const UpdateRowsIterator *iterator =
       down_cast<UpdateRowsIterator *>(unit->root_iterator()->real_iterator());
@@ -3062,17 +3062,17 @@ bool Query_result_update::send_eof(THD *thd) {
 
   snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), (long)found_rows,
            (long)updated_rows,
-           (long)thd->get_stmt_da()->current_statement_cond_count());
+           (long)thd.get_stmt_da()->current_statement_cond_count());
   ::my_ok(thd,
-          thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+          thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
               ? found_rows
               : updated_rows,
           id, buff);
   return false;
 }
 
-bool Sql_cmd_update::accept(THD *thd, Select_lex_visitor *visitor) {
-  Query_block *const select = thd->lex->query_block;
+bool Sql_cmd_update::accept(THD &thd, Select_lex_visitor *visitor) {
+  auto *const select = thd.lex->query_block;
   // Update tables
   if (select->has_tables() &&
       accept_for_join(select->m_current_table_nest, visitor))
@@ -3151,7 +3151,7 @@ bool FinalizeOptimizationForUpdate(JOIN *join) {
 }
 
 UpdateRowsIterator::UpdateRowsIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> source,
+    THD &thd, unique_ptr_destroy_only<RowIterator> source,
     TABLE *outermost_table, TABLE *immediate_table, Table_ref *update_tables,
     TABLE **tmp_tables, Copy_field *copy_fields,
     List<TABLE> unupdated_check_opt_tables, COPY_INFO **update_operations,
@@ -3172,20 +3172,20 @@ UpdateRowsIterator::UpdateRowsIterator(
       m_hash_join_tables(tables_with_rowid_in_buffer) {}
 
 unique_ptr_destroy_only<RowIterator> CreateUpdateRowsIterator(
-    THD *thd, MEM_ROOT *mem_root, JOIN *join,
+    THD &thd, MEM_ROOT *mem_root, JOIN *join,
     unique_ptr_destroy_only<RowIterator> source) {
   return down_cast<Query_result_update *>(join->query_block->query_result())
       ->create_iterator(thd, mem_root, std::move(source));
 }
 
 unique_ptr_destroy_only<RowIterator> Query_result_update::create_iterator(
-    THD *thd, MEM_ROOT *mem_root, unique_ptr_destroy_only<RowIterator> source) {
+    THD &thd, MEM_ROOT *mem_root, unique_ptr_destroy_only<RowIterator> source) {
   return NewIterator<UpdateRowsIterator>(
       thd, mem_root, std::move(source), main_table, table_to_update,
       update_tables, tmp_tables, copy_field, unupdated_check_opt_tables,
       update_operations, fields_for_table, values_for_table,
       // The old optimizer does not use hash join in UPDATE statements.
-      thd->lex->using_hypergraph_optimizer()
+      thd.lex->using_hypergraph_optimizer()
           ? GetHashJoinTables(unit->root_access_path())
           : 0);
 }

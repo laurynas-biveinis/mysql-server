@@ -72,7 +72,7 @@ class Table_function {
       true  on error
       false on success
   */
-  bool create_result_table(THD *thd, ulonglong options,
+  bool create_result_table(THD &thd, ulonglong options,
                            const char *table_alias);
   /**
     Write current record to the result table and handle overflow to disk
@@ -144,7 +144,7 @@ class Table_function {
       true  on error
       false on success
   */
-  virtual bool print(const THD *thd, String *str,
+  virtual bool print(const THD &thd, String *str,
                      enum_query_type query_type) const = 0;
   /**
     Clean up table function after one execution
@@ -182,7 +182,7 @@ class Table_function {
       false on success
   */
   virtual bool do_init_args() = 0;
-  friend bool Table_ref::setup_table_function(THD *thd);
+  friend bool Table_ref::setup_table_function(THD &thd);
   virtual void do_cleanup() {}
   virtual void do_fix_after_pullout(Query_block *parent_query_block,
                                     Query_block *removed_query_block) = 0;
@@ -399,7 +399,7 @@ class Table_function_json final : public Table_function {
       true  on error
       false on success
   */
-  bool print(const THD *thd, String *str,
+  bool print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;

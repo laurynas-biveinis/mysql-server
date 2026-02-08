@@ -870,12 +870,12 @@ class Window {
     window are fulfilled, and accumulate evaluation requirements.
     This is run at resolution.
   */
-  bool check_window_functions1(THD *thd, Query_block *select);
+  bool check_window_functions1(THD &thd, Query_block *select);
   /**
     Like check_window_functions1() but contains checks which must wait until
     the start of the execution phase.
   */
-  bool check_window_functions2(THD *thd);
+  bool check_window_functions2(THD &thd);
 
   /**
     For RANGE frames we need to do computations involving add/subtract and
@@ -883,7 +883,7 @@ class Window {
     item trees to do the computations, so we can reuse all the special case
     handling, e.g. for signed/unsigned int wrap-around, overflow etc.
   */
-  bool setup_range_expressions(THD *thd);
+  bool setup_range_expressions(THD &thd);
 
   /**
     Return if this window represents an unresolved window reference seen
@@ -954,7 +954,7 @@ class Window {
     Resolve any named window to its definition
     and update m_window to point to the definition instead
   */
-  static bool resolve_reference(THD *thd, Item_sum *wf, PT_window **m_window);
+  static bool resolve_reference(THD &thd, Item_sum *wf, PT_window **m_window);
 
   /**
     Semantic checking of windows. Run at resolution.
@@ -993,7 +993,7 @@ class Window {
 
     @return false if success, true if error
   */
-  static bool setup_windows1(THD *thd, Query_block *select,
+  static bool setup_windows1(THD &thd, Query_block *select,
                              Ref_item_array ref_item_array, Table_ref *tables,
                              mem_root_deque<Item *> *fields,
                              List<Window> *windows);
@@ -1006,7 +1006,7 @@ class Window {
 
     @return false if success, true if error
   */
-  static bool setup_windows2(THD *thd, List<Window> *windows);
+  static bool setup_windows2(THD &thd, List<Window> *windows);
 
   /**
     Check window definitions to remove unused windows. We do this
@@ -1029,7 +1029,7 @@ class Window {
            else it represents a windowing ORDER BY
     @returns false if success, true if error
   */
-  bool resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
+  bool resolve_window_ordering(THD &thd, Ref_item_array ref_item_array,
                                Table_ref *tables,
                                mem_root_deque<Item *> *fields, ORDER *o,
                                bool partition_order);
@@ -1055,7 +1055,7 @@ class Window {
     @param first          True if this is the first temporary table applied to
                           this window.
   */
-  void apply_temp_table(THD *thd, const Func_ptr_array &items_to_copy,
+  void apply_temp_table(THD &thd, const Func_ptr_array &items_to_copy,
                         bool first);
 
   /**
@@ -1070,7 +1070,7 @@ class Window {
 
     @returns false if success, true if error
   */
-  bool setup_ordering_cached_items(THD *thd, Query_block *select,
+  bool setup_ordering_cached_items(THD &thd, Query_block *select,
                                    const PT_order_list *o,
                                    bool partition_order);
 
@@ -1199,7 +1199,7 @@ class Window {
     @param out_tbl  The table where this window function's value is written to
     @returns true if error.
   */
-  bool make_special_rows_cache(THD *thd, TABLE *out_tbl);
+  bool make_special_rows_cache(THD &thd, TABLE *out_tbl);
 
   /**
     See #m_last_row_output
@@ -1453,7 +1453,7 @@ class Window {
 
   const char *printable_name() const;
 
-  void print(const THD *thd, String *str, enum_query_type qt,
+  void print(const THD &thd, String *str, enum_query_type qt,
              bool expand_definition) const;
 
   bool has_windowing_steps() const;
@@ -1474,8 +1474,8 @@ class Window {
     @param  before  True if 'before' is wanted; false if 'after' is.
   */
   bool before_or_after_frame(bool before);
-  void print_frame(const THD *thd, String *str, enum_query_type qt) const;
-  void print_border(const THD *thd, String *str, PT_border *b,
+  void print_frame(const THD &thd, String *str, enum_query_type qt) const;
+  void print_border(const THD &thd, String *str, PT_border *b,
                     enum_query_type qt) const;
 
   /**
@@ -1528,7 +1528,7 @@ class Window {
 
     @return false if OK, true if error
   */
-  bool check_constant_bound(THD *thd, PT_border *border);
+  bool check_constant_bound(THD &thd, PT_border *border);
 
   /**
     Check that frame borders are sane; resolution phase.
@@ -1537,7 +1537,7 @@ class Window {
 
     @returns true if error
   */
-  bool check_border_sanity1(THD *thd);
+  bool check_border_sanity1(THD &thd);
   /**
     Like check_border_sanity1() but contains checks which must wait until
     the start of the execution phase.
@@ -1546,7 +1546,7 @@ class Window {
 
     @returns true if error
   */
-  bool check_border_sanity2(THD *thd);
+  bool check_border_sanity2(THD &thd);
 };
 
 /**
@@ -1604,6 +1604,6 @@ struct Window_evaluation_requirements {
   Shallow clone the list of ORDER objects using mem_root and return
   the cloned list.
 */
-ORDER *clone(THD *thd, ORDER *order);
+ORDER *clone(THD &thd, ORDER *order);
 
 #endif /* WINDOWS_INCLUDED */

@@ -325,7 +325,7 @@ class Diagnostics_area {
 
     @param thd  Thread context.
   */
-  void set_eof_status(THD *thd);
+  void set_eof_status(THD &thd);
 
   /**
     Set ERROR status in the Diagnostics Area. This function should be used to
@@ -335,7 +335,7 @@ class Diagnostics_area {
     @param thd              Thread handle
     @param mysql_errno      SQL-condition error number
   */
-  void set_error_status(THD *thd, uint mysql_errno);
+  void set_error_status(THD &thd, uint mysql_errno);
 
   /**
     Set ERROR status in the Diagnostics Area.
@@ -451,7 +451,7 @@ class Diagnostics_area {
     Clear all conditions, the number of conditions, reset current row counter
     to point to the first row.
   */
-  void reset_condition_info(THD *thd);
+  void reset_condition_info(THD &thd);
 
   /** Return the current counter value. */
   ulong current_row_for_condition() const {
@@ -473,13 +473,13 @@ class Diagnostics_area {
     The number of errors, or number of rows returned by SHOW ERRORS,
     also the value of session variable @@error_count.
   */
-  ulong error_count(THD *thd) const;
+  ulong error_count(const THD &thd) const;
 
   /**
     Used for @@warning_count system variable, which prints
     the number of rows returned by SHOW WARNINGS.
  */
-  ulong warn_count(THD *thd) const;
+  ulong warn_count(const THD &thd) const;
 
   /**
     The number of conditions (errors, warnings and notes) in the list.
@@ -491,7 +491,7 @@ class Diagnostics_area {
   const char *get_first_condition_message();
 
   /** Make sure there is room for the given number of conditions. */
-  void reserve_number_of_conditions(THD *thd, uint count);
+  void reserve_number_of_conditions(THD &thd, uint count);
 
   /**
     Add a new SQL-condition to the current list and increment the respective
@@ -505,7 +505,7 @@ class Diagnostics_area {
 
     @return a pointer to the added SQL-condition.
   */
-  Sql_condition *push_warning(THD *thd, uint mysql_errno,
+  Sql_condition *push_warning(THD &thd, uint mysql_errno,
                               const char *returned_sqlstate,
                               Sql_condition::enum_severity_level severity,
                               const char *message_text);
@@ -523,7 +523,7 @@ class Diagnostics_area {
     @param thd    Thread context.
     @param src_da Diagnostics Area to copy from.
   */
-  void copy_new_sql_conditions(THD *thd, const Diagnostics_area *src_da);
+  void copy_new_sql_conditions(THD &thd, const Diagnostics_area *src_da);
 
   /**
     Copy all SQL-conditions from src_da to this DA.
@@ -531,7 +531,7 @@ class Diagnostics_area {
     @param thd    Thread context.
     @param src_da Diagnostics Area to copy from.
   */
-  void copy_sql_conditions_from_da(THD *thd, const Diagnostics_area *src_da);
+  void copy_sql_conditions_from_da(THD &thd, const Diagnostics_area *src_da);
 
   /**
     Copy Sql_conditions that are not SL_ERROR from the source
@@ -540,7 +540,7 @@ class Diagnostics_area {
     @param thd    Thread context.
     @param src_da Diagnostics Area to copy from.
   */
-  void copy_non_errors_from_da(THD *thd, const Diagnostics_area *src_da);
+  void copy_non_errors_from_da(THD &thd, const Diagnostics_area *src_da);
 
   /**
     @return SQL-condition, which corresponds to the error state in
@@ -570,7 +570,7 @@ class Diagnostics_area {
 
     @return a pointer to the added SQL-condition.
   */
-  Sql_condition *push_warning(THD *thd, const Sql_condition *sql_condition);
+  Sql_condition *push_warning(THD &thd, const Sql_condition *sql_condition);
 
   /**
     Push the given Diagnostics Area on top of the stack.
@@ -588,7 +588,7 @@ class Diagnostics_area {
                 Copy the conditions from the new second Diagnostics Area
                 to the new first Diagnostics Area, as per SQL standard.
   */
-  void push_diagnostics_area(THD *thd, Diagnostics_area *da,
+  void push_diagnostics_area(THD &thd, Diagnostics_area *da,
                              bool copy_conditions);
 
   /**
@@ -719,7 +719,7 @@ class Diagnostics_area {
 
 ///////////////////////////////////////////////////////////////////////////
 
-void push_warning(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning(THD &thd, Sql_condition::enum_severity_level severity,
                   uint code, const char *message_text);
 
 /**
@@ -729,7 +729,7 @@ void push_warning(THD *thd, Sql_condition::enum_severity_level severity,
   @param thd The session to send the warning to.
   @param code The warning number.
 */
-void push_warning(THD *thd, uint code);
+void push_warning(THD &thd, uint code);
 
 /*
   Note that this MY_ATTRIBUTE check cannot detect number/type mismatch
@@ -737,16 +737,17 @@ void push_warning(THD *thd, uint code);
   It can however detect if push_warning_printf() is used without any
   printf arguments. In such cases, use push_warning() instead.
 */
-void push_warning_printf(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning_printf(THD &thd, Sql_condition::enum_severity_level severity,
                          uint code, const char *format, ...)
     MY_ATTRIBUTE((format(printf, 4, 5)));
 
 /*
   @see push_warning_printf
 */
-void push_warning_vprintf(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning_vprintf(THD &thd, Sql_condition::enum_severity_level severity,
                           uint code, const char *format, va_list args)
     MY_ATTRIBUTE((format(printf, 4, 0)));
+
 
 /**
   Generates a warning that a feature is deprecated.
@@ -790,7 +791,7 @@ void push_deprecated_warn(THD *thd, const char *old_syntax,
 */
 void push_deprecated_warn_no_replacement(THD *thd, const char *old_syntax);
 
-bool mysqld_show_warnings(THD *thd, ulong levels_to_show);
+bool mysqld_show_warnings(THD &thd, ulong levels_to_show);
 
 size_t convert_error_message(char *to, size_t to_length,
                              const CHARSET_INFO *to_cs, const char *from,
@@ -853,12 +854,14 @@ inline bool is_sqlstate_exception(const char *s) {
   return s[0] != '0' || s[1] > '2';
 }
 
-void warn_on_deprecated_charset(THD *thd, const CHARSET_INFO *cs,
-                                const char *alias,
-                                const char *option = nullptr);
-void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
-                                  const char *option = nullptr);
+void warn_on_deprecated_charset(THD &thd, const CHARSET_INFO *cs,
+                                const char *alias);
+void warn_on_deprecated_charset(const CHARSET_INFO *cs, const char *alias,
+                                const char *option);
+void warn_on_deprecated_collation(THD &thd, const CHARSET_INFO *collation);
+void warn_on_deprecated_collation(const CHARSET_INFO *collation,
+                                  const char *option);
 
-void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
+void check_deprecated_datetime_format(THD &thd, const CHARSET_INFO *cs,
                                       MYSQL_TIME_STATUS &status);
 #endif  // SQL_ERROR_H

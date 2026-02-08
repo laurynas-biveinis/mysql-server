@@ -264,7 +264,7 @@ int Pfs_table_communication_information::read_column_value(
             "wait_for "
             "signal.after_group_communication_information_read_column_value_"
             "continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
 
   Replication_group_communication_information_table_handle *t =

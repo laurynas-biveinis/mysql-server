@@ -305,7 +305,7 @@ bool drop_tbl_sdi(const dd::Table &table, const dd::Schema &schema) {
   return checked_return(remove_sdi_file_if_exists(sdi_fname));
 }
 
-bool load(THD *, const dd::String_type &fname, dd::String_type *buf) {
+bool load(THD &, const dd::String_type &fname, dd::String_type *buf) {
   File sdi_fd = mysql_file_open(key_file_sdi, fname.c_str(), O_RDONLY,
                                 MYF(MY_FAE | MY_WME));
   if (sdi_fd < 0) {
@@ -337,8 +337,8 @@ bool load(THD *, const dd::String_type &fname, dd::String_type *buf) {
   return false;
 }
 
-bool expand_pattern(THD *thd, const LEX_STRING &pattern, Paths_type *paths) {
-  auto dpt = make_dir_pattern_tuple(pattern, thd->db());
+bool expand_pattern(THD &thd, const LEX_STRING &pattern, Paths_type *paths) {
+  auto dpt = make_dir_pattern_tuple(pattern, thd.db());
   if (expand_sdi_pattern(dpt, paths)) {
     return true;
   }

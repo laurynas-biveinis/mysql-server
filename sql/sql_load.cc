@@ -219,7 +219,7 @@ class READ_INFO {
   @returns true if error
 */
 bool Sql_cmd_load_table::truncate_table_for_bulk_load(
-    THD *thd, Table_ref *const table_ref, dd::Table *table_def) {
+    THD &thd, Table_ref *const table_ref, dd::Table *table_def) {
   DBUG_TRACE;
 
   HA_CREATE_INFO dummy_create_info;
@@ -241,7 +241,7 @@ bool Sql_cmd_load_table::truncate_table_for_bulk_load(
   @param thd Current thread
   @returns true if error
 */
-bool Sql_cmd_load_table::check_bulk_load_parameters(THD *thd) {
+bool Sql_cmd_load_table::check_bulk_load_parameters(THD &thd) {
   DBUG_TRACE;
   /* On error, this function needs to return true. */
   const bool error = true;
@@ -255,7 +255,7 @@ bool Sql_cmd_load_table::check_bulk_load_parameters(THD *thd) {
   }
   srv_registry->release(svc);
 
-  auto sec_ctx = thd->security_context();
+  auto *sec_ctx = thd.security_context();
 
   if (m_bulk_source == LOAD_SOURCE_S3) {
     if (!sec_ctx->has_global_grant(STRING_WITH_LEN("LOAD_FROM_S3")).first) {
@@ -303,7 +303,7 @@ bool Sql_cmd_load_table::check_bulk_load_parameters(THD *thd) {
   @returns false if bulk load can be executed on table.
 */
 bool Sql_cmd_load_table::validate_table_for_bulk_load(
-    THD *thd, Table_ref *const table_ref, dd::Table *table_def,
+    THD &thd, Table_ref *const table_ref, dd::Table *table_def,
     handlerton **hton) {
   // Table belongs to engine supporting bulk load.
   (*hton) = nullptr;
@@ -341,7 +341,7 @@ bool Sql_cmd_load_table::validate_table_for_bulk_load(
     return true;
   }
 
-  if (!table_ref->table->file->bulk_load_check(thd)) {
+  if (!table_ref->table->file->bulk_load_check(&thd)) {
     /* SE already raises the error. */
     return true;
   }
@@ -355,7 +355,7 @@ bool Sql_cmd_load_table::validate_table_for_bulk_load(
 }
 
 bool Sql_cmd_load_table::rename_table_for_incremental_bulk_load(
-    THD *thd, const std::string &schema_name, const std::string &old_table_name,
+    THD &thd, const std::string &schema_name, const std::string &old_table_name,
     const std::string &new_table_name) {
   close_thread_tables(thd);
 
@@ -378,9 +378,9 @@ bool Sql_cmd_load_table::rename_table_for_incremental_bulk_load(
 }
 
 bool Sql_cmd_load_table::duplicate_table_for_bulk_load(
-    THD *thd, std::string &temp_name, const std::string &schema_name,
+    THD &thd, std::string &temp_name, const std::string &schema_name,
     Table_ref *new_table_ref) {
-  auto *original_table_ref = thd->lex->query_tables;
+  auto *original_table_ref = thd.lex->query_tables;
   temp_name = original_table_ref->table->file
                   ->bulk_load_generate_temporary_table_name();
 
@@ -398,16 +398,16 @@ bool Sql_cmd_load_table::duplicate_table_for_bulk_load(
                    MDL_TRANSACTION);
 
   if (lock_table_names(thd, new_table_ref, nullptr,
-                       thd->variables.lock_wait_timeout, 0)) {
+                       thd.variables.lock_wait_timeout, 0)) {
     return true;
   }
   close_thread_tables(thd);
   original_table_ref->table = nullptr;
-  thd->lex->create_info = &info;
-  thd->lex->sql_command = SQLCOM_CREATE_TABLE;
+  thd.lex->create_info = &info;
+  thd.lex->sql_command = SQLCOM_CREATE_TABLE;
   auto res = mysql_create_like_table(thd, new_table_ref, original_table_ref,
                                      &info, MYSQL_OPEN_HAS_MDL_LOCK, true);
-  thd->lex->sql_command = SQLCOM_LOAD;
+  thd.lex->sql_command = SQLCOM_LOAD;
   return res;
 }
 
@@ -416,7 +416,7 @@ bool Sql_cmd_load_table::duplicate_table_for_bulk_load(
   @param thd Current thread.
   @returns true if error
 */
-bool Sql_cmd_load_table::execute_bulk(THD *thd) {
+bool Sql_cmd_load_table::execute_bulk(THD &thd) {
   DBUG_TRACE;
 
   if (check_bulk_load_parameters(thd)) {
@@ -424,12 +424,12 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
   }
 
   /* Disallow Bulk Load if the table is locked with LOCK TABLE. */
-  if (thd->locked_tables_mode != LTM_NONE) {
+  if (thd.locked_tables_mode != LTM_NONE) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
 
-  Table_ref *table_ref = thd->lex->query_tables;
+  Table_ref *table_ref = thd.lex->query_tables;
 
   uint counter;
   // Acquire MDL lock on table, BACKUP_LOCK and GLOBAL lock objects.
@@ -438,17 +438,18 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
   }
 
   /* Truncate requires disabling auto commit guard. */
-  const Disable_autocommit_guard autocommit_guard(thd);
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const Disable_autocommit_guard autocommit_guard(&thd);
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  THD_STAGE_INFO(thd, stage_executing);
+  THD_STAGE_INFO(&thd, stage_executing);
 
   // Acquire DD instance for modification. Truncate operation modifies DD
   // table instance.
   dd::Table *table_def = nullptr;
 
-  if (thd->dd_client()->acquire_for_modification(
-          table_ref->db, table_ref->table_name, &table_def)) {
+  if (thd.dd_client()->acquire_for_modification(table_ref->db,
+                                                table_ref->table_name,
+                                                &table_def)) {
     return true;
   }
 
@@ -493,9 +494,9 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
   if (src == Bulk_source::LOCAL) {
     char name[FN_REFLEN];
 
-    Table_ref *const table_list = thd->lex->query_tables;
+    Table_ref *const table_list = thd.lex->query_tables;
     const char *db = table_list->db;
-    const char *tdb = thd->db().str ? thd->db().str : db;
+    const char *tdb = thd.db().str ? thd.db().str : db;
 
     if (!dirname_length(info.m_file_prefix.c_str())) {
       strxnmov(name, FN_REFLEN - 1, mysql_real_data_home, tdb, NullS);
@@ -531,7 +532,7 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
   bool new_table_opened = false;
   // Actions needed to cleanup before leaving scope.
   auto cleanup_guard = create_scope_guard([&]() {
-    THD_STAGE_INFO(thd, stage_end);
+    THD_STAGE_INFO(&thd, stage_end);
     if (m_non_empty_table && success && !info.m_is_dryrun) {
       auto final_temp_name =
           table_ref->table->file->bulk_load_generate_temporary_table_name();
@@ -544,7 +545,7 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
                        final_table_ref.db, final_table_ref.table_name,
                        MDL_EXCLUSIVE, MDL_TRANSACTION);
       if (lock_table_names(thd, &final_table_ref, nullptr,
-                           thd->variables.lock_wait_timeout, 0)) {
+                           thd.variables.lock_wait_timeout, 0)) {
         success = false;
       } else {
         // mysql_create_like_table  opens the table under the hood so we close
@@ -585,7 +586,7 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
     // Post DDL action for truncate (and rename, create and remove tables during
     // incremental bulk load). */
     if (hton != nullptr && hton->post_ddl) {
-      hton->post_ddl(thd);
+      hton->post_ddl(&thd);
     }
   });
 
@@ -648,8 +649,8 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
   }
 
   if (m_non_empty_table && !info.m_is_dryrun) {
-    new_table_opened = !open_tables(thd, &new_table_ref_ptr, &counter,
-                                    MYSQL_OPEN_HAS_MDL_LOCK);
+    new_table_opened =
+        !open_tables(thd, &new_table_ref_ptr, &counter, MYSQL_OPEN_HAS_MDL_LOCK);
     if (!new_table_opened) {
       my_error(ER_INTERNAL_ERROR, MYF(0),
                "BULK LOAD: open_tables failed on duplicate table");
@@ -684,14 +685,14 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
   snprintf(
       ok_message, sizeof(ok_message), ER_THD(thd, ER_LOAD_INFO),
       static_cast<long>(affected_rows), 0L, 0L,
-      static_cast<long>(thd->get_stmt_da()->current_statement_cond_count()));
+      static_cast<long>(thd.get_stmt_da()->current_statement_cond_count()));
 
   my_ok(thd, affected_rows, 0LL, ok_message);
 
   return false;
 }
 
-bool Sql_cmd_load_table::bulk_driver_service(THD *thd, const TABLE *sql_table,
+bool Sql_cmd_load_table::bulk_driver_service(THD &thd, const TABLE *sql_table,
                                              const TABLE *duplicate_table,
                                              const Bulk_load_file_info &info,
                                              Bulk_source src,
@@ -724,14 +725,14 @@ bool Sql_cmd_load_table::bulk_driver_service(THD *thd, const TABLE *sql_table,
     return false;
   }
 
-  DEBUG_SYNC(thd, "bulk_load_inuse");
+  DEBUG_SYNC(&thd, "bulk_load_inuse");
 
-  auto load_driver = reinterpret_cast<SERVICE_TYPE(bulk_load_driver) *>(svc);
+  auto *load_driver = reinterpret_cast<SERVICE_TYPE(bulk_load_driver) *>(svc);
 
   auto load_handle = load_driver->create_bulk_loader(
-      thd, thd->thread_id(), sql_table, duplicate_table, src,
+      &thd, thd.thread_id(), sql_table, duplicate_table, src,
       (m_exchange.file_info.cs != nullptr) ? m_exchange.file_info.cs
-                                           : thd->variables.collation_database);
+                                           : thd.variables.collation_database);
 
   /* Set schema, table, file name string options. */
   std::string schema_name(sql_table->s->db.str, sql_table->s->db.length);
@@ -810,7 +811,7 @@ bool Sql_cmd_load_table::bulk_driver_service(THD *thd, const TABLE *sql_table,
 
   bool success = load_driver->load(load_handle, affected_rows);
 
-  load_driver->drop_bulk_loader(thd, load_handle);
+  load_driver->drop_bulk_loader(&thd, load_handle);
 
   srv_registry->release(svc);
 
@@ -826,7 +827,7 @@ bool Sql_cmd_load_table::bulk_driver_service(THD *thd, const TABLE *sql_table,
 
   @returns true if error
 */
-bool Sql_cmd_load_table::execute_inner(THD *thd,
+bool Sql_cmd_load_table::execute_inner(THD &thd,
                                        enum enum_duplicates handle_duplicates) {
   char name[FN_REFLEN];
   File file;
@@ -835,19 +836,19 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   const String *escaped = m_exchange.field.escaped;
   const String *enclosed = m_exchange.field.enclosed;
   bool is_fifo = false;
-  Query_block *select = thd->lex->query_block;
-  LOAD_FILE_INFO lf_info;
+  Query_block *select = thd.lex->query_block;
+  LOAD_FILE_INFO lf_info{thd, 0, false, false};
   THD::killed_state killed_status = THD::NOT_KILLED;
   bool is_concurrent;
   bool transactional_table;
-  Table_ref *const table_list = thd->lex->query_tables;
+  Table_ref *const table_list = thd.lex->query_tables;
   const char *db = table_list->db;  // This is never null
   /*
     If path for file is not defined, we will use the current database.
     If this is not set, we will use the directory where the table to be
     loaded is located
   */
-  const char *tdb = thd->db().str ? thd->db().str : db;  // Result is never null
+  const char *tdb = thd.db().str ? thd.db().str : db;  // Result is never null
   ulong skip_lines = m_exchange.skip_lines;
   DBUG_TRACE;
 
@@ -857,7 +858,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
     load data infile, so in mixed mode we go to row-based for
     avoiding the problem.
   */
-  thd->set_current_stmt_binlog_format_row_if_mixed();
+  thd.set_current_stmt_binlog_format_row_if_mixed();
 
   if (escaped->length() > 1 || enclosed->length() > 1) {
     my_error(ER_WRONG_FIELD_TERMINATORS, MYF(0));
@@ -875,7 +876,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
 
   if (open_and_lock_tables(thd, table_list, 0)) return true;
 
-  THD_STAGE_INFO(thd, stage_executing);
+  THD_STAGE_INFO(&thd, stage_executing);
   if (select->setup_tables(thd, table_list, false)) return true;
 
   if (run_before_dml_hook(thd)) return true;
@@ -1003,10 +1004,10 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
           that corresponding Item_func_get_user_var items are resolved as
           non-const items.
         */
-        Item_func_set_user_var *user_var =
-            new (thd->mem_root) Item_func_set_user_var(item->item_name, item);
+        auto *user_var =
+            new (thd.mem_root) Item_func_set_user_var(item->item_name, item);
         if (user_var == nullptr) return true;
-        thd->lex->set_var_list.push_back(user_var);
+        thd.lex->set_var_list.push_back(user_var);
       }
     }
 
@@ -1042,7 +1043,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   const int escape_char =
       (escaped->length() &&
        (m_exchange.escaped_given() ||
-        !(thd->variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES)))
+        !(thd.variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES)))
           ? (*escaped)[0]
           : INT_MAX;
 
@@ -1096,13 +1097,13 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   }
 
   // Statement is fully prepared:
-  thd->lex->unit->set_prepared();
+  thd.lex->unit->set_prepared();
 
   // Start execution:
-  thd->lex->set_exec_started();
+  thd.lex->set_exec_started();
 
   if (m_is_local_file) {
-    (void)net_request_file(thd->get_protocol_classic()->get_net(),
+    (void)net_request_file(thd.get_protocol_classic()->get_net(),
                            m_exchange.file_name);
     file = -1;
   } else {
@@ -1116,9 +1117,9 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
           MY_RELATIVE_PATH | MY_UNPACK_FILENAME | MY_RETURN_REAL_PATH);
     }
 
-    if ((thd->system_thread &
+    if ((thd.system_thread &
          (SYSTEM_THREAD_SLAVE_SQL | SYSTEM_THREAD_SLAVE_WORKER)) != 0) {
-      Relay_log_info *rli = thd->rli_slave->get_c_rli();
+      auto *rli = thd.rli_slave->get_c_rli();
 
       if (strncmp(rli->slave_patternload_file, name,
                   rli->slave_patternload_file_size)) {
@@ -1142,7 +1143,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
     if (!my_stat(name, &stat_info, MYF(MY_WME))) return true;
 
     // if we are not in slave thread, the file must be:
-    if (!thd->slave_thread &&
+    if (!thd.slave_thread &&
         !((stat_info.st_mode & S_IFLNK) != S_IFLNK &&   // symlink
           ((stat_info.st_mode & S_IFREG) == S_IFREG ||  // regular file
            (stat_info.st_mode & S_IFIFO) == S_IFIFO)))  // named pipe
@@ -1161,7 +1162,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   READ_INFO read_info(
       file, tot_length,
       (m_exchange.file_info.cs != nullptr) ? m_exchange.file_info.cs
-                                           : thd->variables.collation_database,
+                                           : thd.variables.collation_database,
       *field_term, *m_exchange.line.line_start, *m_exchange.line.line_term,
       *enclosed, info.escape_char, m_is_local_file, is_fifo);
   if (read_info.error) {
@@ -1170,15 +1171,14 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   }
 
   if (mysql_bin_log.is_open()) {
-    lf_info.thd = thd;
     lf_info.logged_data_file = false;
     lf_info.last_pos_in_file = HA_POS_ERROR;
     lf_info.log_delayed = transactional_table;
     read_info.set_io_cache_arg((void *)&lf_info);
   }
 
-  thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-  thd->num_truncated_fields = 0L;
+  thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+  thd.num_truncated_fields = 0L;
   /* Skip lines if there is a line terminator */
   if (m_exchange.line.line_term->length() != 0 &&
       m_exchange.file_info.filetype != FILETYPE_XML) {
@@ -1191,12 +1191,12 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
 
   if (!(error = read_info.error)) {
     table->next_number_field = table->found_next_number_field;
-    if (thd->lex->is_ignore() || handle_duplicates == DUP_REPLACE)
+    if (thd.lex->is_ignore() || handle_duplicates == DUP_REPLACE)
       table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
     if (handle_duplicates == DUP_REPLACE &&
         (!table->triggers || !table->triggers->has_delete_triggers()))
       table->file->ha_extra(HA_EXTRA_WRITE_CAN_REPLACE);
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES)
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES)
       table->file->ha_start_bulk_insert((ha_rows)0);
     table->copy_blobs = true;
 
@@ -1209,7 +1209,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
     else
       error = read_sep_field(thd, info, insert_table_ref, read_info, *enclosed,
                              skip_lines);
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES &&
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES &&
         table->file->ha_end_bulk_insert() && !error) {
       table->file->print_error(my_errno(), MYF(0));
       error = true;
@@ -1219,17 +1219,17 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   if (file >= 0) mysql_file_close(file, MYF(0));
   free_blobs(table); /* if pack_blob was used */
   table->copy_blobs = false;
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
   /*
      simulated killing in the middle of per-row loop
      must be effective for binlogging
   */
   DBUG_EXECUTE_IF("simulate_kill_bug27571", {
     error = true;
-    thd->killed = THD::KILL_QUERY;
+    thd.killed = THD::KILL_QUERY;
   };);
 
-  killed_status = error ? thd->killed.load() : THD::NOT_KILLED;
+  killed_status = error ? thd.killed.load() : THD::NOT_KILLED;
 
   if (error) {
     if (m_is_local_file) read_info.skip_data_till_eof();
@@ -1266,13 +1266,13 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
 
           /* since there is already an error, the possible error of
              writing binary log will be ignored */
-          if (thd->get_transaction()->cannot_safely_rollback(
+          if (thd.get_transaction()->cannot_safely_rollback(
                   Transaction_ctx::STMT))
             (void)write_execute_load_query_log_event(
                 thd, table_list->db, table_list->table_name, is_concurrent,
                 handle_duplicates, transactional_table, errcode);
           else {
-            Delete_file_log_event d(thd, db, transactional_table);
+            Delete_file_log_event d(&thd, db, transactional_table);
             (void)mysql_bin_log.write_event(&d);
           }
         }
@@ -1285,7 +1285,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   snprintf(name, sizeof(name), ER_THD(thd, ER_LOAD_INFO),
            (long)info.stats.records, (long)info.stats.deleted,
            (long)(info.stats.records - info.stats.copied),
-           (long)thd->get_stmt_da()->current_statement_cond_count());
+           (long)thd.get_stmt_da()->current_statement_cond_count());
 
   if (mysql_bin_log.is_open()) {
     /*
@@ -1296,8 +1296,8 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
       version for the binary log to mark that table maps are invalid
       after this point.
      */
-    if (thd->is_current_stmt_binlog_format_row())
-      error = thd->binlog_flush_pending_rows_event(true, transactional_table);
+    if (thd.is_current_stmt_binlog_format_row())
+      error = thd.binlog_flush_pending_rows_event(true, transactional_table);
     else {
       /*
         As already explained above, we need to call end_io_cache() or the last
@@ -1321,7 +1321,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
 err:
   assert(table->file->has_transactions() ||
          !(info.stats.copied || info.stats.deleted) ||
-         thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+         thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
   table->file->ha_release_auto_increment();
   return error;
 }
@@ -1332,17 +1332,17 @@ err:
   @returns true if error
 */
 bool Sql_cmd_load_table::write_execute_load_query_log_event(
-    THD *thd, const char *db_arg, const char *table_name_arg,
+    THD &thd, const char *db_arg, const char *table_name_arg,
     bool is_concurrent, enum enum_duplicates duplicates,
     bool transactional_table, int errcode) {
   const char *tbl = table_name_arg;
-  const char *tdb = (thd->db().str != nullptr ? thd->db().str : db_arg);
+  const char *tdb = (thd.db().str != nullptr ? thd.db().str : db_arg);
   const String *query = nullptr;
   String string_buf;
   size_t fname_start = 0;
   size_t fname_end = 0;
 
-  if (thd->db().str == nullptr || strcmp(db_arg, thd->db().str)) {
+  if (thd.db().str == nullptr || strcmp(db_arg, thd.db().str)) {
     /*
       If used database differs from table's database,
       prefix table name with database name so that it
@@ -1355,15 +1355,15 @@ bool Sql_cmd_load_table::write_execute_load_query_log_event(
   append_identifier(thd, &string_buf, table_name_arg, strlen(table_name_arg));
   tbl = string_buf.c_ptr_safe();
   Load_query_generator gen(thd, &m_exchange, tdb, tbl, is_concurrent,
-                           duplicates == DUP_REPLACE, thd->lex->is_ignore());
+                           duplicates == DUP_REPLACE, thd.lex->is_ignore());
   query = gen.generate(&fname_start, &fname_end);
 
   Execute_load_query_log_event e(
-      thd, query->ptr(), query->length(), fname_start, fname_end,
+      &thd, query->ptr(), query->length(), fname_start, fname_end,
       (duplicates == DUP_REPLACE)
           ? mysql::binlog::event::LOAD_DUP_REPLACE
-          : (thd->lex->is_ignore() ? mysql::binlog::event::LOAD_DUP_IGNORE
-                                   : mysql::binlog::event::LOAD_DUP_ERROR),
+          : (thd.lex->is_ignore() ? mysql::binlog::event::LOAD_DUP_IGNORE
+                                  : mysql::binlog::event::LOAD_DUP_ERROR),
       transactional_table, false, false, errcode);
 
   return mysql_bin_log.write_event(&e);
@@ -1402,7 +1402,7 @@ inline bool is_hidden_generated_column(TABLE *table, Item *item) {
 
   @returns true if error
 */
-bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
+bool Sql_cmd_load_table::read_fixed_length(THD &thd, COPY_INFO &info,
                                            Table_ref *table_list,
                                            READ_INFO &read_info,
                                            ulong skip_lines) {
@@ -1411,8 +1411,8 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
   DBUG_TRACE;
 
   while (!read_info.read_fixed_length()) {
-    if (thd->killed) {
-      thd->send_kill_message();
+    if (thd.killed) {
+      thd.send_kill_message();
       return true;
     }
     if (skip_lines) {
@@ -1448,7 +1448,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
         this conversion is safe (no need to check for STRING_ITEM).
       */
       assert(item->real_item()->type() == Item::FIELD_ITEM);
-      Item_field *sql_field = static_cast<Item_field *>(item->real_item());
+      auto *sql_field = static_cast<Item_field *>(item->real_item());
       Field *field = sql_field->field;
       if (field == table->next_number_field)
         table->autoinc_field_has_explicit_non_null_value = true;
@@ -1460,12 +1460,12 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
       field->set_notnull();
 
       if (pos == read_info.row_end) {
-        thd->num_truncated_fields++; /* Not enough fields */
+        thd.num_truncated_fields++; /* Not enough fields */
         push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_WARN_TOO_FEW_RECORDS,
                             ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
-                            thd->get_stmt_da()->current_row_for_condition());
-        if (thd->is_error()) return true;
+                            thd.get_stmt_da()->current_row_for_condition());
+        if (thd.is_error()) return true;
         if (field->type() == FIELD_TYPE_TIMESTAMP && !field->is_nullable()) {
           // Specific of TIMESTAMP NOT NULL: set to CURRENT_TIMESTAMP.
           Item_func_now_local::store_in(field);
@@ -1484,16 +1484,16 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
       }
     }
     if (pos != read_info.row_end) {
-      thd->num_truncated_fields++; /* Too long row */
+      thd.num_truncated_fields++; /* Too long row */
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
                           ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
-                          thd->get_stmt_da()->current_row_for_condition());
+                          thd.get_stmt_da()->current_row_for_condition());
     }
 
-    if (thd->killed || fill_record_n_invoke_before_triggers(
-                           thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
-                           TRG_EVENT_INSERT, table->s->fields, true, nullptr))
+    if (thd.killed || fill_record_n_invoke_before_triggers(
+                          thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
+                          TRG_EVENT_INSERT, table->s->fields, true, nullptr))
       return true;
 
     switch (table_list->view_check_option(thd)) {
@@ -1505,7 +1505,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
     }
 
     if (invoke_table_check_constraints(thd, table)) {
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       // continue when IGNORE clause is used.
       read_info.next_line();
       goto continue_loop;
@@ -1513,7 +1513,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
 
     if (use_sql_fk_checks_for_table(thd, table)) {
       if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
-        if (thd->is_error()) return true;
+        if (thd.is_error()) return true;
         // continue when IGNORE clause is used.
         read_info.next_line();
         goto continue_loop;
@@ -1530,13 +1530,13 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
     if (read_info.next_line())  // Skip to next line
       break;
     if (read_info.line_truncated) {
-      thd->num_truncated_fields++; /* Too long row */
+      thd.num_truncated_fields++; /* Too long row */
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
                           ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
-                          thd->get_stmt_da()->current_row_for_condition());
+                          thd.get_stmt_da()->current_row_for_condition());
     }
-    thd->get_stmt_da()->inc_current_row_for_condition();
+    thd.get_stmt_da()->inc_current_row_for_condition();
   continue_loop:;
   }
   return read_info.error;
@@ -1576,7 +1576,7 @@ class Field_tmp_nullability_guard {
 
   @returns true if error
 */
-bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
+bool Sql_cmd_load_table::read_sep_field(THD &thd, COPY_INFO &info,
                                         Table_ref *table_list,
                                         READ_INFO &read_info,
                                         const String &enclosed,
@@ -1589,8 +1589,8 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
   enclosed_length = enclosed.length();
 
   for (;;) {
-    if (thd->killed) {
-      thd->send_kill_message();
+    if (thd.killed) {
+      thd.send_kill_message();
       return true;
     }
 
@@ -1637,7 +1637,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
           if (field->reset())  // Set to 0
           {
             my_error(ER_WARN_NULL_TO_NOTNULL, MYF(0), field->field_name,
-                     thd->get_stmt_da()->current_row_for_condition());
+                     thd.get_stmt_da()->current_row_for_condition());
             return true;
           }
           if (!field->is_nullable() && field->type() == FIELD_TYPE_TIMESTAMP) {
@@ -1673,7 +1673,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
       }
     }
 
-    if (thd->is_error()) read_info.error = true;
+    if (thd.is_error()) read_info.error = true;
 
     if (read_info.error) break;
     if (skip_lines) {
@@ -1695,7 +1695,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
           */
           if (field->reset()) {
             my_error(ER_WARN_NULL_TO_NOTNULL, MYF(0), field->field_name,
-                     thd->get_stmt_da()->current_row_for_condition());
+                     thd.get_stmt_da()->current_row_for_condition());
             return true;
           }
           if (field->type() == FIELD_TYPE_TIMESTAMP && !field->is_nullable())
@@ -1707,12 +1707,12 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
             of warnings in THD::num_truncated_fields (and get rid of
             num_truncated_fields in the end?)
           */
-          thd->num_truncated_fields++;
+          thd.num_truncated_fields++;
           push_warning_printf(thd, Sql_condition::SL_WARNING,
                               ER_WARN_TOO_FEW_RECORDS,
                               ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
-                              thd->get_stmt_da()->current_row_for_condition());
-          if (thd->is_error()) return true;
+                              thd.get_stmt_da()->current_row_for_condition());
+          if (thd.is_error()) return true;
         } else if (item->type() == Item::STRING_ITEM) {
           assert(nullptr != dynamic_cast<Item_user_var_as_out_param *>(item));
           ((Item_user_var_as_out_param *)item)
@@ -1721,9 +1721,9 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
       }
     }
 
-    if (thd->killed || fill_record_n_invoke_before_triggers(
-                           thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
-                           TRG_EVENT_INSERT, table->s->fields, true, nullptr))
+    if (thd.killed || fill_record_n_invoke_before_triggers(
+                          thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
+                          TRG_EVENT_INSERT, table->s->fields, true, nullptr))
       return true;
 
     if (!table->triggers) {
@@ -1744,7 +1744,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
       }
     }
 
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     switch (table_list->view_check_option(thd)) {
       case VIEW_CHECK_SKIP:
@@ -1755,7 +1755,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
     }
 
     if (invoke_table_check_constraints(thd, table)) {
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       // continue when IGNORE clause is used.
       read_info.next_line();
       goto continue_loop;
@@ -1763,7 +1763,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
 
     if (use_sql_fk_checks_for_table(thd, table)) {
       if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
-        if (thd->is_error()) return true;
+        if (thd.is_error()) return true;
         // continue when IGNORE clause is used.
         read_info.next_line();
         goto continue_loop;
@@ -1779,14 +1779,14 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
     if (read_info.next_line())  // Skip to next line
       break;
     if (read_info.line_truncated) {
-      thd->num_truncated_fields++; /* Too long row */
+      thd.num_truncated_fields++; /* Too long row */
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
                           ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
-                          thd->get_stmt_da()->current_row_for_condition());
-      if (thd->killed) return true;
+                          thd.get_stmt_da()->current_row_for_condition());
+      if (thd.killed) return true;
     }
-    thd->get_stmt_da()->inc_current_row_for_condition();
+    thd.get_stmt_da()->inc_current_row_for_condition();
   continue_loop:;
   }
   return read_info.error;
@@ -1804,7 +1804,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
 
   @returns true if error
 */
-bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
+bool Sql_cmd_load_table::read_xml_field(THD &thd, COPY_INFO &info,
                                         Table_ref *table_list,
                                         READ_INFO &read_info,
                                         ulong skip_lines) {
@@ -1813,8 +1813,8 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
   DBUG_TRACE;
 
   for (;;) {
-    if (thd->killed) {
-      thd->send_kill_message();
+    if (thd.killed) {
+      thd.send_kill_message();
       return true;
     }
 
@@ -1920,12 +1920,12 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
             of warnings in THD::num_truncated_fields (and get rid of
             num_truncated_fields in the end?)
           */
-          thd->num_truncated_fields++;
+          thd.num_truncated_fields++;
           push_warning_printf(thd, Sql_condition::SL_WARNING,
                               ER_WARN_TOO_FEW_RECORDS,
                               ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
-                              thd->get_stmt_da()->current_row_for_condition());
-          if (thd->is_error()) return true;
+                              thd.get_stmt_da()->current_row_for_condition());
+          if (thd.is_error()) return true;
         } else {
           assert(nullptr != dynamic_cast<Item_user_var_as_out_param *>(item));
           ((Item_user_var_as_out_param *)item)->set_null_value(cs);
@@ -1933,9 +1933,9 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
       }
     }
 
-    if (thd->killed || fill_record_n_invoke_before_triggers(
-                           thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
-                           TRG_EVENT_INSERT, table->s->fields, true, nullptr))
+    if (thd.killed || fill_record_n_invoke_before_triggers(
+                          thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
+                          TRG_EVENT_INSERT, table->s->fields, true, nullptr))
       return true;
 
     switch (table_list->view_check_option(thd)) {
@@ -1946,14 +1946,14 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
     }
 
     if (invoke_table_check_constraints(thd, table)) {
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       // continue when IGNORE clause is used.
       goto continue_loop;
     }
 
     if (use_sql_fk_checks_for_table(thd, table)) {
       if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
-        if (thd->is_error()) return true;
+        if (thd.is_error()) return true;
         // continue when IGNORE clause is used.
         goto continue_loop;
       }
@@ -1965,10 +1965,10 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
       We don't need to reset auto-increment field since we are restoring
       its default value at the beginning of each loop iteration.
     */
-    thd->get_stmt_da()->inc_current_row_for_condition();
+    thd.get_stmt_da()->inc_current_row_for_condition();
   continue_loop:;
   }
-  return read_info.error || thd->is_error();
+  return read_info.error || thd.is_error();
 } /* load xml end */
 
 /* Unescape all escape characters, mark \N as null */
@@ -2799,8 +2799,8 @@ static inline bool is_whitespace(const std::string &s) {
                       }) == s.end();
 }
 
-bool Sql_cmd_load_table::execute(THD *thd) {
-  LEX *const lex = thd->lex;
+bool Sql_cmd_load_table::execute(THD &thd) {
+  LEX *const lex = thd.lex;
   bool need_file_acl = false;
 
   if (m_is_bulk_operation) {
@@ -2834,7 +2834,7 @@ bool Sql_cmd_load_table::execute(THD *thd) {
       return true;
     }
 
-    if (thd->lex->is_ignore()) {
+    if (thd.lex->is_ignore()) {
       my_error(ER_WRONG_USAGE, MYF(0), "LOAD DATA with BULK Algorithm",
                "IGNORE clause");
       return true;
@@ -2881,7 +2881,7 @@ bool Sql_cmd_load_table::execute(THD *thd) {
       (need_file_acl ? FILE_ACL : 0);
 
   if (m_is_local_file) {
-    if (!thd->get_protocol()->has_client_capability(CLIENT_LOCAL_FILES) ||
+    if (!thd.get_protocol()->has_client_capability(CLIENT_LOCAL_FILES) ||
         !opt_local_infile) {
       my_error(ER_CLIENT_LOCAL_FILES_DISABLED, MYF(0));
       return true;
@@ -2893,13 +2893,13 @@ bool Sql_cmd_load_table::execute(THD *thd) {
   /* Push strict / ignore error handler */
   Ignore_error_handler ignore_handler;
   Strict_error_handler strict_handler;
-  if (thd->lex->is_ignore())
-    thd->push_internal_handler(&ignore_handler);
-  else if (thd->is_strict_mode())
-    thd->push_internal_handler(&strict_handler);
+  if (thd.lex->is_ignore())
+    thd.push_internal_handler(&ignore_handler);
+  else if (thd.is_strict_mode())
+    thd.push_internal_handler(&strict_handler);
 
   lex->set_using_hypergraph_optimizer(
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
   bool res = true;
 
@@ -2910,8 +2910,8 @@ bool Sql_cmd_load_table::execute(THD *thd) {
   }
 
   /* Pop ignore / strict error handler */
-  if (thd->lex->is_ignore() || thd->is_strict_mode())
-    thd->pop_internal_handler();
+  if (thd.lex->is_ignore() || thd.is_strict_mode())
+    thd.pop_internal_handler();
 
   return res;
 }

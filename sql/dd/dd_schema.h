@@ -43,10 +43,10 @@ namespace dd {
   @param  [out]  exists      true if schema exists, else false.
   @return        false if success, true if error.
 */
-bool schema_exists(THD *thd, const char *schema_name, bool *exists);
+bool schema_exists(THD &thd, const char *schema_name, bool *exists);
 
 /** Create a schema record into dd.schemata. */
-bool create_schema(THD *thd, const char *schema_name,
+bool create_schema(THD &thd, const char *schema_name,
                    const CHARSET_INFO *charset_info,
                    const bool default_encryption);
 
@@ -59,7 +59,7 @@ bool create_schema(THD *thd, const char *schema_name,
   (default: nullptr, no ticket pointer will be stored)
   @return        false if success, true if error.
 */
-bool mdl_lock_schema(THD *thd, const char *schema_name,
+bool mdl_lock_schema(THD &thd, const char *schema_name,
                      enum_mdl_duration duration, MDL_ticket **ticket = nullptr);
 
 /**
@@ -85,11 +85,11 @@ bool mdl_lock_schema(THD *thd, const char *schema_name,
 
 class Schema_MDL_locker {
  private:
-  THD *m_thd;            // Thread context.
+  THD &m_thd;            // Thread context.
   MDL_ticket *m_ticket;  // MDL ticket.
 
  public:
-  Schema_MDL_locker(THD *thd) : m_thd(thd), m_ticket(nullptr) {}
+  Schema_MDL_locker(THD &thd) : m_thd(thd), m_ticket(nullptr) {}
 
   /**
     Make sure we have an IX meta data lock on the schema name.

@@ -36,12 +36,12 @@ class THD;
 */
 class System_table_intact : public Table_check_intact {
  public:
-  explicit System_table_intact(THD *thd, enum loglevel log_level = ERROR_LEVEL)
+  explicit System_table_intact(THD &thd, enum loglevel log_level = ERROR_LEVEL)
       : m_thd(thd), m_log_level(log_level) {
     has_keys = true;
   }
 
-  THD *thd() { return m_thd; }
+  THD &thd() { return m_thd; }
 
  protected:
   void report_error(uint code, const char *fmt, ...) override
@@ -87,7 +87,7 @@ class System_table_intact : public Table_check_intact {
   }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   enum loglevel m_log_level;
 };
 #endif  // SQL_SYSTEM_TABLE_CHECK_INCLUDED

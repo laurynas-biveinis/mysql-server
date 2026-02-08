@@ -117,7 +117,7 @@ class Sql_cmd {
 
     @returns false if success, true if error
   */
-  virtual bool prepare(THD *) {
+  virtual bool prepare(THD &) {
     // Default behavior for a statement is to have no preparation code.
     /* purecov: begin inspected */
     assert(!is_prepared());
@@ -131,7 +131,7 @@ class Sql_cmd {
     @param thd the current thread.
     @returns false if success, true if error
   */
-  virtual bool execute(THD *thd) = 0;
+  virtual bool execute(THD &thd) = 0;
 
   /**
     Some SQL commands currently require re-preparation on re-execution of a
@@ -146,7 +146,7 @@ class Sql_cmd {
 
     param thd  Current THD.
   */
-  virtual void cleanup(THD *) { m_secondary_engine = nullptr; }
+  virtual void cleanup(THD &) { m_secondary_engine = nullptr; }
 
   /// Set the owning prepared statement
   void set_owner(Prepared_statement *stmt) {
@@ -181,7 +181,7 @@ class Sql_cmd {
     /* purecov: end */
   }
 
-  virtual bool accept(THD *, Select_lex_visitor *) { return false; }
+  virtual bool accept(THD &, Select_lex_visitor *) { return false; }
 
   /**
     Is this statement of a type and on a form that makes it eligible
@@ -192,7 +192,7 @@ class Sql_cmd {
     engine
   */
   virtual const MYSQL_LEX_CSTRING *eligible_secondary_storage_engine(
-      THD *) const {
+      THD &) const {
     return nullptr;
   }
 

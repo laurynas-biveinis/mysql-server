@@ -57,7 +57,7 @@ namespace {
    Return the selectivity of 'field' derived from a histogram, or -1.0 if there
    was no histogram.
 */
-double HistogramSelectivity(THD *thd, const Field &field) {
+double HistogramSelectivity(THD &thd, const Field &field) {
   const histograms::Histogram *const histogram =
       field.table->find_histogram(field.field_index());
 
@@ -74,11 +74,11 @@ double HistogramSelectivity(THD *thd, const Field &field) {
 
     if (TraceStarted(thd)) {
       Trace(thd) << " - estimating selectivity " << selectivity << " for field "
-                 << field.table->alias << "." << field.field_name
-                 << " from histogram showing "
-                 << histogram->get_num_distinct_values()
-                 << " distinct values and non-null fraction "
-                 << histogram->get_non_null_values_fraction() << ".\n";
+                  << field.table->alias << "." << field.field_name
+                  << " from histogram showing "
+                  << histogram->get_num_distinct_values()
+                  << " distinct values and non-null fraction "
+                  << histogram->get_non_null_values_fraction() << ".\n";
     }
     return selectivity;
   } else {
@@ -92,7 +92,7 @@ double HistogramSelectivity(THD *thd, const Field &field) {
   selectivity of 'field' (i.e. 1/'number of rows in table') and return
   that. If there is no such index, return 1.0.
 */
-double KeyCap(THD *thd, const Field &field, uint key_no) {
+double KeyCap(THD &thd, const Field &field, uint key_no) {
   assert(key_no < field.table->s->keys);
   const KEY &key = field.table->key_info[key_no];
 
@@ -127,7 +127,7 @@ double KeyCap(THD *thd, const Field &field, uint key_no) {
   upper bound on the selectivity of field (i.e. 1/'number of rows in table'). If
   there is no such index, return 1.0.
 */
-double FindSelectivityCap(THD *thd, const Field &field) {
+double FindSelectivityCap(THD &thd, const Field &field) {
   for (uint i = field.key_start.get_first_set(); i != MY_BIT_NONE;
        i = field.key_start.get_next_set(i)) {
     const double key_cap = KeyCap(thd, field, i);
@@ -206,7 +206,7 @@ using EqualFieldArray = Bounds_checked_array<const Field *const>;
   exploit the correlation between the fields in the prefix.
 */
 KeySelectivityResult EstimateSelectivityFromIndexStatistics(
-    THD *thd, const Field &equal_field, const CompanionSet &companion_set,
+    THD &thd, const Field &equal_field, const CompanionSet &companion_set,
     const TABLE &table, uint key_no) {
   const KEY &key = table.key_info[key_no];
   table_map joined_tables{~PSEUDO_TABLE_BITS};
@@ -263,10 +263,10 @@ KeySelectivityResult EstimateSelectivityFromIndexStatistics(
 
       if (TraceStarted(thd)) {
         Trace(thd) << " - found " << (part_no + 1)
-                   << "-field prefix of candidate index " << key.name
-                   << " with selectivity " << field_selectivity
-                   << " for last field " << key_field.table->alias << "."
-                   << key_field.field_name << "\n";
+                    << "-field prefix of candidate index " << key.name
+                    << " with selectivity " << field_selectivity
+                    << " for last field " << key_field.table->alias << "."
+                    << key_field.field_name << "\n";
       }
 
       return {field_selectivity, part_no + 1};
@@ -309,7 +309,7 @@ KeySelectivityResult EstimateSelectivityFromIndexStatistics(
   @returns The estimated selectivity of 'field' (or -1.0 if there was no
   suitable index or histogram).
 */
-double EstimateEqualPredicateSelectivity(THD *thd,
+double EstimateEqualPredicateSelectivity(THD &thd,
                                          const EqualFieldArray &equal_fields,
                                          const CompanionSet &companion_set) {
   uint longest_prefix = 0;
@@ -352,7 +352,7 @@ double EstimateEqualPredicateSelectivity(THD *thd,
     selectivity = std::min(selectivity, selectivity_cap);
     if (TraceStarted(thd)) {
       Trace(thd) << " - Using index statistics: selectivity = "
-                 << std::to_string(selectivity) << '\n';
+                  << std::to_string(selectivity) << '\n';
     }
   } else {
     // Check if we can use statistics from secondary engine or histograms
@@ -373,11 +373,11 @@ double EstimateEqualPredicateSelectivity(THD *thd,
       selectivity = histogram_selectivity;
       if (selectivity >= 0.0 && TraceStarted(thd)) {
         Trace(thd) << " - Using histogram statistics:  selectivity = "
-                   << std::to_string(selectivity) << '\n';
+                    << std::to_string(selectivity) << '\n';
       }
     } else if (TraceStarted(thd)) {
       Trace(thd) << " - Using statistics from secondary engine: "
-                 << " selectivity = " << std::to_string(selectivity) << '\n';
+                  << " selectivity = " << std::to_string(selectivity) << '\n';
     }
   }
 
@@ -390,7 +390,7 @@ double EstimateEqualPredicateSelectivity(THD *thd,
   For the given condition, to try estimate its filtering selectivity,
   on a 0..1 scale (where 1.0 lets all records through).
  */
-double EstimateSelectivity(THD *thd, Item *condition,
+double EstimateSelectivity(THD &thd, Item *condition,
                            const CompanionSet &companion_set) {
   // If the item is a true constant, we can say immediately whether it passes
   // or filters all rows. (Actually, calling get_filtering_effect() below
@@ -425,8 +425,8 @@ double EstimateSelectivity(THD *thd, Item *condition,
         if (selectivity >= 0.0) {
           if (TraceStarted(thd)) {
             Trace(thd) << StringPrintf(" - selectivity for %s = %g\n",
-                                       ItemToString(condition).c_str(),
-                                       selectivity);
+                                        ItemToString(condition).c_str(),
+                                        selectivity);
           }
           return selectivity;
         }
@@ -493,8 +493,8 @@ double EstimateSelectivity(THD *thd, Item *condition,
     if (selectivity >= 0.0) {
       if (TraceStarted(thd)) {
         Trace(thd) << StringPrintf(" - selectivity for %s = %g\n",
-                                   ItemToString(condition).c_str(),
-                                   selectivity);
+                                    ItemToString(condition).c_str(),
+                                    selectivity);
       }
       return selectivity;
     }
@@ -525,7 +525,7 @@ double EstimateSelectivity(THD *thd, Item *condition,
   selectivity = std::min(selectivity, selectivity_cap);
   if (TraceStarted(thd)) {
     Trace(thd) << StringPrintf(" - fallback selectivity for %s = %g\n",
-                               ItemToString(condition).c_str(), selectivity);
+                                ItemToString(condition).c_str(), selectivity);
   }
   return selectivity;
 }

@@ -31,10 +31,10 @@
 class Opt_trace_context;
 struct MEM_ROOT;
 
-void trace_basic_info_index_merge(THD *thd, const AccessPath *path,
+void trace_basic_info_index_merge(THD &thd, const AccessPath *path,
                                   const RANGE_OPT_PARAM *param,
                                   Opt_trace_object *trace_object) {
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   trace_object->add_alnum("type", "index_merge");
   Opt_trace_array ota(trace, "index_merge_of");
   for (AccessPath *range_scan : *path->index_merge().children) {

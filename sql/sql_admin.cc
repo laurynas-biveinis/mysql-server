@@ -114,25 +114,26 @@ bool Column_name_comparator::operator()(const String *lhs,
   return sortcmp(lhs, rhs, lhs->charset()) < 0;
 }
 
-static int send_check_errmsg(THD *thd, Table_ref *table,
+static int send_check_errmsg(THD &thd, Table_ref *table,
                              const char *operator_name, const char *errmsg)
 
 {
-  Protocol *protocol = thd->get_protocol();
+  Protocol *protocol = thd.get_protocol();
   protocol->start_row();
   protocol->store(table->alias, system_charset_info);
   protocol->store(operator_name, system_charset_info);
   protocol->store_string(STRING_WITH_LEN("error"), system_charset_info);
   protocol->store(errmsg, system_charset_info);
-  thd->clear_error();
+  thd.clear_error();
   if (protocol->end_row()) return -1;
   return 1;
 }
 
-static int prepare_for_repair(THD *thd, Table_ref *table_list,
+static int prepare_for_repair(THD &thd, Table_ref *table_list,
                               HA_CHECK_OPT *check_opt) {
   int error = 0;
-  TABLE tmp_table, *table;
+  TABLE tmp_table;
+  TABLE *table;
   TABLE_SHARE *share;
   bool has_mdl_lock = false;
   char from[FN_REFLEN], tmp[FN_REFLEN + 32];
@@ -155,7 +156,7 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
       acquire the exclusive lock to satisfy MDL asserts and avoid
       deadlocks.
     */
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     /*
       Attempt to do full-blown table open in mysql_admin_table() has failed.
       Let us try to open at least a .FRM for this table.
@@ -164,7 +165,7 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
                      table_list->table_name, MDL_EXCLUSIVE, MDL_TRANSACTION);
 
     if (lock_table_names(thd, table_list, table_list->next_global,
-                         thd->variables.lock_wait_timeout, 0))
+                         thd.variables.lock_wait_timeout, 0))
       return 0;
     has_mdl_lock = true;
 
@@ -222,7 +223,7 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
   if (!mysql_file_stat(key_file_misc, from, &stat_info, MYF(0)))
     goto end;  // Can't use USE_FRM flag
 
-  snprintf(tmp, sizeof(tmp), "%s-%lx_%x", from, current_pid, thd->thread_id());
+  snprintf(tmp, sizeof(tmp), "%s-%lx_%x", from, current_pid, thd.thread_id());
 
   if (table_list->table) {
     /*
@@ -255,7 +256,7 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
     goto end;
   }
 
-  if (thd->locked_tables_list.reopen_tables(thd)) goto end;
+  if (thd.locked_tables_list.reopen_tables(thd)) goto end;
 
   /*
     Now we should be able to open the partially repaired table
@@ -268,7 +269,7 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
   }
 
 end:
-  thd->locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
+  thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
   if (table == &tmp_table) {
     mysql_mutex_lock(&LOCK_open);
     // If we acquired histograms when opening the table we have to release them
@@ -281,7 +282,7 @@ end:
     mysql_mutex_unlock(&LOCK_open);
   }
   /* In case of a temporary table there will be no metadata lock. */
-  if (error && has_mdl_lock) thd->mdl_context.release_transactional_locks();
+  if (error && has_mdl_lock) thd.mdl_context.release_transactional_locks();
 
   return error;
 }
@@ -304,17 +305,17 @@ static inline bool table_not_corrupt_error(uint sql_errno) {
 }
 
 Sql_cmd_analyze_table::Sql_cmd_analyze_table(
-    THD *thd, Alter_info *alter_info, Histogram_command histogram_command,
+    THD &thd, Alter_info *alter_info, Histogram_command histogram_command,
     int histogram_buckets, LEX_STRING data, bool histogram_auto_update)
     : Sql_cmd_ddl_table(alter_info),
       m_histogram_command(histogram_command),
       m_histogram_fields(Column_name_comparator(),
-                         Mem_root_allocator<String>(thd->mem_root)),
+                         Mem_root_allocator<String>(thd.mem_root)),
       m_histogram_buckets(histogram_buckets),
       m_data{data},
       m_histogram_auto_update(histogram_auto_update) {}
 
-bool Sql_cmd_analyze_table::drop_histogram(THD *thd, Table_ref *table,
+bool Sql_cmd_analyze_table::drop_histogram(THD &thd, Table_ref *table,
                                            histograms::results_map &results) {
   histograms::columns_set fields;
 
@@ -340,12 +341,12 @@ bool Sql_cmd_analyze_table::drop_histogram(THD *thd, Table_ref *table,
   @retval true An error occurred while sending the result set to the client.
   @retval false The result set was sent to the client.
 */
-static bool send_analyze_table_errors(THD *thd, const char *operator_name,
+static bool send_analyze_table_errors(THD &thd, const char *operator_name,
                                       const char *table_name) {
   Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+      thd.get_stmt_da()->sql_conditions();
   const Sql_condition *err;
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
   while ((err = it++)) {
     protocol->start_row();
     protocol->store(table_name, system_charset_info);
@@ -356,18 +357,18 @@ static bool send_analyze_table_errors(THD *thd, const char *operator_name,
     protocol->store(err->message_text(), system_charset_info);
     if (protocol->end_row()) return true;
   }
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd.get_stmt_da()->reset_condition_info(thd);
   return false;
 }
 
 bool Sql_cmd_analyze_table::send_histogram_results(
-    THD *thd, const histograms::results_map &results, const Table_ref *table) {
-  thd->clear_error();
+    THD &thd, const histograms::results_map &results, const Table_ref *table) {
+  thd.clear_error();
   Item *item;
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
 
   auto guard = create_scope_guard(
-      [thd]() { thd->get_stmt_da()->reset_condition_info(thd); });
+      [&thd]() { thd.get_stmt_da()->reset_condition_info(thd); });
 
   field_list.push_back(item =
                            new Item_empty_string("Table", NAME_CHAR_LEN * 2));
@@ -379,8 +380,8 @@ bool Sql_cmd_analyze_table::send_histogram_results(
   field_list.push_back(
       item = new Item_empty_string("Msg_text", SQL_ADMIN_MSG_TEXT_SIZE));
   item->set_nullable(true);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     return true; /* purecov: deadcode */
   }
 
@@ -390,7 +391,7 @@ bool Sql_cmd_analyze_table::send_histogram_results(
   if (send_analyze_table_errors(thd, "histogram", combined_name.c_str()))
     return true;
 
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   for (const auto &pair : results) {
     const char *table_name = combined_name.c_str();
 
@@ -641,15 +642,15 @@ bool Sql_cmd_analyze_table::send_histogram_results(
   return false;
 }
 
-bool Sql_cmd_analyze_table::update_histogram(THD *thd, Table_ref *table,
+bool Sql_cmd_analyze_table::update_histogram(THD &thd, Table_ref *table,
                                              histograms::results_map &results) {
-  Mem_root_array<histograms::HistogramSetting> settings(thd->mem_root);
+  Mem_root_array<histograms::HistogramSetting> settings(thd.mem_root);
   for (const auto column : get_histogram_fields()) {
     histograms::HistogramSetting setting;
     // We need a null-terminated C-style string and column->ptr() is not
     // guaranteed to be null-terminated so we create a null-terminated copy that
-    // we allocate on thd->mem_root.
-    setting.column_name = thd->strmake(column->ptr(), column->length());
+    // we allocate on thd.mem_root.
+    setting.column_name = thd.strmake(column->ptr(), column->length());
     setting.num_buckets = get_histogram_buckets();
     setting.auto_update = get_histogram_auto_update();
     setting.data = get_histogram_data_string();
@@ -664,9 +665,9 @@ bool Sql_cmd_analyze_table::update_histogram(THD *thd, Table_ref *table,
 
 using Check_result = std::pair<bool, int>;
 template <typename CHECK_FUNC>
-static Check_result check_for_upgrade(THD *thd, dd::String_type &sname,
+static Check_result check_for_upgrade(THD &thd, dd::String_type &sname,
                                       dd::String_type &tname, CHECK_FUNC &&cf) {
-  dd::cache::Dictionary_client *dc = thd->dd_client();
+  auto *const dc = thd.dd_client();
 
   const dd::Table *t = nullptr;
   if (dc->acquire(sname, tname, &t)) {
@@ -682,18 +683,18 @@ static Check_result check_for_upgrade(THD *thd, dd::String_type &sname,
   }
   DBUG_PRINT("admin",
              ("Table %s (%llu) needs checking", t->name().c_str(), t->id()));
-  int result_code = cf();
+  const auto result_code = cf();
 
   if (result_code != HA_ADMIN_OK && result_code != HA_ADMIN_ALREADY_DONE) {
     DBUG_PRINT("admin", ("result_code: %d", result_code));
     return {false, result_code};
   }
-  Check_result error{true, result_code};
+  const Check_result error{true, result_code};
 
   // Ok we have successfully checked table for upgrade. Record
   // this fact in the DD.
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout)) {
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout)) {
     return error;
   }
 
@@ -729,27 +730,27 @@ static Check_result check_for_upgrade(THD *thd, dd::String_type &sname,
   @param[in] table The table to be analyzed.
   @returns true on fatal errors, false otherwise.
  */
-static bool secondary_engine_analyze(THD *thd, Table_ref *table) {
+static bool secondary_engine_analyze(THD &thd, Table_ref *table) {
   const char *op_name = "analyze secondary engine";
   std::string combined_name(table->db, table->db_length);
   combined_name.append(".");
   combined_name.append(table->table_name, table->table_name_length);
 
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
 
   // Reopen table in secondary engine.
   Open_table_context ot_ctx(thd, MYSQL_OPEN_SECONDARY_ENGINE);
-  TABLE *primary_table = table->table;
+  auto *const primary_table = table->table;
   table->table = nullptr;
   // open_table will fail if we are in LOCK TABLES mode.
-  if (thd->locked_tables_mode != LTM_NONE) {
+  if (thd.locked_tables_mode != LTM_NONE) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
   } else if (!open_table(thd, table, &ot_ctx)) {
     assert(table->table->s->is_secondary_engine());
     table->table->file->ha_set_primary_handler(primary_table->file);
-    if (table->table->file->ha_external_lock(thd, F_RDLCK) == 0) {
-      int res = table->table->file->ha_analyze(thd, nullptr);
-      table->table->file->ha_external_lock(thd, F_UNLCK);
+    if (table->table->file->ha_external_lock(&thd, F_RDLCK) == 0) {
+      const auto res = table->table->file->ha_analyze(&thd, nullptr);
+      table->table->file->ha_external_lock(&thd, F_UNLCK);
 
       // We ignore that secondary engine has not implemented analyze.
       if (res == HA_ADMIN_NOT_IMPLEMENTED) {
@@ -768,7 +769,7 @@ static bool secondary_engine_analyze(THD *thd, Table_ref *table) {
   }
 
   // If we reach here, there were non-fatal errors.
-  thd->clear_error();  // These errors should not cause statement to fail.
+  thd.clear_error();  // These errors should not cause statement to fail.
   if (send_analyze_table_errors(thd, op_name, combined_name.c_str())) {
     return true;
   }
@@ -792,7 +793,7 @@ static bool mysql_admin_table(
     THD *thd, Table_ref *tables, HA_CHECK_OPT *check_opt,
     const char *operator_name, thr_lock_type lock_type, bool open_for_modify,
     bool repair_table_use_frm, uint extra_open_options,
-    int (*prepare_func)(THD *, Table_ref *, HA_CHECK_OPT *),
+    int (*prepare_func)(THD &, Table_ref *, HA_CHECK_OPT *),
     int (handler::*operator_func)(THD *, HA_CHECK_OPT *), int check_view,
     Alter_info *alter_info, bool need_to_acquire_shared_backup_lock) {
   /*
@@ -839,7 +840,7 @@ static bool mysql_admin_table(
     Close all temporary tables which were pre-open to simplify
     privilege checking. Clear all references to closed tables.
   */
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   for (table = tables; table; table = table->next_local) table->table = nullptr;
 
   /*
@@ -918,10 +919,10 @@ static bool mysql_admin_table(
           Diagnostics_area tmp_da(false);
           thd->push_diagnostics_area(&tmp_da);
 
-          open_error = open_temporary_tables(thd, table);
+          open_error = open_temporary_tables(*thd, table);
 
           if (!open_error) {
-            open_error = open_and_lock_tables(thd, table, 0);
+            open_error = open_and_lock_tables(*thd, table, 0);
 
             if (!open_error && need_to_acquire_shared_backup_lock &&
                 /*
@@ -929,7 +930,7 @@ static bool mysql_admin_table(
                   admin statements won't cause its automatic acquisition
                   in open_and_lock_tables().
                 */
-                acquire_shared_backup_lock(thd,
+                acquire_shared_backup_lock(*thd,
                                            thd->variables.lock_wait_timeout)) {
               result_code = HA_ADMIN_FAILED;
               goto send_result;
@@ -952,10 +953,10 @@ static bool mysql_admin_table(
             mode. It does make sense for the user to see such errors.
           */
 
-          open_error = open_temporary_tables(thd, table);
+          open_error = open_temporary_tables(*thd, table);
 
           if (!open_error) {
-            open_error = open_and_lock_tables(thd, table, 0);
+            open_error = open_and_lock_tables(*thd, table, 0);
 
             if (!open_error && need_to_acquire_shared_backup_lock &&
                 /*
@@ -963,7 +964,7 @@ static bool mysql_admin_table(
                   admin statements won't cause its automatic acquisition
                   in open_and_lock_tables().
                 */
-                acquire_shared_backup_lock(thd,
+                acquire_shared_backup_lock(*thd,
                                            thd->variables.lock_wait_timeout)) {
               result_code = HA_ADMIN_FAILED;
               goto send_result;
@@ -976,8 +977,8 @@ static bool mysql_admin_table(
           of temporary table descriptor.
         */
         if (!open_error && table->is_view()) {
-          open_error = table->resolve_derived(thd, false);
-          if (!open_error) open_error = table->setup_materialized_derived(thd);
+          open_error = table->resolve_derived(*thd, false);
+          if (!open_error) open_error = table->setup_materialized_derived(*thd);
         }
         table->next_global = save_next_global;
         table->next_local = save_next_local;
@@ -1024,14 +1025,14 @@ static bool mysql_admin_table(
 
       if (prepare_func) {
         DBUG_PRINT("admin", ("calling prepare_func"));
-        switch ((*prepare_func)(thd, table, check_opt)) {
+        switch ((*prepare_func)(*thd, table, check_opt)) {
           case 1:  // error, message written to net
-            trans_rollback_stmt(thd);
-            trans_rollback(thd);
+            trans_rollback_stmt(*thd);
+            trans_rollback(*thd);
             /* Make sure this table instance is not reused after the operation.
              */
             if (table->table) table->table->invalidate_dict();
-            close_thread_tables(thd);
+            close_thread_tables(*thd);
             thd->mdl_context.release_transactional_locks();
             DBUG_PRINT("admin", ("simple error, admin next table"));
             continue;
@@ -1057,8 +1058,8 @@ static bool mysql_admin_table(
       if (!table->table) {
         DBUG_PRINT("admin", ("open table failed"));
         if (thd->get_stmt_da()->cond_count() == 0)
-          push_warning(thd, Sql_condition::SL_WARNING, ER_CHECK_NO_SUCH_TABLE,
-                       ER_THD(thd, ER_CHECK_NO_SUCH_TABLE));
+          push_warning(*thd, Sql_condition::SL_WARNING, ER_CHECK_NO_SUCH_TABLE,
+                       ER_THD(*thd, ER_CHECK_NO_SUCH_TABLE));
         if (thd->get_stmt_da()->is_error() &&
             table_not_corrupt_error(thd->get_stmt_da()->mysql_errno()))
           result_code = HA_ADMIN_FAILED;
@@ -1088,20 +1089,20 @@ static bool mysql_admin_table(
         protocol->store(table_name, system_charset_info);
         protocol->store(operator_name, system_charset_info);
         protocol->store_string(STRING_WITH_LEN("error"), system_charset_info);
-        length = snprintf(buff, sizeof(buff), ER_THD(thd, ER_OPEN_AS_READONLY),
+        length = snprintf(buff, sizeof(buff), ER_THD(*thd, ER_OPEN_AS_READONLY),
                           table_name);
         protocol->store_string(buff, length, system_charset_info);
         {
           /* Prevent intermediate commits to invoke commit order */
           const Implicit_substatement_state_guard substatement_guard(
-              thd, enum_implicit_substatement_guard_mode ::
-                       DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
-          trans_commit_stmt(thd, ignore_grl_on_analyze);
-          trans_commit(thd, ignore_grl_on_analyze);
+              *thd, enum_implicit_substatement_guard_mode ::
+                        DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+          trans_commit_stmt(*thd, ignore_grl_on_analyze);
+          trans_commit(*thd, ignore_grl_on_analyze);
         }
         /* Make sure this table instance is not reused after the operation. */
         if (table->table) table->table->invalidate_dict();
-        close_thread_tables(thd);
+        close_thread_tables(*thd);
         thd->mdl_context.release_transactional_locks();
         lex->reset_query_tables_list(false);
         /*
@@ -1129,7 +1130,7 @@ static bool mysql_admin_table(
         and executed only for MyISAM engine.
       */
       if (lock_type == TL_WRITE && !table->table->s->tmp_table) {
-        if (wait_while_table_is_used(thd, table->table,
+        if (wait_while_table_is_used(*thd, table->table,
                                      HA_EXTRA_PREPARE_FOR_RENAME))
           goto err;
         DEBUG_SYNC(thd, "after_admin_flush");
@@ -1166,11 +1167,11 @@ static bool mysql_admin_table(
           */
           assert(!table->table->s->tmp_table);
 
-          trans_rollback_stmt(thd);
-          trans_rollback(thd);
+          trans_rollback_stmt(*thd);
+          trans_rollback(*thd);
           /* Make sure this table instance is not reused after the operation. */
           if (table->table) table->table->invalidate_dict();
-          close_thread_tables(thd);
+          close_thread_tables(*thd);
           thd->mdl_context.release_transactional_locks();
 
           /*
@@ -1183,8 +1184,8 @@ static bool mysql_admin_table(
 
           {
             // binlogging is done by caller if wanted
-            const Disable_binlog_guard binlog_guard(thd);
-            result_code = mysql_recreate_table(thd, table, false);
+            const Disable_binlog_guard binlog_guard(*thd);
+            result_code = mysql_recreate_table(*thd, table, false);
           }
           /*
             mysql_recreate_table() can push OK or ERROR.
@@ -1208,7 +1209,7 @@ static bool mysql_admin_table(
           dd::String_type tnam =
               dd::make_string_type(table->table->s->table_name);
 
-          Check_result cr = check_for_upgrade(thd, snam, tnam, [&]() {
+          const auto cr = check_for_upgrade(*thd, snam, tnam, [&]() {
             DBUG_PRINT("admin", ("calling operator_func '%s'", operator_name));
             return (table->table->file->*operator_func)(thd, check_opt);
           });
@@ -1226,7 +1227,7 @@ static bool mysql_admin_table(
 
         // Update histograms under ANALYZE TABLE.
         if (operator_func == &handler::ha_analyze) {
-          if (histograms::auto_update_table_histograms(thd, table)) {
+          if (histograms::auto_update_table_histograms(*thd, table)) {
             result_code = HA_ADMIN_FAILED;
             histogram_update_failed = true;
           }
@@ -1245,11 +1246,11 @@ static bool mysql_admin_table(
 
       if (!read_only && ignore_grl_on_analyze) {
         // Acquire the lock
-        if (dd::info_schema::update_table_stats(thd, table) ||
-            dd::info_schema::update_index_stats(thd, table)) {
+        if (dd::info_schema::update_table_stats(*thd, table) ||
+            dd::info_schema::update_index_stats(*thd, table)) {
           // Play safe, rollback possible changes to the data-dictionary.
-          trans_rollback_stmt(thd);
-          trans_rollback_implicit(thd);
+          trans_rollback_stmt(*thd);
+          trans_rollback_implicit(*thd);
           result_code = HA_ADMIN_STATS_UPD_ERR;
           goto send_result;
         }
@@ -1261,14 +1262,14 @@ static bool mysql_admin_table(
       */
       if (operator_func == &handler::ha_check &&
           (check_opt->sql_flags & TT_FOR_UPGRADE) && table->table->triggers) {
-        table->table->triggers->print_upgrade_warnings(thd);
+        table->table->triggers->print_upgrade_warnings(*thd);
       }
 
     send_result:
 
       lex->cleanup_after_one_table_open();
       thd->clear_error();  // these errors shouldn't get client
-      if (send_analyze_table_errors(thd, operator_name, table_name)) goto err;
+      if (send_analyze_table_errors(*thd, operator_name, table_name)) goto err;
       protocol->start_row();
       protocol->store(table_name, system_charset_info);
       protocol->store(operator_name, system_charset_info);
@@ -1280,7 +1281,7 @@ static bool mysql_admin_table(
         case HA_ADMIN_NOT_IMPLEMENTED: {
           char buf[MYSQL_ERRMSG_SIZE];
           const size_t length =
-              snprintf(buf, sizeof(buf), ER_THD(thd, ER_CHECK_NOT_IMPLEMENTED),
+              snprintf(buf, sizeof(buf), ER_THD(*thd, ER_CHECK_NOT_IMPLEMENTED),
                        operator_name);
           protocol->store_string(STRING_WITH_LEN("note"), system_charset_info);
           protocol->store_string(buf, length, system_charset_info);
@@ -1295,7 +1296,7 @@ static bool mysql_admin_table(
           tbl_name.append(String(table_name, system_charset_info));
 
           const size_t length =
-              snprintf(buf, sizeof(buf), ER_THD(thd, ER_BAD_TABLE_ERROR),
+              snprintf(buf, sizeof(buf), ER_THD(*thd, ER_BAD_TABLE_ERROR),
                        tbl_name.c_ptr());
           protocol->store_string(STRING_WITH_LEN("note"), system_charset_info);
           protocol->store_string(buf, length, system_charset_info);
@@ -1351,18 +1352,18 @@ static bool mysql_admin_table(
           {
             /* Prevent intermediate commits to invoke commit order */
             const Implicit_substatement_state_guard substatement_guard(
-                thd, enum_implicit_substatement_guard_mode ::
-                         DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+                *thd, enum_implicit_substatement_guard_mode ::
+                          DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
             /*
               This is currently used only by InnoDB. ha_innobase::optimize()
               answers "try with alter", so here we close the table, do an ALTER
               TABLE, reopen the table and do ha_innobase::analyze() on it. We
               have to end the row, so analyze could return more rows.
             */
-            trans_commit_stmt(thd, ignore_grl_on_analyze);
-            trans_commit(thd, ignore_grl_on_analyze);
+            trans_commit_stmt(*thd, ignore_grl_on_analyze);
+            trans_commit(*thd, ignore_grl_on_analyze);
           }
-          close_thread_tables(thd);
+          close_thread_tables(*thd);
           thd->mdl_context.release_transactional_locks();
 
           /*
@@ -1394,10 +1395,10 @@ static bool mysql_admin_table(
           table->next_local = table->next_global = nullptr;
           {
             // binlogging is done by caller if wanted
-            const Disable_binlog_guard binlog_guard(thd);
+            const Disable_binlog_guard binlog_guard(*thd);
             /* Don't forget to pre-open temporary tables. */
-            result_code = (open_temporary_tables(thd, table) ||
-                           mysql_recreate_table(thd, table, false));
+            result_code = (open_temporary_tables(*thd, table) ||
+                           mysql_recreate_table(*thd, table, false));
           }
           /*
             mysql_recreate_table() can push OK or ERROR.
@@ -1410,12 +1411,12 @@ static bool mysql_admin_table(
           {
             /* Prevent intermediate commits to invoke commit order */
             const Implicit_substatement_state_guard substatement_guard(
-                thd, enum_implicit_substatement_guard_mode ::
-                         DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
-            trans_commit_stmt(thd, ignore_grl_on_analyze);
-            trans_commit(thd, ignore_grl_on_analyze);
+                *thd, enum_implicit_substatement_guard_mode ::
+                          DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+            trans_commit_stmt(*thd, ignore_grl_on_analyze);
+            trans_commit(*thd, ignore_grl_on_analyze);
           }
-          close_thread_tables(thd);
+          close_thread_tables(*thd);
           thd->mdl_context.release_transactional_locks();
           /* Clear references to TABLE and MDL_ticket after releasing them. */
           table->table = nullptr;
@@ -1423,14 +1424,14 @@ static bool mysql_admin_table(
           if (!result_code)  // recreation went ok
           {
             DEBUG_SYNC(thd, "ha_admin_open_ltable");
-            if (acquire_shared_backup_lock(thd,
+            if (acquire_shared_backup_lock(*thd,
                                            thd->variables.lock_wait_timeout)) {
               result_code = HA_ADMIN_FAILED;
             } else {
               table->mdl_request.set_type(MDL_SHARED_READ);
-              if (!open_temporary_tables(thd, table) &&
+              if (!open_temporary_tables(*thd, table) &&
                   (table->table = open_n_lock_single_table(
-                       thd, table, TL_READ_NO_INSERT, 0))) {
+                       *thd, table, TL_READ_NO_INSERT, 0))) {
                 /*
                   Reset the ALTER_ADMIN_PARTITION bit in alter_info->flags
                   to force analyze on all partitions.
@@ -1488,8 +1489,8 @@ static bool mysql_admin_table(
         }
         case HA_ADMIN_WRONG_CHECKSUM: {
           protocol->store_string(STRING_WITH_LEN("note"), system_charset_info);
-          protocol->store_string(ER_THD(thd, ER_VIEW_CHECKSUM),
-                                 strlen(ER_THD(thd, ER_VIEW_CHECKSUM)),
+          protocol->store_string(ER_THD(*thd, ER_VIEW_CHECKSUM),
+                                 strlen(ER_THD(*thd, ER_VIEW_CHECKSUM)),
                                  system_charset_info);
           break;
         }
@@ -1502,11 +1503,11 @@ static bool mysql_admin_table(
           protocol->store_string(STRING_WITH_LEN("error"), system_charset_info);
           if (table->table->file->ha_table_flags() & HA_CAN_REPAIR)
             length =
-                snprintf(buf, sizeof(buf), ER_THD(thd, ER_TABLE_NEEDS_UPGRADE),
+                snprintf(buf, sizeof(buf), ER_THD(*thd, ER_TABLE_NEEDS_UPGRADE),
                          table->table_name);
           else
             length =
-                snprintf(buf, sizeof(buf), ER_THD(thd, ER_TABLE_NEEDS_REBUILD),
+                snprintf(buf, sizeof(buf), ER_THD(*thd, ER_TABLE_NEEDS_REBUILD),
                          table->table_name);
           protocol->store_string(buf, length, system_charset_info);
           fatal_error = true;
@@ -1576,10 +1577,10 @@ static bool mysql_admin_table(
               running statements to go away since we do not invalidate
               TABLE_SHARE.
             */
-            tdc_remove_table(thd, TDC_RT_MARK_FOR_REOPEN, table->db,
+            tdc_remove_table(*thd, TDC_RT_MARK_FOR_REOPEN, table->db,
                              table->table_name, false);
           else
-            tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table->db,
+            tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table->db,
                              table->table_name, false);
         } else {
           /*
@@ -1607,7 +1608,7 @@ static bool mysql_admin_table(
         */
         DBUG_PRINT("admin", ("rollback"));
 
-        if (trans_rollback_stmt(thd) || trans_rollback_implicit(thd)) goto err;
+        if (trans_rollback_stmt(*thd) || trans_rollback_implicit(*thd)) goto err;
       } else {
         enum_implicit_substatement_guard_mode mode =
             enum_implicit_substatement_guard_mode ::
@@ -1627,10 +1628,10 @@ static bool mysql_admin_table(
           ANALYZE TABLE and REPAIR TABLE command is getting executed,
           otherwise saving GTID and invoking commit order is disabled.
         */
-        const Implicit_substatement_state_guard guard(thd, mode);
+        const Implicit_substatement_state_guard guard(*thd, mode);
 
-        if (trans_commit_stmt(thd, ignore_grl_on_analyze) ||
-            trans_commit_implicit(thd, ignore_grl_on_analyze))
+        if (trans_commit_stmt(*thd, ignore_grl_on_analyze) ||
+            trans_commit_implicit(*thd, ignore_grl_on_analyze))
           goto err;
         DBUG_PRINT("admin", ("commit"));
       }
@@ -1642,12 +1643,12 @@ static bool mysql_admin_table(
           table->table->s->has_secondary_engine() &&
           table->table->s->secondary_load &&
           thd->variables.enable_secondary_engine_statistics) {
-        if (secondary_engine_analyze(thd, table)) {
+        if (secondary_engine_analyze(*thd, table)) {
           goto err;
         }
       }
 
-      close_thread_tables(thd);
+      close_thread_tables(*thd);
     }  // Auto_releaser releaser goes out of scope here.
     // When there are no errors the Auto_releaser needs
     // to run after committing the transaction, but before releasing MDLs.
@@ -1655,7 +1656,7 @@ static bool mysql_admin_table(
     thd->mdl_context.release_transactional_locks();
   }
 
-  my_eof(thd);
+  my_eof(*thd);
 
   if (gtid_rollback_must_be_skipped) thd->skip_gtid_rollback = false;
 
@@ -1665,14 +1666,14 @@ err:
   DBUG_PRINT("admin", ("err:"));
   if (gtid_rollback_must_be_skipped) thd->skip_gtid_rollback = false;
 
-  trans_rollback_stmt(thd);
-  trans_rollback(thd);
+  trans_rollback_stmt(*thd);
+  trans_rollback(*thd);
 
   if (thd->sp_runtime_ctx) thd->sp_runtime_ctx->end_partial_result_set = true;
 
   /* Make sure this table instance is not reused after the operation. */
   if (table->table) table->table->invalidate_dict();
-  close_thread_tables(thd);  // Shouldn't be needed
+  close_thread_tables(*thd);  // Shouldn't be needed
   thd->mdl_context.release_transactional_locks();
   return true;
 }
@@ -1690,7 +1691,7 @@ err:
    true  error
 */
 
-bool Sql_cmd_cache_index::assign_to_keycache(THD *thd, Table_ref *tables) {
+bool Sql_cmd_cache_index::assign_to_keycache(THD &thd, Table_ref *tables) {
   HA_CHECK_OPT check_opt;
   KEY_CACHE *key_cache;
   DBUG_TRACE;
@@ -1709,7 +1710,7 @@ bool Sql_cmd_cache_index::assign_to_keycache(THD *thd, Table_ref *tables) {
   check_opt.key_cache = key_cache;
   // ret is needed since DBUG_RETURN isn't friendly to function call parameters:
   const bool ret = mysql_admin_table(
-      thd, tables, &check_opt, "assign_to_keycache", TL_READ_NO_INSERT, false,
+      &thd, tables, &check_opt, "assign_to_keycache", TL_READ_NO_INSERT, false,
       false, 0, nullptr, &handler::assign_to_keycache, 0, m_alter_info, false);
   return ret;
 }
@@ -1727,7 +1728,7 @@ bool Sql_cmd_cache_index::assign_to_keycache(THD *thd, Table_ref *tables) {
     true  error
 */
 
-bool Sql_cmd_load_index::preload_keys(THD *thd, Table_ref *tables) {
+bool Sql_cmd_load_index::preload_keys(THD &thd, Table_ref *tables) {
   DBUG_TRACE;
   /*
     We cannot allow concurrent inserts. The storage engine reads
@@ -1736,7 +1737,7 @@ bool Sql_cmd_load_index::preload_keys(THD *thd, Table_ref *tables) {
   */
   // ret is needed since DBUG_RETURN isn't friendly to function call parameters:
   const bool ret = mysql_admin_table(
-      thd, tables, nullptr, "preload_keys", TL_READ_NO_INSERT, false, false, 0,
+      &thd, tables, nullptr, "preload_keys", TL_READ_NO_INSERT, false, false, 0,
       nullptr, &handler::preload_keys, 0, m_alter_info, false);
   return ret;
 }
@@ -1766,7 +1767,7 @@ bool Sql_cmd_analyze_table::set_histogram_fields(List<String> *fields) {
 
   @returns True if error, false if success.
 */
-static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
+static bool open_table_and_lock_histograms(THD &thd, Table_ref *table,
                                            histograms::results_map &results) {
   if (table->next_local != nullptr) {
     // Only one table can be specified for ANALYZE TABLE ... UPDATE/DROP
@@ -1780,7 +1781,7 @@ static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
     return true;
   }
 
-  if (read_only || thd->tx_read_only) {
+  if (read_only || thd.tx_read_only) {
     // Do not try to update histograms when in read_only mode.
     results.emplace("", histograms::Message::SERVER_READ_ONLY);
     return true;
@@ -1809,7 +1810,7 @@ static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
   }
 
   assert(table->table != nullptr);
-  TABLE *tbl = table->table;
+  auto *const tbl = table->table;
 
   if (tbl->s->encrypt_type.length > 0 &&
       my_strcasecmp(system_charset_info, "n", tbl->s->encrypt_type.str) != 0) {
@@ -1819,29 +1820,29 @@ static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
 
   MDL_request_list mdl_requests;
   for (size_t i = 0; i < tbl->s->fields; ++i) {
-    const Field *field = tbl->s->field[i];
+    const auto *const field = tbl->s->field[i];
     if (field->is_hidden_by_system()) continue;
     MDL_key mdl_key;
     dd::Column_statistics::create_mdl_key(
         tbl->s->db.str, tbl->s->table_name.str, field->field_name, &mdl_key);
-    MDL_request *request = new (thd->mem_root) MDL_request;
+    auto *const request = new (thd.mem_root) MDL_request;
     MDL_REQUEST_INIT_BY_KEY(request, &mdl_key, MDL_EXCLUSIVE, MDL_STATEMENT);
     mdl_requests.push_front(request);
   }
 
   DBUG_EXECUTE_IF("histogram_fail_during_lock_for_write", { return true; });
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout)) {
     return true;
   }
   return false;
 }
 
 bool Sql_cmd_analyze_table::handle_histogram_command_inner(
-    THD *thd, Table_ref *table, histograms::results_map &results) {
+    THD &thd, Table_ref *table, histograms::results_map &results) {
   // Various scope guards in preparation for update/drop histogram.
 
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
 
   // Prevent intermediate commits to invoke commit order.
   Implicit_substatement_state_guard substatement_guard(
@@ -1854,32 +1855,32 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // ownership must be held when the statement is being written to the binary
   // log. Therefore, we set this flag before executing the statement. The flag
   // tells gtid_state->update_on_rollback to skip releasing ownership.
-  Variable_scope_guard<bool> skip_gtid_rollback_guard(thd->skip_gtid_rollback);
-  if (thd->variables.gtid_next.type == ASSIGNED_GTID ||
-      thd->variables.gtid_next.type == ANONYMOUS_GTID) {
-    thd->skip_gtid_rollback = true;
+  Variable_scope_guard<bool> skip_gtid_rollback_guard(thd.skip_gtid_rollback);
+  if (thd.variables.gtid_next.type == ASSIGNED_GTID ||
+      thd.variables.gtid_next.type == ANONYMOUS_GTID) {
+    thd.skip_gtid_rollback = true;
   }
 
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  auto rollback_guard = create_scope_guard([thd]() {
+  auto rollback_guard = create_scope_guard([&thd]() {
     trans_rollback_stmt(thd);
     trans_rollback(thd);
     close_thread_tables(thd);
   });
 
   if (open_table_and_lock_histograms(thd, table, results)) return true;
-  DEBUG_SYNC(thd, "histogram_update_mdl_acquired");
+  DEBUG_SYNC(&thd, "histogram_update_mdl_acquired");
 
   // UPDATE/DROP histograms. Commit on success. Rollback on error.
   switch (get_histogram_command()) {
     case Histogram_command::UPDATE_HISTOGRAM:
-      if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout) ||
+      if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout) ||
           update_histogram(thd, table, results))
         return true;
       break;
     case Histogram_command::DROP_HISTOGRAM:
-      if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout) ||
+      if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout) ||
           drop_histogram(thd, table, results))
         return true;
       break;
@@ -1910,11 +1911,11 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   return false;
 }
 
-bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
+bool Sql_cmd_analyze_table::handle_histogram_command(THD &thd,
                                                      Table_ref *table) {
   histograms::results_map results;
   handle_histogram_command_inner(thd, table, results);
-  if (thd->is_fatal_error() || send_histogram_results(thd, results, table)) {
+  if (thd.is_fatal_error() || send_histogram_results(thd, results, table)) {
     return true;
   }
 
@@ -1923,7 +1924,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
   if (get_histogram_command() == Histogram_command::UPDATE_HISTOGRAM &&
       table->table != nullptr && table->table->s->has_secondary_engine() &&
       table->table->s->secondary_load &&
-      thd->variables.enable_secondary_engine_statistics) {
+      thd.variables.enable_secondary_engine_statistics) {
     secondary_error = secondary_engine_analyze(thd, table);
   }
 
@@ -1932,8 +1933,8 @@ bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
   return secondary_error;
 }
 
-bool Sql_cmd_analyze_table::execute(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+bool Sql_cmd_analyze_table::execute(THD &thd) {
+  auto *first_table = thd.lex->query_block->get_table_list();
   bool res = true;
   const thr_lock_type lock_type = TL_READ_NO_INSERT;
   DBUG_TRACE;
@@ -1947,46 +1948,46 @@ bool Sql_cmd_analyze_table::execute(THD *thd) {
     return true;
   });
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
   if (get_histogram_command() != Histogram_command::NONE) {
     res = handle_histogram_command(thd, first_table);
   } else {
-    res = mysql_admin_table(thd, first_table, &thd->lex->check_opt, "analyze",
+    res = mysql_admin_table(&thd, first_table, &thd.lex->check_opt, "analyze",
                             lock_type, true, false, 0, nullptr,
                             &handler::ha_analyze, 0, m_alter_info, true);
   }
 
   /* ! we write after unlocking the table */
-  if (!res && !thd->lex->no_write_to_binlog) {
+  if (!res && !thd.lex->no_write_to_binlog) {
     /*
       Presumably, ANALYZE and binlog writing doesn't require synchronization
     */
-    res = write_bin_log(thd, true, thd->query().str, thd->query().length);
+    res = write_bin_log(thd, true, thd.query().str, thd.query().length);
   }
-  thd->lex->query_block->m_table_list.first = first_table;
-  thd->lex->query_tables = first_table;
+  thd.lex->query_block->m_table_list.first = first_table;
+  thd.lex->query_tables = first_table;
 
 error:
   return res;
 }
 
-bool Sql_cmd_check_table::execute(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+bool Sql_cmd_check_table::execute(THD &thd) {
+  auto *first_table = thd.lex->query_block->get_table_list();
   const thr_lock_type lock_type = TL_READ_NO_INSERT;
   bool res = true;
   DBUG_TRACE;
 
   if (check_table_access(thd, SELECT_ACL, first_table, true, UINT_MAX, false))
     goto error; /* purecov: inspected */
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
-  res = mysql_admin_table(thd, first_table, &thd->lex->check_opt, "check",
+  res = mysql_admin_table(&thd, first_table, &thd.lex->check_opt, "check",
                           lock_type, false, false, HA_OPEN_FOR_REPAIR, nullptr,
                           &handler::ha_check, 1, m_alter_info, true);
 
-  thd->lex->query_block->m_table_list.first = first_table;
-  thd->lex->query_tables = first_table;
+  thd.lex->query_block->m_table_list.first = first_table;
+  thd.lex->query_tables = first_table;
 
 error:
   return res;
@@ -2005,14 +2006,14 @@ error:
     true  error
 */
 
-static bool check_optimize_table_access(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
-  Security_context *sctx = thd->security_context();
+static bool check_optimize_table_access(THD &thd) {
+  auto *const first_table = thd.lex->query_block->get_table_list();
+  auto *const sctx = thd.security_context();
 
   /* For OPTIMIZE LOCAL|NO_WRITE_TO_BINLOG TABLE, we check for
      OPTIMIZE_LOCAL_TABLE privilege and for OPTIMIZE TABLE we check
      for SELECT and INSERT */
-  if (thd->lex->no_write_to_binlog) {
+  if (thd.lex->no_write_to_binlog) {
     if (!sctx->has_global_grant(STRING_WITH_LEN("OPTIMIZE_LOCAL_TABLE"))
              .first) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "OPTIMIZE_LOCAL_TABLE");
@@ -2025,62 +2026,62 @@ static bool check_optimize_table_access(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_optimize_table::execute(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+bool Sql_cmd_optimize_table::execute(THD &thd) {
+  auto *first_table = thd.lex->query_block->get_table_list();
   bool res = true;
   DBUG_TRACE;
 
   if (check_optimize_table_access(thd)) goto error; /* purecov: inspected */
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
   res = (specialflag & SPECIAL_NO_NEW_FUNC)
             ? mysql_recreate_table(thd, first_table, true)
-            : mysql_admin_table(thd, first_table, &thd->lex->check_opt,
+            : mysql_admin_table(&thd, first_table, &thd.lex->check_opt,
                                 "optimize", TL_WRITE, true, false, 0, nullptr,
                                 &handler::ha_optimize, 0, m_alter_info, true);
   /* ! we write after unlocking the table */
-  if (!res && !thd->lex->no_write_to_binlog) {
+  if (!res && !thd.lex->no_write_to_binlog) {
     /*
       Presumably, OPTIMIZE and binlog writing doesn't require synchronization
     */
-    res = write_bin_log(thd, true, thd->query().str, thd->query().length);
+    res = write_bin_log(thd, true, thd.query().str, thd.query().length);
   }
-  thd->lex->query_block->m_table_list.first = first_table;
-  thd->lex->query_tables = first_table;
+  thd.lex->query_block->m_table_list.first = first_table;
+  thd.lex->query_tables = first_table;
 
 error:
   return res;
 }
 
-bool Sql_cmd_repair_table::execute(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+bool Sql_cmd_repair_table::execute(THD &thd) {
+  auto *first_table = thd.lex->query_block->get_table_list();
   bool res = true;
   DBUG_TRACE;
 
   if (check_table_access(thd, SELECT_ACL | INSERT_ACL, first_table, false,
                          UINT_MAX, false))
     goto error; /* purecov: inspected */
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
   res = mysql_admin_table(
-      thd, first_table, &thd->lex->check_opt, "repair", TL_WRITE, true,
-      thd->lex->check_opt.sql_flags & TT_USEFRM, HA_OPEN_FOR_REPAIR,
+      &thd, first_table, &thd.lex->check_opt, "repair", TL_WRITE, true,
+      thd.lex->check_opt.sql_flags & TT_USEFRM, HA_OPEN_FOR_REPAIR,
       &prepare_for_repair, &handler::ha_repair, 0, m_alter_info, true);
 
   /* ! we write after unlocking the table */
-  if (!res && !thd->lex->no_write_to_binlog) {
+  if (!res && !thd.lex->no_write_to_binlog) {
     /*
       Presumably, REPAIR and binlog writing doesn't require synchronization
     */
-    res = write_bin_log(thd, true, thd->query().str, thd->query().length);
+    res = write_bin_log(thd, true, thd.query().str, thd.query().length);
   }
-  thd->lex->query_block->m_table_list.first = first_table;
-  thd->lex->query_tables = first_table;
+  thd.lex->query_block->m_table_list.first = first_table;
+  thd.lex->query_tables = first_table;
 
 error:
   return res;
 }
 
-bool Sql_cmd_shutdown::execute(THD *thd) {
+bool Sql_cmd_shutdown::execute(THD &thd) {
   DBUG_TRACE;
   bool res = true;
   res = !shutdown(thd, SHUTDOWN_DEFAULT);
@@ -2090,7 +2091,7 @@ bool Sql_cmd_shutdown::execute(THD *thd) {
 
 class Alter_instance_reload_tls : public Alter_instance {
  public:
-  explicit Alter_instance_reload_tls(THD *thd, const LEX_CSTRING &channel_name,
+  explicit Alter_instance_reload_tls(THD &thd, const LEX_CSTRING &channel_name,
                                      bool force = false)
       : Alter_instance(thd), channel_name_(channel_name), force_(force) {}
 
@@ -2100,7 +2101,7 @@ class Alter_instance_reload_tls : public Alter_instance {
       return true;
     }
 
-    Security_context *sctx = m_thd->security_context();
+    Security_context *sctx = m_thd.security_context();
     if (!sctx->has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN")).first) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "CONNECTION_ADMIN");
       return true;
@@ -2167,7 +2168,7 @@ class Alter_instance_reload_tls : public Alter_instance {
   Ssl_acceptor_context_type context_type_;
 };
 
-bool Sql_cmd_alter_instance::execute(THD *thd) {
+bool Sql_cmd_alter_instance::execute(THD &thd) {
   bool res = true;
   DBUG_TRACE;
   switch (alter_instance_action) {
@@ -2223,7 +2224,7 @@ Sql_cmd_clone::Sql_cmd_clone(LEX_USER *user_info, ulong port,
   m_passwd = user_info->first_factor_auth_info.auth;
 }
 
-bool Sql_cmd_clone::execute(THD *thd) {
+bool Sql_cmd_clone::execute(THD &thd) {
   DBUG_TRACE;
 
   const bool is_replace = (m_data_dir.str == nullptr);
@@ -2236,7 +2237,7 @@ bool Sql_cmd_clone::execute(THD *thd) {
                          is_replace ? "" : m_data_dir.str));
   }
 
-  auto sctx = thd->security_context();
+  auto *sctx = thd.security_context();
 
   /* For replacing current data directory, needs clone_admin privilege. */
   if (is_replace) {
@@ -2251,13 +2252,13 @@ bool Sql_cmd_clone::execute(THD *thd) {
 
   /* A user session cannot run clone that replaces data on a group member. */
   if (is_replace && is_group_replication_running() &&
-      strcmp(thd->security_context()->priv_user().str, "mysql.session")) {
+      strcmp(thd.security_context()->priv_user().str, "mysql.session")) {
     my_error(ER_CLONE_DISALLOWED, MYF(0), "Group Replication is running");
     return true;
   }
 
   assert(m_clone == nullptr);
-  m_clone = clone_plugin_lock(thd, &m_plugin);
+  m_clone = clone_plugin_lock(&thd, &m_plugin);
 
   if (m_clone == nullptr) {
     my_error(ER_PLUGIN_IS_NOT_LOADED, MYF(0), "clone");
@@ -2267,7 +2268,7 @@ bool Sql_cmd_clone::execute(THD *thd) {
   if (is_local()) {
     assert(!is_replace);
     auto err = m_clone->clone_local(thd, m_data_dir.str);
-    clone_plugin_unlock(thd, m_plugin);
+    clone_plugin_unlock(&thd, m_plugin);
 
     if (err != 0) {
       return true;
@@ -2281,25 +2282,25 @@ bool Sql_cmd_clone::execute(THD *thd) {
 
   enum mysql_ssl_mode ssl_mode = SSL_MODE_DISABLED;
 
-  if (thd->lex->ssl_type == SSL_TYPE_NONE) {
+  if (thd.lex->ssl_type == SSL_TYPE_NONE) {
     ssl_mode = SSL_MODE_DISABLED;
-  } else if (thd->lex->ssl_type == SSL_TYPE_SPECIFIED) {
+  } else if (thd.lex->ssl_type == SSL_TYPE_SPECIFIED) {
     ssl_mode = SSL_MODE_REQUIRED;
   } else {
-    assert(thd->lex->ssl_type == SSL_TYPE_NOT_SPECIFIED);
+    assert(thd.lex->ssl_type == SSL_TYPE_NOT_SPECIFIED);
     ssl_mode = SSL_MODE_PREFERRED;
   }
 
   auto err = m_clone->clone_remote_client(
       thd, m_host.str, static_cast<uint>(m_port), m_user.str, m_passwd.str,
       m_data_dir.str, ssl_mode);
-  clone_plugin_unlock(thd, m_plugin);
+  clone_plugin_unlock(&thd, m_plugin);
   m_clone = nullptr;
 
   /* Set active VIO as clone plugin might have reset it */
-  if (thd->is_classic_protocol()) {
-    NET *net = thd->get_protocol_classic()->get_net();
-    thd->set_active_vio(net->vio);
+  if (thd.is_classic_protocol()) {
+    auto *net = thd.get_protocol_classic()->get_net();
+    thd.set_active_vio(net->vio);
   }
 
   if (err != 0) {
@@ -2320,7 +2321,7 @@ bool Sql_cmd_clone::execute(THD *thd) {
   }
 
   /* Check for KILL after setting active VIO */
-  if (!is_replace && thd->killed != THD::NOT_KILLED) {
+  if (!is_replace && thd.killed != THD::NOT_KILLED) {
     my_error(ER_QUERY_INTERRUPTED, MYF(0));
     return true;
   }
@@ -2330,10 +2331,10 @@ bool Sql_cmd_clone::execute(THD *thd) {
     /* Shutdown server if restart failed. */
     LogErr(ERROR_LEVEL, ER_CLONE_SHUTDOWN_TRACE);
     Diagnostics_area shutdown_da(false);
-    thd->push_diagnostics_area(&shutdown_da);
+    thd.push_diagnostics_area(&shutdown_da);
     /* CLONE_ADMIN privilege allows us to shutdown/restart at end. */
     kill_mysql();
-    thd->pop_diagnostics_area();
+    thd.pop_diagnostics_area();
     return true;
   }
 
@@ -2341,19 +2342,19 @@ bool Sql_cmd_clone::execute(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_clone::load(THD *thd) {
+bool Sql_cmd_clone::load(THD &thd) {
   DBUG_TRACE;
   assert(m_clone == nullptr);
   assert(!is_local());
 
-  auto sctx = thd->security_context();
+  auto *sctx = thd.security_context();
 
   if (!(sctx->has_global_grant(STRING_WITH_LEN("BACKUP_ADMIN")).first)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "BACKUP_ADMIN");
     return true;
   }
 
-  m_clone = clone_plugin_lock(thd, &m_plugin);
+  m_clone = clone_plugin_lock(&thd, &m_plugin);
 
   if (m_clone == nullptr) {
     my_error(ER_PLUGIN_IS_NOT_LOADED, MYF(0), "clone");
@@ -2364,17 +2365,17 @@ bool Sql_cmd_clone::load(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_clone::execute_server(THD *thd) {
+bool Sql_cmd_clone::execute_server(THD &thd) {
   DBUG_TRACE;
   assert(!is_local());
 
   bool ret = false;
-  auto net = thd->get_protocol_classic()->get_net();
+  auto *net = thd.get_protocol_classic()->get_net();
   auto sock = net->vio->mysql_socket;
 
   Diagnostics_area clone_da(false);
 
-  thd->push_diagnostics_area(&clone_da);
+  thd.push_diagnostics_area(&clone_da);
 
   auto err = m_clone->clone_remote_server(thd, sock);
 
@@ -2382,10 +2383,10 @@ bool Sql_cmd_clone::execute_server(THD *thd) {
     my_ok(thd);
   }
 
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   if (err != 0) {
-    auto da = thd->get_stmt_da();
+    auto *da = thd.get_stmt_da();
 
     da->set_overwrite_status(true);
 
@@ -2396,13 +2397,13 @@ bool Sql_cmd_clone::execute_server(THD *thd) {
     ret = true;
   }
 
-  clone_plugin_unlock(thd, m_plugin);
+  clone_plugin_unlock(&thd, m_plugin);
   m_clone = nullptr;
 
   return ret;
 }
 
-bool Sql_cmd_clone::rewrite(THD *thd, String &rlb) {
+bool Sql_cmd_clone::rewrite(THD &thd, String &rlb) {
   /* No password for local clone. */
   if (is_local()) {
     return false;
@@ -2412,12 +2413,12 @@ bool Sql_cmd_clone::rewrite(THD *thd, String &rlb) {
 
   /* Append user name. */
   const String user(m_user.str, m_user.length, system_charset_info);
-  append_query_string(thd, system_charset_info, &user, &rlb);
+  append_query_string(&thd, system_charset_info, &user, &rlb);
 
   /* Append host name. */
   rlb.append(STRING_WITH_LEN("@"));
   const String host(m_host.str, m_host.length, system_charset_info);
-  append_query_string(thd, system_charset_info, &host, &rlb);
+  append_query_string(&thd, system_charset_info, &host, &rlb);
 
   /* Append port number. */
   rlb.append(STRING_WITH_LEN(":"));
@@ -2432,20 +2433,20 @@ bool Sql_cmd_clone::rewrite(THD *thd, String &rlb) {
   if (m_data_dir.str != nullptr) {
     rlb.append(STRING_WITH_LEN(" DATA DIRECTORY = "));
     const String dir(m_data_dir.str, m_data_dir.length, system_charset_info);
-    append_query_string(thd, system_charset_info, &dir, &rlb);
+    append_query_string(&thd, system_charset_info, &dir, &rlb);
   }
 
   /* Append SSL information. */
-  if (thd->lex->ssl_type == SSL_TYPE_NONE) {
+  if (thd.lex->ssl_type == SSL_TYPE_NONE) {
     rlb.append(STRING_WITH_LEN(" REQUIRE NO SSL"));
 
-  } else if (thd->lex->ssl_type == SSL_TYPE_SPECIFIED) {
+  } else if (thd.lex->ssl_type == SSL_TYPE_SPECIFIED) {
     rlb.append(STRING_WITH_LEN(" REQUIRE SSL"));
   }
   return true;
 }
 
-bool Sql_cmd_create_role::execute(THD *thd) {
+bool Sql_cmd_create_role::execute(THD &thd) {
   DBUG_TRACE;
   // TODO: Execution-time processing of the CREATE ROLE statement
   if (check_global_access(thd, CREATE_ROLE_ACL | CREATE_USER_ACL)) return true;
@@ -2456,20 +2457,20 @@ bool Sql_cmd_create_role::execute(THD *thd) {
     The below is a hack to make mysql_create_user() behave
     correctly.
   */
-  thd->lex->ssl_cipher = nullptr;
-  thd->lex->x509_issuer = nullptr;
-  thd->lex->x509_subject = nullptr;
-  thd->lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
-  thd->lex->alter_password.account_locked = true;
-  thd->lex->alter_password.update_account_locked_column = true;
-  thd->lex->alter_password.expire_after_days = 0;
-  thd->lex->alter_password.update_password_expired_column = true;
-  thd->lex->alter_password.use_default_password_lifetime = true;
-  thd->lex->alter_password.update_password_expired_fields = true;
-  thd->lex->alter_password.update_password_require_current =
+  thd.lex->ssl_cipher = nullptr;
+  thd.lex->x509_issuer = nullptr;
+  thd.lex->x509_subject = nullptr;
+  thd.lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
+  thd.lex->alter_password.account_locked = true;
+  thd.lex->alter_password.update_account_locked_column = true;
+  thd.lex->alter_password.expire_after_days = 0;
+  thd.lex->alter_password.update_password_expired_column = true;
+  thd.lex->alter_password.use_default_password_lifetime = true;
+  thd.lex->alter_password.update_password_expired_fields = true;
+  thd.lex->alter_password.update_password_require_current =
       Lex_acl_attrib_udyn::UNCHANGED;
-  thd->lex->alter_password.failed_login_attempts = 0;
-  thd->lex->alter_password.password_lock_time = 0;
+  thd.lex->alter_password.failed_login_attempts = 0;
+  thd.lex->alter_password.password_lock_time = 0;
 
   List_iterator<LEX_USER> it(*const_cast<List<LEX_USER> *>(roles));
   LEX_USER *role;
@@ -2495,7 +2496,7 @@ bool Sql_cmd_create_role::execute(THD *thd) {
   return true;
 }
 
-bool Sql_cmd_drop_role::execute(THD *thd) {
+bool Sql_cmd_drop_role::execute(THD &thd) {
   DBUG_TRACE;
   /*
     We want to do extra checks (if user login is disabled) when golding a
@@ -2508,7 +2509,7 @@ bool Sql_cmd_drop_role::execute(THD *thd) {
     Thus we raise the flag (drop_role) in this case.
   */
   const bool on_create_user_priv =
-      thd->security_context()->check_access(CREATE_USER_ACL, "", true);
+      thd.security_context()->check_access(CREATE_USER_ACL, "", true);
   if (check_global_access(thd, DROP_ROLE_ACL | CREATE_USER_ACL)) return true;
   if (mysql_drop_user(thd, const_cast<List<LEX_USER> &>(*roles), ignore_errors,
                       !on_create_user_priv))
@@ -2517,7 +2518,7 @@ bool Sql_cmd_drop_role::execute(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_set_role::execute(THD *thd) {
+bool Sql_cmd_set_role::execute(THD &thd) {
   DBUG_TRACE;
   bool ret = false;
   switch (role_type) {
@@ -2555,7 +2556,7 @@ bool Sql_cmd_set_role::execute(THD *thd) {
   return ret;
 }
 
-bool Sql_cmd_grant_roles::execute(THD *thd) {
+bool Sql_cmd_grant_roles::execute(THD &thd) {
   DBUG_TRACE;
   if (!has_grant_role_privilege(thd, roles)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -2565,7 +2566,7 @@ bool Sql_cmd_grant_roles::execute(THD *thd) {
   return mysql_grant_role(thd, users, roles, this->with_admin_option);
 }
 
-bool Sql_cmd_revoke_roles::execute(THD *thd) {
+bool Sql_cmd_revoke_roles::execute(THD &thd) {
   DBUG_TRACE;
   if (!has_grant_role_privilege(thd, roles)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -2575,7 +2576,7 @@ bool Sql_cmd_revoke_roles::execute(THD *thd) {
   return mysql_revoke_role(thd, users, roles);
 }
 
-bool Sql_cmd_alter_user_default_role::execute(THD *thd) {
+bool Sql_cmd_alter_user_default_role::execute(THD &thd) {
   DBUG_TRACE;
 
   const bool ret =

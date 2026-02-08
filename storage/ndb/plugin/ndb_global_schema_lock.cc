@@ -529,7 +529,7 @@ bool Thd_ndb::has_required_global_schema_lock(const char *func) const {
 
   // No attempt at taking global schema lock has been done, neither
   // error or trans set -> programming error
-  LEX_CSTRING query = thd_query_unsafe(m_thd);
+  const auto query = thd_query_unsafe(*m_thd);
   ndb_log_error(
       "programming error, no lock taken while running "
       "query '%*s' in function '%s'",

@@ -1685,7 +1685,7 @@ dberr_t fts_drop_tables(trx_t *trx, dict_table_t *table,
     dict_name::get_table(table_name, db_n, table_n);
 
     MDL_ticket *exclusiv_mdl = nullptr;
-    if (dd::acquire_exclusive_table_mdl(thd, db_n.c_str(), table_n.c_str(),
+    if (dd::acquire_exclusive_table_mdl(*thd, db_n.c_str(), table_n.c_str(),
                                         false, &exclusiv_mdl)) {
       return (DB_ERROR);
     }
@@ -1715,7 +1715,7 @@ dberr_t fts_lock_index_tables(THD *thd, dict_index_t *index) {
     dict_name::get_table(table_name, db_n, table_n);
 
     MDL_ticket *exclusiv_mdl = nullptr;
-    if (dd::acquire_exclusive_table_mdl(thd, db_n.c_str(), table_n.c_str(),
+    if (dd::acquire_exclusive_table_mdl(*thd, db_n.c_str(), table_n.c_str(),
                                         false, &exclusiv_mdl)) {
       return (DB_ERROR);
     }

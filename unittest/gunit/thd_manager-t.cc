@@ -74,13 +74,13 @@ TEST_F(ThreadManagerTest, AddRemoveTHDWithGuard) {
   thd2.set_new_thread_id();
 
   EXPECT_EQ(0U, thd_manager->get_thd_count());
-  thd_manager->add_thd(&thd1);
+  thd_manager->add_thd(thd1);
   EXPECT_EQ(1U, thd_manager->get_thd_count());
-  thd_manager->add_thd(&thd2);
+  thd_manager->add_thd(thd2);
 
-  thd_manager->remove_thd(&thd1);
+  thd_manager->remove_thd(thd1);
   EXPECT_EQ(1U, thd_manager->get_thd_count());
-  thd_manager->remove_thd(&thd2);
+  thd_manager->remove_thd(thd2);
   EXPECT_EQ(0U, thd_manager->get_thd_count());
 }
 
@@ -110,7 +110,7 @@ class TestFunc1 : public Do_THD_Impl {
   TestFunc1() : cnt(0) {}
   int get_count() { return cnt; }
   void reset_count() { cnt = 0; }
-  void operator()(THD *) override { cnt = cnt + 1; }
+  void operator()(THD &) override { cnt = cnt + 1; }
 };
 
 TEST_F(ThreadManagerTest, TestTHDCopyDoFunc) {
@@ -120,8 +120,8 @@ TEST_F(ThreadManagerTest, TestTHDCopyDoFunc) {
   thd2.server_id = 2;
   thd2.set_new_thread_id();
   // Add two THD into thd list.
-  thd_manager->add_thd(&thd1);
-  thd_manager->add_thd(&thd2);
+  thd_manager->add_thd(thd1);
+  thd_manager->add_thd(thd2);
 
   int cnt = 0;
   TestFunc1 testFunc1;
@@ -135,8 +135,8 @@ TEST_F(ThreadManagerTest, TestTHDCopyDoFunc) {
   EXPECT_EQ(2, cnt);
 
   // Cleanup - Remove added THD.
-  thd_manager->remove_thd(&thd1);
-  thd_manager->remove_thd(&thd2);
+  thd_manager->remove_thd(thd1);
+  thd_manager->remove_thd(thd2);
 }
 
 /*
@@ -145,8 +145,8 @@ TEST_F(ThreadManagerTest, TestTHDCopyDoFunc) {
 class TestFunc2 : public Find_THD_Impl {
  public:
   TestFunc2() : search_value(0) {}
-  bool operator()(THD *thd) override {
-    if (thd->server_id == search_value) {
+  bool operator()(THD &thd) override {
+    if (thd.server_id == search_value) {
       return true;
     }
     return false;
@@ -164,8 +164,8 @@ class TestFunc2 : public Find_THD_Impl {
 class TestFunc3 : public Do_THD_Impl {
  public:
   TestFunc3() : count(0) {}
-  void operator()(THD *thd) override {
-    if (thd->server_id <= 2) {
+  void operator()(THD &thd) override {
+    if (thd.server_id <= 2) {
       count++;
     }
   }
@@ -181,8 +181,8 @@ TEST_F(ThreadManagerTest, TestTHDFindFunc) {
   thd1.set_new_thread_id();
   thd2.server_id = 2;
   thd2.set_new_thread_id();
-  thd_manager->add_thd(&thd1);
-  thd_manager->add_thd(&thd2);
+  thd_manager->add_thd(thd1);
+  thd_manager->add_thd(thd2);
   TestFunc2 testFunc2;
   testFunc2.set_search_value(2);
   THD_ptr thd_ptr = thd_manager->find_thd(&testFunc2);
@@ -209,8 +209,8 @@ TEST_F(ThreadManagerTest, TestTHDFindFunc) {
   EXPECT_EQ(true, thd1.release_resources_done());
 
   // Cleanup - Remove added THD.
-  thd_manager->remove_thd(&thd1);
-  thd_manager->remove_thd(&thd2);
+  thd_manager->remove_thd(thd1);
+  thd_manager->remove_thd(thd2);
 }
 
 TEST_F(ThreadManagerTest, TestTHDCountFunc) {
@@ -221,9 +221,9 @@ TEST_F(ThreadManagerTest, TestTHDCountFunc) {
   thd2.set_new_thread_id();
   thd3.server_id = 3;
   thd3.set_new_thread_id();
-  thd_manager->add_thd(&thd1);
-  thd_manager->add_thd(&thd2);
-  thd_manager->add_thd(&thd3);
+  thd_manager->add_thd(thd1);
+  thd_manager->add_thd(thd2);
+  thd_manager->add_thd(thd3);
 
   TestFunc3 testFunc3;
   thd_manager->do_for_all_thd(&testFunc3);
@@ -232,9 +232,9 @@ TEST_F(ThreadManagerTest, TestTHDCountFunc) {
   EXPECT_EQ(2, ret);
 
   // Cleanup - Remove added THD.
-  thd_manager->remove_thd(&thd1);
-  thd_manager->remove_thd(&thd2);
-  thd_manager->remove_thd(&thd3);
+  thd_manager->remove_thd(thd1);
+  thd_manager->remove_thd(thd2);
+  thd_manager->remove_thd(thd3);
 }
 
 TEST_F(ThreadManagerTest, ThreadID) {

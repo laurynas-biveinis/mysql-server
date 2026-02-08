@@ -186,7 +186,7 @@ class Restrictions {
 class Restrictions_aggregator_factory {
  public:
   static std::unique_ptr<Restrictions_aggregator> create(
-      THD *thd, const ACL_USER *acl_user, const char *db,
+      THD &thd, const ACL_USER *acl_user, const char *db,
       const Access_bitmask rights, bool is_grant_revoke_all_on_db);
 
   static std::unique_ptr<Restrictions_aggregator> create(
@@ -199,8 +199,8 @@ class Restrictions_aggregator_factory {
  private:
   static Auth_id fetch_grantor(const Security_context *sctx);
   static Auth_id fetch_grantee(const ACL_USER *acl_user);
-  static Access_bitmask fetch_grantor_db_access(THD *thd, const char *db);
-  static Access_bitmask fetch_grantee_db_access(THD *thd,
+  static Access_bitmask fetch_grantor_db_access(THD &thd, const char *db);
+  static Access_bitmask fetch_grantee_db_access(THD &thd,
                                                 const ACL_USER *acl_user,
                                                 const char *db);
   static void fetch_grantor_access(const Security_context *sctx, const char *db,

@@ -125,20 +125,20 @@ bool Clone_handler::get_donor_error(Srv_session *session, int &error,
   return (true);
 }
 
-int Clone_handler::clone_local(THD *thd, const char *data_dir) {
+int Clone_handler::clone_local(THD &thd, const char *data_dir) {
   int error;
   char dir_name[FN_REFLEN];
 
   error = validate_dir(data_dir, dir_name);
 
   if (error == 0) {
-    error = m_plugin_handle->clone_local(thd, dir_name);
+    error = m_plugin_handle->clone_local(&thd, dir_name);
   }
 
   return error;
 }
 
-int Clone_handler::clone_remote_client(THD *thd, const char *remote_host,
+int Clone_handler::clone_remote_client(THD &thd, const char *remote_host,
                                        uint remote_port,
                                        const char *remote_user,
                                        const char *remote_passwd,
@@ -170,7 +170,7 @@ int Clone_handler::clone_remote_client(THD *thd, const char *remote_host,
   const int mode = static_cast<int>(ssl_mode);
 
   error = m_plugin_handle->clone_client(
-      thd, remote_host, remote_port, remote_user, remote_passwd, dir_ptr, mode);
+      &thd, remote_host, remote_port, remote_user, remote_passwd, dir_ptr, mode);
 
   if (error != 0 && provisioning) {
     --s_provision_in_progress;
@@ -178,8 +178,8 @@ int Clone_handler::clone_remote_client(THD *thd, const char *remote_host,
   return error;
 }
 
-int Clone_handler::clone_remote_server(THD *thd, MYSQL_SOCKET socket) {
-  auto err = m_plugin_handle->clone_server(thd, socket);
+int Clone_handler::clone_remote_server(THD &thd, MYSQL_SOCKET socket) {
+  auto err = m_plugin_handle->clone_server(&thd, socket);
   return err;
 }
 
@@ -353,15 +353,15 @@ void Clone_handler::init_xa() {
 
 void Clone_handler::uninit_xa() { mysql_mutex_destroy(&s_xa_mutex); }
 
-Clone_handler::XA_Operation::XA_Operation(THD *thd) : m_thd(thd) {
-  begin_xa_operation(thd);
+Clone_handler::XA_Operation::XA_Operation(THD &thd) : m_thd(thd) {
+  begin_xa_operation(&thd);
   DEBUG_SYNC_C("xa_block_clone");
   /* Allow GTID to be read by SE for XA Commit. */
-  thd->pin_gtid();
+  thd.pin_gtid();
 }
 
 Clone_handler::XA_Operation::~XA_Operation() {
-  m_thd->unpin_gtid();
+  m_thd.unpin_gtid();
   end_xa_operation();
 }
 

@@ -358,7 +358,7 @@ class XID_STATE {
     if (m_xid.is_null()) m_xid.set(query_id);
   }
 
-  void set_error(THD *thd);
+  void set_error(const THD &thd);
 
   void reset_error() { rm_error = 0; }
 
@@ -543,7 +543,7 @@ class Recovered_xa_transactions {
   @return the value of is_error()
 */
 
-bool applier_reset_xa_trans(THD *thd);
+bool applier_reset_xa_trans(THD &thd);
 
 /* interface to randomly access plugin data */
 struct st_plugin_int *plugin_find_by_type(const LEX_CSTRING &plugin, int type);
@@ -588,7 +588,7 @@ bool reattach_native_trx(THD *thd, plugin_ref plugin, void *);
   @param thd    Current thread
 */
 
-void cleanup_trans_state(THD *thd);
+void cleanup_trans_state(THD &thd);
 
 /**
   Find XA transaction in cache by its xid value.
@@ -602,7 +602,7 @@ void cleanup_trans_state(THD *thd);
           sets an error in DA to specify a reason of search failure.
 */
 std::shared_ptr<Transaction_ctx> find_trn_for_recover_and_check_its_state(
-    THD *thd, xid_t *xid_for_trn_in_recover, XID_STATE *xid_state);
+    THD &thd, xid_t *xid_for_trn_in_recover, XID_STATE *xid_state);
 
 /**
   Acquire Commit metadata lock and all locks acquired by a prepared XA
@@ -616,7 +616,7 @@ std::shared_ptr<Transaction_ctx> find_trn_for_recover_and_check_its_state(
   @retval false        Success
   @retval true         Failure
 */
-bool acquire_mandatory_metadata_locks(THD *thd, xid_t *detached_xid);
+bool acquire_mandatory_metadata_locks(THD &thd, xid_t *detached_xid);
 
 /**
   Rollback the active XA transaction.
@@ -628,7 +628,7 @@ bool acquire_mandatory_metadata_locks(THD *thd, xid_t *detached_xid);
   @return true if the rollback failed, false otherwise.
 */
 
-bool xa_trans_force_rollback(THD *thd);
+bool xa_trans_force_rollback(THD &thd);
 
 bool disconnect_native_trx(THD *, plugin_ref, void *);
 
@@ -641,7 +641,7 @@ bool disconnect_native_trx(THD *, plugin_ref, void *);
   @return true if the session underlying transaction is an XA transaction,
           false otherwise.
 */
-bool thd_holds_xa_transaction(THD *thd);
+bool thd_holds_xa_transaction(const THD &thd);
 /**
   Checks whether or not the underlying statement is an `XA PREPARE`.
 
@@ -650,7 +650,7 @@ bool thd_holds_xa_transaction(THD *thd);
   @return true if the underlying statement is an `XA PREPARE`, false
           if not
  */
-bool is_xa_prepare(THD *thd);
+bool is_xa_prepare(const THD &thd);
 /**
   Checks whether or not the underlying statement is an `XA ROLLBACK`.
 
@@ -659,5 +659,5 @@ bool is_xa_prepare(THD *thd);
   @return true if the underlying statement is an `XA ROLLBACK`, false
           if not
  */
-bool is_xa_rollback(THD *thd);
+bool is_xa_rollback(const THD &thd);
 #endif

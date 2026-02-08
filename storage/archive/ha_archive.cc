@@ -643,7 +643,7 @@ int ha_archive::create(const char *name, TABLE *table_arg,
 #endif /* !_WIN32 */
   {
     if (create_info->data_file_name) {
-      push_warning_printf(table_arg->in_use, Sql_condition::SL_WARNING,
+      push_warning_printf(*table_arg->in_use, Sql_condition::SL_WARNING,
                           WARN_OPTION_IGNORED, ER_DEFAULT(WARN_OPTION_IGNORED),
                           "DATA DIRECTORY");
     }
@@ -653,7 +653,7 @@ int ha_archive::create(const char *name, TABLE *table_arg,
 
   /* Archive engine never uses INDEX DIRECTORY. */
   if (create_info->index_file_name) {
-    push_warning_printf(table_arg->in_use, Sql_condition::SL_WARNING,
+    push_warning_printf(*table_arg->in_use, Sql_condition::SL_WARNING,
                         WARN_OPTION_IGNORED, ER_DEFAULT(WARN_OPTION_IGNORED),
                         "INDEX DIRECTORY");
   }

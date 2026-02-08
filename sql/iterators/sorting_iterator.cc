@@ -85,7 +85,7 @@ static void EndFullTextIndexScan(TABLE *table) {
 }
 
 SortFileIndirectIterator::SortFileIndirectIterator(
-    THD *thd, Mem_root_array<TABLE *> tables, IO_CACHE *tempfile,
+    THD &thd, Mem_root_array<TABLE *> tables, IO_CACHE *tempfile,
     bool ignore_not_found_rows, bool has_null_flags, ha_rows *examined_rows)
     : RowIterator(thd),
       m_io_cache(tempfile),
@@ -139,9 +139,9 @@ bool SortFileIndirectIterator::DoInit() {
   return false;
 }
 
-static int HandleError(THD *thd, TABLE *table, int error) {
-  if (thd->killed) {
-    thd->send_kill_message();
+static int HandleError(THD &thd, TABLE *table, int error) {
+  if (thd.killed) {
+    thd.send_kill_message();
     return 1;
   }
 
@@ -179,7 +179,7 @@ int SortFileIndirectIterator::DoRead() {
         skip = true;
         break;
       } else if (tmp != 0) {
-        return HandleError(thd(), table, tmp);
+        return HandleError(*thd(), table, tmp);
       }
     }
     if (skip) {
@@ -194,7 +194,7 @@ int SortFileIndirectIterator::DoRead() {
 
 template <bool Packed_addon_fields>
 SortFileIterator<Packed_addon_fields>::SortFileIterator(
-    THD *thd, Mem_root_array<TABLE *> tables, IO_CACHE *tempfile,
+    THD &thd, Mem_root_array<TABLE *> tables, IO_CACHE *tempfile,
     Filesort_info *sort, ha_rows *examined_rows)
     : RowIterator(thd),
       m_rec_buf(sort->addon_fields->get_addon_buf()),
@@ -254,7 +254,7 @@ int SortFileIterator<Packed_addon_fields>::DoRead() {
 
 template <bool Packed_addon_fields>
 SortBufferIterator<Packed_addon_fields>::SortBufferIterator(
-    THD *thd, Mem_root_array<TABLE *> tables, Filesort_info *sort,
+    THD &thd, Mem_root_array<TABLE *> tables, Filesort_info *sort,
     Sort_result *sort_result, ha_rows *examined_rows)
     : RowIterator(thd),
       m_sort(sort),
@@ -308,7 +308,7 @@ int SortBufferIterator<Packed_addon_fields>::DoRead() {
 }
 
 SortBufferIndirectIterator::SortBufferIndirectIterator(
-    THD *thd, Mem_root_array<TABLE *> tables, Sort_result *sort_result,
+    THD &thd, Mem_root_array<TABLE *> tables, Sort_result *sort_result,
     bool ignore_not_found_rows, bool has_null_flags, ha_rows *examined_rows)
     : RowIterator(thd),
       m_sort_result(sort_result),
@@ -385,7 +385,7 @@ int SortBufferIndirectIterator::DoRead() {
         skip = true;
         break;
       } else if (tmp != 0) {
-        return HandleError(thd(), table, tmp);
+        return HandleError(*thd(), table, tmp);
       }
     }
     if (skip) {
@@ -399,7 +399,7 @@ int SortBufferIndirectIterator::DoRead() {
 }
 
 SortingIterator::SortingIterator(
-    THD *thd, Filesort *filesort, unique_ptr_destroy_only<RowIterator> source,
+    THD &thd, Filesort *filesort, unique_ptr_destroy_only<RowIterator> source,
     std::span<AccessPath *> single_row_index_lookups, ha_rows num_rows_estimate,
     table_map tables_to_get_rowid_for, ha_rows *examined_rows)
     : RowIterator(thd),
@@ -455,7 +455,7 @@ bool SortingIterator::DoInit() {
   if (m_sort_result.found_records == 0) {
     // There were no rows to sort.
     m_result_iterator.reset(new (&m_result_iterator_holder.zero_rows)
-                                ZeroRowsIterator(thd(), {}));
+                                ZeroRowsIterator(*thd(), {}));
   } else if (m_sort_result.io_cache && my_b_inited(m_sort_result.io_cache)) {
     // Test if ref-records was used
     if (m_fs_info.using_addon_fields()) {
@@ -463,19 +463,19 @@ bool SortingIterator::DoInit() {
       if (m_fs_info.addon_fields->using_packed_addons())
         m_result_iterator.reset(
             new (&m_result_iterator_holder.sort_file_packed_addons)
-                SortFileIterator<true>(thd(), std::move(tables),
+                SortFileIterator<true>(*thd(), std::move(tables),
                                        m_sort_result.io_cache, &m_fs_info,
                                        m_examined_rows));
       else
         m_result_iterator.reset(
             new (&m_result_iterator_holder.sort_file) SortFileIterator<false>(
-                thd(), std::move(tables), m_sort_result.io_cache, &m_fs_info,
+                *thd(), std::move(tables), m_sort_result.io_cache, &m_fs_info,
                 m_examined_rows));
     } else {
       m_result_iterator.reset(
           new (&m_result_iterator_holder.sort_file_indirect)
               SortFileIndirectIterator(
-                  thd(), std::move(tables), m_sort_result.io_cache,
+                  *thd(), std::move(tables), m_sort_result.io_cache,
                   /*ignore_not_found_rows=*/false,
                   /*has_null_flags=*/true, m_examined_rows));
     }
@@ -489,19 +489,19 @@ bool SortingIterator::DoInit() {
       if (m_fs_info.addon_fields->using_packed_addons())
         m_result_iterator.reset(
             new (&m_result_iterator_holder.sort_buffer_packed_addons)
-                SortBufferIterator<true>(thd(), std::move(tables), &m_fs_info,
+                SortBufferIterator<true>(*thd(), std::move(tables), &m_fs_info,
                                          &m_sort_result, m_examined_rows));
       else
         m_result_iterator.reset(
             new (&m_result_iterator_holder.sort_buffer)
-                SortBufferIterator<false>(thd(), std::move(tables), &m_fs_info,
+                SortBufferIterator<false>(*thd(), std::move(tables), &m_fs_info,
                                           &m_sort_result, m_examined_rows));
     } else {
       DBUG_PRINT("info", ("using SortBufferIndirectIterator (sort)"));
       m_result_iterator.reset(
           new (&m_result_iterator_holder.sort_buffer_indirect)
               SortBufferIndirectIterator(
-                  thd(), std::move(tables), &m_sort_result,
+                  *thd(), std::move(tables), &m_sort_result,
                   /*ignore_not_found_rows=*/false,
                   /*has_null_flags=*/true, m_examined_rows));
     }
@@ -534,7 +534,7 @@ bool SortingIterator::DoSort() {
                             MYF(MY_WME | MY_ZEROFILL));
 
   ha_rows found_rows;
-  bool error = ::filesort(thd(), m_filesort, m_source_iterator.get(),
+  bool error = ::filesort(*thd(), m_filesort, m_source_iterator.get(),
                           m_tables_to_get_rowid_for, m_num_rows_estimate,
                           &m_fs_info, &m_sort_result, &found_rows);
   for (TABLE *table : m_filesort->tables) {

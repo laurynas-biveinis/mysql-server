@@ -191,7 +191,7 @@ static bool fill_partition_info_for_upgrade(THD *thd, TABLE_SHARE *share,
     share->m_part_info = &tmp_part_info;
 
     // Parse partition expression and create Items.
-    if (unpack_partition_info(thd, table, share,
+    if (unpack_partition_info(*thd, table, share,
                               frm_context->default_part_db_type, false))
       return false;
 
@@ -235,7 +235,7 @@ static bool fix_generated_columns_for_upgrade(
       // Field has generated col information.
       if (sql_field->gcol_info && (*field_ptr)->gcol_info) {
         if (unpack_value_generator(
-                thd, table, &(*field_ptr)->gcol_info, VGS_GENERATED_COLUMN,
+                *thd, table, &(*field_ptr)->gcol_info, VGS_GENERATED_COLUMN,
                 (*field_ptr)->field_name, *field_ptr, false, &error_reported)) {
           error = false;
           break;
@@ -319,9 +319,9 @@ bool migrate_table_to_dd(THD *thd, Ndb_dd_client *dd_client,
   (void)mysql_file_close(frm_file, MYF(0));
 
   // Create table share for tables
-  int r = create_table_share_for_upgrade(thd, path, &share, &frm_context,
-                                         schema_name.c_str(),
-                                         table_name.c_str(), false);
+  auto r = create_table_share_for_upgrade(*thd, path, &share, &frm_context,
+                                          schema_name.c_str(),
+                                          table_name.c_str(), false);
   if (r != 0) {
     if (r == 10) {
       /*
@@ -584,11 +584,11 @@ bool migrate_table_to_dd(THD *thd, Ndb_dd_client *dd_client,
     return false;
   }
 
-  Implicit_substatement_state_guard substatement_guard(thd);
+  Implicit_substatement_state_guard substatement_guard(*thd);
 
   const String_type to_table_name(table_name);
   std::unique_ptr<dd::Table> table_def = dd::create_dd_user_table(
-      thd, *schema_def, to_table_name, &create_info, alter_info.create_list,
+      *thd, *schema_def, to_table_name, &create_info, alter_info.create_list,
       key_info_buffer, key_count, Alter_info::ENABLE, nullptr, 0, nullptr,
       table.file);
   if (!table_def) {

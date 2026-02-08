@@ -996,7 +996,7 @@ void log_checkpointer(log_t *log_ptr) {
     }
   }
 
-  ut_d(destroy_internal_thd(log.m_checkpointer_thd));
+  ut_d(destroy_internal_thd(*log.m_checkpointer_thd));
 }
 
 /** @} */

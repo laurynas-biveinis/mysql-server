@@ -40,10 +40,10 @@ class Sql_cmd_alter_table_exchange_partition
  public:
   using Sql_cmd_common_alter_table::Sql_cmd_common_alter_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
-  bool exchange_partition(THD *thd, Table_ref *, Alter_info *);
+  bool exchange_partition(THD &thd, Table_ref *, Alter_info *);
 };
 
 /**
@@ -55,13 +55,13 @@ class Sql_cmd_alter_table_analyze_partition final
   /**
     Constructor, used to represent a ALTER TABLE ANALYZE PARTITION statement.
   */
-  Sql_cmd_alter_table_analyze_partition(THD *thd, Alter_info *alter_info)
+  Sql_cmd_alter_table_analyze_partition(THD &thd, Alter_info *alter_info)
       : Sql_cmd_analyze_table(thd, alter_info, Histogram_command::NONE, 0,
                               {nullptr, 0}, false) {}
 
   ~Sql_cmd_alter_table_analyze_partition() override = default;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   /* Override SQLCOM_ANALYZE, since it is an ALTER command */
   enum_sql_command sql_command_code() const override {
@@ -76,7 +76,7 @@ class Sql_cmd_alter_table_check_partition final : public Sql_cmd_check_table {
  public:
   using Sql_cmd_check_table::Sql_cmd_check_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   /* Override SQLCOM_CHECK, since it is an ALTER command */
   enum_sql_command sql_command_code() const override {
@@ -92,7 +92,7 @@ class Sql_cmd_alter_table_optimize_partition final
  public:
   using Sql_cmd_optimize_table::Sql_cmd_optimize_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   /* Override SQLCOM_OPTIMIZE, since it is an ALTER command */
   enum_sql_command sql_command_code() const override {
@@ -107,7 +107,7 @@ class Sql_cmd_alter_table_repair_partition final : public Sql_cmd_repair_table {
  public:
   using Sql_cmd_repair_table::Sql_cmd_repair_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   /* Override SQLCOM_REPAIR, since it is an ALTER command */
   enum_sql_command sql_command_code() const override {
@@ -122,7 +122,7 @@ class Sql_cmd_alter_table_truncate_partition final : public Sql_cmd_ddl_table {
  public:
   using Sql_cmd_ddl_table::Sql_cmd_ddl_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   /* Override SQLCOM_TRUNCATE, since it is an ALTER command */
   enum_sql_command sql_command_code() const override {

@@ -112,21 +112,21 @@ class sp_rcontext;
                                        : "UNKNOWN")
 
 static bool create_string(
-    THD *thd, String *buf, enum_sp_type sp_type, const char *db, size_t dblen,
+    THD &thd, String *buf, enum_sp_type sp_type, const char *db, size_t dblen,
     const char *name, size_t namelen, const char *params, size_t paramslen,
     const char *returns, size_t returnslen, const char *body, size_t bodylen,
     st_sp_chistics *chistics, const LEX_CSTRING &definer_user,
     const LEX_CSTRING &definer_host, sql_mode_t sql_mode, bool if_not_exists);
 
 static bool create_stored_procedure_and_function_string(
-    THD *thd, String *buf, enum_sp_type type, const char *db, size_t dblen,
+    THD &thd, String *buf, enum_sp_type type, const char *db, size_t dblen,
     const char *name, size_t namelen, const char *params, size_t paramslen,
     const char *returns, size_t returnslen, const char *body, size_t bodylen,
     st_sp_chistics *chistics, const LEX_CSTRING &definer_user,
     const LEX_CSTRING &definer_host, bool if_not_exists, bool is_sql,
     const char *dollar_quote, size_t dollar_quote_len, size_t language_length);
 
-static bool create_library_string(THD *thd, String *buf, const char *db,
+static bool create_library_string(THD &thd, String *buf, const char *db,
                                   size_t dblen, const char *name,
                                   size_t namelen, const char *body,
                                   size_t bodylen, st_sp_chistics *chistics,
@@ -134,7 +134,7 @@ static bool create_library_string(THD *thd, String *buf, const char *db,
                                   size_t dollar_quote_len,
                                   size_t language_length);
 
-static bool is_import_missing(THD *thd, const sp_name_with_alias &import);
+static bool is_import_missing(THD &thd, const sp_name_with_alias &import);
 
 /**************************************************************************
   Fetch stored routines and events creation_ctx for upgrade.
@@ -207,37 +207,37 @@ Stored_routine_creation_ctx::create_routine_creation_ctx(
 /*************************************************************************/
 
 Stored_routine_creation_ctx *Stored_routine_creation_ctx::load_from_db(
-    THD *thd, const sp_name *name, TABLE *proc_tbl) {
+    THD &thd, const sp_name *name, TABLE *proc_tbl) {
   // Load character set/collation attributes.
 
   const CHARSET_INFO *client_cs;
   const CHARSET_INFO *connection_cl;
   const CHARSET_INFO *db_cl;
 
-  const char *db_name = thd->strmake(name->m_db.str, name->m_db.length);
-  const char *sr_name = thd->strmake(name->m_name.str, name->m_name.length);
+  const auto *db_name = thd.strmake(name->m_db.str, name->m_db.length);
+  const auto *sr_name = thd.strmake(name->m_name.str, name->m_name.length);
 
   bool invalid_creation_ctx = false;
 
-  if (load_charset(thd->mem_root,
+  if (load_charset(thd.mem_root,
                    proc_tbl->field[MYSQL_PROC_FIELD_CHARACTER_SET_CLIENT],
-                   thd->variables.character_set_client, &client_cs)) {
+                   thd.variables.character_set_client, &client_cs)) {
     LogErr(WARNING_LEVEL, ER_SR_BOGUS_VALUE, db_name, sr_name,
            "mysql.proc.character_set_client");
 
     invalid_creation_ctx = true;
   }
 
-  if (load_collation(thd->mem_root,
+  if (load_collation(thd.mem_root,
                      proc_tbl->field[MYSQL_PROC_FIELD_COLLATION_CONNECTION],
-                     thd->variables.collation_connection, &connection_cl)) {
+                     thd.variables.collation_connection, &connection_cl)) {
     LogErr(WARNING_LEVEL, ER_SR_BOGUS_VALUE, db_name, sr_name,
            "mysql.proc.collation_connection.");
 
     invalid_creation_ctx = true;
   }
 
-  if (load_collation(thd->mem_root,
+  if (load_collation(thd.mem_root,
                      proc_tbl->field[MYSQL_PROC_FIELD_DB_COLLATION], nullptr,
                      &db_cl)) {
     LogErr(WARNING_LEVEL, ER_SR_BOGUS_VALUE, db_name, sr_name,
@@ -259,7 +259,7 @@ Stored_routine_creation_ctx *Stored_routine_creation_ctx::load_from_db(
 
   /* Create the context. */
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Stored_routine_creation_ctx(client_cs, connection_cl, db_cl);
 }
 
@@ -270,9 +270,9 @@ Stored_program_creation_ctx *Stored_routine_creation_ctx::clone(
 }
 
 Object_creation_ctx *Stored_routine_creation_ctx::create_backup_ctx(
-    THD *thd) const {
+    THD &thd) const {
   DBUG_TRACE;
-  return new (thd->mem_root) Stored_routine_creation_ctx(thd);
+  return new (thd.mem_root) Stored_routine_creation_ctx(thd);
 }
 
 void Stored_routine_creation_ctx::delete_backup_ctx() { ::destroy_at(this); }
@@ -289,7 +289,7 @@ void Stored_routine_creation_ctx::delete_backup_ctx() { ::destroy_at(this); }
   @retval true                Error
 */
 
-static bool lock_routine_name(THD *thd, enum_sp_type type, const sp_name *name,
+static bool lock_routine_name(THD &thd, enum_sp_type type, const sp_name *name,
                               enum_mdl_type mdl_lock_type) {
   DBUG_TRACE;
 
@@ -310,8 +310,8 @@ static bool lock_routine_name(THD *thd, enum_sp_type type, const sp_name *name,
   MDL_REQUEST_INIT_BY_KEY(&routine_request, &mdl_key, mdl_lock_type,
                           MDL_TRANSACTION);
   // Acquire MDL locks
-  if (thd->mdl_context.acquire_lock(&routine_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&routine_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
 
   return false;
@@ -328,10 +328,10 @@ static bool lock_routine_name(THD *thd, enum_sp_type type, const sp_name *name,
           return about reaching recursion limit.
 */
 
-static void recursion_level_error(THD *thd, sp_head *sp) {
+static void recursion_level_error(THD &thd, sp_head *sp) {
   if (sp->m_type == enum_sp_type::PROCEDURE) {
     my_error(ER_SP_RECURSION_LIMIT, MYF(0),
-             static_cast<int>(thd->variables.max_sp_recursion_depth),
+             static_cast<int>(thd.variables.max_sp_recursion_depth),
              sp->m_name.str);
   } else {
     // The library is not executable and does not support recursion.
@@ -361,7 +361,7 @@ static void recursion_level_error(THD *thd, sp_head *sp) {
     non-SP_OK   Error (one of special codes like SP_DOES_NOT_EXISTS)
 */
 
-static enum_sp_return_code db_find_routine(THD *thd, enum_sp_type type,
+static enum_sp_return_code db_find_routine(THD &thd, enum_sp_type type,
                                            const sp_name *name,
                                            sp_head **sphp) {
   DBUG_TRACE;
@@ -376,16 +376,16 @@ static enum_sp_return_code db_find_routine(THD *thd, enum_sp_type type,
 
   // Find routine in the data dictionary.
   enum_sp_return_code ret;
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Routine *routine = nullptr;
 
   bool error = true;
   if (type == enum_sp_type::FUNCTION)
-    error = thd->dd_client()->acquire<dd::Function>(name->m_db.str,
-                                                    name->m_name.str, &routine);
+    error = thd.dd_client()->acquire<dd::Function>(name->m_db.str,
+                                                   name->m_name.str, &routine);
   else if (type == enum_sp_type::PROCEDURE)
-    error = thd->dd_client()->acquire<dd::Procedure>(
-        name->m_db.str, name->m_name.str, &routine);
+    error = thd.dd_client()->acquire<dd::Procedure>(name->m_db.str,
+                                                    name->m_name.str, &routine);
   else
     assert(false);
 
@@ -433,7 +433,7 @@ namespace {
 */
 class Silence_deprecated_warning final : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     if ((sql_errno == ER_WARN_DEPRECATED_SYNTAX ||
@@ -459,46 +459,46 @@ class Silence_deprecated_warning final : public Internal_error_handler {
   @retval         NULL                        error
 */
 
-static sp_head *sp_compile(THD *thd, String *defstr, sql_mode_t sql_mode,
+static sp_head *sp_compile(THD &thd, String *defstr, sql_mode_t sql_mode,
                            Stored_program_creation_ctx *creation_ctx) {
   sp_head *sp;
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
-  const ha_rows old_select_limit = thd->variables.select_limit;
-  sp_rcontext *sp_runtime_ctx_saved = thd->sp_runtime_ctx;
+  const auto old_sql_mode = thd.variables.sql_mode;
+  const auto old_select_limit = thd.variables.select_limit;
+  auto *const sp_runtime_ctx_saved = thd.sp_runtime_ctx;
   Silence_deprecated_warning warning_handler;
   Parser_state parser_state;
-  sql_digest_state *parent_digest = thd->m_digest;
-  PSI_statement_locker *parent_locker = thd->m_statement_psi;
+  auto *const parent_digest = thd.m_digest;
+  auto *const parent_locker = thd.m_statement_psi;
 
-  thd->variables.sql_mode = sql_mode;
-  thd->variables.select_limit = HA_POS_ERROR;
+  thd.variables.sql_mode = sql_mode;
+  thd.variables.select_limit = HA_POS_ERROR;
 
   if (parser_state.init(thd, defstr->c_ptr(), defstr->length())) {
-    thd->variables.sql_mode = old_sql_mode;
-    thd->variables.select_limit = old_select_limit;
+    thd.variables.sql_mode = old_sql_mode;
+    thd.variables.select_limit = old_select_limit;
     return nullptr;
   }
 
   lex_start(thd);
-  thd->push_internal_handler(&warning_handler);
-  thd->sp_runtime_ctx = nullptr;
+  thd.push_internal_handler(&warning_handler);
+  thd.sp_runtime_ctx = nullptr;
 
-  thd->m_digest = nullptr;
-  thd->m_statement_psi = nullptr;
-  if (parse_sql(thd, &parser_state, creation_ctx) || thd->lex == nullptr) {
-    sp = thd->lex->sphead;
+  thd.m_digest = nullptr;
+  thd.m_statement_psi = nullptr;
+  if (parse_sql(thd, &parser_state, creation_ctx) || thd.lex == nullptr) {
+    sp = thd.lex->sphead;
     sp_head::destroy(sp);
     sp = nullptr;
   } else {
-    sp = thd->lex->sphead;
+    sp = thd.lex->sphead;
   }
-  thd->m_digest = parent_digest;
-  thd->m_statement_psi = parent_locker;
+  thd.m_digest = parent_digest;
+  thd.m_statement_psi = parent_locker;
 
-  thd->pop_internal_handler();
-  thd->sp_runtime_ctx = sp_runtime_ctx_saved;
-  thd->variables.sql_mode = old_sql_mode;
-  thd->variables.select_limit = old_select_limit;
+  thd.pop_internal_handler();
+  thd.sp_runtime_ctx = sp_runtime_ctx_saved;
+  thd.variables.sql_mode = old_sql_mode;
+  thd.variables.select_limit = old_select_limit;
 #ifdef HAVE_PSI_SP_INTERFACE
   if (sp != nullptr)
     sp->m_sp_share =
@@ -512,7 +512,7 @@ class Bad_db_error_handler : public Internal_error_handler {
  public:
   Bad_db_error_handler() : m_error_caught(false) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_BAD_DB_ERROR) {
@@ -529,13 +529,14 @@ class Bad_db_error_handler : public Internal_error_handler {
 };
 
 enum_sp_return_code db_load_routine(
-    THD *thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
+    THD &thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
     const char *sp_name, size_t sp_name_len, sp_head **sphp,
     sql_mode_t sql_mode, const char *params, const char *returns,
     const char *body, st_sp_chistics *sp_chistics, const char *definer_user,
     const char *definer_host, longlong created, longlong modified,
     Stored_program_creation_ctx *creation_ctx) {
-  LEX *old_lex = thd->lex, newlex;
+  auto *const old_lex = thd.lex;
+  LEX newlex;
   char saved_cur_db_name_buf[NAME_LEN + 1];
   LEX_STRING saved_cur_db_name = {saved_cur_db_name_buf,
                                   sizeof(saved_cur_db_name_buf)};
@@ -543,8 +544,8 @@ enum_sp_return_code db_load_routine(
   Bad_db_error_handler db_not_exists_handler;
   enum_sp_return_code ret = SP_OK;
 
-  thd->lex = &newlex;
-  newlex.thd = thd;
+  thd.lex = &newlex;
+  newlex.thd = &thd;
   newlex.set_current_query_block(nullptr);
 
   String defstr;
@@ -560,7 +561,7 @@ enum_sp_return_code db_load_routine(
     goto end;
   }
 
-  thd->push_internal_handler(&db_not_exists_handler);
+  thd.push_internal_handler(&db_not_exists_handler);
   /*
     Change the current database (if needed).
 
@@ -569,10 +570,10 @@ enum_sp_return_code db_load_routine(
   if (mysql_opt_change_db(thd, {sp_db, sp_db_len}, &saved_cur_db_name, true,
                           &cur_db_changed)) {
     ret = SP_INTERNAL_ERROR;
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     goto end;
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   if (db_not_exists_handler.error_caught()) {
     ret = SP_NO_DB_ERROR;
     my_error(ER_BAD_DB_ERROR, MYF(0), sp_db);
@@ -617,9 +618,9 @@ enum_sp_return_code db_load_routine(
   }
 
 end:
-  thd->lex->sphead = nullptr;
-  lex_end(thd->lex);
-  thd->lex = old_lex;
+  thd.lex->sphead = nullptr;
+  lex_end(thd.lex);
+  thd.lex = old_lex;
   return ret;
 }
 
@@ -634,23 +635,23 @@ end:
   @retval     false            Success.
   @retval     true             Error.
 */
-static bool check_routine_already_exists(THD *thd, sp_head *sp,
+static bool check_routine_already_exists(THD &thd, sp_head *sp,
                                          bool if_not_exists,
                                          bool &already_exists) {
   assert(!already_exists);
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   bool error = true;
   const dd::Routine *sr = nullptr;
   if (sp->m_type == enum_sp_type::FUNCTION)
-    error = thd->dd_client()->acquire<dd::Function>(sp->m_db.str,
-                                                    sp->m_name.str, &sr);
-  else if (sp->m_type == enum_sp_type::PROCEDURE)
-    error = thd->dd_client()->acquire<dd::Procedure>(sp->m_db.str,
-                                                     sp->m_name.str, &sr);
-  else if (sp->m_type == enum_sp_type::LIBRARY)
-    error = thd->dd_client()->acquire<dd::Library>(sp->m_db.str, sp->m_name.str,
+    error = thd.dd_client()->acquire<dd::Function>(sp->m_db.str, sp->m_name.str,
                                                    &sr);
+  else if (sp->m_type == enum_sp_type::PROCEDURE)
+    error = thd.dd_client()->acquire<dd::Procedure>(sp->m_db.str,
+                                                    sp->m_name.str, &sr);
+  else if (sp->m_type == enum_sp_type::LIBRARY)
+    error = thd.dd_client()->acquire<dd::Library>(sp->m_db.str, sp->m_name.str,
+                                                  &sr);
   else
     assert(false);
 
@@ -686,7 +687,7 @@ static bool check_routine_already_exists(THD *thd, sp_head *sp,
   @retval  true    Error.
 */
 
-static bool create_routine_precheck(THD *thd, sp_head *sp) {
+static bool create_routine_precheck(THD &thd, sp_head *sp) {
   /*
     Check if stored function creation is allowed only to the users having SUPER
     privileges.
@@ -698,7 +699,7 @@ static bool create_routine_precheck(THD *thd, sp_head *sp) {
         Note that this test is not perfect; one could use
         a non-deterministic read-only function in an update statement.
       */
-      const enum enum_sp_data_access access =
+      const auto access =
           (sp->m_chistics->daccess == SP_DEFAULT_ACCESS)
               ? static_cast<enum_sp_data_access>(SP_DEFAULT_ACCESS_MAPPING)
               : sp->m_chistics->daccess;
@@ -707,7 +708,7 @@ static bool create_routine_precheck(THD *thd, sp_head *sp) {
         return true;
       }
     }
-    if (!(thd->security_context()->check_access(SUPER_ACL))) {
+    if (!(thd.security_context()->check_access(SUPER_ACL))) {
       my_error(ER_BINLOG_CREATE_ROUTINE_NEED_SUPER, MYF(0));
       return true;
     }
@@ -774,7 +775,7 @@ static bool create_routine_precheck(THD *thd, sp_head *sp) {
   @retval false success
   @retval true  error
 */
-static bool sp_binlog_create_routine_stmt(THD *thd, sp_head *sp,
+static bool sp_binlog_create_routine_stmt(THD &thd, sp_head *sp,
                                           const LEX_USER *definer,
                                           bool if_not_exists,
                                           bool already_exists) {
@@ -791,10 +792,10 @@ static bool sp_binlog_create_routine_stmt(THD *thd, sp_head *sp,
                     sp->m_name.length, sp->m_params.str, sp->m_params.length,
                     retstr.c_ptr(), retstr.length(), sp->m_body.str,
                     sp->m_body.length, sp->m_chistics, definer->user,
-                    definer->host, thd->variables.sql_mode, if_not_exists))
+                    definer->host, thd.variables.sql_mode, if_not_exists))
     return true;
 
-  thd->add_to_binlog_accessed_dbs(sp->m_db.str);
+  thd.add_to_binlog_accessed_dbs(sp->m_db.str);
 
   /*
     This statement will be replicated as a statement, even when using
@@ -843,7 +844,7 @@ static MDL_key::enum_mdl_namespace get_mdl_type(enum_sp_type sp_type) {
   @retval      true               Error.
 */
 
-bool sp_create_routine(THD *thd, sp_head *sp, const LEX_USER *definer,
+bool sp_create_routine(THD &thd, sp_head *sp, const LEX_USER *definer,
                        bool if_not_exists, bool &sp_already_exists) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("type: %d  name: %.*s", static_cast<int>(sp->m_type),
@@ -855,16 +856,16 @@ bool sp_create_routine(THD *thd, sp_head *sp, const LEX_USER *definer,
   assert(!sp_already_exists);
 
   /* Grab an exclusive MDL lock. */
-  const MDL_key::enum_mdl_namespace mdl_type = get_mdl_type(sp->m_type);
+  const auto mdl_type = get_mdl_type(sp->m_type);
 
   if (lock_object_name(thd, mdl_type, sp->m_db.str, sp->m_name.str)) {
     my_error(ER_SP_STORE_FAILED, MYF(0), SP_TYPE_STRING(sp->m_type),
              sp->m_name.str);
     return true;
   }
-  DEBUG_SYNC(thd, "after_acquiring_mdl_lock_on_routine");
+  DEBUG_SYNC(&thd, "after_acquiring_mdl_lock_on_routine");
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
 
   // Check whether routine with same name already exists.
@@ -895,7 +896,7 @@ bool sp_create_routine(THD *thd, sp_head *sp, const LEX_USER *definer,
                   DBUG_SET("+d,fail_while_acquiring_dd_object"););
 
   // Check that a database with this name exists.
-  if (thd->dd_client()->acquire(sp->m_db.str, &schema)) {
+  if (thd.dd_client()->acquire(sp->m_db.str, &schema)) {
     DBUG_EXECUTE_IF("fail_while_acquiring_routine_schema_obj",
                     DBUG_SET("-d,fail_while_acquiring_dd_object"););
     // Error is reported by DD API framework.
@@ -972,7 +973,7 @@ err_with_rollback:
   used to indicate about errors.
 */
 
-enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type,
+enum_sp_return_code sp_drop_routine(THD &thd, enum_sp_type type,
                                     sp_name *name) {
   DBUG_TRACE;
   DBUG_PRINT("enter",
@@ -983,25 +984,25 @@ enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type,
          type == enum_sp_type::LIBRARY);
 
   /* Grab an exclusive MDL lock. */
-  MDL_key::enum_mdl_namespace mdl_type = get_mdl_type(type);
+  const auto mdl_type = get_mdl_type(type);
   if (lock_object_name(thd, mdl_type, name->m_db.str, name->m_name.str))
     return SP_DROP_FAILED;
 
-  DEBUG_SYNC(thd, "after_acquiring_mdl_lock_on_routine");
+  DEBUG_SYNC(&thd, "after_acquiring_mdl_lock_on_routine");
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Routine *routine = nullptr;
 
   bool error = true;
   if (type == enum_sp_type::FUNCTION)
-    error = thd->dd_client()->acquire<dd::Function>(name->m_db.str,
-                                                    name->m_name.str, &routine);
-  else if (type == enum_sp_type::PROCEDURE)
-    error = thd->dd_client()->acquire<dd::Procedure>(
-        name->m_db.str, name->m_name.str, &routine);
-  else if (type == enum_sp_type::LIBRARY)
-    error = thd->dd_client()->acquire<dd::Library>(name->m_db.str,
+    error = thd.dd_client()->acquire<dd::Function>(name->m_db.str,
                                                    name->m_name.str, &routine);
+  else if (type == enum_sp_type::PROCEDURE)
+    error = thd.dd_client()->acquire<dd::Procedure>(name->m_db.str,
+                                                    name->m_name.str, &routine);
+  else if (type == enum_sp_type::LIBRARY)
+    error = thd.dd_client()->acquire<dd::Library>(name->m_db.str,
+                                                  name->m_name.str, &routine);
   else
     assert(false);
   if (error) return SP_INTERNAL_ERROR;
@@ -1013,12 +1014,12 @@ enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type,
   */
   Auth_id definer(routine->definer_user().c_str(),
                   routine->definer_host().c_str());
-  Security_context *sctx = thd->security_context();
+  auto *const sctx = thd.security_context();
   if (sctx->can_operate_with(definer, consts::system_user, true))
     return SP_INTERNAL_ERROR;
 
   // Drop routine.
-  if (thd->dd_client()->drop(routine)) goto err_with_rollback;
+  if (thd.dd_client()->drop(routine)) goto err_with_rollback;
 
   // Update referencing views metadata.
   if (mdl_type == MDL_key::FUNCTION &&
@@ -1029,14 +1030,14 @@ enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type,
 
   // Log drop routine event.
   if (mysql_bin_log.is_open()) {
-    thd->add_to_binlog_accessed_dbs(name->m_db.str);
+    thd.add_to_binlog_accessed_dbs(name->m_db.str);
     /*
       This statement will be replicated as a statement, even when using
       row-based replication.
     */
     const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
-    if (write_bin_log(thd, true, thd->query().str, thd->query().length, true))
+    if (write_bin_log(thd, true, thd.query().str, thd.query().length, true))
       goto err_with_rollback;
   }
 
@@ -1062,8 +1063,8 @@ enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type,
     */
     if (type == enum_sp_type::FUNCTION || type == enum_sp_type::PROCEDURE) {
       sp_head *sp;
-      sp_cache **spc = (type == enum_sp_type::FUNCTION ? &thd->sp_func_cache
-                                                       : &thd->sp_proc_cache);
+      sp_cache **spc = (type == enum_sp_type::FUNCTION ? &thd.sp_func_cache
+                                                       : &thd.sp_proc_cache);
       sp = sp_cache_lookup(spc, name);
       if (sp) sp_cache_flush_obsolete(spc, &sp);
     }
@@ -1107,7 +1108,7 @@ err_with_rollback:
   @retval    true     Error.
 */
 
-bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
+bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
                        st_sp_chistics *chistics) {
   DBUG_TRACE;
   DBUG_PRINT("enter",
@@ -1118,24 +1119,24 @@ bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
          type == enum_sp_type::LIBRARY);
 
   /* Grab an exclusive MDL lock. */
-  const MDL_key::enum_mdl_namespace mdl_type = get_mdl_type(type);
+  const auto mdl_type = get_mdl_type(type);
   if (lock_object_name(thd, mdl_type, name->m_db.str, name->m_name.str)) {
     my_error(ER_SP_CANT_ALTER, MYF(0), SP_TYPE_STRING(type), name->m_name.str);
     return true;
   }
 
   // Check if routine exists.
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Routine *routine = nullptr;
   bool error = true;
   if (type == enum_sp_type::FUNCTION)
-    error = thd->dd_client()->acquire_for_modification<dd::Function>(
+    error = thd.dd_client()->acquire_for_modification<dd::Function>(
         name->m_db.str, name->m_name.str, &routine);
   else if (type == enum_sp_type::PROCEDURE)
-    error = thd->dd_client()->acquire_for_modification<dd::Procedure>(
+    error = thd.dd_client()->acquire_for_modification<dd::Procedure>(
         name->m_db.str, name->m_name.str, &routine);
   else if (type == enum_sp_type::LIBRARY)
-    error = thd->dd_client()->acquire_for_modification<dd::Library>(
+    error = thd.dd_client()->acquire_for_modification<dd::Library>(
         name->m_db.str, name->m_name.str, &routine);
   if (error) {
     // Error is reported by DD API framework.
@@ -1144,7 +1145,7 @@ bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
 
   if (routine == nullptr) {
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0), SP_TYPE_STRING(type),
-             thd->lex->spname->m_qname.str);
+             thd.lex->spname->m_qname.str);
     return true;
   }
   /*
@@ -1153,7 +1154,7 @@ bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
   */
   Auth_id definer(routine->definer_user().c_str(),
                   routine->definer_host().c_str());
-  Security_context *sctx = thd->security_context();
+  auto *const sctx = thd.security_context();
   if (sctx->can_operate_with(definer, consts::system_user, true)) return true;
 
   if (mysql_bin_log.is_open() && type == enum_sp_type::FUNCTION &&
@@ -1193,8 +1194,7 @@ bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
   }
 
   // Validate the list of the imported libraries.
-  const mem_root_deque<sp_name_with_alias> *imported_libraries =
-      chistics->get_imported_libraries();
+  const auto *const imported_libraries = chistics->get_imported_libraries();
   if (imported_libraries != nullptr && !imported_libraries->empty()) {
     for (auto &library : *imported_libraries) {
       auto library_name = sp_name{library.m_db, library.m_name, true};
@@ -1221,7 +1221,7 @@ bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
     */
     const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
-    if (write_bin_log(thd, true, thd->query().str, thd->query().length, true))
+    if (write_bin_log(thd, true, thd.query().str, thd.query().length, true))
       goto err_report_with_rollback;
   }
 
@@ -1235,7 +1235,7 @@ bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
 
 err_report_with_rollback:
   my_error(ER_SP_CANT_ALTER, MYF(0), SP_TYPE_STRING(type),
-           thd->lex->spname->m_qname.str);
+           thd.lex->spname->m_qname.str);
 
   trans_rollback_stmt(thd);
   /*
@@ -1248,7 +1248,7 @@ err_report_with_rollback:
   return true;
 }
 
-bool lock_db_routines(THD *thd, const dd::Schema &schema) {
+bool lock_db_routines(THD &thd, const dd::Schema &schema) {
   DBUG_TRACE;
 
   // Vectors for names of stored functions, procedures and libraries of the
@@ -1256,11 +1256,11 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
   std::vector<dd::String_type> func_names, proc_names, library_names;
 
   // Fetch names of stored functions, procedures and libraries of the schema.
-  if (thd->dd_client()->fetch_schema_component_names<dd::Function>(
+  if (thd.dd_client()->fetch_schema_component_names<dd::Function>(
           &schema, &func_names) ||
-      thd->dd_client()->fetch_schema_component_names<dd::Procedure>(
+      thd.dd_client()->fetch_schema_component_names<dd::Procedure>(
           &schema, &proc_names) ||
-      thd->dd_client()->fetch_schema_component_names<dd::Library>(
+      thd.dd_client()->fetch_schema_component_names<dd::Library>(
           &schema, &library_names))
     return true;
 
@@ -1268,7 +1268,7 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
     If lower_case_table_names == 2 then schema names should be lower cased for
     proper hash key comparisons.
   */
-  const char *schema_name = schema.name().c_str();
+  const auto *schema_name = schema.name().c_str();
   char schema_name_buf[NAME_LEN + 1];
   if (lower_case_table_names == 2) {
     my_stpcpy(schema_name_buf, schema_name);
@@ -1291,7 +1291,7 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
     for (const dd::String_type &name : names) {
       MDL_key mdl_key;
       dd::Routine::create_mdl_key(type, schema_name_str, name, &mdl_key);
-      MDL_request *mdl_request = new (&mdl_reqs_root) MDL_request;
+      auto *mdl_request = new (&mdl_reqs_root) MDL_request;
       MDL_REQUEST_INIT_BY_KEY(mdl_request, &mdl_key, MDL_EXCLUSIVE,
                               MDL_TRANSACTION);
       mdl_requests.push_front(mdl_request);
@@ -1302,8 +1302,8 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
   add_requests_for_names(dd::Routine::RT_PROCEDURE, proc_names);
   add_requests_for_names(dd::Routine::RT_LIBRARY, library_names);
 
-  return thd->mdl_context.acquire_locks(&mdl_requests,
-                                        thd->variables.lock_wait_timeout);
+  return thd.mdl_context.acquire_locks(&mdl_requests,
+                                       thd.variables.lock_wait_timeout);
 }
 
 /**
@@ -1316,20 +1316,20 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
   @retval  true        Error
 */
 
-bool sp_drop_db_routines(THD *thd, const dd::Schema &schema) {
+bool sp_drop_db_routines(THD &thd, const dd::Schema &schema) {
   DBUG_TRACE;
 
-  bool is_routine_dropped = false;
+  auto is_routine_dropped = false;
 
   // Vectors for names of stored functions and procedures of the schema.
   std::vector<dd::String_type> func_names, proc_names, libraries_names;
 
   // Fetch names of stored functions and procedures of the schema.
-  if (thd->dd_client()->fetch_schema_component_names<dd::Function>(
+  if (thd.dd_client()->fetch_schema_component_names<dd::Function>(
           &schema, &func_names) ||
-      thd->dd_client()->fetch_schema_component_names<dd::Procedure>(
+      thd.dd_client()->fetch_schema_component_names<dd::Procedure>(
           &schema, &proc_names) ||
-      thd->dd_client()->fetch_schema_component_names<dd::Library>(
+      thd.dd_client()->fetch_schema_component_names<dd::Library>(
           &schema, &libraries_names))
     return true;
 
@@ -1339,20 +1339,20 @@ bool sp_drop_db_routines(THD *thd, const dd::Schema &schema) {
   auto drop_routines_by_names = [&](enum_sp_type type,
                                     const std::vector<dd::String_type> &names) {
     for (const dd::String_type &name : names) {
-      dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+      dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
       const dd::Routine *routine = nullptr;
 
       if (type == enum_sp_type::FUNCTION) {
-        if (thd->dd_client()->acquire<dd::Function>(schema.name().c_str(),
-                                                    name.c_str(), &routine))
+        if (thd.dd_client()->acquire<dd::Function>(schema.name().c_str(),
+                                                   name.c_str(), &routine))
           return true;
       } else if (type == enum_sp_type::PROCEDURE) {
-        if (thd->dd_client()->acquire<dd::Procedure>(schema.name().c_str(),
-                                                     name.c_str(), &routine))
+        if (thd.dd_client()->acquire<dd::Procedure>(schema.name().c_str(),
+                                                    name.c_str(), &routine))
           return true;
       } else if (type == enum_sp_type::LIBRARY) {
-        if (thd->dd_client()->acquire<dd::Library>(schema.name().c_str(),
-                                                   name.c_str(), &routine))
+        if (thd.dd_client()->acquire<dd::Library>(schema.name().c_str(),
+                                                  name.c_str(), &routine))
           return true;
       } else {
         assert(false);  // Unknown type.
@@ -1364,7 +1364,7 @@ bool sp_drop_db_routines(THD *thd, const dd::Schema &schema) {
         return true;
       });
 
-      if (routine == nullptr || thd->dd_client()->drop(routine)) {
+      if (routine == nullptr || thd.dd_client()->drop(routine)) {
         assert(routine != nullptr);
         my_error(ER_SP_DROP_FAILED, MYF(0), SP_TYPE_STRING(type), name.c_str());
         return true;
@@ -1444,14 +1444,14 @@ static constexpr const char *get_create_routine_string(enum_sp_type type) {
   @retval    true        on error
 */
 static bool send_show_create_stored_function_and_procedure(
-    THD *thd, enum_sp_type type, const dd::Routine *routine, String &defstr,
+    THD &thd, enum_sp_type type, const dd::Routine *routine, String &defstr,
     bool full_access) {
   // Prepare sql_mode string representation.
   LEX_STRING sql_mode;
   sql_mode_string_representation(thd, routine->sql_mode(), &sql_mode);
 
   /* Send header. */
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   // Column type
   const char *col1_caption = get_routine_string_camel_case(type);
   fields.push_back(new Item_empty_string(col1_caption, NAME_CHAR_LEN));
@@ -1486,12 +1486,12 @@ static bool send_show_create_stored_function_and_procedure(
   fields.push_back(
       new Item_empty_string("Database Collation", MY_CS_NAME_SIZE));
 
-  if (thd->send_result_metadata(fields,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(fields,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   /* Send data. */
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   protocol->start_row();
 
   // Routine Name
@@ -1536,13 +1536,13 @@ static bool send_show_create_stored_function_and_procedure(
   @retval    false       on success
   @retval    true        on error
 */
-static bool send_show_create_library(THD *thd, const dd::Routine *library,
+static bool send_show_create_library(THD &thd, const dd::Routine *library,
                                      String &defstr, bool full_access) {
   // Prepare sql_mode string representation.
   LEX_STRING sql_mode;
   sql_mode_string_representation(thd, library->sql_mode(), &sql_mode);
   /* Send header. */
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   // Column type
   fields.push_back(new Item_empty_string("Library", NAME_CHAR_LEN));
   // Column sql_mode
@@ -1554,7 +1554,7 @@ static bool send_show_create_library(THD *thd, const dd::Routine *library,
       NOTE: SQL statement field must be not less than 1024 in order not to
       confuse old clients.
     */
-    Item_empty_string *stmt_fld = new Item_empty_string(
+    auto *const stmt_fld = new Item_empty_string(
         "Create Library", std::max<size_t>(defstr.length(), 1024U));
 
     stmt_fld->set_nullable(true);
@@ -1562,12 +1562,12 @@ static bool send_show_create_library(THD *thd, const dd::Routine *library,
     fields.push_back(stmt_fld);
   }
 
-  if (thd->send_result_metadata(fields,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(fields,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   /* Send data. */
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
   protocol->start_row();
 
   // Library Name
@@ -1577,14 +1577,14 @@ static bool send_show_create_library(THD *thd, const dd::Routine *library,
   protocol->store_string(sql_mode.str, sql_mode.length, system_charset_info);
 
   // Library definition.
-  const CHARSET_INFO *cs_info =
+  const auto *const cs_info =
       dd_get_mysql_charset(library->client_collation_id());
   if (full_access)
     protocol->store_string(defstr.c_ptr(), defstr.length(), cs_info);
   else
     protocol->store_null();
 
-  const bool err_status = protocol->end_row();
+  const auto err_status = protocol->end_row();
 
   if (!err_status) my_eof(thd);
 
@@ -1602,7 +1602,7 @@ static bool send_show_create_library(THD *thd, const dd::Routine *library,
   @retval    false     on success
   @retval    true      on error
 */
-static bool show_create_routine_from_dd_routine(THD *thd, enum_sp_type type,
+static bool show_create_routine_from_dd_routine(THD &thd, enum_sp_type type,
                                                 sp_name *sp,
                                                 const dd::Routine *routine) {
   DBUG_TRACE;
@@ -1612,7 +1612,7 @@ static bool show_create_routine_from_dd_routine(THD *thd, enum_sp_type type,
     stored routine code), or partial access (i.e to view its other properties).
   */
 
-  bool full_access = has_full_view_routine_access(
+  const auto full_access = has_full_view_routine_access(
       thd, sp->m_db.str, routine->definer_user().c_str(),
       routine->definer_host().c_str());
 
@@ -1665,7 +1665,7 @@ static bool show_create_routine_from_dd_routine(THD *thd, enum_sp_type type,
   @retval true on error
 */
 
-bool sp_show_create_routine(THD *thd, enum_sp_type type, sp_name *name) {
+bool sp_show_create_routine(THD &thd, enum_sp_type type, sp_name *name) {
   DBUG_TRACE;
   DBUG_PRINT("enter",
              ("name: %.*s", (int)name->m_name.length, name->m_name.str));
@@ -1680,19 +1680,19 @@ bool sp_show_create_routine(THD *thd, enum_sp_type type, sp_name *name) {
   }
 
   // Find routine in data dictionary.
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Routine *routine = nullptr;
 
   bool error = true;
   if (type == enum_sp_type::FUNCTION)
-    error = thd->dd_client()->acquire<dd::Function>(name->m_db.str,
-                                                    name->m_name.str, &routine);
-  else if (type == enum_sp_type::PROCEDURE)
-    error = thd->dd_client()->acquire<dd::Procedure>(
-        name->m_db.str, name->m_name.str, &routine);
-  else if (type == enum_sp_type::LIBRARY)
-    error = thd->dd_client()->acquire<dd::Library>(name->m_db.str,
+    error = thd.dd_client()->acquire<dd::Function>(name->m_db.str,
                                                    name->m_name.str, &routine);
+  else if (type == enum_sp_type::PROCEDURE)
+    error = thd.dd_client()->acquire<dd::Procedure>(name->m_db.str,
+                                                    name->m_name.str, &routine);
+  else if (type == enum_sp_type::LIBRARY)
+    error = thd.dd_client()->acquire<dd::Library>(name->m_db.str,
+                                                  name->m_name.str, &routine);
   else
     assert(false);
 
@@ -1733,7 +1733,7 @@ bool sp_show_create_routine(THD *thd, enum_sp_type type, sp_name *name) {
     NULL    in case of error.
 */
 
-sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
+sp_head *sp_find_routine(THD &thd, enum_sp_type type, const sp_name *name,
                          sp_cache **cp, bool cache_only) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name:  %.*s.%.*s  type: %d  cache only %d",
@@ -1741,7 +1741,7 @@ sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
                        static_cast<int>(name->m_name.length), name->m_name.str,
                        static_cast<int>(type), cache_only));
 
-  sp_head *sp = sp_cache_lookup(cp, name);
+  auto *sp = sp_cache_lookup(cp, name);
   if (sp != nullptr) return sp;
 
   if (!cache_only) {
@@ -1768,7 +1768,7 @@ sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
     NULL    in case of error.
 */
 
-sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
+sp_head *sp_setup_routine(THD &thd, enum_sp_type type, sp_name *name,
                           sp_cache **cp) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name:  %.*s.%.*s  type: %d ",
@@ -1776,14 +1776,14 @@ sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
                        static_cast<int>(name->m_name.length), name->m_name.str,
                        static_cast<int>(type)));
 
-  sp_head *sp = sp_cache_lookup(cp, name);
+  auto *sp = sp_cache_lookup(cp, name);
   if (sp == nullptr) return nullptr;
 
   DBUG_PRINT("info", ("found: %p", sp));
 
-  const ulong depth = type == enum_sp_type::PROCEDURE
-                          ? thd->variables.max_sp_recursion_depth
-                          : 0;
+  const auto depth = type == enum_sp_type::PROCEDURE
+                         ? thd.variables.max_sp_recursion_depth
+                         : 0UL;
 
   if (sp->m_first_free_instance) {
     DBUG_PRINT("info", ("first free: %p  level: %lu  flags %x",
@@ -1804,7 +1804,7 @@ sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
     instance.
   */
 
-  const ulong level = sp->m_last_cached_sp->m_recursion_level + 1;
+  const auto level = sp->m_last_cached_sp->m_recursion_level + 1;
   if (level > depth) {
     recursion_level_error(thd, sp);
     return nullptr;
@@ -1846,16 +1846,16 @@ sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
   @retval false Found.
   @retval true  Not found
 */
-bool sp_exists_library(THD *thd, sp_name *name) {
+bool sp_exists_library(THD &thd, sp_name *name) {
   // Lock routine for read.
   if (lock_routine_name(thd, enum_sp_type::LIBRARY, name, MDL_SHARED)) {
     return true;
   }
   // Find the library in the data dictionary.
-  auto releaser = dd::cache::Dictionary_client::Auto_releaser{thd->dd_client()};
+  auto releaser = dd::cache::Dictionary_client::Auto_releaser{thd.dd_client()};
   const dd::Library *library = nullptr;
-  if (thd->dd_client()->acquire<dd::Library>(name->m_db.str, name->m_name.str,
-                                             &library)) {
+  if (thd.dd_client()->acquire<dd::Library>(name->m_db.str, name->m_name.str,
+                                            &library)) {
     return true;
   }
   return library == nullptr;
@@ -1873,27 +1873,25 @@ bool sp_exists_library(THD *thd, sp_name *name) {
   @retval true  Not found
 */
 
-bool sp_exist_routines(THD *thd, Table_ref *routines, enum_sp_type sp_type) {
-  Table_ref *routine;
-  bool sp_object_found;
+bool sp_exist_routines(THD &thd, Table_ref *routines, enum_sp_type sp_type) {
   DBUG_TRACE;
 
-  for (routine = routines; routine; routine = routine->next_global) {
-    sp_name *name;
+  for (auto *routine = routines; routine; routine = routine->next_global) {
     LEX_CSTRING lex_db;
     LEX_STRING lex_name;
     lex_db.length = strlen(routine->db);
     lex_name.length = strlen(routine->table_name);
-    lex_db.str = thd->strmake(routine->db, lex_db.length);
-    lex_name.str = thd->strmake(routine->table_name, lex_name.length);
-    name = new (thd->mem_root) sp_name(lex_db, lex_name, true);
+    lex_db.str = thd.strmake(routine->db, lex_db.length);
+    lex_name.str = thd.strmake(routine->table_name, lex_name.length);
+    auto *const name = new (thd.mem_root) sp_name(lex_db, lex_name, true);
     name->init_qname(thd);
 
+    bool sp_object_found;
     if (sp_type == enum_sp_type::PROCEDURE)
-      sp_object_found = sp_find_routine(thd, sp_type, name, &thd->sp_proc_cache,
+      sp_object_found = sp_find_routine(thd, sp_type, name, &thd.sp_proc_cache,
                                         false) != nullptr;
     else if (sp_type == enum_sp_type::FUNCTION)
-      sp_object_found = sp_find_routine(thd, sp_type, name, &thd->sp_func_cache,
+      sp_object_found = sp_find_routine(thd, sp_type, name, &thd.sp_func_cache,
                                         false) != nullptr;
     else if (sp_type == enum_sp_type::LIBRARY) {
       sp_object_found = !sp_exists_library(thd, name);
@@ -1902,7 +1900,7 @@ bool sp_exist_routines(THD *thd, Table_ref *routines, enum_sp_type sp_type) {
       return true;  // Unknown type.
     }
 
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd.get_stmt_da()->reset_condition_info(thd);
     if (!sp_object_found) {
       my_error(ER_SP_DOES_NOT_EXIST, MYF(0), SP_TYPE_STRING(sp_type),
                routine->table_name);
@@ -2156,12 +2154,12 @@ void sp_remove_not_own_routines(Query_tables_list *prelocking_ctx) {
 */
 
 void sp_update_stmt_used_routines(
-    THD *thd, Query_tables_list *prelocking_ctx,
+    THD &thd, Query_tables_list *prelocking_ctx,
     malloc_unordered_map<std::string, Sroutine_hash_entry *> *src,
     Table_ref *belong_to_view) {
   for (const auto &key_and_value : *src) {
-    Sroutine_hash_entry *rt = key_and_value.second;
-    (void)sp_add_used_routine(prelocking_ctx, thd->stmt_arena,
+    auto *const rt = key_and_value.second;
+    (void)sp_add_used_routine(prelocking_ctx, thd.stmt_arena,
                               pointer_cast<const uchar *>(rt->m_key),
                               rt->m_key_length, rt->m_db_length, rt->name(),
                               rt->name_length(), belong_to_view, rt->type());
@@ -2182,11 +2180,11 @@ void sp_update_stmt_used_routines(
         'Query_tables_list::sroutines_list' list.
 */
 
-void sp_update_stmt_used_routines(THD *thd, Query_tables_list *prelocking_ctx,
+void sp_update_stmt_used_routines(THD &thd, Query_tables_list *prelocking_ctx,
                                   SQL_I_List<Sroutine_hash_entry> *src,
                                   Table_ref *belong_to_view) {
-  for (Sroutine_hash_entry *rt = src->first; rt; rt = rt->next)
-    (void)sp_add_used_routine(prelocking_ctx, thd->stmt_arena,
+  for (auto *rt = src->first; rt; rt = rt->next)
+    (void)sp_add_used_routine(prelocking_ctx, thd.stmt_arena,
                               pointer_cast<const uchar *>(rt->m_key),
                               rt->m_key_length, rt->m_db_length, rt->name(),
                               rt->name_length(), belong_to_view, rt->type());
@@ -2197,13 +2195,13 @@ void sp_update_stmt_used_routines(THD *thd, Query_tables_list *prelocking_ctx,
   prelocking until 'sp_name' is eradicated as a class.
 */
 
-enum_sp_return_code sp_cache_routine(THD *thd, Sroutine_hash_entry *rt,
+enum_sp_return_code sp_cache_routine(THD &thd, Sroutine_hash_entry *rt,
                                      bool lookup_only, sp_head **sp) {
   char qname_buff[NAME_LEN * 2 + 1 + 1];
   const sp_name name(rt, qname_buff);
-  const enum_sp_type type = (rt->type() == Sroutine_hash_entry::FUNCTION)
-                                ? enum_sp_type::FUNCTION
-                                : enum_sp_type::PROCEDURE;
+  const auto type = (rt->type() == Sroutine_hash_entry::FUNCTION)
+                        ? enum_sp_type::FUNCTION
+                        : enum_sp_type::PROCEDURE;
 
 #ifndef NDEBUG
   MDL_key mdl_key;
@@ -2218,8 +2216,8 @@ enum_sp_return_code sp_cache_routine(THD *thd, Sroutine_hash_entry *rt,
     in sroutines_list has an MDL lock unless it's a top-level call, or a
     trigger, but triggers can't occur here (see the preceding assert).
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(&mdl_key, MDL_SHARED) ||
-         rt == thd->lex->sroutines_list.first);
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(&mdl_key, MDL_SHARED) ||
+         rt == thd.lex->sroutines_list.first);
 #endif
 
   return sp_cache_routine(thd, type, &name, lookup_only, sp);
@@ -2245,12 +2243,12 @@ enum_sp_return_code sp_cache_routine(THD *thd, Sroutine_hash_entry *rt,
   @retval non-SP_OK  Error while loading routine from DD table.
 */
 
-enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
+enum_sp_return_code sp_cache_routine(THD &thd, enum_sp_type type,
                                      const sp_name *name, bool lookup_only,
                                      sp_head **sp) {
-  enum_sp_return_code ret = SP_OK;
-  sp_cache **spc = (type == enum_sp_type::FUNCTION) ? &thd->sp_func_cache
-                                                    : &thd->sp_proc_cache;
+  auto ret = SP_OK;
+  auto **const spc = (type == enum_sp_type::FUNCTION) ? &thd.sp_func_cache
+                                                      : &thd.sp_proc_cache;
 
   DBUG_TRACE;
 
@@ -2274,16 +2272,16 @@ enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
       break;
     default:
       /* Query might have been killed, don't set error. */
-      if (thd->killed) break;
+      if (thd.killed) break;
       /*
          If the language component used for parsing the routine doesn't exist
          or doesn't support the routine code anymore then don't set error.
       */
-      if (thd->is_error() &&
-          (thd->get_stmt_da()->mysql_errno() == ER_LANGUAGE_COMPONENT ||
-           thd->get_stmt_da()->mysql_errno() ==
+      if (thd.is_error() &&
+          (thd.get_stmt_da()->mysql_errno() == ER_LANGUAGE_COMPONENT ||
+           thd.get_stmt_da()->mysql_errno() ==
                ER_LANGUAGE_COMPONENT_NOT_AVAILABLE ||
-           thd->get_stmt_da()->mysql_errno() ==
+           thd.get_stmt_da()->mysql_errno() ==
                ER_LANGUAGE_COMPONENT_UNSUPPORTED_LANGUAGE))
         break;
       /*
@@ -2291,13 +2289,13 @@ enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
         with the DD table, or a parse error because the contents
         has been tampered with (in which case we clear that error).
       */
-      if (ret == SP_PARSE_ERROR) thd->clear_error();
+      if (ret == SP_PARSE_ERROR) thd.clear_error();
       /*
         If we cleared the parse error, or when db_find_routine() flagged
         an error with it's return value without calling my_error(), we
         set the generic "mysql.proc table corrupt" error here.
       */
-      if (!thd->is_error()) {
+      if (!thd.is_error()) {
         /*
           SP allows full NAME_LEN chars thus he have to allocate enough
           size in bytes. Otherwise there is stack overrun could happen
@@ -2381,31 +2379,31 @@ size_t get_imports_length(const mem_root_deque<sp_name_with_alias> *imports) {
     Returns false on success, true on (alloc) failure.
 */
 static bool create_string(
-    THD *thd, String *buf, enum_sp_type type, const char *db, size_t dblen,
+    THD &thd, String *buf, enum_sp_type type, const char *db, size_t dblen,
     const char *name, size_t namelen, const char *params, size_t paramslen,
     const char *returns, size_t returnslen, const char *body, size_t bodylen,
     st_sp_chistics *chistics, const LEX_CSTRING &definer_user,
     const LEX_CSTRING &definer_host, sql_mode_t sql_mode, bool if_not_exists) {
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
-  const bool is_sql = chistics->language.length == 0 ||
+  const auto old_sql_mode = thd.variables.sql_mode;
+  const auto is_sql = chistics->language.length == 0 ||
                       native_strcasecmp(chistics->language.str, "SQL") == 0;
 
   // Max column size is 64; +3 for dollar characters and null terminator
   const size_t max_quote_len = 67;
   char dollar_quote[max_quote_len];
-  const size_t dollar_quote_len =
+  const auto dollar_quote_len =
       is_sql ? 0
              : find_dollar_quote(chistics, body, bodylen, dollar_quote,
                                  max_quote_len);
   assert(dollar_quote_len < max_quote_len);
-  const size_t language_length =
+  const auto language_length =
       is_sql ? 0
              : sizeof("    LANGUAGE \n") + chistics->language.length +
                    dollar_quote_len * 2 + 5;  // +5 for AS and white space
 
-  thd->variables.sql_mode = sql_mode;
+  thd.variables.sql_mode = sql_mode;
 
-  bool error = true;
+  auto error = true;
   if (type == enum_sp_type::FUNCTION || type == enum_sp_type::PROCEDURE) {
     error = create_stored_procedure_and_function_string(
         thd, buf, type, db, dblen, name, namelen, params, paramslen, returns,
@@ -2418,7 +2416,7 @@ static bool create_string(
         if_not_exists, dollar_quote, dollar_quote_len, language_length);
   }
 
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   return error;
 }
 
@@ -2429,16 +2427,15 @@ static bool create_string(
     Returns false on success, true on (alloc) failure.
 */
 static bool create_stored_procedure_and_function_string(
-    THD *thd, String *buf, enum_sp_type type, const char *db, size_t dblen,
+    THD &thd, String *buf, enum_sp_type type, const char *db, size_t dblen,
     const char *name, size_t namelen, const char *params, size_t paramslen,
     const char *returns, size_t returnslen, const char *body, size_t bodylen,
     st_sp_chistics *chistics, const LEX_CSTRING &definer_user,
     const LEX_CSTRING &definer_host, bool if_not_exists, bool is_sql,
     const char *dollar_quote, size_t dollar_quote_len, size_t language_length) {
-  const mem_root_deque<sp_name_with_alias> *imports =
-      chistics->get_imported_libraries();
-  const size_t imports_length = get_imports_length(imports);
-  const size_t alloc_length =
+  const auto *const imports = chistics->get_imported_libraries();
+  const auto imports_length = get_imports_length(imports);
+  const auto alloc_length =
       100 + dblen + 1 + namelen + paramslen + returnslen + bodylen +
       chistics->comment.length + 10 /* length of " DEFINER= "*/ +
       USER_HOST_BUFF_SIZE + language_length + imports_length;
@@ -2493,7 +2490,7 @@ static bool create_stored_procedure_and_function_string(
   }
   if (imports != nullptr && imports->size() > 0) {
     buf->append(STRING_WITH_LEN("    USING ("));
-    bool first = true;
+    auto first = true;
     for (const auto &import : *imports) {
       if (first)
         first = false;
@@ -2557,15 +2554,15 @@ static std::string binary_to_hex(std::string_view input) {
   @return
     Returns false on success, true on (alloc) failure.
 */
-static bool create_library_string(THD *thd, String *buf, const char *db,
+static bool create_library_string(THD &thd, String *buf, const char *db,
                                   size_t dblen, const char *name,
                                   size_t namelen, const char *body,
                                   size_t bodylen, st_sp_chistics *chistics,
                                   bool if_not_exists, const char *dollar_quote,
                                   size_t dollar_quote_len,
                                   size_t language_length) {
-  const size_t alloc_length = 100 + dblen + 1 + namelen + bodylen +
-                              USER_HOST_BUFF_SIZE + language_length;
+  const auto alloc_length = 100 + dblen + 1 + namelen + bodylen +
+                            USER_HOST_BUFF_SIZE + language_length;
 
   /* Make some room to begin with */
   if (buf->alloc(alloc_length)) return true;
@@ -2614,7 +2611,7 @@ static bool create_library_string(THD *thd, String *buf, const char *db,
   @return true if the library is missing or the user lacks access permissions.
           false on success.
 */
-bool is_import_missing(THD *thd, const sp_name_with_alias &import) {
+bool is_import_missing(THD &thd, const sp_name_with_alias &import) {
   auto import_name = sp_name{import.m_db, import.m_name, true};
   if (check_routine_access(thd, EXECUTE_ACL, import.m_db.str, import.m_name.str,
                            Acl_type::LIBRARY, true))
@@ -2638,15 +2635,15 @@ bool is_import_missing(THD *thd, const sp_name_with_alias &import) {
   @return properly initialized sp_head-instance in case of success, or NULL is
   case of out-of-memory error.
 */
-sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type, sp_name *sp_name) {
+sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type, sp_name *sp_name) {
   // The order is important:
   // 1. new sp_head()
   MEM_ROOT own_root(key_memory_sp_head_main_root, MEM_ROOT_BLOCK_SIZE);
 
-  void *rawmem = own_root.Alloc(sizeof(sp_head));
+  auto *const rawmem = own_root.Alloc(sizeof(sp_head));
   if (!rawmem) return nullptr;
 
-  sp_head *sp = new (rawmem) sp_head(std::move(own_root), sp_type);
+  auto *const sp = new (rawmem) sp_head(std::move(own_root), sp_type);
 
   // 2. start_parsing_sp_body()
 
@@ -2654,11 +2651,11 @@ sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type, sp_name *sp_name) {
 
   // 3. finish initialization.
 
-  sp->m_root_parsing_ctx = new (thd->mem_root) sp_pcontext(thd);
+  sp->m_root_parsing_ctx = new (thd.mem_root) sp_pcontext(thd);
 
   if (!sp->m_root_parsing_ctx) return nullptr;
 
-  thd->lex->set_sp_current_parsing_ctx(sp->m_root_parsing_ctx);
+  thd.lex->set_sp_current_parsing_ctx(sp->m_root_parsing_ctx);
 
   // 4. set name.
 
@@ -2674,8 +2671,8 @@ sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type, sp_name *sp_name) {
 
   @param thd  Thread context.
 */
-void sp_finish_parsing(THD *thd) {
-  sp_head *sp = thd->lex->sphead;
+void sp_finish_parsing(THD &thd) {
+  auto *const sp = thd.lex->sphead;
 
   assert(sp);
 
@@ -2888,12 +2885,12 @@ bool sp_check_name(LEX_STRING *ident) {
 
   @returns pointer to prepared Item on success, NULL on error.
 */
-Item *sp_prepare_func_item(THD *thd, bool standalone, Item **it_addr) {
-  LEX *const lex = standalone ? thd->lex : nullptr;
+Item *sp_prepare_func_item(THD &thd, bool standalone, Item **it_addr) {
+  auto *const lex = standalone ? thd.lex : nullptr;
 
   // If item is part of larger query expression, it must be in executing state:
   assert(lex != nullptr ||
-         (thd->lex->unit->is_prepared() && thd->lex->is_exec_started()));
+         (thd.lex->unit->is_prepared() && thd.lex->is_exec_started()));
 
   it_addr = (*it_addr)->this_item_addr(thd, it_addr);
 
@@ -2930,18 +2927,17 @@ Item *sp_prepare_func_item(THD *thd, bool standalone, Item **it_addr) {
 
   @returns false on success, true on error
 */
-bool sp_eval_expr(THD *thd, bool standalone, Field *result_field,
+bool sp_eval_expr(THD &thd, bool standalone, Field *result_field,
                   Item **expr_item_ptr) {
   Strict_error_handler strict_handler(
       Strict_error_handler::ENABLE_SET_SELECT_STRICT_ERROR_HANDLER);
-  const enum_check_fields save_check_for_truncated_fields =
-      thd->check_for_truncated_fields;
-  const unsigned int stmt_unsafe_rollback_flags =
-      thd->get_transaction()->get_unsafe_rollback_flags(Transaction_ctx::STMT);
+  const auto save_check_for_truncated_fields = thd.check_for_truncated_fields;
+  const auto stmt_unsafe_rollback_flags =
+      thd.get_transaction()->get_unsafe_rollback_flags(Transaction_ctx::STMT);
 
   assert(*expr_item_ptr != nullptr);
 
-  Item *expr_item = sp_prepare_func_item(thd, standalone, expr_item_ptr);
+  auto *const expr_item = sp_prepare_func_item(thd, standalone, expr_item_ptr);
   if (expr_item == nullptr) goto error;
 
   /*
@@ -2951,8 +2947,8 @@ bool sp_eval_expr(THD *thd, bool standalone, Field *result_field,
     Save original values and restore them after save.
   */
 
-  thd->check_for_truncated_fields = CHECK_FIELD_ERROR_FOR_NULL;
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::STMT);
+  thd.check_for_truncated_fields = CHECK_FIELD_ERROR_FOR_NULL;
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::STMT);
 
   /*
     Variables declared within SP/SF with DECLARE keyword like
@@ -2961,18 +2957,17 @@ bool sp_eval_expr(THD *thd, bool standalone, Field *result_field,
     in a table. So, STRICT mode gives error if an invalid value is assigned
     to the variable here.
   */
-  if (thd->is_strict_mode() && !thd->lex->is_ignore())
-    thd->push_internal_handler(&strict_handler);
+  if (thd.is_strict_mode() && !thd.lex->is_ignore())
+    thd.push_internal_handler(&strict_handler);
   // Save the value in the field. Convert the value if needed.
   expr_item->save_in_field(result_field, false);
 
-  if (thd->is_strict_mode() && !thd->lex->is_ignore())
-    thd->pop_internal_handler();
-  thd->check_for_truncated_fields = save_check_for_truncated_fields;
-  thd->get_transaction()->set_unsafe_rollback_flags(Transaction_ctx::STMT,
-                                                    stmt_unsafe_rollback_flags);
+  if (thd.is_strict_mode() && !thd.lex->is_ignore()) thd.pop_internal_handler();
+  thd.check_for_truncated_fields = save_check_for_truncated_fields;
+  thd.get_transaction()->set_unsafe_rollback_flags(Transaction_ctx::STMT,
+                                                   stmt_unsafe_rollback_flags);
 
-  if (!thd->is_error()) return false;
+  if (!thd.is_error()) return false;
 
 error:
   /*
@@ -2999,7 +2994,7 @@ error:
   @retval NULL      on error
   @retval non-NULL  a pointer to valid a valid string on success
 */
-String *sp_get_item_value(THD *thd, Item *item, String *str) {
+String *sp_get_item_value(THD &thd, Item *item, String *str) {
   switch (item->result_type()) {
     case REAL_RESULT:
     case INT_RESULT:
@@ -3010,14 +3005,14 @@ String *sp_get_item_value(THD *thd, Item *item, String *str) {
       }
       [[fallthrough]];
     case STRING_RESULT: {
-      String *result = item->val_str(str);
+      auto *const result = item->val_str(str);
 
       if (!result) return nullptr;
 
       {
         char buf_holder[STRING_BUFFER_USUAL_SIZE];
         String buf(buf_holder, sizeof(buf_holder), result->charset());
-        const CHARSET_INFO *cs = thd->variables.character_set_client;
+        const auto *const cs = thd.variables.character_set_client;
 
         /* We must reset length of the buffer, because of String specificity. */
         buf.length(0);
@@ -3025,7 +3020,7 @@ String *sp_get_item_value(THD *thd, Item *item, String *str) {
         buf.append('_');
         buf.append(result->charset()->csname);
         if (cs->escape_with_backslash_is_dangerous) buf.append(' ');
-        append_query_string(thd, cs, result, &buf);
+        append_query_string(&thd, cs, result, &buf);
         buf.append(" COLLATE '");
         buf.append(item->collation.collation->m_coll_name);
         buf.append('\'');

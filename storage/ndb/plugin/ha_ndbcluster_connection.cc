@@ -504,13 +504,13 @@ static ST_FIELD_INFO ndb_transid_mysql_connection_map_fields_info[] = {
 
     {nullptr, 0, MYSQL_TYPE_NULL, 0, 0, "", 0}};
 
-static int ndb_transid_mysql_connection_map_fill_table(THD *thd,
+static int ndb_transid_mysql_connection_map_fill_table(THD &thd,
                                                        Table_ref *tables,
                                                        Item *) {
   DBUG_TRACE;
 
   const bool all = (check_global_access(thd, PROCESS_ACL) == 0);
-  const ulonglong self = thd_get_thread_id(thd);
+  const ulonglong self = thd_get_thread_id(&thd);
 
   TABLE *table = tables->table;
   for (uint i = 0; i < g_pool_alloc; i++) {

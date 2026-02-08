@@ -1369,10 +1369,10 @@ class Xa_state_list {
   this storage area - set it to something, so that MySQL would know
   this storage engine was accessed in this connection
 */
-typedef int (*close_connection_t)(handlerton *hton, THD *thd);
+typedef int (*close_connection_t)(handlerton *hton, THD &thd);
 
 /** Terminate connection/statement notification. */
-typedef void (*kill_connection_t)(handlerton *hton, THD *thd);
+typedef void (*kill_connection_t)(handlerton *hton, THD &thd);
 
 /**
   Shut down all storage engine background tasks that might access
@@ -1391,13 +1391,13 @@ typedef void (*reset_plugin_vars_t)(THD *thd);
   sv points to a storage area, that was earlier passed
   to the savepoint_set call
 */
-typedef int (*savepoint_rollback_t)(handlerton *hton, THD *thd, void *sv);
+typedef int (*savepoint_rollback_t)(handlerton *hton, THD &thd, void *sv);
 
 /**
   sv points to an uninitialized storage area of requested size
   (see savepoint_offset description)
 */
-typedef int (*savepoint_set_t)(handlerton *hton, THD *thd, void *sv);
+typedef int (*savepoint_set_t)(handlerton *hton, THD &thd, void *sv);
 
 /**
   Check if storage engine allows to release metadata locks which were
@@ -1406,9 +1406,9 @@ typedef int (*savepoint_set_t)(handlerton *hton, THD *thd, void *sv);
           false - If it is not.
 */
 typedef bool (*savepoint_rollback_can_release_mdl_t)(handlerton *hton,
-                                                     THD *thd);
+                                                     THD &thd);
 
-typedef int (*savepoint_release_t)(handlerton *hton, THD *thd, void *sv);
+typedef int (*savepoint_release_t)(handlerton *hton, THD &thd, void *sv);
 
 /**
   'all' is true if it's a real commit, that makes persistent changes
@@ -1417,11 +1417,11 @@ typedef int (*savepoint_release_t)(handlerton *hton, THD *thd, void *sv);
   NOTE 'all' is also false in auto-commit mode where 'end of statement'
   and 'real commit' mean the same event.
 */
-typedef int (*commit_t)(handlerton *hton, THD *thd, bool all);
+typedef int (*commit_t)(handlerton *hton, THD &thd, bool all);
 
-typedef int (*rollback_t)(handlerton *hton, THD *thd, bool all);
+typedef int (*rollback_t)(handlerton *hton, THD &thd, bool all);
 
-typedef int (*prepare_t)(handlerton *hton, THD *thd, bool all);
+typedef int (*prepare_t)(handlerton *hton, THD &thd, bool all);
 
 typedef int (*recover_t)(handlerton *hton, XA_recover_txn *xid_list, uint len,
                          MEM_ROOT *mem_root);
@@ -1436,7 +1436,7 @@ using recover_prepared_in_tc_t = int (*)(handlerton *hton,
   Instructs the storage engine to mark the externally coordinated
   transactions held by the THD parameters as prepared in the server TC.
  */
-using set_prepared_in_tc_t = int (*)(handlerton *hton, THD *thd);
+using set_prepared_in_tc_t = int (*)(handlerton *hton, THD &thd);
 
 /** X/Open XA distributed transaction status codes */
 enum xa_status_code {
@@ -2645,19 +2645,19 @@ constexpr SecondaryEngineFlags MakeSecondaryEngineFlags(
 
 /// Returns the handlerton of the secondary engine that is used in the session,
 /// or nullptr if a secondary engine is not used.
-const handlerton *SecondaryEngineHandlerton(const THD *thd);
+const handlerton *SecondaryEngineHandlerton(const THD &thd);
 
 /// Returns the handlerton of the eligible secondary engine that is used in the
 /// session, If found, also initialises the thd member which caches this
 /// eligible secondary engine, or returns nullptr if a secondary engine is not
 /// used.
 const handlerton *EligibleSecondaryEngineHandlerton(
-    THD *thd, const LEX_CSTRING *secondary_engine_in_name);
+    THD &thd, const LEX_CSTRING *secondary_engine_in_name);
 
 // Returns the secondary_engine_nrows hook from plugin, if plugin is install and
 // the hook is installed.
 std::optional<secondary_engine_nrows_t> RetrieveSecondaryEngineNrowsHook(
-    THD *thd);
+    THD &thd);
 
 // FIXME: Temporary workaround to enable storage engine plugins to use the
 // before_commit hook. Remove after WL#11320 has been completed.
@@ -3474,7 +3474,7 @@ struct HA_CREATE_INFO {
 
     @param[in] thd user session
    */
-  bool set_db_type(THD *thd);
+  bool set_db_type(THD &thd);
 };
 
 /**
@@ -7633,9 +7633,9 @@ class DsMrr_impl {
 };
 
 /* lookups */
-handlerton *ha_default_handlerton(THD *thd);
-plugin_ref ha_default_temp_plugin(THD *thd);
-handlerton *ha_default_temp_handlerton(THD *thd);
+handlerton *ha_default_handlerton(THD &thd);
+plugin_ref ha_default_temp_plugin(THD &thd);
+handlerton *ha_default_temp_handlerton(THD &thd);
 /**
   Resolve handlerton plugin by name, without checking for "DEFAULT" or
   HTON_NOT_USER_SELECTABLE.
@@ -7708,9 +7708,9 @@ int ha_finalize_handlerton(st_plugin_int *plugin);
 
 TYPELIB *ha_known_exts();
 int ha_panic(enum ha_panic_function flag);
-void ha_reset_plugin_vars(THD *thd);
-void ha_close_connection(THD *thd);
-void ha_kill_connection(THD *thd);
+void ha_reset_plugin_vars(THD &thd);
+void ha_close_connection(THD &thd);
+void ha_kill_connection(THD &thd);
 /** Invoke handlerton::pre_dd_shutdown() on every storage engine plugin. */
 void ha_pre_dd_shutdown(void);
 
@@ -7752,18 +7752,18 @@ bool ha_log_ddl_drop_schema(const char *schema_name);
 */
 bool ha_log_ddl_create_schema(const char *schema_name);
 
-int ha_create_table(THD *thd, const char *path, const char *db,
+int ha_create_table(THD &thd, const char *path, const char *db,
                     const char *table_name, HA_CREATE_INFO *create_info,
                     bool update_create_info, bool is_temp_table,
                     dd::Table *table_def);
 
-int ha_delete_table(THD *thd, handlerton *db_type, const char *path,
+int ha_delete_table(THD &thd, handlerton *db_type, const char *path,
                     const char *db, const char *alias,
                     const dd::Table *table_def, bool generate_warning);
 bool ha_check_reserved_db_name(const char *name);
 
 /* statistics and info */
-bool ha_show_status(THD *thd, handlerton *db_type, enum ha_stat_type stat);
+bool ha_show_status(THD &thd, handlerton *db_type, enum ha_stat_type stat);
 
 typedef bool Log_func(THD *, TABLE *, bool, const uchar *, const uchar *);
 
@@ -7771,15 +7771,15 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
                    const uchar *after_record, Log_func *log_func);
 
 /* discovery */
-int ha_create_table_from_engine(THD *thd, const char *db, const char *name);
-bool ha_check_if_table_exists(THD *thd, const char *db, const char *name,
+int ha_create_table_from_engine(THD &thd, const char *db, const char *name);
+bool ha_check_if_table_exists(THD &thd, const char *db, const char *name,
                               bool *exists);
-int ha_find_files(THD *thd, const char *db, const char *path, const char *wild,
+int ha_find_files(THD &thd, const char *db, const char *path, const char *wild,
                   bool dir, List<LEX_STRING> *files);
-int ha_table_exists_in_engine(THD *thd, const char *db, const char *name);
+int ha_table_exists_in_engine(THD &thd, const char *db, const char *name);
 bool ha_check_if_supported_system_table(handlerton *hton, const char *db,
                                         const char *table_name);
-bool ha_rm_tmp_tables(THD *thd, List<LEX_STRING> *files);
+bool ha_rm_tmp_tables(THD &thd, List<LEX_STRING> *files);
 bool default_rm_tmp_tables(handlerton *hton, THD *thd, List<LEX_STRING> *files);
 
 /* key cache */
@@ -7788,10 +7788,10 @@ int ha_resize_key_cache(KEY_CACHE *key_cache);
 int ha_change_key_cache(KEY_CACHE *old_key_cache, KEY_CACHE *new_key_cache);
 
 /* transactions: interface to handlerton functions */
-int ha_start_consistent_snapshot(THD *thd);
-int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock = false);
-int ha_commit_attachable(THD *thd);
-int ha_rollback_trans(THD *thd, bool all);
+int ha_start_consistent_snapshot(THD &thd);
+int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock = false);
+int ha_commit_attachable(THD &thd);
+int ha_rollback_trans(THD &thd, bool all);
 
 /**
   Stage of the recovery process where information is collected from the
@@ -7857,7 +7857,7 @@ void ha_post_recover();
  intended to be used by the transaction coordinators to
  commit/prepare/rollback transactions in the engines.
 */
-int ha_commit_low(THD *thd, bool all, bool run_after_commit = true);
+int ha_commit_low(THD &thd, bool all, bool run_after_commit = true);
 /**
   Prepares the underlying transaction of the THD session object parameter
   in the storage engines that participate in the transaction.
@@ -7874,23 +7874,23 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit = true);
   @return 0 if the transaction was successfully prepared, non-zero
           otherwise.
  */
-int ha_prepare_low(THD *thd, bool all);
-int ha_rollback_low(THD *thd, bool all);
+int ha_prepare_low(THD &thd, bool all);
+int ha_rollback_low(THD &thd, bool all);
 
 /* transactions: these functions never call handlerton functions directly */
-int ha_enable_transaction(THD *thd, bool on);
+int ha_enable_transaction(THD &thd, bool on);
 
 /* savepoints */
-int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv);
-bool ha_rollback_to_savepoint_can_release_mdl(THD *thd);
-int ha_savepoint(THD *thd, SAVEPOINT *sv);
-int ha_release_savepoint(THD *thd, SAVEPOINT *sv);
+int ha_rollback_to_savepoint(THD &thd, SAVEPOINT *sv);
+bool ha_rollback_to_savepoint_can_release_mdl(THD &thd);
+int ha_savepoint(THD &thd, SAVEPOINT *sv);
+int ha_release_savepoint(THD &thd, SAVEPOINT *sv);
 
 /* these are called by storage engines */
-void trans_register_ha(THD *thd, bool all, handlerton *ht,
+void trans_register_ha(THD &thd, bool all, handlerton *ht,
                        const ulonglong *trxid);
 
-int ha_reset_logs(THD *thd);
+int ha_reset_logs(THD &thd);
 
 /**
   Inform storage engine(s) that a binary log file will be purged and any
@@ -7909,7 +7909,7 @@ int ha_reset_logs(THD *thd);
   @param file Name of file being purged.
   @return Always 0, return value are ignored by caller.
 */
-int ha_binlog_index_purge_file(THD *thd, const char *file);
+int ha_binlog_index_purge_file(THD &thd, const char *file);
 
 /**
   Request the storage engine to complete any operations that were initiated
@@ -7925,18 +7925,18 @@ int ha_binlog_index_purge_file(THD *thd, const char *file);
 
   @param thd Thread handle of session.
 */
-void ha_binlog_index_purge_wait(THD *thd);
+void ha_binlog_index_purge_wait(THD &thd);
 
-void ha_reset_slave(THD *thd);
-void ha_binlog_log_query(THD *thd, handlerton *db_type,
+void ha_reset_slave(THD &thd);
+void ha_binlog_log_query(THD &thd, handlerton *db_type,
                          enum_binlog_command binlog_command, const char *query,
                          size_t query_length, const char *db,
                          const char *table_name);
-void ha_acl_notify(THD *thd, class Acl_change_notification *);
-void ha_binlog_wait(THD *thd);
+void ha_acl_notify(THD &thd, class Acl_change_notification *);
+void ha_binlog_wait(THD &thd);
 
 /* It is required by basic binlog features on both MySQL server and libmysqld */
-int ha_binlog_end(THD *thd);
+int ha_binlog_end(THD &thd);
 
 const char *get_canonical_filename(handler *file, const char *path,
                                    char *tmp_path);
@@ -7958,17 +7958,17 @@ inline void print_keydup_error(TABLE *table, KEY *key, myf errflag) {
 
 bool ha_is_storage_engine_disabled(handlerton *se_engine);
 
-bool ha_notify_exclusive_mdl(THD *thd, const MDL_key *mdl_key,
+bool ha_notify_exclusive_mdl(THD &thd, const MDL_key *mdl_key,
                              ha_notification_type notification_type,
                              bool *victimized);
-bool ha_notify_table_ddl(THD *thd, const MDL_key *mdl_key,
+bool ha_notify_table_ddl(THD &thd, const MDL_key *mdl_key,
                          ha_notification_type notification_type,
                          ha_ddl_type ddl_type, const char *old_db_name,
                          const char *old_table_name, const char *new_db_name,
                          const char *new_table_name);
 
-std::pair<int, bool> commit_owned_gtids(THD *thd, bool all);
-bool set_tx_isolation(THD *thd, enum_tx_isolation tx_isolation, bool one_shot);
+std::pair<int, bool> commit_owned_gtids(THD &thd, bool all);
+bool set_tx_isolation(THD &thd, enum_tx_isolation tx_isolation, bool one_shot);
 bool is_index_access_error(int error);
 
 /*

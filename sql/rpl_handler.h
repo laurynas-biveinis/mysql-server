@@ -460,6 +460,6 @@ extern Binlog_relay_IO_delegate *binlog_relay_io_delegate;
 
 #define NO_HOOK(group) (group##_delegate->is_empty())
 
-int launch_hook_trans_begin(THD *thd, Table_ref *table);
+int launch_hook_trans_begin(THD &thd, Table_ref *table);
 
 #endif /* RPL_HANDLER_H */

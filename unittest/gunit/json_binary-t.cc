@@ -783,7 +783,7 @@ class Invalid_binary_handler : public Internal_error_handler {
     error_handler_hook = m_orig_handler;
   }
 
-  bool handle_condition(THD *, uint err, const char *,
+  bool handle_condition(THD &, uint err, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     uint expected = ER_INVALID_JSON_BINARY_DATA;

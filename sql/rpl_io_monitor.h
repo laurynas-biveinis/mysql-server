@@ -167,7 +167,7 @@ class Source_IO_monitor {
     @param[in] mi   the pointer to the Master_info object.
     @return true if yes, false otherwise
   */
-  bool is_monitor_killed(THD *thd, Master_info *mi);
+  bool is_monitor_killed(THD &thd, Master_info *mi);
 
   /**
     Gets the delay time between each iteration where it fetches group details.
@@ -271,7 +271,7 @@ class Source_IO_monitor {
 
     @return 0 if success, error otherwise.
   */
-  int sync_senders_details(THD *thd);
+  int sync_senders_details(THD &thd);
 
   /**
     It gets stored senders details for channel from
@@ -284,7 +284,7 @@ class Source_IO_monitor {
 
     @return false if success, true otherwise.
   */
-  int connect_senders(THD *thd, const std::string &channel_name);
+  int connect_senders(THD &thd, const std::string &channel_name);
 
   /**
     It connects to server and runs a simple query.
@@ -297,7 +297,7 @@ class Source_IO_monitor {
     @return true on success
             false on failure like unable to connect or query fails
   */
-  bool check_connection_and_run_query(THD *thd, Master_info *mi,
+  bool check_connection_and_run_query(THD &thd, Master_info *mi,
                                       RPL_FAILOVER_SOURCE_TUPLE &conn_detail);
 
   /**
@@ -338,7 +338,7 @@ class Source_IO_monitor {
   */
   std::tuple<int, bool, bool, std::tuple<std::string, std::string, uint>>
   get_online_members(
-      THD *thd, Master_info *mi, const Mysql_connection *conn,
+      THD &thd, Master_info *mi, const Mysql_connection *conn,
       SENDER_CONN_MERGE_TUPLE source_conn_detail,
       std::vector<RPL_FAILOVER_SOURCE_TUPLE> &group_membership_detail,
       uint &curr_highest_group_weight, uint &curr_conn_weight);

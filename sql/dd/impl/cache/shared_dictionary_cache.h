@@ -196,7 +196,7 @@ class Shared_dictionary_cache {
   static void reset(bool keep_dd_entities);
 
   // Reset the table and tablespace partitions.
-  static bool reset_tables_and_tablespaces(THD *thd);
+  static bool reset_tables_and_tablespaces(THD &thd);
 
   /**
     Check if an element with the given key is available.
@@ -235,7 +235,7 @@ class Shared_dictionary_cache {
   */
 
   template <typename K, typename T>
-  bool get(THD *thd, const K &key, Cache_element<T> **element);
+  bool get(THD &thd, const K &key, Cache_element<T> **element);
 
   MY_COMPILER_DIAGNOSTIC_PUSH()
   MY_COMPILER_CLANG_WORKAROUND_TPARAM_DOCBUG()
@@ -260,7 +260,7 @@ class Shared_dictionary_cache {
   MY_COMPILER_DIAGNOSTIC_POP()
 
   template <typename K, typename T>
-  bool get_uncached(THD *thd, const K &key, enum_tx_isolation isolation,
+  bool get_uncached(THD &thd, const K &key, enum_tx_isolation isolation,
                     const T **object) const;
 
   /**

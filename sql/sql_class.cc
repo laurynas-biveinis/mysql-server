@@ -141,13 +141,13 @@ extern PSI_stage_info stage_waiting_for_disk_space;
 
    @param thd   pointer to THD object
 */
-bool fail_on_alloc(THD *thd) {
+bool fail_on_alloc(THD &thd) {
   char alloc_name[512];
-  if (!thd->current_key_name) return false;
-  if (DBUG_EVALUATE_IF(thd->current_key_name, 1, 0)) {
-    thd->conn_mem_alloc_number++;
+  if (!thd.current_key_name) return false;
+  if (DBUG_EVALUATE_IF(thd.current_key_name, 1, 0)) {
+    thd.conn_mem_alloc_number++;
     snprintf(alloc_name, sizeof(alloc_name), "alloc_number%llu",
-             thd->conn_mem_alloc_number);
+             thd.conn_mem_alloc_number);
     if (DBUG_EVALUATE_IF(alloc_name, 1, 0)) return true;
   }
   return false;
@@ -181,7 +181,7 @@ void Thd_mem_cnt::alloc_cnt(size_t size) {
   assert(m_thd->is_killable);
 
 #ifndef NDEBUG
-  if (is_error_mode() && fail_on_alloc(m_thd)) {
+  if (is_error_mode() && fail_on_alloc(*m_thd)) {
     m_thd->is_mem_cnt_error_issued = true;
     generate_error(ER_DA_CONN_LIMIT, m_thd->variables.conn_mem_limit,
                    mem_counter);
@@ -403,49 +403,49 @@ void Thd_mem_cnt::set_thd_error_status() const {
   m_thd->get_stmt_da()->set_overwrite_status(false);
 }
 
-void THD::Transaction_state::backup(THD *thd) {
-  this->m_sql_command = thd->lex->sql_command;
-  this->m_trx = thd->get_transaction();
+void THD::Transaction_state::backup(THD &thd) {
+  m_sql_command = thd.lex->sql_command;
+  m_trx = thd.get_transaction();
 
-  thd->backup_ha_data(&this->m_ha_data);
+  thd.backup_ha_data(&m_ha_data);
 
-  this->m_tx_isolation = thd->tx_isolation;
-  this->m_tx_read_only = thd->tx_read_only;
-  this->m_thd_option_bits = thd->variables.option_bits;
-  this->m_sql_mode = thd->variables.sql_mode;
-  this->m_transaction_psi = thd->m_transaction_psi;
-  this->m_server_status = thd->server_status;
-  this->m_in_lock_tables = thd->in_lock_tables;
-  this->m_time_zone_used = thd->time_zone_used;
-  this->m_transaction_rollback_request = thd->transaction_rollback_request;
+  m_tx_isolation = thd.tx_isolation;
+  m_tx_read_only = thd.tx_read_only;
+  m_thd_option_bits = thd.variables.option_bits;
+  m_sql_mode = thd.variables.sql_mode;
+  m_transaction_psi = thd.m_transaction_psi;
+  m_server_status = thd.server_status;
+  m_in_lock_tables = thd.in_lock_tables;
+  m_time_zone_used = thd.time_zone_used;
+  m_transaction_rollback_request = thd.transaction_rollback_request;
 }
 
-void THD::Transaction_state::restore(THD *thd) {
-  thd->set_transaction(this->m_trx);
+void THD::Transaction_state::restore(THD &thd) {
+  thd.set_transaction(m_trx);
 
-  thd->restore_ha_data(this->m_ha_data);
+  thd.restore_ha_data(m_ha_data);
 
-  thd->tx_isolation = this->m_tx_isolation;
-  thd->variables.sql_mode = this->m_sql_mode;
-  thd->tx_read_only = this->m_tx_read_only;
-  thd->variables.option_bits = this->m_thd_option_bits;
+  thd.tx_isolation = m_tx_isolation;
+  thd.variables.sql_mode = m_sql_mode;
+  thd.tx_read_only = m_tx_read_only;
+  thd.variables.option_bits = m_thd_option_bits;
 
-  thd->m_transaction_psi = this->m_transaction_psi;
-  thd->server_status = this->m_server_status;
-  thd->lex->sql_command = this->m_sql_command;
-  thd->in_lock_tables = this->m_in_lock_tables;
-  thd->time_zone_used = this->m_time_zone_used;
-  thd->transaction_rollback_request = this->m_transaction_rollback_request;
+  thd.m_transaction_psi = m_transaction_psi;
+  thd.server_status = m_server_status;
+  thd.lex->sql_command = m_sql_command;
+  thd.in_lock_tables = m_in_lock_tables;
+  thd.time_zone_used = m_time_zone_used;
+  thd.transaction_rollback_request = m_transaction_rollback_request;
 }
 
-THD::Attachable_trx::Attachable_trx(THD *thd, Attachable_trx *prev_trx)
-    : m_thd(thd),
+THD::Attachable_trx::Attachable_trx(THD &thd, Attachable_trx *prev_trx)
+    : m_thd(&thd),
       m_reset_lex(RESET_LEX),
       m_prev_attachable_trx(prev_trx),
       m_trx_state() {
   // Save the transaction state.
 
-  m_trx_state.backup(m_thd);
+  m_trx_state.backup(*m_thd);
 
   // Save and reset query-tables-list and reset the sql-command.
   //
@@ -471,7 +471,7 @@ THD::Attachable_trx::Attachable_trx(THD *thd, Attachable_trx *prev_trx)
   m_thd->m_transaction.release();  // it's been backed up.
   DBUG_EXECUTE_IF("after_delete_wait", {
     const char act[] = "now SIGNAL leader_reached WAIT_FOR leader_proceed";
-    assert(!debug_sync_set_action(m_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*m_thd, STRING_WITH_LEN(act)));
     DBUG_SET("-d,after_delete_wait");
     DBUG_SET("-d,block_leader_after_delete");
   };);
@@ -549,11 +549,11 @@ THD::Attachable_trx::~Attachable_trx() {
   // (for example, when statement is killed just after tables are locked but
   // before any other operations on the table happes). We try not to rely on
   // it in other places on SQL-layer as well.
-  trans_commit_attachable(m_thd);
+  trans_commit_attachable(*m_thd);
 
   // Close all the tables that are open till now.
 
-  close_thread_tables(m_thd);
+  close_thread_tables(*m_thd);
 
   // Cleanup connection specific state which was created for attachable
   // transaction (for InnoDB removes cached transaction object).
@@ -562,11 +562,11 @@ THD::Attachable_trx::~Attachable_trx() {
   // and not only SEs which participated in attachable transaction since
   // connection specific state can be created when TABLE object is simply
   // expelled from the Table Cache (e.g. this happens for MyISAM).
-  ha_close_connection(m_thd);
+  ha_close_connection(*m_thd);
 
   // Restore the transaction state.
 
-  m_trx_state.restore(m_thd);
+  m_trx_state.restore(*m_thd);
 
   m_thd->restore_backup_open_tables_state(&m_trx_state.m_open_tables_state);
 
@@ -577,11 +577,11 @@ THD::Attachable_trx::~Attachable_trx() {
   }
 }
 
-THD::Attachable_trx_rw::Attachable_trx_rw(THD *thd)
+THD::Attachable_trx_rw::Attachable_trx_rw(THD &thd)
     : Attachable_trx(thd, nullptr) {
   m_thd->tx_read_only = false;
   m_thd->lex->sql_command = SQLCOM_END;
-  thd->get_transaction()->xid_state()->set_state(XID_STATE::XA_NOTR);
+  thd.get_transaction()->xid_state()->set_state(XID_STATE::XA_NOTR);
 }
 
 void THD::enter_stage(const PSI_stage_info *new_stage,
@@ -678,7 +678,7 @@ THD::THD(bool enable_plugins)
       want_privilege(0),
       main_lex(new LEX),
       lex(main_lex.get()),
-      m_dd_client(new dd::cache::Dictionary_client(this)),
+      m_dd_client(new dd::cache::Dictionary_client(*this)),
       m_query_string(NULL_CSTR),
       m_db(NULL_CSTR),
       m_eligible_secondary_engine_handlerton(nullptr),
@@ -690,11 +690,11 @@ THD::THD(bool enable_plugins)
       m_connection_attributes(),
       m_current_query_cost(0),
       m_current_query_partial_plans(0),
-      m_main_security_ctx(this),
+      m_main_security_ctx(*this),
       m_security_ctx(&m_main_security_ctx),
       protocol_text(new Protocol_text),
       protocol_binary(new Protocol_binary),
-      query_plan(this),
+      query_plan(*this),
       m_current_stage_key(0),
       current_mutex(nullptr),
       current_cond(nullptr),
@@ -816,7 +816,7 @@ THD::THD(bool enable_plugins)
   conn_mem_alloc_number = 0;
   is_mem_cnt_error_issued = false;
 #endif
-  mysql_audit_init_thd(this);
+  mysql_audit_init_thd(*this);
   net.vio = nullptr;
   system_thread = NON_SYSTEM_THREAD;
   peer_port = 0;  // For SHOW PROCESSLIST
@@ -858,7 +858,7 @@ THD::THD(bool enable_plugins)
 
   init();
 #if defined(ENABLED_PROFILING)
-  profiling->set_thd(this);
+  profiling->set_thd(*this);
 #endif
   m_user_connect = nullptr;
   user_vars.clear();
@@ -868,8 +868,8 @@ THD::THD(bool enable_plugins)
 
   /* Protocol */
   m_protocol = protocol_text.get();  // Default protocol
-  protocol_text->init(this);
-  protocol_binary->init(this);
+  protocol_text->init(*this);
+  protocol_binary->init(*this);
   protocol_text->set_client_capabilities(0);  // minimalistic client
   store_cached_properties();
 
@@ -928,11 +928,11 @@ void THD::store_cached_properties(cached_properties prop_mask) {
     m_cached_rw_status.store(m_protocol->get_rw_status());
 }
 
-void THD::copy_table_access_properties(THD *thd) {
-  thread_stack = thd->thread_stack;
-  variables.option_bits = thd->variables.option_bits & OPTION_BIN_LOG;
-  skip_readonly_check = thd->skip_readonly_check;
-  tx_isolation = thd->tx_isolation;
+void THD::copy_table_access_properties(const THD &thd) {
+  thread_stack = thd.thread_stack;
+  variables.option_bits = thd.variables.option_bits & OPTION_BIN_LOG;
+  skip_readonly_check = thd.skip_readonly_check;
+  tx_isolation = thd.tx_isolation;
 }
 
 void THD::set_transaction(Transaction_ctx *transaction_ctx) {
@@ -998,7 +998,7 @@ bool THD::handle_condition(uint sql_errno, const char *sqlstate,
 
   for (Internal_error_handler *error_handler = m_internal_handler;
        error_handler; error_handler = error_handler->m_prev_internal_handler) {
-    if (error_handler->handle_condition(this, sql_errno, sqlstate, level, msg))
+    if (error_handler->handle_condition(*this, sql_errno, sqlstate, level, msg))
       return true;
   }
   return false;
@@ -1012,7 +1012,7 @@ Internal_error_handler *THD::pop_internal_handler() {
 }
 
 void THD::raise_error(uint sql_errno) {
-  const char *msg = ER_THD_NONCONST(this, sql_errno);
+  const char *msg = ER_THD_NONCONST(*this, sql_errno);
   (void)raise_condition(sql_errno, nullptr, Sql_condition::SL_ERROR, msg);
 }
 
@@ -1021,7 +1021,7 @@ void THD::raise_error_printf(uint sql_errno, ...) {
   char ebuff[MYSQL_ERRMSG_SIZE];
   DBUG_TRACE;
   DBUG_PRINT("my", ("nr: %d  errno: %d", sql_errno, errno));
-  const char *format = ER_THD_NONCONST(this, sql_errno);
+  const char *format = ER_THD_NONCONST(*this, sql_errno);
   va_start(args, sql_errno);
   vsnprintf(ebuff, sizeof(ebuff), format, args);
   va_end(args);
@@ -1029,7 +1029,7 @@ void THD::raise_error_printf(uint sql_errno, ...) {
 }
 
 void THD::raise_warning(uint sql_errno) {
-  const char *msg = ER_THD_NONCONST(this, sql_errno);
+  const char *msg = ER_THD_NONCONST(*this, sql_errno);
   (void)raise_condition(sql_errno, nullptr, Sql_condition::SL_WARNING, msg);
 }
 
@@ -1038,7 +1038,7 @@ void THD::raise_warning_printf(uint sql_errno, ...) {
   char ebuff[MYSQL_ERRMSG_SIZE];
   DBUG_TRACE;
   DBUG_PRINT("enter", ("warning: %u", sql_errno));
-  const char *format = ER_THD_NONCONST(this, sql_errno);
+  const char *format = ER_THD_NONCONST(*this, sql_errno);
   va_start(args, sql_errno);
   vsnprintf(ebuff, sizeof(ebuff), format, args);
   va_end(args);
@@ -1049,7 +1049,7 @@ void THD::raise_note(uint sql_errno) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("code: %d", sql_errno));
   if (!(variables.option_bits & OPTION_SQL_NOTES)) return;
-  const char *msg = ER_THD_NONCONST(this, sql_errno);
+  const char *msg = ER_THD_NONCONST(*this, sql_errno);
   (void)raise_condition(sql_errno, nullptr, Sql_condition::SL_NOTE, msg);
 }
 
@@ -1059,7 +1059,7 @@ void THD::raise_note_printf(uint sql_errno, ...) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("code: %u", sql_errno));
   if (!(variables.option_bits & OPTION_SQL_NOTES)) return;
-  const char *format = ER_THD_NONCONST(this, sql_errno);
+  const char *format = ER_THD_NONCONST(*this, sql_errno);
   va_start(args, sql_errno);
   vsnprintf(ebuff, sizeof(ebuff), format, args);
   va_end(args);
@@ -1091,7 +1091,7 @@ Sql_condition *THD::raise_condition(uint sql_errno, const char *sqlstate,
   assert(sql_errno != 0);
   if (sql_errno == 0) /* Safety in release build */
     sql_errno = ER_UNKNOWN_ERROR;
-  if (msg == nullptr) msg = ER_THD_NONCONST(this, sql_errno);
+  if (msg == nullptr) msg = ER_THD_NONCONST(*this, sql_errno);
   if (sqlstate == nullptr) sqlstate = mysql_errno_to_sqlstate(sql_errno);
 
   if (fatal_error) {
@@ -1135,7 +1135,7 @@ Sql_condition *THD::raise_condition(uint sql_errno, const char *sqlstate,
   if (!(is_fatal_error() &&
         (sql_errno == EE_OUTOFMEMORY || sql_errno == ER_OUTOFMEMORY ||
          sql_errno == ER_STD_BAD_ALLOC_ERROR))) {
-    cond = da->push_warning(this, sql_errno, sqlstate, level, msg);
+    cond = da->push_warning(*this, sql_errno, sqlstate, level, msg);
   }
   return cond;
 }
@@ -1145,7 +1145,7 @@ Sql_condition *THD::raise_condition(uint sql_errno, const char *sqlstate,
 */
 
 void THD::init(void) {
-  plugin_thdvar_init(this, m_enable_plugins);
+  plugin_thdvar_init(*this, m_enable_plugins);
   /*
     variables= global_system_variables above has reset
     variables.pseudo_thread_id to 0. We need to correct it here to
@@ -1200,12 +1200,12 @@ void THD::init(void) {
 
 #if defined(ENABLED_DEBUG_SYNC)
   /* Initialize the Debug Sync Facility. See debug_sync.cc. */
-  debug_sync_init_thread(this);
+  debug_sync_init_thread(*this);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
 
   /* Initialize session_tracker and create all tracker objects */
   session_tracker.init(this->charset());
-  session_tracker.enable(this);
+  session_tracker.enable(*this);
 
   owned_gtid.clear();
   owned_tsid.clear();
@@ -1266,7 +1266,7 @@ void THD::cleanup_connection(void) {
   cleanup();
 #if defined(ENABLED_DEBUG_SYNC)
   /* End the Debug Sync Facility. See debug_sync.cc. */
-  debug_sync_end_thread(this);
+  debug_sync_end_thread(*this);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
   killed = NOT_KILLED;
   rpl_thd_ctx.set_tx_rpl_delegate_stage_status(
@@ -1282,7 +1282,7 @@ void THD::cleanup_connection(void) {
 
   clear_error();
   // clear the warnings
-  get_stmt_da()->reset_condition_info(this);
+  get_stmt_da()->reset_condition_info(*this);
   // clear profiling information
 #if defined(ENABLED_PROFILING)
   profiling->cleanup();
@@ -1342,12 +1342,12 @@ void THD::cleanup(void) {
     xa::Transaction_cache::detach(trn_ctx);
   } else {
     xs->set_state(XID_STATE::XA_NOTR);
-    trans_rollback(this);
+    trans_rollback(*this);
     xa::Transaction_cache::remove(trn_ctx);
   }
 
   locked_tables_list.unlock_locked_tables(this);
-  mysql_ha_cleanup(this);
+  mysql_ha_cleanup(*this);
 
   assert(open_tables == nullptr);
   /*
@@ -1360,18 +1360,18 @@ void THD::cleanup(void) {
 
   /* Release the global read lock, if acquired. */
   if (global_read_lock.is_acquired())
-    global_read_lock.unlock_global_read_lock(this);
+    global_read_lock.unlock_global_read_lock(*this);
 
-  mysql_ull_cleanup(this);
+  mysql_ull_cleanup(*this);
   /*
     All locking service locks must be released on disconnect.
   */
-  release_all_locking_service_locks(this);
+  release_all_locking_service_locks(*this);
 
   /*
     If Backup Lock was acquired it must be released on disconnect.
   */
-  release_backup_lock(this);
+  release_backup_lock(*this);
 
   /* All metadata locks must have been released by now. */
   assert(!mdl_context.has_locks());
@@ -1389,7 +1389,7 @@ void THD::cleanup(void) {
     So call this before calling close_temporary_tables.
   */
   user_var_events.clear();
-  close_temporary_tables(this);
+  close_temporary_tables(*this);
   sp_cache_clear(&sp_proc_cache);
   sp_cache_clear(&sp_func_cache);
 
@@ -1399,7 +1399,7 @@ void THD::cleanup(void) {
     actions.
    */
   if (tc_log && !trn_ctx->xid_state()->has_state(XID_STATE::XA_PREPARED))
-    tc_log->commit(this, true);
+    tc_log->commit(*this, true);
 
   /*
     Destroy trackers only after finishing manipulations with transaction
@@ -1467,13 +1467,13 @@ void THD::release_resources() {
   mysql_mutex_lock(&LOCK_thd_query);
   mysql_mutex_unlock(&LOCK_thd_query);
 
-  mysql_audit_free_thd(this);
+  mysql_audit_free_thd(*this);
 
   stmt_map.reset(); /* close all prepared statements */
   if (!is_cleanup_done()) cleanup();
 
   mdl_context.destroy();
-  ha_close_connection(this);
+  ha_close_connection(*this);
 
   /*
     Debug sync system must be closed after ha_close_connection, because
@@ -1481,10 +1481,10 @@ void THD::release_resources() {
   */
 #if defined(ENABLED_DEBUG_SYNC)
   /* End the Debug Sync Facility. See debug_sync.cc. */
-  debug_sync_end_thread(this);
+  debug_sync_end_thread(*this);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
 
-  plugin_thdvar_cleanup(this, m_enable_plugins);
+  plugin_thdvar_cleanup(*this, m_enable_plugins);
 
   assert(timer == nullptr);
 
@@ -1578,7 +1578,7 @@ THD::~THD() {
     but then need to be removed on error scenarios, we call this method
     here
   */
-  unregister_replica(this, true, true);
+  unregister_replica(*this, true, true);
 
   main_mem_root.Clear();
 
@@ -1672,7 +1672,7 @@ void THD::awake(THD::killed_state state_to_set) {
   }
 
   /* Interrupt target waiting inside a storage engine. */
-  if (state_to_set != THD::NOT_KILLED) ha_kill_connection(this);
+  if (state_to_set != THD::NOT_KILLED) ha_kill_connection(*this);
 
   if (state_to_set == THD::KILL_TIMEOUT) {
     assert(!status_var_aggregated);
@@ -1710,7 +1710,7 @@ void THD::awake(THD::killed_state state_to_set) {
       DBUG_EXECUTE_IF("before_dump_thread_acquires_current_mutex", {
         const char act[] =
             "now signal dump_thread_signal wait_for go_dump_thread";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
       mysql_mutex_lock(current_mutex);
       mysql_cond_broadcast(current_cond);
@@ -1787,7 +1787,7 @@ void THD::notify_shared_lock(MDL_context_owner *ctx_in_use,
         mysql_lock_abort_for_thread() for such tables is not safe.
       */
       if (!thd_table->has_invalid_dict())
-        mysql_lock_abort_for_thread(this, thd_table);
+        mysql_lock_abort_for_thread(*this, thd_table);
     }
     mysql_mutex_unlock(&in_use->LOCK_thd_data);
   }
@@ -1979,9 +1979,9 @@ bool THD::convert_string(LEX_STRING *to, const CHARSET_INFO *to_cs,
                from_cs->csname, to_cs->csname);
       return true;
     } else {
-      push_warning_printf(this, Sql_condition::SL_WARNING,
+      push_warning_printf(*this, Sql_condition::SL_WARNING,
                           ER_INVALID_CHARACTER_STRING,
-                          ER_THD(this, ER_CANNOT_CONVERT_STRING),
+                          ER_THD(*this, ER_CANNOT_CONVERT_STRING),
                           printable_buff, from_cs->csname, to_cs->csname);
     }
   }
@@ -2040,7 +2040,7 @@ int THD::send_explain_fields(Query_result *result) {
   field_list.push_back(new Item_empty_string("Extra", 255, cs));
   item->set_nullable(true);
   return (result->send_result_set_metadata(
-      this, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF));
+      *this, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF));
 }
 
 enum_vio_type THD::get_vio_type() const {
@@ -2321,7 +2321,7 @@ void THD::restore_backup_open_tables_state(Open_tables_backup *backup) {
 }
 
 void THD::begin_attachable_ro_transaction() {
-  m_attachable_trx = new Attachable_trx(this, m_attachable_trx);
+  m_attachable_trx = new Attachable_trx(*this, m_attachable_trx);
 }
 
 void THD::end_attachable_transaction() {
@@ -2335,7 +2335,7 @@ void THD::end_attachable_transaction() {
 void THD::begin_attachable_rw_transaction() {
   assert(!m_attachable_trx);
 
-  m_attachable_trx = new Attachable_trx_rw(this);
+  m_attachable_trx = new Attachable_trx_rw(*this);
 }
 
 /****************************************************************************
@@ -2394,7 +2394,7 @@ void THD::reset_sub_statement_state(Sub_statement_state *backup,
 
   if ((backup->option_bits & OPTION_BIN_LOG) &&
       is_update_query(lex->sql_command) && !is_current_stmt_binlog_format_row())
-    mysql_bin_log.start_union_events(this, this->query_id);
+    mysql_bin_log.start_union_events(*this, this->query_id);
 
   /* Disable result sets */
   if (is_classic_protocol())
@@ -2426,7 +2426,7 @@ void THD::restore_sub_statement_state(Sub_statement_state *backup) {
     for (sv = get_transaction()->m_savepoints; sv->prev; sv = sv->prev) {
     }
     /* ha_release_savepoint() never returns error. */
-    (void)ha_release_savepoint(this, sv);
+    (void)ha_release_savepoint(*this, sv);
   }
   check_for_truncated_fields = backup->check_for_truncated_fields;
   get_transaction()->m_savepoints = backup->savepoints;
@@ -2457,7 +2457,7 @@ void THD::restore_sub_statement_state(Sub_statement_state *backup) {
 
   if ((variables.option_bits & OPTION_BIN_LOG) &&
       is_update_query(lex->sql_command) && !is_current_stmt_binlog_format_row())
-    mysql_bin_log.stop_union_events(this);
+    mysql_bin_log.stop_union_events(*this);
 
   /*
     The below assert mostly serves as reminder that optimization in
@@ -2641,13 +2641,13 @@ void THD::leave_locked_tables_mode() {
       Make sure we don't release the global read lock and commit blocker
       when leaving LTM.
     */
-    global_read_lock.set_explicit_lock_duration(this);
+    global_read_lock.set_explicit_lock_duration(*this);
     /*
       Also ensure that we don't release metadata locks for open HANDLERs
       and user-level locks.
     */
-    if (!handler_tables_hash.empty()) mysql_ha_set_explicit_lock_duration(this);
-    if (!ull_hash.empty()) mysql_ull_set_explicit_lock_duration(this);
+    if (!handler_tables_hash.empty()) mysql_ha_set_explicit_lock_duration(*this);
+    if (!ull_hash.empty()) mysql_ull_set_explicit_lock_duration(*this);
   }
   locked_tables_mode = LTM_NONE;
 }
@@ -2660,7 +2660,7 @@ void THD::get_definer(LEX_USER *definer) {
     definer->first_factor_auth_info.plugin = EMPTY_CSTR;
     definer->first_factor_auth_info.auth = {};
   } else
-    get_default_definer(this, definer);
+    get_default_definer(*this, definer);
 }
 
 /**
@@ -2859,7 +2859,7 @@ void THD::syntax_error(int mysql_errno, ...) {
   va_list args;
   va_start(args, mysql_errno);
   vsyntax_error_at(m_parser_state->m_lip.get_tok_start(),
-                   ER_THD_NONCONST(this, mysql_errno), args);
+                   ER_THD_NONCONST(*this, mysql_errno), args);
   va_end(args);
 }
 
@@ -2904,7 +2904,7 @@ void THD::syntax_error_at(const POS &location, const char *format, ...) {
 void THD::syntax_error_at(const POS &location, int mysql_errno, ...) {
   va_list args;
   va_start(args, mysql_errno);
-  vsyntax_error_at(location, ER_THD_NONCONST(this, mysql_errno), args);
+  vsyntax_error_at(location, ER_THD_NONCONST(*this, mysql_errno), args);
   va_end(args);
 }
 
@@ -2935,7 +2935,7 @@ void THD::vsyntax_error_at(const char *pos_in_lexer_raw_buffer,
           pos_in_lexer_raw_buffer <= m_parser_state->m_lip.get_end_of_query()));
 
   char buff[MYSQL_ERRMSG_SIZE];
-  if (check_stack_overrun(this, STACK_MIN_SIZE, (uchar *)buff)) return;
+  if (check_stack_overrun(*this, STACK_MIN_SIZE, (uchar *)buff)) return;
 
   const uint lineno =
       pos_in_lexer_raw_buffer
@@ -2944,7 +2944,7 @@ void THD::vsyntax_error_at(const char *pos_in_lexer_raw_buffer,
   const char *pos = pos_in_lexer_raw_buffer ? pos_in_lexer_raw_buffer : "";
   const ErrConvString err(pos, strlen(pos), variables.character_set_client);
   (void)vsnprintf(buff, sizeof(buff), format, args);
-  my_printf_error(ER_PARSE_ERROR, ER_THD(this, ER_PARSE_ERROR), MYF(0), buff,
+  my_printf_error(ER_PARSE_ERROR, ER_THD(*this, ER_PARSE_ERROR), MYF(0), buff,
                   err.ptr(), lineno);
 }
 
@@ -3073,7 +3073,7 @@ void THD::claim_memory_ownership(bool claim [[maybe_unused]]) {
     my_claim(key_and_value.second.get(), claim);
   }
 #if defined(ENABLED_DEBUG_SYNC)
-  debug_sync_claim_memory_ownership(this, claim);
+  debug_sync_claim_memory_ownership(*this, claim);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
   get_transaction()->claim_memory_ownership(claim);
   stmt_map.claim_memory_ownership(claim);
@@ -3081,23 +3081,23 @@ void THD::claim_memory_ownership(bool claim [[maybe_unused]]) {
 }
 
 void THD::rpl_detach_engine_ha_data() {
-  Relay_log_info *rli =
+  auto *rli =
       is_binlog_applier() ? rli_fake : (slave_thread ? rli_slave : nullptr);
 
   assert(!rli_fake || !rli_fake->is_engine_ha_data_detached());
   assert(!rli_slave || !rli_slave->is_engine_ha_data_detached());
 
-  if (rli) rli->detach_engine_ha_data(this);
+  if (rli) rli->detach_engine_ha_data(*this);
 }
 
 void THD::rpl_reattach_engine_ha_data() {
-  Relay_log_info *rli =
+  auto *rli =
       is_binlog_applier() ? rli_fake : (slave_thread ? rli_slave : nullptr);
 
   assert(!rli_fake || rli_fake->is_engine_ha_data_detached());
   assert(!rli_slave || rli_slave->is_engine_ha_data_detached());
 
-  if (rli) rli->reattach_engine_ha_data(this);
+  if (rli) rli->reattach_engine_ha_data(*this);
 }
 
 bool THD::is_engine_ha_data_detached() const {
@@ -3117,7 +3117,7 @@ bool THD::is_current_stmt_binlog_log_replica_updates_disabled() const {
 }
 
 bool THD::is_current_stmt_binlog_enabled_and_caches_empty() const {
-  return mysql_bin_log.is_current_stmt_binlog_enabled_and_caches_empty(this);
+  return mysql_bin_log.is_current_stmt_binlog_enabled_and_caches_empty(*this);
 }
 
 bool THD::is_current_stmt_binlog_row_enabled_with_write_set_extraction() const {
@@ -3147,12 +3147,12 @@ bool THD::Query_plan::is_single_table_plan() const {
 
 const String THD::normalized_query() {
   m_normalized_query.mem_free();
-  lex->unit->print(this, &m_normalized_query, QT_NORMALIZED_FORMAT);
+  lex->unit->print(*this, &m_normalized_query, QT_NORMALIZED_FORMAT);
   return m_normalized_query;
 }
 
-bool add_item_to_list(THD *thd, Item *item) {
-  return thd->lex->query_block->add_item_to_list(item);
+bool add_item_to_list(THD &thd, Item *item) {
+  return thd.lex->query_block->add_item_to_list(item);
 }
 
 THD::Transaction_state::Transaction_state()
@@ -3163,13 +3163,13 @@ THD::Transaction_state::~Transaction_state() { delete m_query_tables_list; }
 
 bool THD::notify_hton_pre_acquire_exclusive(const MDL_key *mdl_key,
                                             bool *victimized) {
-  return ha_notify_exclusive_mdl(this, mdl_key, HA_NOTIFY_PRE_EVENT,
+  return ha_notify_exclusive_mdl(*this, mdl_key, HA_NOTIFY_PRE_EVENT,
                                  victimized);
 }
 
 void THD::notify_hton_post_release_exclusive(const MDL_key *mdl_key) {
   bool unused_arg;
-  ha_notify_exclusive_mdl(this, mdl_key, HA_NOTIFY_POST_EVENT, &unused_arg);
+  ha_notify_exclusive_mdl(*this, mdl_key, HA_NOTIFY_POST_EVENT, &unused_arg);
 }
 
 /**
@@ -3266,7 +3266,7 @@ void THD::cleanup_after_parse_error() {
   sp_head *sp = lex->sphead;
 
   if (sp) {
-    sp->m_parser_data.finish_parsing_sp_body(this);
+    sp->m_parser_data.finish_parsing_sp_body(*this);
     // Do not delete sp_head if is invoked in the context of sp execution,
     // unless the parsing happens as part of preparing.
     // If parsing of a prepared statement fails, thd->lex can be left
@@ -3790,7 +3790,7 @@ void Transactional_ddl_context::init(dd::String_type db,
     Currently, Transactional_ddl_context is used only for CREATE TABLE ... START
     TRANSACTION statement.
   */
-  assert(m_thd->lex->sql_command == SQLCOM_CREATE_TABLE);
+  assert(m_thd.lex->sql_command == SQLCOM_CREATE_TABLE);
   m_db = db;
   m_tablename = tablename;
   m_hton = hton;
@@ -3806,9 +3806,9 @@ void Transactional_ddl_context::rollback() {
     Since the transaction is being rolledback, We need to unlock and close the
     table belonging to this transaction.
   */
-  if (m_thd->lock) mysql_unlock_tables(m_thd, m_thd->lock);
-  m_thd->lock = nullptr;
-  if (m_thd->open_tables) close_thread_table(m_thd, &m_thd->open_tables);
+  if (m_thd.lock) mysql_unlock_tables(m_thd, m_thd.lock);
+  m_thd.lock = nullptr;
+  if (m_thd.open_tables) close_thread_table(m_thd, &m_thd.open_tables);
   table_cache_manager.lock_all_and_tdc();
 
   TABLE_SHARE *share =
@@ -3835,24 +3835,25 @@ void Transactional_ddl_context::rollback() {
 void Transactional_ddl_context::post_ddl() {
   if (!inited()) return;
   if (m_hton && m_hton->post_ddl) {
-    m_hton->post_ddl(m_thd);
+    m_hton->post_ddl(&m_thd);
   }
   m_hton = nullptr;
   m_db = "";
   m_tablename = "";
 }
 
-void my_ok(THD *thd, ulonglong affected_rows, ulonglong id,
+void my_ok(THD &thd, ulonglong affected_rows, ulonglong id,
            const char *message) {
-  thd->set_row_count_func(affected_rows);
-  thd->get_stmt_da()->set_ok_status(affected_rows, id, message);
+  thd.set_row_count_func(affected_rows);
+  thd.get_stmt_da()->set_ok_status(affected_rows, id, message);
 }
 
-void my_eof(THD *thd) {
-  thd->set_row_count_func(-1);
-  thd->get_stmt_da()->set_eof_status(thd);
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(tst);
+void my_eof(THD &thd) {
+  thd.set_row_count_func(-1);
+  thd.get_stmt_da()->set_eof_status(thd);
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+    auto *const tst = static_cast<Transaction_state_tracker *>(
+        thd.session_tracker.get_tracker(TRANSACTION_INFO_TRACKER));
     tst->add_trx_state(thd, TX_RESULT_SET);
   }
 }
@@ -3870,7 +3871,7 @@ const Cost_model_server *THD::cost_model() const {
   }
 }
 
-bool use_sql_fk_checks_for_table(THD *thd, TABLE *table) {
+bool use_sql_fk_checks_for_table(const THD &thd, TABLE *table) {
   return ((table->s->db_type()->flags & HTON_SUPPORTS_SQL_FK) &&
           is_sql_fk_checks_enabled(thd));
 }

@@ -200,7 +200,7 @@ static bool row_purge_reposition_pcur(
             "now SIGNAL pessimistic_row_purge_clust_pause WAIT_FOR "
             "pessimistic_row_purge_clust_continue";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       }
     });
 
@@ -904,7 +904,7 @@ try_again:
       if (node->table == nullptr) {
         /* Tablespace containing SDI table
         is already dropped */
-        dd::release_mdl(thd, node->mdl);
+        dd::release_mdl(*thd, node->mdl);
         node->mdl = nullptr;
       }
     }
@@ -1117,7 +1117,7 @@ try_again:
 
   if (node->table != nullptr) {
     if (node->mysql_table != nullptr) {
-      close_thread_tables(thd);
+      close_thread_tables(*thd);
       node->mysql_table = nullptr;
     }
 

@@ -151,7 +151,7 @@ static uint uniq_read_to_buffer(IO_CACHE *fromfile, Merge_chunk *merge_chunk,
   @retval 0      OK
   @retval other  error
 */
-static int merge_buffers(THD *thd, Uniq_param *param, IO_CACHE *from_file,
+static int merge_buffers(THD &thd, Uniq_param *param, IO_CACHE *from_file,
                          IO_CACHE *to_file, Sort_buffer sort_buffer,
                          Merge_chunk *last_chunk, Merge_chunk_array chunk_array,
                          int flag [[maybe_unused]]) {
@@ -166,7 +166,7 @@ static int merge_buffers(THD *thd, Uniq_param *param, IO_CACHE *from_file,
   Merge_chunk_compare_context *first_cmp_arg;
   DBUG_TRACE;
 
-  thd->inc_status_sort_merge_passes();
+  thd.inc_status_sort_merge_passes();
 
   rec_length = param->rec_length;
 
@@ -243,7 +243,7 @@ static int merge_buffers(THD *thd, Uniq_param *param, IO_CACHE *from_file,
   }
 
   while (queue.size() > 1) {
-    if (thd->killed && !param->not_killable) {
+    if (thd.killed && !param->not_killable) {
       return 1; /* purecov: inspected */
     }
     for (;;) {
@@ -890,7 +890,7 @@ bool Unique::walk(tree_walk_action action, void *walk_action_arg) {
 */
 
 bool Unique::get(TABLE *table) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   table->unique_result.found_records = elements + tree.elements_in_tree;
 
   if (my_b_tell(&file) == 0) {
@@ -969,7 +969,7 @@ err:
 }
 
 bool Unique_on_insert::unique_add(void *ptr) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   Field *key = *m_table->visible_field_ptr();
   if (key->store((const char *)ptr, m_size, &my_charset_bin) != TYPE_OK)
     return true; /* purecov: inspected */
@@ -996,7 +996,7 @@ void Unique_on_insert::reset(bool reinit) {
 bool Unique_on_insert::init() {
   // If it's first run and table haven't been created yet - create it
   if (!m_table && !(m_table = create_duplicate_weedout_tmp_table(
-                        current_thd, m_size, nullptr)))
+                        *current_thd, m_size, nullptr)))
     return true; /* purecov: inspected */
   return false;
 }

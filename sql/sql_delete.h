@@ -46,18 +46,18 @@ class Sql_cmd_delete final : public Sql_cmd_dml {
 
   bool is_single_table_plan() const override { return !multitable; }
 
-  bool accept(THD *thd, Select_lex_visitor *visitor) override;
+  bool accept(THD &thd, Select_lex_visitor *visitor) override;
 
  protected:
-  bool precheck(THD *thd) override;
-  bool check_privileges(THD *thd) override;
+  bool precheck(THD &thd) override;
+  bool check_privileges(THD &thd) override;
 
-  bool prepare_inner(THD *thd) override;
+  bool prepare_inner(THD &thd) override;
 
-  bool execute_inner(THD *thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
-  bool delete_from_single_table(THD *thd);
+  bool delete_from_single_table(THD &thd);
 
   bool multitable;
   /**
@@ -79,6 +79,6 @@ table_map GetImmediateDeleteTables(const JOIN *join, table_map delete_tables);
 /// of rows. Specifically, it raises an error if there is a full table scan or
 /// full index scan of one of the tables deleted from, and there is no LIMIT
 /// clause.
-bool CheckSqlSafeUpdate(THD *thd, const JOIN *join);
+bool CheckSqlSafeUpdate(THD &thd, const JOIN *join);
 
 #endif /* SQL_DELETE_INCLUDED */

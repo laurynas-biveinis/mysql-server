@@ -326,7 +326,7 @@ class Shared_multi_map : public Multi_map_base<T> {
     @retval      false    Otherwise.
   */
 
-  bool reset(THD *thd);
+  bool reset(THD &thd);
 
   /**
     Set capacity of the shared map.

@@ -493,7 +493,7 @@ const TABLE_FIELD_DEF Acl_table_intact::mysql_acl_table_defs[] = {
     {MYSQL_DYNAMIC_PRIV_FIELD_COUNT, mysql_dynamic_priv_table_fields},
     {MYSQL_PASSWORD_HISTORY_FIELD_COUNT, mysql_password_history_table_fields}};
 
-static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
+static bool acl_tables_setup_for_write_and_acquire_mdl(THD &thd,
                                                        Table_ref *tables);
 /**
   A helper function to commit statement transaction and close
@@ -506,9 +506,9 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
   @note This function also rollbacks the transaction if rollback was
         requested (e.g. as result of deadlock).
 */
-void commit_and_close_mysql_tables(THD *thd) {
+void commit_and_close_mysql_tables(THD &thd) {
   /* Transaction rollback request by SE is unlikely. Still we handle it. */
-  if (thd->transaction_rollback_request) {
+  if (thd.transaction_rollback_request) {
     trans_rollback_stmt(thd);
     trans_rollback_implicit(thd);
   } else {
@@ -576,20 +576,20 @@ Access_bitmask get_access(TABLE *form, uint fieldnr, uint *next_field) {
 
 */
 Acl_change_notification::Acl_change_notification(
-    THD *thd, enum_sql_command op, const List<LEX_USER> *stmt_users,
+    THD &thd, enum_sql_command op, const List<LEX_USER> *stmt_users,
     std::set<LEX_USER *> *rewrite_users, const List<LEX_CSTRING> *dynamic_privs)
-    : db{thd->db().str, thd->db().length},
+    : db{thd.db().str, thd.db().length},
       operation(op),
       users(stmt_users ? *stmt_users : empty_users),
       rewrite_user_params(rewrite_users),
       dynamic_privs(dynamic_privs ? *dynamic_privs : empty_dynamic_privs) {}
 
-void acl_notify_htons(THD *thd, enum_sql_command operation,
+void acl_notify_htons(THD &thd, enum_sql_command operation,
                       const List<LEX_USER> *users,
                       std::set<LEX_USER *> *rewrite_users,
                       const List<LEX_CSTRING> *dynamic_privs) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("db: %s query: '%s'", thd->db().str, thd->query().str));
+  DBUG_PRINT("enter", ("db: %s query: '%s'", thd.db().str, thd.query().str));
   Acl_change_notification notice(thd, operation, users, rewrite_users,
                                  dynamic_privs);
   ha_acl_notify(thd, &notice);
@@ -607,7 +607,7 @@ void acl_notify_htons(THD *thd, enum_sql_command operation,
 */
 
 static bool acl_end_trans_and_close_tables(
-    THD *thd, bool rollback_transaction,
+    THD &thd, bool rollback_transaction,
     Lock_state_list *modified_user_lock_state_list) {
   bool result;
 
@@ -632,7 +632,7 @@ static bool acl_end_trans_and_close_tables(
     ACL DDL operations must acquire IX Backup Lock in order to be mutually
     exclusive with LOCK INSTANCE FOR BACKUP.
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::BACKUP_LOCK, "", "", MDL_INTENTION_EXCLUSIVE));
 
   if (rollback_transaction) {
@@ -657,7 +657,7 @@ static bool acl_end_trans_and_close_tables(
     reload_acl_caches(thd, true, true, modified_user_lock_state_list);
     close_thread_tables(thd);
   }
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
 
   return result;
 }
@@ -688,7 +688,7 @@ static bool acl_end_trans_and_close_tables(
 */
 
 bool log_and_commit_acl_ddl(
-    THD *thd, bool transactional_tables,
+    THD &thd, bool transactional_tables,
     std::set<LEX_USER *> *extra_users,                /* = NULL */
     Rewrite_params *rewrite_params,                   /* = NULL */
     bool extra_error,                                 /* = false */
@@ -696,8 +696,7 @@ bool log_and_commit_acl_ddl(
     Lock_state_list *modified_user_lock_state_list) { /* = nullptr */
   bool result = false;
   DBUG_TRACE;
-  assert(thd);
-  result = thd->is_error() || extra_error || thd->transaction_rollback_request;
+  result = thd.is_error() || extra_error || thd.transaction_rollback_request;
   /* Write to binlog and textlogs only if there is no error */
   if (!result) {
     String rlb;
@@ -710,15 +709,15 @@ bool log_and_commit_acl_ddl(
       LEX_CSTRING query;
       enum_sql_command command;
       size_t num_extra_users = extra_users ? extra_users->size() : 0;
-      command = thd->lex->sql_command;
+      command = thd.lex->sql_command;
       if (mysql_bin_log.is_open()) {
-        query.str = thd->rewritten_query().length()
-                        ? thd->rewritten_query().ptr()
-                        : thd->query().str;
+        query.str = thd.rewritten_query().length()
+                        ? thd.rewritten_query().ptr()
+                        : thd.query().str;
 
-        query.length = thd->rewritten_query().length()
-                           ? thd->rewritten_query().length()
-                           : thd->query().length;
+        query.length = thd.rewritten_query().length()
+                           ? thd.rewritten_query().length()
+                           : thd.query().length;
 
         /* Write to binary log */
         result = (write_bin_log(thd, false, query.str, query.length,
@@ -785,13 +784,13 @@ bool log_and_commit_acl_ddl(
   return result;
 }
 
-static void get_grantor(THD *thd, char *grantor) {
-  const char *user = thd->security_context()->user().str;
-  const char *host = thd->security_context()->host_or_ip().str;
+static void get_grantor(THD &thd, char *grantor) {
+  const char *user = thd.security_context()->user().str;
+  const char *host = thd.security_context()->host_or_ip().str;
 
-  if (thd->slave_thread && thd->has_invoker()) {
-    user = thd->get_invoker_user().str;
-    host = thd->get_invoker_host().str;
+  if (thd.slave_thread && thd.has_invoker()) {
+    user = thd.get_invoker_user().str;
+    host = thd.get_invoker_host().str;
   }
   strxmov(grantor, user, "@", host, NullS);
 }
@@ -828,7 +827,7 @@ void acl_print_ha_error(int handler_error) {
                   processing subsequent user specified in the ACL statement.
     @retval  < 0  Error.
 */
-static int compatibility_replace_db_table(THD *thd, TABLE *table,
+static int compatibility_replace_db_table(THD &thd, TABLE *table,
                                           const char *db, const LEX_USER &combo,
                                           Access_bitmask rights,
                                           bool revoke_grant) {
@@ -842,7 +841,7 @@ static int compatibility_replace_db_table(THD *thd, TABLE *table,
   DBUG_TRACE;
 
   assert(initialized);
-  assert(thd->variables.original_server_version < 80300);
+  assert(thd.variables.original_server_version < 80300);
 
   if (table_intact.check(table, ACL_TABLES::TABLE_DB)) return -1;
 
@@ -957,9 +956,8 @@ table_error:
   @retval true   a compatibility mode is required
   @retval false  a compatibility mode is not required
 */
-inline bool compatibility_mode(const THD *thd, uint32_t fix_version) {
-  assert(thd);
-  return (thd->variables.original_server_version < fix_version);
+inline bool compatibility_mode(const THD &thd, uint32_t fix_version) {
+  return (thd.variables.original_server_version < fix_version);
 }
 
 /**
@@ -982,7 +980,7 @@ inline bool compatibility_mode(const THD *thd, uint32_t fix_version) {
     @retval  < 0  Error.
 */
 
-int replace_db_table(THD *thd, TABLE *table, const char *db,
+int replace_db_table(THD &thd, TABLE *table, const char *db,
                      const LEX_USER &combo, Access_bitmask rights,
                      bool revoke_grant, bool all_current_privileges) {
   uint i;
@@ -1141,7 +1139,7 @@ table_error:
   @retval  < 0  Error.
 */
 
-int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
+int replace_proxies_priv_table(THD &thd, TABLE *table, const LEX_USER *user,
                                const LEX_USER *proxied_user,
                                bool with_grant_arg, bool revoke_grant) {
   bool old_row_exists = false;
@@ -1289,7 +1287,7 @@ table_error:
                   processing subsequent user specified in the ACL statement.
 */
 
-int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
+int replace_column_table(THD &thd, GRANT_TABLE *g_t, TABLE *table,
                          const LEX_USER &combo, List<LEX_COLUMN> &columns,
                          const char *db, const char *table_name,
                          Access_bitmask rights, bool revoke_grant) {
@@ -1395,7 +1393,7 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
     }
 
     my_timeval tm;
-    tm = thd->query_start_timeval_trunc(0);
+    tm = thd.query_start_timeval_trunc(0);
     table->field[5]->store_timestamp(&tm);
 
     table->field[6]->store((longlong)get_rights_for_column(column_rights),
@@ -1446,7 +1444,7 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
         goto end;
       }
       grant_column =
-          new (thd->mem_root) GRANT_COLUMN(column->column, column_rights);
+          new (thd.mem_root) GRANT_COLUMN(column->column, column_rights);
       g_t->hash_columns.emplace(
           grant_column->column,
           unique_ptr_destroy_only<GRANT_COLUMN>(grant_column));
@@ -1566,7 +1564,7 @@ end:
 */
 
 static int compatibility_replace_table_table(
-    THD *thd, GRANT_TABLE *grant_table,
+    THD &thd, GRANT_TABLE *grant_table,
     std::unique_ptr<GRANT_TABLE, Destroy_only<GRANT_TABLE>>
         *deleted_grant_table,
     TABLE *table, const LEX_USER &combo, const char *db, const char *table_name,
@@ -1579,7 +1577,7 @@ static int compatibility_replace_table_table(
   Acl_table_intact table_intact(thd);
   DBUG_TRACE;
 
-  assert(thd->variables.original_server_version < 80300);
+  assert(thd.variables.original_server_version < 80300);
 
   if (table_intact.check(table, ACL_TABLES::TABLE_TABLES_PRIV)) return -1;
 
@@ -1650,7 +1648,7 @@ static int compatibility_replace_table_table(
   table->field[4]->store(grantor, strlen(grantor), system_charset_info);
 
   my_timeval tm;
-  tm = thd->query_start_timeval_trunc(0);
+  tm = thd.query_start_timeval_trunc(0);
   table->field[5]->store_timestamp(&tm);
 
   table->field[6]->store((longlong)store_table_rights, true);
@@ -1730,7 +1728,7 @@ table_error:
 
 */
 
-int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
+int replace_table_table(THD &thd, GRANT_TABLE *grant_table,
                         std::unique_ptr<GRANT_TABLE, Destroy_only<GRANT_TABLE>>
                             *deleted_grant_table,
                         TABLE *table, const LEX_USER &combo, const char *db,
@@ -1824,7 +1822,7 @@ int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
   table->field[4]->store(grantor, strlen(grantor), system_charset_info);
 
   my_timeval tm;
-  tm = thd->query_start_timeval_trunc(0);
+  tm = thd.query_start_timeval_trunc(0);
   table->field[5]->store_timestamp(&tm);
 
   table->field[6]->store((longlong)store_table_rights, true);
@@ -1902,7 +1900,7 @@ table_error:
   continue processing subsequent user specified in the ACL statement.
 */
 
-int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
+int replace_routine_table(THD &thd, GRANT_NAME *grant_name, TABLE *table,
                           const LEX_USER &combo, const char *db,
                           const char *routine_name, Acl_type routine_acl_type,
                           Access_bitmask rights, bool revoke_grant,
@@ -2014,7 +2012,7 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
   table->field[6]->store((longlong)store_proc_rights, true);
 
   my_timeval tm;
-  tm = thd->query_start_timeval_trunc(0);
+  tm = thd.query_start_timeval_trunc(0);
   table->field[7]->store_timestamp(&tm);
 
   rights = fix_rights_for_procedure(store_proc_rights);
@@ -2141,7 +2139,7 @@ class acl_tables_setup_for_write_and_acquire_mdl_error_handler
     @param [in] msg           Message string. Unused.
   */
 
-  bool handle_condition(THD *thd [[maybe_unused]], uint sql_errno,
+  bool handle_condition(THD &thd [[maybe_unused]], uint sql_errno,
                         const char *sqlstate [[maybe_unused]],
                         Sql_condition::enum_severity_level *level
                         [[maybe_unused]],
@@ -2172,7 +2170,7 @@ class acl_tables_setup_for_write_and_acquire_mdl_error_handler
     @retval false OK
     @retval true  Error
 */
-static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
+static bool acl_tables_setup_for_write_and_acquire_mdl(THD &thd,
                                                        Table_ref *tables) {
   /*
     This function is called perform an ACL DDL operation
@@ -2211,8 +2209,8 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
 
   MDL_request_list mdl_requests;
 
-  if (thd->global_read_lock.can_acquire_protection()) return true;
-  MDL_request *global_ix_request = new (thd->mem_root) MDL_request;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
+  MDL_request *global_ix_request = new (thd.mem_root) MDL_request;
   if (global_ix_request == nullptr) {
     my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), sizeof(MDL_request));
     return true;
@@ -2222,7 +2220,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
   mdl_requests.push_front(global_ix_request);
 
-  MDL_request *backup_request = new (thd->mem_root) MDL_request;
+  MDL_request *backup_request = new (thd.mem_root) MDL_request;
   if (backup_request == nullptr) {
     my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), sizeof(MDL_request));
     return true;
@@ -2233,7 +2231,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
   mdl_requests.push_front(backup_request);
 
   for (int idx = 0; idx < ACL_TABLES::LAST_ENTRY; ++idx) {
-    MDL_request *sro_request = new (thd->mem_root) MDL_request;
+    MDL_request *sro_request = new (thd.mem_root) MDL_request;
     if (sro_request == nullptr) {
       my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), sizeof(MDL_request));
       return true;
@@ -2243,7 +2241,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
                      MDL_TRANSACTION);
     mdl_requests.push_front(sro_request);
 
-    MDL_request *sw_request = new (thd->mem_root) MDL_request;
+    MDL_request *sw_request = new (thd.mem_root) MDL_request;
     if (sw_request == nullptr) {
       my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), sizeof(MDL_request));
       return true;
@@ -2255,7 +2253,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
   }
 
   acl_tables_setup_for_write_and_acquire_mdl_error_handler handler;
-  thd->push_internal_handler(&handler);
+  thd.push_internal_handler(&handler);
   bool mdl_acquire_error = false;
   for (;;) {
     handler.reset_hit_deadlock();
@@ -2294,15 +2292,15 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
       of ER_DEADLOCK_ERROR. However, there won't be any error
       set in THD thatnks to custom error handler.
     */
-    mdl_acquire_error = thd->mdl_context.acquire_locks(
-        &mdl_requests, thd->variables.lock_wait_timeout);
+    mdl_acquire_error = thd.mdl_context.acquire_locks(
+        &mdl_requests, thd.variables.lock_wait_timeout);
     /* Retry acquire_locks only if there was a deadlock */
     if (mdl_acquire_error && handler.hit_deadlock())
       continue;
     else
       break;
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   return mdl_acquire_error;
 }
@@ -2325,7 +2323,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
          this function.
 */
 
-int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
+int open_grant_tables(THD &thd, Table_ref *tables, bool *transactional_tables) {
   DBUG_TRACE;
 
   if (!initialized) {
@@ -2335,7 +2333,7 @@ int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
 
   *transactional_tables = false;
 
-  DEBUG_SYNC(thd, "wl14084_acl_ddl_before_mdl_acquisition");
+  DEBUG_SYNC(&thd, "wl14084_acl_ddl_before_mdl_acquisition");
 
   if (acl_tables_setup_for_write_and_acquire_mdl(thd, tables)) return -1;
 
@@ -2343,16 +2341,16 @@ int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
     GRANT and REVOKE are applied the slave in/exclusion rules as they are
     some kind of updates to the mysql.% tables.
   */
-  if (thd->slave_thread && thd->rli_slave->rpl_filter->is_on()) {
+  if (thd.slave_thread && thd.rli_slave->rpl_filter->is_on()) {
     /*
       The tables must be marked "updating" so that tables_ok() takes them into
       account in tests.
     */
     for (auto i = 0; i < ACL_TABLES::LAST_ENTRY; i++) tables[i].updating = true;
 
-    if (!(thd->sp_runtime_ctx ||
-          thd->rli_slave->rpl_filter->tables_ok(nullptr, tables))) {
-      thd->mdl_context.release_transactional_locks();
+    if (!(thd.sp_runtime_ctx ||
+          thd.rli_slave->rpl_filter->tables_ok(nullptr, tables))) {
+      thd.mdl_context.release_transactional_locks();
       return 1;
     }
 
@@ -2364,10 +2362,10 @@ int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
                      MYSQL_OPEN_IGNORE_FLUSH;
   if (open_and_lock_tables(thd, tables,
                            flags)) {  // This should never happen
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     return -1;
   }
-  DEBUG_SYNC(thd, "wl14084_after_table_locks");
+  DEBUG_SYNC(&thd, "wl14084_after_table_locks");
   DBUG_EXECUTE_IF("wl14084_acl_ddl_after_table_lock_trigger_timeout",
                   sleep(2););
   if (check_engine_type_for_acl_table(tables, true) ||

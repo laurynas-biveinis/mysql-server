@@ -229,8 +229,8 @@ static int err2mysql(int error) {
   }
   {
     char errbuf[MYSQL_ERRMSG_SIZE];
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING, ER_GET_ERRNO,
-                        ER_THD(current_thd, ER_GET_ERRNO), error,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING, ER_GET_ERRNO,
+                        ER_THD(*current_thd, ER_GET_ERRNO), error,
                         my_strerror(errbuf, MYSQL_ERRMSG_SIZE, error));
   }
   return HA_ERR_INTERNAL_ERROR;
@@ -313,7 +313,7 @@ static void warn_incompatible(const NdbInfo::Table *ndb_tab, bool fatal,
 
   const Sql_condition::enum_severity_level level =
       (fatal ? Sql_condition::SL_WARNING : Sql_condition::SL_NOTE);
-  push_warning(current_thd, level, ERR_INCOMPAT_TABLE_DEF, msg.c_str());
+  push_warning(*current_thd, level, ERR_INCOMPAT_TABLE_DEF, msg.c_str());
 }
 
 int ha_ndbinfo::create(const char *, TABLE *, HA_CREATE_INFO *, dd::Table *) {
@@ -479,7 +479,7 @@ int ha_ndbinfo::rnd_init(bool scan) {
   if (!is_open()) {
     switch (m_impl.m_status) {
       case ha_ndbinfo_impl::Table_Status::OFFLINE_NDBINFO_OFFLINE: {
-        push_warning(current_thd, Sql_condition::SL_NOTE, 1,
+        push_warning(*current_thd, Sql_condition::SL_NOTE, 1,
                      "'NDBINFO' has been started in offline mode "
                      "since the 'NDBCLUSTER' engine is disabled "
                      "or @@global.ndbinfo_offline is turned on "
@@ -490,7 +490,7 @@ int ha_ndbinfo::rnd_init(bool scan) {
         return HA_ERR_NO_CONNECTION;
       case ha_ndbinfo_impl::Table_Status::OFFLINE_UPGRADING: {
         // Upgrade in progress.
-        push_warning(current_thd, Sql_condition::SL_NOTE, 1,
+        push_warning(*current_thd, Sql_condition::SL_NOTE, 1,
                      "This table is not available as the data nodes are not "
                      "upgraded yet - no rows can be returned");
         // Close the table in MySQL Server's table definition cache to force

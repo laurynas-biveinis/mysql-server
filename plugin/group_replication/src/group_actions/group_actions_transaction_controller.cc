@@ -336,7 +336,7 @@ end:
   DBUG_EXECUTE_IF("group_replication_transaction_monitor_end", {
     const char act[] =
         "now wait_for signal.group_replication_wait_on_transaction_monitor_end";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   thd->release_resources();

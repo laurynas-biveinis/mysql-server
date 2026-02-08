@@ -222,7 +222,7 @@ static THD *init_new_thd(Channel_info *channel_info) {
     need to know the start of the stack so that we could check for
     stack overruns.
   */
-  thd_set_thread_stack(thd, (char *)&thd);
+  thd_set_thread_stack(*thd, (char *)&thd);
   thd->store_globals();
 
   return thd;
@@ -295,17 +295,17 @@ static void *handle_connection(void *arg) {
     const MYSQL_SOCKET socket =
         thd->get_protocol_classic()->get_vio()->mysql_socket;
     mysql_socket_set_thread_owner(socket);
-    thd_manager->add_thd(thd);
+    thd_manager->add_thd(*thd);
 
-    if (thd_prepare_connection(thd))
+    if (thd_prepare_connection(*thd))
       handler_manager->inc_aborted_connects();
     else {
-      while (thd_connection_alive(thd)) {
-        if (do_command(thd)) break;
+      while (thd_connection_alive(*thd)) {
+        if (do_command(*thd)) break;
       }
-      end_connection(thd);
+      end_connection(*thd);
     }
-    close_connection(thd, 0, false, false);
+    close_connection(*thd, 0, false, false);
 
     thd->get_stmt_da()->reset_diagnostics_area();
     thd->release_resources();
@@ -314,7 +314,7 @@ static void *handle_connection(void *arg) {
 #if OPENSSL_VERSION_NUMBER < 0x10100000L
     ERR_remove_thread_state(nullptr);
 #endif /* OPENSSL_VERSION_NUMBER < 0x10100000L */
-    thd_manager->remove_thd(thd);
+    thd_manager->remove_thd(*thd);
     Connection_handler_manager::dec_connection_count();
 
 #ifdef HAVE_PSI_THREAD_INTERFACE

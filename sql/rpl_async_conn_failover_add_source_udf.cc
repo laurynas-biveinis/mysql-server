@@ -91,9 +91,9 @@ char *Rpl_async_conn_failover_add_source::add_source(UDF_INIT *, UDF_ARGS *args,
 
     if (args->arg_count > 3 && args->lengths[3] > 0) {
       push_warning(
-          current_thd, Sql_condition::SL_WARNING,
+          *current_thd, Sql_condition::SL_WARNING,
           ER_WARN_ASYNC_CONN_FAILOVER_NETWORK_NAMESPACE,
-          ER_THD(current_thd, ER_WARN_ASYNC_CONN_FAILOVER_NETWORK_NAMESPACE));
+          ER_THD(*current_thd, ER_WARN_ASYNC_CONN_FAILOVER_NETWORK_NAMESPACE));
     }
   }
 

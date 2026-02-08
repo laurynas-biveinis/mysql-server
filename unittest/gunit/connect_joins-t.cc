@@ -77,7 +77,7 @@ TEST_F(ConnectJoinTest, SemiJoin) {
   // This will set up the access paths.
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/2, join->qep_tab, m_thd,
+      /*last_idx=*/2, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -137,7 +137,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithInnerJoin) {
   // Create access paths now.
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -211,7 +211,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithMultiEqual) {
 
   COND_EQUAL *cond_equal = nullptr;
   // Generate multi-equalities.
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   JOIN_TAB *map2table[3];
@@ -222,7 +222,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithMultiEqual) {
     map2table[i] = &query_block->join->join_tab[i];
   Item **where_cond = &query_block->join->where_cond;
   *where_cond =
-      substitute_for_best_equal_field(m_thd, query_block->join->where_cond,
+      substitute_for_best_equal_field(*m_thd, query_block->join->where_cond,
                                       query_block->join->cond_equal, map2table);
   EXPECT_EQ("((t3.x = t1.x) and (t2.x = t1.x))", ItemToString(*where_cond));
 
@@ -233,7 +233,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithMultiEqual) {
     JOIN_TAB *join_tab = &query_block->join->join_tab[i];
     table_map used_tables = join_tab->prefix_tables();
     table_map current_map = 1ULL << i;
-    cond = make_cond_for_table(m_thd, *where_cond, used_tables, current_map,
+    cond = make_cond_for_table(*m_thd, *where_cond, used_tables, current_map,
                                /*exclude_expensive_cond=*/false);
     if (cond) join->qep_tab[join_tab->idx()].set_condition(cond);
   }
@@ -248,7 +248,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithMultiEqual) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -323,7 +323,7 @@ TEST_F(ConnectJoinTest, OuterJoin) {
 
   COND_EQUAL *cond_equal = nullptr;
   // Generate multi-equalities
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   JOIN_TAB *map2table[3];
@@ -334,7 +334,7 @@ TEST_F(ConnectJoinTest, OuterJoin) {
     map2table[i] = &query_block->join->join_tab[i];
   Item **where_cond = &query_block->join->where_cond;
   *where_cond =
-      substitute_for_best_equal_field(m_thd, query_block->join->where_cond,
+      substitute_for_best_equal_field(*m_thd, query_block->join->where_cond,
                                       query_block->join->cond_equal, map2table);
   EXPECT_EQ("(t1.x = t2.x)", ItemToString(*where_cond));
 
@@ -345,7 +345,7 @@ TEST_F(ConnectJoinTest, OuterJoin) {
     JOIN_TAB *join_tab = &query_block->join->join_tab[i];
     table_map used_tables = join_tab->prefix_tables();
     table_map current_map = 1ULL << i;
-    cond = make_cond_for_table(m_thd, *where_cond, used_tables, current_map,
+    cond = make_cond_for_table(*m_thd, *where_cond, used_tables, current_map,
                                /*exclude_expensive_cond=*/false);
     if (cond)
       join->qep_tab[join_tab->idx()].set_condition(cond);
@@ -389,7 +389,7 @@ TEST_F(ConnectJoinTest, OuterJoin) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -479,7 +479,7 @@ TEST_F(ConnectJoinTest, OuterJoinInSemiJoin) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -551,7 +551,7 @@ TEST_F(ConnectJoinTest, SemiJoinInOuterJoin) {
 
   COND_EQUAL *cond_equal = nullptr;
   // Generate multi-equalities
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   JOIN_TAB *map2table[3];
@@ -562,7 +562,7 @@ TEST_F(ConnectJoinTest, SemiJoinInOuterJoin) {
     map2table[i] = &query_block->join->join_tab[i];
   Item **where_cond = &query_block->join->where_cond;
   *where_cond =
-      substitute_for_best_equal_field(m_thd, query_block->join->where_cond,
+      substitute_for_best_equal_field(*m_thd, query_block->join->where_cond,
                                       query_block->join->cond_equal, map2table);
   EXPECT_EQ("((t3.x = t1.x) and (t2.x = t1.x))", ItemToString(*where_cond));
 
@@ -572,7 +572,7 @@ TEST_F(ConnectJoinTest, SemiJoinInOuterJoin) {
     JOIN_TAB *join_tab = &query_block->join->join_tab[i];
     table_map used_tables = join_tab->prefix_tables();
     table_map current_map = 1ULL << i;
-    cond = make_cond_for_table(m_thd, *where_cond, used_tables, current_map,
+    cond = make_cond_for_table(*m_thd, *where_cond, used_tables, current_map,
                                /*exclude_expensive_cond=*/false);
     if (cond) join->qep_tab[join_tab->idx()].set_condition(cond);
   }
@@ -600,7 +600,7 @@ TEST_F(ConnectJoinTest, SemiJoinInOuterJoin) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -673,7 +673,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithNotEqual) {
 
   COND_EQUAL *cond_equal = nullptr;
   // Generate multi-equalities.
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   JOIN_TAB *map2table[4];
@@ -684,7 +684,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithNotEqual) {
     map2table[i] = &query_block->join->join_tab[i];
   Item **where_cond = &query_block->join->where_cond;
   *where_cond =
-      substitute_for_best_equal_field(m_thd, query_block->join->where_cond,
+      substitute_for_best_equal_field(*m_thd, query_block->join->where_cond,
                                       query_block->join->cond_equal, map2table);
   EXPECT_EQ(
       "((t4.x = t1.x) and (t3.x = t1.x) and (t2.x = t1.x) and (t3.y <> t4.y))",
@@ -697,7 +697,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithNotEqual) {
     JOIN_TAB *join_tab = &query_block->join->join_tab[i];
     table_map used_tables = join_tab->prefix_tables();
     table_map current_map = 1ULL << i;
-    cond = make_cond_for_table(m_thd, *where_cond, used_tables, current_map,
+    cond = make_cond_for_table(*m_thd, *where_cond, used_tables, current_map,
                                /*exclude_expensive_cond=*/false);
     if (cond) join->qep_tab[join_tab->idx()].set_condition(cond);
   }
@@ -712,7 +712,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithNotEqual) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/4, join->qep_tab, m_thd,
+      /*last_idx=*/4, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);

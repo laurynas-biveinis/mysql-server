@@ -124,10 +124,10 @@
 #define GET_LOCK_UNLOCK 1
 #define GET_LOCK_STORE_LOCKS 2
 
-static MYSQL_LOCK *get_lock_data(THD *thd, TABLE **table_ptr, size_t count,
+static MYSQL_LOCK *get_lock_data(THD &thd, TABLE **table_ptr, size_t count,
                                  uint flags);
-static int lock_external(THD *thd, TABLE **table, uint count);
-static int unlock_external(THD *thd, TABLE **table, uint count);
+static int lock_external(THD &thd, TABLE **table, uint count);
+static int unlock_external(THD &thd, TABLE **table, uint count);
 static void print_lock_error(int error, const char *);
 
 /* Map the return value of thr_lock to an error from errmsg.txt */
@@ -142,7 +142,7 @@ static int thr_lock_errno_to_mysql[] = {0, ER_LOCK_ABORTED,
   @param flags Lock flags
   @return 0 if all the check passed, non zero if a check failed.
 */
-static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
+static int lock_tables_check(THD &thd, TABLE **tables, size_t count,
                              uint flags) {
   uint system_count = 0, i = 0;
   /*
@@ -153,7 +153,7 @@ static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
 
   DBUG_TRACE;
 
-  log_table_write_query = is_log_table_write_query(thd->lex->sql_command);
+  log_table_write_query = is_log_table_write_query(thd.lex->sql_command);
 
   for (i = 0; i < count; i++) {
     TABLE *t = tables[i];
@@ -175,7 +175,7 @@ static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
         since this would be a DOS attack.
       */
       if (t->reginfo.lock_type >= TL_READ_NO_INSERT ||
-          thd->lex->sql_command == SQLCOM_LOCK_TABLES) {
+          thd.lex->sql_command == SQLCOM_LOCK_TABLES) {
         my_error(ER_CANT_LOCK_LOG_TABLE, MYF(0));
         return 1;
       }
@@ -198,7 +198,7 @@ static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
       of MDL_SHARED_READ or stronger type).
     */
     assert(t->s->tmp_table ||
-           thd->mdl_context.owns_equal_or_stronger_lock(
+           thd.mdl_context.owns_equal_or_stronger_lock(
                MDL_key::TABLE, t->s->db.str, t->s->table_name.str,
                t->reginfo.lock_type >= TL_WRITE_ALLOW_WRITE ? MDL_SHARED_WRITE
                                                             : MDL_SHARED_READ));
@@ -272,12 +272,12 @@ static void reset_lock_data(MYSQL_LOCK *sql_lock) {
    @param count        The number of tables to lock.
 */
 
-static void track_table_access(THD *thd, TABLE **tables, size_t count) {
-  TX_TRACKER_GET(tst);
+static void track_table_access(THD &thd, TABLE **tables, size_t count) {
+  TX_TRACKER_GET(thd, tst);
   enum enum_tx_state s;
 
   while (count--) {
-    TABLE *t = tables[count];
+    auto *t = tables[count];
 
     if (t) {
       s = tst->calc_trx_state(t->reginfo.lock_type,
@@ -314,13 +314,13 @@ static void reset_lock_data_and_free(MYSQL_LOCK **mysql_lock) {
    @retval  NULL if an error or if wait on a lock was killed.
 */
 
-MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **tables, size_t count,
+MYSQL_LOCK *mysql_lock_tables(THD &thd, TABLE **tables, size_t count,
                               uint flags) {
   int rc;
   MYSQL_LOCK *sql_lock;
   const ulong timeout = (flags & MYSQL_LOCK_IGNORE_TIMEOUT)
                             ? LONG_TIMEOUT
-                            : thd->variables.lock_wait_timeout;
+                            : thd.variables.lock_wait_timeout;
 
   DBUG_TRACE;
 
@@ -329,12 +329,12 @@ MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **tables, size_t count,
   if (!(sql_lock = get_lock_data(thd, tables, count, GET_LOCK_STORE_LOCKS)))
     return nullptr;
 
-  if (!(thd->state_flags & Open_tables_state::SYSTEM_TABLES))
-    THD_STAGE_INFO(thd, stage_system_lock);
+  if (!(thd.state_flags & Open_tables_state::SYSTEM_TABLES))
+    THD_STAGE_INFO(&thd, stage_system_lock);
 
   const ulonglong lock_start_usec = my_micro_time();
 
-  DBUG_PRINT("info", ("thd->proc_info %s", thd->proc_info()));
+  DBUG_PRINT("info", ("thd->proc_info %s", thd.proc_info()));
   if (sql_lock->table_count &&
       lock_external(thd, sql_lock->table, sql_lock->table_count)) {
     /* Clear the lock type of all lock data to avoid reusage. */
@@ -348,37 +348,37 @@ MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **tables, size_t count,
   /* Lock on the copied half of the lock data array. */
   rc = thr_lock_errno_to_mysql[(int)thr_multi_lock(
       sql_lock->locks + sql_lock->lock_count, sql_lock->lock_count,
-      &thd->lock_info, timeout)];
+      &thd.lock_info, timeout)];
 
   DBUG_EXECUTE_IF("mysql_lock_tables_kill_query",
-                  thd->killed = THD::KILL_QUERY;);
+                  thd.killed = THD::KILL_QUERY;);
 
   if (rc) {
     if (sql_lock->table_count)
       (void)unlock_external(thd, sql_lock->table, sql_lock->table_count);
     reset_lock_data_and_free(&sql_lock);
-    if (!thd->killed) my_error(rc, MYF(0));
+    if (!thd.killed) my_error(rc, MYF(0));
   }
 
 end:
-  if (!(flags & MYSQL_OPEN_IGNORE_KILLED) && thd->killed) {
-    thd->send_kill_message();
+  if (!(flags & MYSQL_OPEN_IGNORE_KILLED) && thd.killed) {
+    thd.send_kill_message();
     if (sql_lock) {
       mysql_unlock_tables(thd, sql_lock);
       sql_lock = nullptr;
     }
   }
 
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE)
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE)
     track_table_access(thd, tables, count);
 
   const ulonglong lock_end_usec = my_micro_time();
-  thd->inc_lock_usec(lock_end_usec - lock_start_usec);
+  thd.inc_lock_usec(lock_end_usec - lock_start_usec);
 
   return sql_lock;
 }
 
-static int lock_external(THD *thd, TABLE **tables, uint count) {
+static int lock_external(THD &thd, TABLE **tables, uint count) {
   uint i;
   int lock_type, error;
   DBUG_TRACE;
@@ -392,11 +392,11 @@ static int lock_external(THD *thd, TABLE **tables, uint count) {
          (*tables)->reginfo.lock_type <= TL_READ_NO_INSERT))
       lock_type = F_RDLCK;
 
-    if ((error = (*tables)->file->ha_external_lock(thd, lock_type))) {
+    if ((error = (*tables)->file->ha_external_lock(&thd, lock_type))) {
       print_lock_error(error, (*tables)->file->table_type());
       while (--i) {
         tables--;
-        (*tables)->file->ha_external_lock(thd, F_UNLCK);
+        (*tables)->file->ha_external_lock(&thd, F_UNLCK);
         (*tables)->current_lock = F_UNLCK;
       }
       return error;
@@ -408,7 +408,7 @@ static int lock_external(THD *thd, TABLE **tables, uint count) {
   return 0;
 }
 
-void mysql_unlock_tables(THD *thd, MYSQL_LOCK *sql_lock) {
+void mysql_unlock_tables(THD &thd, MYSQL_LOCK *sql_lock) {
   DBUG_TRACE;
   if (sql_lock->lock_count)
     thr_multi_unlock(sql_lock->locks, sql_lock->lock_count);
@@ -423,7 +423,7 @@ void mysql_unlock_tables(THD *thd, MYSQL_LOCK *sql_lock) {
   This will work even if get_lock_data fails (next unlock will free all)
 */
 
-void mysql_unlock_some_tables(THD *thd, TABLE **table, uint count) {
+void mysql_unlock_some_tables(THD &thd, TABLE **table, uint count) {
   MYSQL_LOCK *sql_lock;
   if ((sql_lock = get_lock_data(thd, table, count, GET_LOCK_UNLOCK)))
     mysql_unlock_tables(thd, sql_lock);
@@ -433,7 +433,7 @@ void mysql_unlock_some_tables(THD *thd, TABLE **table, uint count) {
   unlock all tables locked for read.
 */
 
-void mysql_unlock_read_tables(THD *thd, MYSQL_LOCK *sql_lock) {
+void mysql_unlock_read_tables(THD &thd, MYSQL_LOCK *sql_lock) {
   uint i, found;
   DBUG_TRACE;
 
@@ -490,7 +490,7 @@ void mysql_unlock_read_tables(THD *thd, MYSQL_LOCK *sql_lock) {
   @param  table           the table to unlock
 */
 
-void mysql_lock_remove(THD *thd, MYSQL_LOCK *locked, TABLE *table) {
+void mysql_lock_remove(THD &thd, MYSQL_LOCK *locked, TABLE *table) {
   if (locked) {
     uint i;
     for (i = 0; i < locked->table_count; i++) {
@@ -552,7 +552,7 @@ void mysql_lock_remove(THD *thd, MYSQL_LOCK *locked, TABLE *table) {
   @param table	   Table that should be removed from lock queue
 */
 
-void mysql_lock_abort_for_thread(THD *thd, TABLE *table) {
+void mysql_lock_abort_for_thread(THD &thd, TABLE *table) {
   MYSQL_LOCK *locked;
   DBUG_TRACE;
 
@@ -609,7 +609,7 @@ MYSQL_LOCK *mysql_lock_merge(MYSQL_LOCK *a, MYSQL_LOCK *b) {
 
 /** Unlock a set of external. */
 
-static int unlock_external(THD *thd, TABLE **table, uint count) {
+static int unlock_external(THD &thd, TABLE **table, uint count) {
   int error, error_code;
   DBUG_TRACE;
 
@@ -617,7 +617,7 @@ static int unlock_external(THD *thd, TABLE **table, uint count) {
   do {
     if ((*table)->current_lock != F_UNLCK) {
       (*table)->current_lock = F_UNLCK;
-      if ((error = (*table)->file->ha_external_lock(thd, F_UNLCK))) {
+      if ((error = (*table)->file->ha_external_lock(&thd, F_UNLCK))) {
         error_code = error;
         print_lock_error(error_code, (*table)->file->table_type());
       }
@@ -638,7 +638,7 @@ static int unlock_external(THD *thd, TABLE **table, uint count) {
            - GET_LOCK_STORE_LOCKS : Store lock info in TABLE
 */
 
-static MYSQL_LOCK *get_lock_data(THD *thd, TABLE **table_ptr, size_t count,
+static MYSQL_LOCK *get_lock_data(THD &thd, TABLE **table_ptr, size_t count,
                                  uint flags) {
   uint i, tables, lock_count;
   MYSQL_LOCK *sql_lock;
@@ -686,7 +686,7 @@ static MYSQL_LOCK *get_lock_data(THD *thd, TABLE **table_ptr, size_t count,
            lock_type != TL_WRITE_CONCURRENT_DEFAULT);
     locks_start = locks;
     locks = table->file->store_lock(
-        thd, locks, (flags & GET_LOCK_UNLOCK) ? TL_IGNORE : lock_type);
+        &thd, locks, (flags & GET_LOCK_UNLOCK) ? TL_IGNORE : lock_type);
     if (flags & GET_LOCK_STORE_LOCKS) {
       table->lock_position = (uint)(to - table_buf);
       table->lock_data_start = (uint)(locks_start - locks_buf);
@@ -737,18 +737,18 @@ static MYSQL_LOCK *get_lock_data(THD *thd, TABLE **table_ptr, size_t count,
                  or this connection was killed.
 */
 
-bool lock_schema_name(THD *thd, const char *db) {
+bool lock_schema_name(THD &thd, const char *db) {
   MDL_request_list mdl_requests;
   MDL_request global_request;
   MDL_request mdl_request;
   MDL_request backup_lock_request;
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
 
-  if (thd->global_read_lock.can_acquire_protection()) return true;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
   MDL_REQUEST_INIT(&global_request, MDL_key::GLOBAL, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
   MDL_REQUEST_INIT(&mdl_request, MDL_key::SCHEMA, db, "", MDL_EXCLUSIVE,
@@ -760,8 +760,8 @@ bool lock_schema_name(THD *thd, const char *db) {
   mdl_requests.push_front(&global_request);
   mdl_requests.push_front(&backup_lock_request);
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   /*
@@ -777,7 +777,7 @@ bool lock_schema_name(THD *thd, const char *db) {
   */
   if (check_schema_readonly(thd, db)) return true;
 
-  DEBUG_SYNC(thd, "after_wait_locked_schema_name");
+  DEBUG_SYNC(&thd, "after_wait_locked_schema_name");
   return false;
 }
 
@@ -793,7 +793,7 @@ bool lock_schema_name(THD *thd, const char *db) {
   @return true - On failure
   @return false - On Success.
 */
-bool lock_tablespace_names(THD *thd, Tablespace_hash_set *tablespace_set,
+bool lock_tablespace_names(THD &thd, Tablespace_hash_set *tablespace_set,
                            ulong lock_wait_timeout, MEM_ROOT *mem_root) {
   // Stop if we have nothing to lock
   if (tablespace_set->empty()) return false;
@@ -812,11 +812,11 @@ bool lock_tablespace_names(THD *thd, Tablespace_hash_set *tablespace_set,
   }
 
   // Finally, acquire IX MDL locks.
-  if (thd->mdl_context.acquire_locks(&mdl_tablespace_requests,
-                                     lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_tablespace_requests,
+                                    lock_wait_timeout))
     return true;
 
-  DEBUG_SYNC(thd, "after_wait_locked_tablespace_name_for_table");
+  DEBUG_SYNC(&thd, "after_wait_locked_tablespace_name_for_table");
 
   return false;
 }
@@ -845,7 +845,7 @@ bool lock_tablespace_names(THD *thd, Tablespace_hash_set *tablespace_set,
                  or this connection was killed.
 */
 
-bool lock_object_name(THD *thd, MDL_key::enum_mdl_namespace mdl_type,
+bool lock_object_name(THD &thd, MDL_key::enum_mdl_namespace mdl_type,
                       const char *db, const char *name) {
   MDL_request_list mdl_requests;
   MDL_request global_request;
@@ -854,7 +854,7 @@ bool lock_object_name(THD *thd, MDL_key::enum_mdl_namespace mdl_type,
   MDL_request backup_lock_request;
   MDL_key mdl_key;
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
@@ -882,9 +882,9 @@ bool lock_object_name(THD *thd, MDL_key::enum_mdl_namespace mdl_type,
       return true;
   }
 
-  DEBUG_SYNC(thd, "before_wait_locked_pname");
+  DEBUG_SYNC(&thd, "before_wait_locked_pname");
 
-  if (thd->global_read_lock.can_acquire_protection()) return true;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
   MDL_REQUEST_INIT(&global_request, MDL_key::GLOBAL, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
   MDL_REQUEST_INIT(&schema_request, MDL_key::SCHEMA, db, "",
@@ -899,8 +899,8 @@ bool lock_object_name(THD *thd, MDL_key::enum_mdl_namespace mdl_type,
   mdl_requests.push_front(&global_request);
   mdl_requests.push_front(&backup_lock_request);
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   /*
@@ -916,7 +916,7 @@ bool lock_object_name(THD *thd, MDL_key::enum_mdl_namespace mdl_type,
   */
   if (check_schema_readonly(thd, db)) return true;
 
-  DEBUG_SYNC(thd, "after_wait_locked_pname");
+  DEBUG_SYNC(&thd, "after_wait_locked_pname");
   return false;
 }
 
@@ -1012,16 +1012,16 @@ static void print_lock_error(int error, const char *table) {
   @retval true    Error, meta data lock not acquired.
 */
 
-bool acquire_shared_global_read_lock(THD *thd,
+bool acquire_shared_global_read_lock(THD &thd,
                                      unsigned long lock_wait_timeout) {
   // If we cannot acquire protection against GRL, err out.
-  if (thd->global_read_lock.can_acquire_protection()) return true;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
 
   MDL_request grl_request;
   MDL_REQUEST_INIT(&grl_request, MDL_key::GLOBAL, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
 
-  if (thd->mdl_context.acquire_lock(&grl_request, lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&grl_request, lock_wait_timeout))
     return true;
 
   /*
@@ -1046,19 +1046,19 @@ bool acquire_shared_global_read_lock(THD *thd,
   @retval True   Failure, thread was killed.
 */
 
-bool Global_read_lock::lock_global_read_lock(THD *thd) {
+bool Global_read_lock::lock_global_read_lock(THD &thd) {
   DBUG_TRACE;
 
   if (!m_state) {
     MDL_request mdl_request;
 
-    assert(!thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::GLOBAL, "",
-                                                         "", MDL_SHARED));
+    assert(!thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::GLOBAL, "", "",
+                                                        MDL_SHARED));
     MDL_REQUEST_INIT(&mdl_request, MDL_key::GLOBAL, "", "", MDL_SHARED,
                      MDL_EXPLICIT);
 
-    if (thd->mdl_context.acquire_lock(&mdl_request,
-                                      thd->variables.lock_wait_timeout)) {
+    if (thd.mdl_context.acquire_lock(&mdl_request,
+                                     thd.variables.lock_wait_timeout)) {
       return true;
     }
 
@@ -1086,16 +1086,16 @@ bool Global_read_lock::lock_global_read_lock(THD *thd) {
   @param thd    Reference to thread.
 */
 
-void Global_read_lock::unlock_global_read_lock(THD *thd) {
+void Global_read_lock::unlock_global_read_lock(THD &thd) {
   DBUG_TRACE;
 
   assert(m_mdl_global_shared_lock && m_state);
 
   if (m_mdl_blocks_commits_lock) {
-    thd->mdl_context.release_lock(m_mdl_blocks_commits_lock);
+    thd.mdl_context.release_lock(m_mdl_blocks_commits_lock);
     m_mdl_blocks_commits_lock = nullptr;
   }
-  thd->mdl_context.release_lock(m_mdl_global_shared_lock);
+  thd.mdl_context.release_lock(m_mdl_global_shared_lock);
   m_mdl_global_shared_lock = nullptr;
   m_state = GRL_NONE;
 }
@@ -1115,7 +1115,7 @@ void Global_read_lock::unlock_global_read_lock(THD *thd) {
   @retval True   Failure, thread was killed.
 */
 
-bool Global_read_lock::make_global_read_lock_block_commit(THD *thd) {
+bool Global_read_lock::make_global_read_lock_block_commit(THD &thd) {
   MDL_request mdl_request;
   DBUG_TRACE;
   /*
@@ -1127,8 +1127,7 @@ bool Global_read_lock::make_global_read_lock_block_commit(THD *thd) {
   MDL_REQUEST_INIT(&mdl_request, MDL_key::COMMIT, "", "", MDL_SHARED,
                    MDL_EXPLICIT);
 
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&mdl_request, thd.variables.lock_wait_timeout))
     return true;
 
   m_mdl_blocks_commits_lock = mdl_request.ticket;
@@ -1143,11 +1142,11 @@ bool Global_read_lock::make_global_read_lock_block_commit(THD *thd) {
   @param thd     Reference to thread.
 */
 
-void Global_read_lock::set_explicit_lock_duration(THD *thd) {
+void Global_read_lock::set_explicit_lock_duration(THD &thd) {
   if (m_mdl_global_shared_lock)
-    thd->mdl_context.set_lock_duration(m_mdl_global_shared_lock, MDL_EXPLICIT);
+    thd.mdl_context.set_lock_duration(m_mdl_global_shared_lock, MDL_EXPLICIT);
   if (m_mdl_blocks_commits_lock)
-    thd->mdl_context.set_lock_duration(m_mdl_blocks_commits_lock, MDL_EXPLICIT);
+    thd.mdl_context.set_lock_duration(m_mdl_blocks_commits_lock, MDL_EXPLICIT);
 }
 
 /**

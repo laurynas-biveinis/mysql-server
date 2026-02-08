@@ -145,7 +145,7 @@
 using std::min;
 
 static AccessPath *get_best_disjunct_quick(
-    THD *thd, RANGE_OPT_PARAM *param, TABLE *table,
+    THD &thd, RANGE_OPT_PARAM *param, TABLE *table,
     bool index_merge_union_allowed, bool index_merge_sort_union_allowed,
     bool index_merge_intersect_allowed, bool skip_records_in_range,
     SEL_IMERGE *imerge, const double cost_est, Key_map *needed_reg);
@@ -299,7 +299,7 @@ QUICK_RANGE::QUICK_RANGE(MEM_ROOT *mem_root, const uchar *min_key_arg,
   }
 }
 
-bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
+bool setup_range_optimizer_param(THD &thd, MEM_ROOT *return_mem_root,
                                  MEM_ROOT *temp_mem_root, Key_map keys_to_use,
                                  TABLE *table, Query_block *query_block,
                                  RANGE_OPT_PARAM *param) {
@@ -311,7 +311,7 @@ bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
   param->using_real_indexes = true;
   param->use_index_statistics = false;
 
-  temp_mem_root->set_max_capacity(thd->variables.range_optimizer_max_mem_size);
+  temp_mem_root->set_max_capacity(thd.variables.range_optimizer_max_mem_size);
   temp_mem_root->set_error_for_capacity_exceeded(true);
 
   // These are being stored in AccessPaths, so they need to be on
@@ -325,7 +325,7 @@ bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
   }
   KEY_PART *key_parts = param->key_parts;
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   {
     Opt_trace_array trace_idx(trace, "potential_range_indexes",
                               Opt_trace_context::RANGE_OPTIMIZER);
@@ -481,7 +481,7 @@ bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
   by calling QEP_TAB::set_range_scan() and updating tab->type() if appropriate.
 
 */
-int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
+int test_quick_select(THD &thd, MEM_ROOT *return_mem_root,
                       MEM_ROOT *temp_mem_root, Key_map keys_to_use,
                       table_map prev_tables, table_map read_tables,
                       ha_rows limit, bool force_quick_range,
@@ -499,7 +499,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   DBUG_PRINT("enter", ("keys_to_use: %lu  prev_tables: %lu  ",
                        (ulong)keys_to_use.to_ulonglong(), (ulong)prev_tables));
 
-  const Cost_model_server *const cost_model = thd->cost_model();
+  const auto *cost_model = thd.cost_model();
   ha_rows records = table->file->stats.records;
   if (!records) records++; /* purecov: inspected */
   double scan_time =
@@ -520,7 +520,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   } else if (cost_est.total_cost() <= 2.0 && !force_quick_range)
     return 0; /* No need for quick select */
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Opt_trace_object trace_range(trace, "range_analysis");
   Opt_trace_object(trace, "table_scan")
       .add("rows", table->file->stats.records)
@@ -547,8 +547,8 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
                                   keys_to_use, table, query_block, &param)) {
     return 0;
   }
-  thd->push_internal_handler(&param.error_handler);
-  auto cleanup = create_scope_guard([thd] { thd->pop_internal_handler(); });
+  thd.push_internal_handler(&param.error_handler);
+  auto cleanup = create_scope_guard([&thd] { thd.pop_internal_handler(); });
 
   /*
     Set index_merge_allowed from OPTIMIZER_SWITCH_INDEX_MERGE.
@@ -556,16 +556,16 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     index merge sub strategies.
   */
   const bool index_merge_allowed =
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE);
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE);
   const bool index_merge_union_allowed =
       index_merge_allowed &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_UNION);
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_UNION);
   const bool index_merge_sort_union_allowed =
       index_merge_allowed &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_SORT_UNION);
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_SORT_UNION);
   const bool index_merge_intersect_allowed =
       index_merge_allowed &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_INTERSECT);
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_INTERSECT);
 
   /* Calculate cost of full index read for the shortest covering index */
   if (!table->covering_keys.is_clear_all()) {
@@ -629,7 +629,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     Try to construct a GroupIndexSkipScanIterator.
     Notice that it can be constructed no matter if there is a range tree.
   */
-  AccessPath *group_path = get_best_group_skip_scan(
+  auto *group_path = get_best_group_skip_scan(
       thd, &param, tree, interesting_order, skip_records_in_range, best_cost);
   if (group_path) {
     DBUG_EXECUTE_IF("force_lis_for_group_by", group_path->set_cost(0.0););
@@ -650,8 +650,8 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   bool force_skip_scan = hint_table_state(thd, param.table->pos_in_table_list,
                                           SKIP_SCAN_HINT_ENUM, 0);
 
-  if (thd->optimizer_switch_flag(OPTIMIZER_SKIP_SCAN) || force_skip_scan) {
-    AccessPath *skip_scan_path =
+  if (thd.optimizer_switch_flag(OPTIMIZER_SKIP_SCAN) || force_skip_scan) {
+    auto *skip_scan_path =
         get_best_skip_scan(thd, &param, tree, interesting_order,
                            skip_records_in_range, force_skip_scan);
     if (skip_scan_path) {
@@ -685,7 +685,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
       */
       Opt_trace_object trace_range_alt(trace, "analyzing_range_alternatives",
                                        Opt_trace_context::RANGE_OPTIMIZER);
-      AccessPath *range_path = get_key_scans_params(
+      auto *range_path = get_key_scans_params(
           thd, &param, tree, false, true, interesting_order,
           skip_records_in_range, best_cost, /*ror_only=*/false, needed_reg);
 
@@ -701,7 +701,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
         table deletes. Also, ROR-intersection cannot return rows in
         descending order
       */
-      if ((thd->lex->sql_command != SQLCOM_DELETE) &&
+      if ((thd.lex->sql_command != SQLCOM_DELETE) &&
           (index_merge_allowed ||
            hint_table_state(thd, param.table->pos_in_table_list,
                             INDEX_MERGE_HINT_ENUM, 0)) &&
@@ -710,7 +710,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
           Get best non-covering ROR-intersection plan and prepare data for
           building covering ROR-intersection.
         */
-        AccessPath *rori_path = get_best_ror_intersect(
+        auto *rori_path = get_best_ror_intersect(
             thd, &param, table, index_merge_intersect_allowed, tree, best_cost,
             /*force_index_merge_result=*/true, /*reuse_handler=*/true);
         if (rori_path) {
@@ -789,7 +789,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   the cost for the index merge plan).
  */
 static AccessPath *get_ror_union_path(
-    THD *thd, RANGE_OPT_PARAM *param, TABLE *table,
+    THD &thd, RANGE_OPT_PARAM *param, TABLE *table,
     bool index_merge_intersect_allowed, SEL_IMERGE *imerge,
     const double read_cost, bool force_index_merge,
     Bounds_checked_array<AccessPath *> roru_read_plans,
@@ -800,7 +800,7 @@ static AccessPath *get_ror_union_path(
   /* Find 'best' ROR scan for each of trees in disjunction */
   double roru_intersect_part = 1.0;
   {
-    Opt_trace_context *const trace = &thd->opt_trace;
+    auto *const trace = &thd.opt_trace;
     Opt_trace_array trace_analyze_ror(trace, "analyzing_roworder_scans");
     AccessPath **cur_child = range_scans;
     AccessPath **cur_roru_plan = &roru_read_plans[0];
@@ -989,7 +989,7 @@ static AccessPath *get_ror_union_path(
 */
 
 static AccessPath *get_best_disjunct_quick(
-    THD *thd, RANGE_OPT_PARAM *param, TABLE *table,
+    THD &thd, RANGE_OPT_PARAM *param, TABLE *table,
     bool index_merge_union_allowed, bool index_merge_sort_union_allowed,
     bool index_merge_intersect_allowed, bool skip_records_in_range,
     SEL_IMERGE *imerge, const double cost_est, Key_map *needed_reg) {
@@ -1008,7 +1008,7 @@ static AccessPath *get_best_disjunct_quick(
   const bool force_index_merge =
       hint_table_state(thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Opt_trace_object trace_best_disjunct(trace);
   uint n_child_scans = imerge->trees.size();
   AccessPath **range_scans =
@@ -1141,7 +1141,7 @@ static AccessPath *get_best_disjunct_quick(
     /* Add Unique operations cost */
     const double dup_removal_cost = Unique::get_use_cost(
         (uint)non_cpk_scan_records, table->file->ref_length,
-        thd->variables.sortbuff_size, cost_model);
+        thd.variables.sortbuff_size, cost_model);
 
     trace_best_disjunct.add("cost_duplicate_removal", dup_removal_cost);
     imerge_cost += dup_removal_cost;
@@ -1168,7 +1168,7 @@ static AccessPath *get_best_disjunct_quick(
     }
   }
 
-  if (!all_scans_ror_able || thd->lex->sql_command == SQLCOM_DELETE ||
+  if (!all_scans_ror_able || thd.lex->sql_command == SQLCOM_DELETE ||
       (!index_merge_union_allowed && !force_index_merge))
     return imerge_path;
 
@@ -1517,7 +1517,7 @@ void append_range(String *out, const KEY_PART_INFO *key_part,
   if (!Overlaps(flag, NO_MIN_RANGE | NO_MAX_RANGE | NEAR_MIN | NEAR_MAX) &&
       range_is_equality(min_key, max_key, key_part->store_length,
                         key_part->field->is_nullable())) {
-    out->append(get_field_name_or_expression(current_thd, key_part->field));
+    out->append(get_field_name_or_expression(*current_thd, key_part->field));
     out->append(STRING_WITH_LEN(" = "));
     print_key_value(out, key_part, min_key);
     return;
@@ -1531,7 +1531,7 @@ void append_range(String *out, const KEY_PART_INFO *key_part,
       out->append(STRING_WITH_LEN(" <= "));
   }
 
-  out->append(get_field_name_or_expression(current_thd, key_part->field));
+  out->append(get_field_name_or_expression(*current_thd, key_part->field));
 
   if (!(flag & NO_MAX_RANGE)) {
     if (flag & NEAR_MAX)

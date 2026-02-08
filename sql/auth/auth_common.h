@@ -712,10 +712,10 @@ extern bool validate_user_plugins;
 
 /* sql_authentication */
 void acl_log_connect(const char *user, const char *host, const char *auth_as,
-                     const char *db, THD *thd,
+                     const char *db, THD &thd,
                      enum enum_server_command command);
-int acl_authenticate(THD *thd, enum_server_command command);
-bool acl_check_host(THD *thd, const char *host, const char *ip);
+int acl_authenticate(THD &thd, enum_server_command command);
+bool acl_check_host(THD &thd, const char *host, const char *ip);
 
 /*
   User Attributes are the once which are defined during CREATE/ALTER/GRANT
@@ -736,20 +736,20 @@ bool acl_check_host(THD *thd, const char *host, const char *ip);
 #define USER_ATTRIBUTES (1L << 8) /* Request to update user attributes */
 
 /* sql_user */
-void log_user(THD *thd, String *str, LEX_USER *user, bool comma,
+void log_user(THD &thd, String *str, LEX_USER *user, bool comma,
               const char *reason);
-bool check_change_password(THD *thd, const char *host, const char *user,
+bool check_change_password(THD &thd, const char *host, const char *user,
                            bool retain_current_password);
-bool change_password(THD *thd, LEX_USER *user, const char *password,
+bool change_password(THD &thd, LEX_USER *user, const char *password,
                      const char *current_password,
                      bool retain_current_password);
-bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
+bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
                        bool is_role);
-bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists);
-bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
+bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists);
+bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
                      bool drop_role);
-bool mysql_rename_user(THD *thd, List<LEX_USER> &list);
-bool acl_can_access_user(THD *thd, LEX_USER *user);
+bool mysql_rename_user(THD &thd, List<LEX_USER> &list);
+bool acl_can_access_user(THD &thd, LEX_USER *user);
 
 /* sql_auth_cache */
 void init_acl_memory();
@@ -760,129 +760,129 @@ bool hostname_requires_resolving(const char *hostname);
 bool acl_init(bool dont_read_acl_tables);
 bool is_acl_inited();
 void acl_free(bool end = false);
-bool check_engine_type_for_acl_table(THD *thd, bool mdl_locked);
+bool check_engine_type_for_acl_table(THD &thd, bool mdl_locked);
 bool grant_init(bool skip_grant_tables);
 void grant_free(void);
-bool reload_acl_caches(THD *thd, bool mdl_locked,
+bool reload_acl_caches(THD &thd, bool mdl_locked,
                        bool preserve_temporary_account_locking,
                        Lock_state_list *modified_user_lock_state_list);
-Access_bitmask acl_get(THD *thd, const char *host, const char *ip,
+Access_bitmask acl_get(THD &thd, const char *host, const char *ip,
                        const char *user, const char *db, bool db_is_pattern);
-bool is_acl_user(THD *thd, const char *host, const char *user);
-bool acl_getroot(THD *thd, Security_context *sctx, const char *user,
+bool is_acl_user(THD &thd, const char *host, const char *user);
+bool acl_getroot(THD &thd, Security_context *sctx, const char *user,
                  const char *host, const char *ip, const char *db);
-bool check_acl_tables_intact(THD *thd, bool mdl_locked);
-bool check_acl_tables_intact(THD *thd, Table_ref *tables);
-void notify_flush_event(THD *thd);
+bool check_acl_tables_intact(THD &thd, bool mdl_locked);
+bool check_acl_tables_intact(THD &thd, Table_ref *tables);
+void notify_flush_event(THD &thd);
 bool wildcard_db_grant_exists();
-void append_auth_id_string(const THD *thd, const char *user, size_t user_len,
+void append_auth_id_string(const THD &thd, const char *user, size_t user_len,
                            const char *host, size_t host_len, String *str);
 
 /* sql_authorization */
 bool skip_grant_tables();
-bool mysql_set_active_role_none(THD *thd);
-bool mysql_set_role_default(THD *thd);
-bool mysql_set_active_role_all(THD *thd, const List<LEX_USER> *except_users);
-bool mysql_set_active_role(THD *thd, const List<LEX_USER> *role_list);
-bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
+bool mysql_set_active_role_none(THD &thd);
+bool mysql_set_role_default(THD &thd);
+bool mysql_set_active_role_all(THD &thd, const List<LEX_USER> *except_users);
+bool mysql_set_active_role(THD &thd, const List<LEX_USER> *role_list);
+bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
                  Access_bitmask rights, bool revoke_grant, bool is_proxy,
                  const List<LEX_CSTRING> &dynamic_privilege,
                  bool grant_all_current_privileges, LEX_GRANT_AS *grant_as);
-bool mysql_routine_grant(THD *thd, Table_ref *table, Acl_type routine_acl_type,
+bool mysql_routine_grant(THD &thd, Table_ref *table, Acl_type routine_acl_type,
                          List<LEX_USER> &user_list, Access_bitmask rights,
                          bool revoke, bool write_to_binlog,
                          bool all_current_privileges);
-int mysql_table_grant(THD *thd, Table_ref *table, List<LEX_USER> &user_list,
+int mysql_table_grant(THD &thd, Table_ref *table, List<LEX_USER> &user_list,
                       List<LEX_COLUMN> &column_list, Access_bitmask rights,
                       bool revoke, bool all_current_privileges);
-bool check_grant(THD *thd, Access_bitmask want_access, Table_ref *tables,
+bool check_grant(THD &thd, Access_bitmask want_access, Table_ref *tables,
                  bool any_combination_will_do, uint number, bool no_errors);
-bool check_grant_column(THD *thd, GRANT_INFO *grant, const char *db_name,
+bool check_grant_column(THD &thd, GRANT_INFO *grant, const char *db_name,
                         const char *table_name, const char *name, size_t length,
                         Security_context *sctx, Access_bitmask want_privilege);
-bool check_column_grant_in_table_ref(THD *thd, Table_ref *table_ref,
+bool check_column_grant_in_table_ref(THD &thd, Table_ref *table_ref,
                                      const char *name, size_t length,
                                      Access_bitmask want_privilege);
-bool check_grant_all_columns(THD *thd, Access_bitmask want_access,
+bool check_grant_all_columns(THD &thd, Access_bitmask want_access,
                              Field_iterator_table_ref *fields);
-bool check_grant_routine(THD *thd, Access_bitmask want_access, Table_ref *procs,
+bool check_grant_routine(THD &thd, Access_bitmask want_access, Table_ref *procs,
                          Acl_type routine_acl_type, bool no_error);
-bool check_grant_db(THD *thd, const char *db,
+bool check_grant_db(THD &thd, const char *db,
                     const bool check_table_grant = false);
-bool acl_check_proxy_grant_access(THD *thd, const char *host, const char *user,
+bool acl_check_proxy_grant_access(THD &thd, const char *host, const char *user,
                                   bool with_grant);
 void get_privilege_desc(char *to, uint max_length, Access_bitmask access);
-void get_mqh(THD *thd, const char *user, const char *host, USER_CONN *uc);
-Access_bitmask get_table_grant(THD *thd, Table_ref *table);
-Access_bitmask get_column_grant(THD *thd, GRANT_INFO *grant,
+void get_mqh(THD &thd, const char *user, const char *host, USER_CONN *uc);
+Access_bitmask get_table_grant(THD &thd, Table_ref *table);
+Access_bitmask get_column_grant(THD &thd, GRANT_INFO *grant,
                                 const char *db_name, const char *table_name,
                                 const char *field_name);
-bool mysql_show_grants(THD *, LEX_USER *, const List_of_auth_id_refs &, bool,
+bool mysql_show_grants(THD &, LEX_USER *, const List_of_auth_id_refs &, bool,
                        bool);
-bool mysql_show_create_user(THD *thd, LEX_USER *user, bool are_both_users_same);
-bool mysql_revoke_all(THD *thd, List<LEX_USER> &list);
-bool sp_revoke_privileges(THD *thd, const char *sp_db, const char *sp_name,
+bool mysql_show_create_user(THD &thd, LEX_USER *user, bool are_both_users_same);
+bool mysql_revoke_all(THD &thd, List<LEX_USER> &list);
+bool sp_revoke_privileges(THD &thd, const char *sp_db, const char *sp_name,
                           Acl_type routine_acl_type);
-bool sp_grant_privileges(THD *thd, const char *sp_db, const char *sp_name,
+bool sp_grant_privileges(THD &thd, const char *sp_db, const char *sp_name,
                          Acl_type routine_acl_type);
-void fill_effective_table_privileges(THD *thd, GRANT_INFO *grant,
+void fill_effective_table_privileges(THD &thd, GRANT_INFO *grant,
                                      const char *db, const char *table);
-int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *cond);
-int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *cond);
-int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *cond);
-int fill_schema_column_privileges(THD *thd, Table_ref *tables, Item *cond);
+int fill_schema_user_privileges(THD &thd, Table_ref *tables, Item *cond);
+int fill_schema_schema_privileges(THD &thd, Table_ref *tables, Item *cond);
+int fill_schema_table_privileges(THD &thd, Table_ref *tables, Item *cond);
+int fill_schema_column_privileges(THD &thd, Table_ref *tables, Item *cond);
 const ACL_internal_schema_access *get_cached_schema_access(
     GRANT_INTERNAL_INFO *grant_internal_info, const char *schema_name);
 
-bool lock_tables_precheck(THD *thd, Table_ref *tables);
-bool create_table_precheck(THD *thd, Table_ref *tables,
+bool lock_tables_precheck(THD &thd, Table_ref *tables);
+bool create_table_precheck(THD &thd, Table_ref *tables,
                            Table_ref *create_table);
-bool check_fk_parent_table_access(THD *thd, HA_CREATE_INFO *create_info,
+bool check_fk_parent_table_access(THD &thd, HA_CREATE_INFO *create_info,
                                   Alter_info *alter_info);
-bool check_lock_view_underlying_table_access(THD *thd, Table_ref *tbl,
+bool check_lock_view_underlying_table_access(THD &thd, Table_ref *tbl,
                                              bool *fake_lock_tables_acl);
-bool check_readonly(THD *thd, bool err_if_readonly);
-void err_readonly(THD *thd);
+bool check_readonly(THD &thd, bool err_if_readonly);
+void err_readonly(THD &thd);
 
 bool is_secure_transport(int vio_type);
 
-bool check_one_table_access(THD *thd, Access_bitmask privilege,
+bool check_one_table_access(THD &thd, Access_bitmask privilege,
                             Table_ref *tables);
-bool check_single_table_access(THD *thd, Access_bitmask privilege,
+bool check_single_table_access(THD &thd, Access_bitmask privilege,
                                Table_ref *tables, bool no_errors);
-bool check_routine_access(THD *thd, Access_bitmask want_access, const char *db,
+bool check_routine_access(THD &thd, Access_bitmask want_access, const char *db,
                           const char *name, Acl_type routine_acl_type,
                           bool no_errors);
-bool check_some_access(THD *thd, Access_bitmask want_access, Table_ref *table);
-bool has_full_view_routine_access(THD *thd, const char *db,
+bool check_some_access(THD &thd, Access_bitmask want_access, Table_ref *table);
+bool has_full_view_routine_access(THD &thd, const char *db,
                                   const char *definer_user,
                                   const char *definer_host);
-bool has_partial_view_routine_access(THD *thd, const char *db,
+bool has_partial_view_routine_access(THD &thd, const char *db,
                                      const char *routine_name,
                                      Acl_type routine_acl_type);
-bool check_access(THD *thd, Access_bitmask want_access, const char *db,
+bool check_access(THD &thd, Access_bitmask want_access, const char *db,
                   Access_bitmask *save_priv,
                   GRANT_INTERNAL_INFO *grant_internal_info,
                   bool dont_check_global_grants, bool no_errors);
-bool check_table_access(THD *thd, Access_bitmask requirements,
+bool check_table_access(THD &thd, Access_bitmask requirements,
                         Table_ref *tables,
                         bool any_combination_of_privileges_will_do, uint number,
                         bool no_errors);
-bool check_table_encryption_admin_access(THD *thd);
-bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
+bool check_table_encryption_admin_access(THD &thd);
+bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
                       const List<LEX_USER> *roles, bool with_admin_opt);
-bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
+bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
                        const List<LEX_USER> *roles);
 void get_default_roles(const Auth_id_ref &user, List_of_auth_id_refs &list);
 
-bool is_granted_table_access(THD *thd, Access_bitmask required_acl,
+bool is_granted_table_access(THD &thd, Access_bitmask required_acl,
                              Table_ref *table);
 
-bool mysql_alter_or_clear_default_roles(THD *thd, role_enum role_type,
+bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
                                         const List<LEX_USER> *users,
                                         const List<LEX_USER> *roles);
-void roles_graphml(THD *thd, String *);
-bool has_grant_role_privilege(THD *thd, const List<LEX_USER> *roles);
+void roles_graphml(THD &thd, String *);
+bool has_grant_role_privilege(THD &thd, const List<LEX_USER> *roles);
 Auth_id_ref create_authid_from(const LEX_USER *user);
 std::string create_authid_str_from(const LEX_USER *user);
 std::pair<std::string, std::string> get_authid_from_quoted_string(
@@ -895,10 +895,10 @@ bool is_granted_role(LEX_CSTRING user, LEX_CSTRING host, LEX_CSTRING role,
                      LEX_CSTRING role_host);
 bool is_mandatory_role(LEX_CSTRING role, LEX_CSTRING role_host,
                        bool *is_mandatory);
-bool check_global_access(THD *thd, Access_bitmask want_access);
+bool check_global_access(THD &thd, Access_bitmask want_access);
 
 /* sql_user_table */
-void commit_and_close_mysql_tables(THD *thd);
+void commit_and_close_mysql_tables(THD &thd);
 bool is_acl_table_name(const char *name);
 #ifndef NDEBUG
 bool is_acl_table(const TABLE *table);
@@ -923,8 +923,8 @@ bool do_auto_cert_generation(ssl_artifacts_status auto_detection_status,
 #define DEFAULT_SSL_SERVER_KEY "server-key.pem"
 
 void update_mandatory_roles(void);
-bool check_authorization_id_string(THD *thd, LEX_STRING &mandatory_roles);
-void func_current_role(const THD *thd, String *active_role);
+bool check_authorization_id_string(THD &thd, LEX_STRING &mandatory_roles);
+void func_current_role(const THD &thd, String *active_role);
 
 extern uint32 global_password_history, global_password_reuse_interval;
 
@@ -985,7 +985,7 @@ class Security_context_factory {
     @param drop_policy                The policy for deleting the authid and
                                       revoke privileges
   */
-  Security_context_factory(THD *thd, std::string user, std::string host,
+  Security_context_factory(THD &thd, std::string user, std::string host,
                            Security_context_functor extend_user_profile,
                            Security_context_functor priv,
                            Security_context_functor static_priv,
@@ -1003,7 +1003,7 @@ class Security_context_factory {
  private:
   bool apply_pre_constructed_policies(Security_context *sctx);
 
-  THD *m_thd;
+  THD &m_thd;
   std::string m_user;
   std::string m_host;
   Security_context_functor m_user_profile;
@@ -1014,12 +1014,12 @@ class Security_context_factory {
 
 class Default_local_authid : public Create_authid<Default_local_authid> {
  public:
-  Default_local_authid(const THD *thd);
+  Default_local_authid(const THD &thd);
   bool precheck(Security_context *sctx);
   bool create(Security_context *sctx);
 
  private:
-  const THD *m_thd;
+  const THD &m_thd;
 };
 
 /**
@@ -1029,13 +1029,13 @@ class Default_local_authid : public Create_authid<Default_local_authid> {
 class Grant_temporary_dynamic_privileges
     : public Grant_privileges<Grant_temporary_dynamic_privileges> {
  public:
-  Grant_temporary_dynamic_privileges(const THD *thd,
+  Grant_temporary_dynamic_privileges(const THD &thd,
                                      std::vector<std::string> privs);
   bool precheck(Security_context *sctx);
   bool grant_privileges(Security_context *sctx);
 
  private:
-  const THD *m_thd;
+  const THD &m_thd;
   const std::vector<std::string> m_privs;
 };
 
@@ -1052,22 +1052,22 @@ class Drop_temporary_dynamic_privileges {
 class Grant_temporary_static_privileges
     : public Grant_privileges<Grant_temporary_static_privileges> {
  public:
-  Grant_temporary_static_privileges(const THD *thd, const Access_bitmask privs);
+  Grant_temporary_static_privileges(const THD &thd, const Access_bitmask privs);
   bool precheck(Security_context *sctx);
   bool grant_privileges(Security_context *sctx);
 
  private:
   /** THD handle */
-  const THD *m_thd;
+  const THD &m_thd;
 
   /** Privileges */
   const Access_bitmask m_privs;
 };
 
 bool operator==(const LEX_CSTRING &a, const LEX_CSTRING &b);
-bool is_partial_revoke_exists(THD *thd);
-void set_system_user_flag(THD *thd, bool check_for_main_security_ctx = false);
-void set_connection_admin_flag(THD *thd,
+bool is_partial_revoke_exists(THD &thd);
+void set_system_user_flag(THD &thd, bool check_for_main_security_ctx = false);
+void set_connection_admin_flag(THD &thd,
                                bool check_for_main_security_ctx = false);
 
 /**
@@ -1134,11 +1134,11 @@ struct random_password_info {
 
 void generate_random_password(std::string *password, uint32_t);
 typedef std::list<random_password_info> Userhostpassword_list;
-bool send_password_result_set(THD *thd,
+bool send_password_result_set(THD &thd,
                               const Userhostpassword_list &generated_passwords);
 bool lock_and_get_mandatory_roles(std::vector<Role_id> *mandatory_roles);
 /* helper method to check if sandbox mode should be turned off or not */
-bool turn_off_sandbox_mode(THD *thd, LEX_USER *user);
+bool turn_off_sandbox_mode(THD &thd, LEX_USER *user);
 
 #if OPENSSL_VERSION_NUMBER >= 0x30000000L
 bool decrypt_RSA_private_key(uchar *pkt, int cipher_length,

@@ -89,7 +89,7 @@ class Event_basic {
   Time_zone *m_time_zone;
   Event_basic();
   virtual ~Event_basic();
-  virtual bool fill_event_info(THD *thd, const dd::Event &ev_obj,
+  virtual bool fill_event_info(THD &thd, const dd::Event &ev_obj,
                                const char *dbname) = 0;
 };
 
@@ -116,12 +116,12 @@ class Event_queue_element : public Event_basic {
 
   Event_queue_element();
   ~Event_queue_element() override;
-  bool fill_event_info(THD *thd, const dd::Event &event,
+  bool fill_event_info(THD &thd, const dd::Event &event,
                        const char *dbname) override;
 
-  bool compute_next_execution_time(THD *thd);
+  bool compute_next_execution_time(THD &thd);
 
-  void mark_last_executed(THD *thd);
+  void mark_last_executed(THD &thd);
 };
 
 class Event_timed : public Event_queue_element {
@@ -145,10 +145,10 @@ class Event_timed : public Event_queue_element {
 
   void init();
 
-  bool fill_event_info(THD *thd, const dd::Event &event,
+  bool fill_event_info(THD &thd, const dd::Event &event,
                        const char *schema_name) override;
 
-  int get_create_event(const THD *thd, String *buf);
+  int get_create_event(const THD &thd, String *buf);
 
   Event_timed(const Event_timed &) = delete;
   void operator=(Event_timed &) = delete;
@@ -166,15 +166,15 @@ class Event_job_data : public Event_basic {
 
   Event_job_data();
 
-  bool execute(THD *thd, bool drop);
+  bool execute(THD &thd, bool drop);
 
   Event_job_data(const Event_job_data &) = delete;
   void operator=(Event_job_data &) = delete;
 
  private:
-  bool fill_event_info(THD *thd, const dd::Event &event,
+  bool fill_event_info(THD &thd, const dd::Event &event,
                        const char *schema_name) override;
-  bool construct_sp_sql(THD *thd, String *sp_sql);
+  bool construct_sp_sql(THD &thd, String *sp_sql);
 };
 
 /**
@@ -189,7 +189,7 @@ class Event_job_data : public Event_basic {
   @retval        false       The drop event SQL query is built
   @retval        true        Otherwise
 */
-bool construct_drop_event_sql(THD *thd, String *sp_sql, LEX_CSTRING db_name,
+bool construct_drop_event_sql(THD &thd, String *sp_sql, LEX_CSTRING db_name,
                               LEX_CSTRING event_name);
 
 /* Compares only the schema part of the identifier */

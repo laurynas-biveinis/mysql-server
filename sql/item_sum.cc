@@ -136,9 +136,9 @@ bool Item_sum::do_itemize(Parse_context *pc, Item **res) {
   used in Item_sum_*
 */
 
-ulonglong Item_sum::ram_limitation(THD *thd) {
+ulonglong Item_sum::ram_limitation(THD &thd) {
   ulonglong limitation =
-      min(thd->variables.tmp_table_size, thd->variables.max_heap_table_size);
+      min(thd.variables.tmp_table_size, thd.variables.max_heap_table_size);
 
   DBUG_EXECUTE_IF("simulate_low_itemsum_ram_limitation", limitation = 32;);
 
@@ -164,8 +164,8 @@ ulonglong Item_sum::ram_limitation(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Item_sum::init_sum_func_check(THD *thd) {
-  LEX *const lex = thd->lex;
+bool Item_sum::init_sum_func_check(THD &thd) {
+  LEX *const lex = thd.lex;
   base_query_block = lex->current_query_block();
   if (m_is_window_function) {
     if (lex->deny_window_function(base_query_block)) {
@@ -249,20 +249,20 @@ bool Item_sum::init_sum_func_check(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Item_sum::check_sum_func(THD *thd, Item **ref) {
+bool Item_sum::check_sum_func(THD &thd, Item **ref) {
   DBUG_TRACE;
 
   if (m_is_window_function) {
     update_used_tables();
-    thd->lex->m_deny_window_func = save_deny_window_func;
+    thd.lex->m_deny_window_func = save_deny_window_func;
     return false;
   }
 
-  const nesting_map allow_sum_func = thd->lex->allow_sum_func;
+  const nesting_map allow_sum_func = thd.lex->allow_sum_func;
   const nesting_map nest_level_map = (nesting_map)1
                                      << base_query_block->nest_level;
 
-  assert(thd->lex->current_query_block() == base_query_block);
+  assert(thd.lex->current_query_block() == base_query_block);
   assert(aggr_query_block == nullptr);
 
   /*
@@ -302,7 +302,7 @@ bool Item_sum::check_sum_func(THD *thd, Item **ref) {
   }
 
   if (aggr_query_block == nullptr && (allow_sum_func & nest_level_map) != 0 &&
-      !(thd->variables.sql_mode & MODE_ANSI))
+      !(thd.variables.sql_mode & MODE_ANSI))
     aggr_query_block = base_query_block;
 
   /*
@@ -418,13 +418,13 @@ bool Item_sum::check_sum_func(THD *thd, Item **ref) {
   if (sum_func() == JSON_OBJECTAGG_FUNC || sum_func() == JSON_ARRAYAGG_FUNC)
     aggr_query_block->set_json_agg_func_used(true);
   update_used_tables();
-  thd->lex->in_sum_func = in_sum_func;
-  thd->lex->m_deny_window_func = save_deny_window_func;
+  thd.lex->in_sum_func = in_sum_func;
+  thd.lex->m_deny_window_func = save_deny_window_func;
 
   return false;
 }
 
-bool Item_sum::check_wf_semantics1(THD *, Query_block *,
+bool Item_sum::check_wf_semantics1(THD &, Query_block *,
                                    Window_evaluation_requirements *r) {
   const PT_frame *frame = m_window->frame();
 
@@ -451,7 +451,7 @@ Item_sum::Item_sum(const POS &pos, PT_item_list *opt_list, PT_window *w)
   Constructor used in processing select with temporary tebles.
 */
 
-Item_sum::Item_sum(THD *thd, const Item_sum *item)
+Item_sum::Item_sum(THD &thd, const Item_sum *item)
     : Item_func(thd, item),
       m_window(item->m_window),
       base_query_block(item->base_query_block),
@@ -478,7 +478,7 @@ void Item_sum::mark_as_sum_func(Query_block *cur_query_block) {
   set_aggregation();
 }
 
-void Item_sum::print(const THD *thd, String *str,
+void Item_sum::print(const THD &thd, String *str,
                      enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -507,7 +507,7 @@ uint64_t Item_sum::hash() {
   return hash;
 }
 
-bool Item_sum::resolve_type(THD *thd) {
+bool Item_sum::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, -1)) return true;
 
   set_nullable(true);
@@ -886,8 +886,8 @@ void Item_sum::add_used_tables_for_aggr_func() {
   if (const_for_execution()) used_tables_cache |= RAND_TABLE_BIT;
 }
 
-Item *Item_sum::set_arg(THD *thd, uint i, Item *new_val) {
-  thd->change_item_tree(args + i, new_val);
+Item *Item_sum::set_arg(THD &thd, uint i, Item *new_val) {
+  thd.change_item_tree(args + i, new_val);
   return new_val;
 }
 
@@ -933,7 +933,7 @@ void Item_sum::cleanup() {
   m_null_executed = false;
 }
 
-bool Item_sum::fix_fields(THD *thd, Item **ref [[maybe_unused]]) {
+bool Item_sum::fix_fields(THD &thd, Item **ref [[maybe_unused]]) {
   assert(!fixed);
   if (m_window != nullptr) {
     if (m_window_resolved) return false;
@@ -945,7 +945,7 @@ bool Item_sum::fix_fields(THD *thd, Item **ref [[maybe_unused]]) {
   return false;
 }
 
-bool Item_sum::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_sum::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                               mem_root_deque<Item *> *fields) {
   if (!m_is_window_function) return false;
   for (auto &it : Bounds_checked_array<Item *>(args, arg_count)) {
@@ -1090,7 +1090,7 @@ static int item_sum_distinct_walk(void *element, element_count, void *item) {
     Called by Item_sum::aggregator_setup()
 */
 
-bool Aggregator_distinct::setup(THD *thd) {
+bool Aggregator_distinct::setup(THD &thd) {
   endup_done = false;
   /*
     Setup can be called twice for ROLLUP items. This is a bug.
@@ -1098,15 +1098,15 @@ bool Aggregator_distinct::setup(THD *thd) {
   */
   if (tree || table || tmp_table_param) return false;
 
-  assert(thd->lex->current_query_block() == item_sum->aggr_query_block);
+  assert(thd.lex->current_query_block() == item_sum->aggr_query_block);
 
   if (item_sum->setup(thd)) return true;
   if (item_sum->sum_func() == Item_sum::COUNT_FUNC ||
       item_sum->sum_func() == Item_sum::COUNT_DISTINCT_FUNC) {
-    mem_root_deque<Item *> list(thd->mem_root);
-    Query_block *query_block = item_sum->aggr_query_block;
+    mem_root_deque<Item *> list(thd.mem_root);
+    auto *query_block = item_sum->aggr_query_block;
 
-    if (!(tmp_table_param = new (thd->mem_root) Temp_table_param)) return true;
+    if (!(tmp_table_param = new (thd.mem_root) Temp_table_param)) return true;
 
     /**
       Create a table with an unique key over all parameters.
@@ -1125,7 +1125,7 @@ bool Aggregator_distinct::setup(THD *thd) {
       list.push_back(item);
       if (item->const_item()) {
         const bool is_null = item->is_null();
-        if (thd->is_error()) return true;  // is_null can fail
+        if (thd.is_error()) return true;  // is_null can fail
         if (is_null) {
           const_distinct = CONST_NULL;
           return false;
@@ -1213,7 +1213,7 @@ bool Aggregator_distinct::setup(THD *thd) {
           compare_key = composite_key_cmp;
           cmp_arg = (void *)this;
           field_lengths =
-              (uint32 *)thd->alloc(table->s->fields * sizeof(uint32));
+              (uint32 *)thd.alloc(table->s->fields * sizeof(uint32));
           for (tree_key_length = 0, length = field_lengths,
               field = table->field;
                field < field_end; ++field, ++length) {
@@ -1223,7 +1223,7 @@ bool Aggregator_distinct::setup(THD *thd) {
         }
       }
       assert(tree == nullptr);
-      tree = new (thd->mem_root) Unique(compare_key, cmp_arg, tree_key_length,
+      tree = new (thd.mem_root) Unique(compare_key, cmp_arg, tree_key_length,
                                         item_sum->ram_limitation(thd));
       /*
         The only time tree_key_length could be 0 is if someone does
@@ -1287,11 +1287,11 @@ bool Aggregator_distinct::setup(THD *thd) {
       representation as well.
     */
     if (field_type == MYSQL_TYPE_FLOAT || field_type == MYSQL_TYPE_DOUBLE) {
-      tree = new (thd->mem_root)
+      tree = new (thd.mem_root)
           Unique(simple_generic_key_cmp, table->field[0], tree_key_length,
                  item_sum->ram_limitation(thd));
     } else {
-      tree = new (thd->mem_root)
+      tree = new (thd.mem_root)
           Unique(simple_raw_key_cmp, &tree_key_length, tree_key_length,
                  item_sum->ram_limitation(thd));
     }
@@ -1339,7 +1339,7 @@ void Aggregator_distinct::clear() {
 */
 
 bool Aggregator_distinct::add() {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (const_distinct == CONST_NULL) return false;
 
@@ -1349,7 +1349,7 @@ bool Aggregator_distinct::add() {
 
     if (const_distinct == CONST_NOT_NULL) {
       assert(item_sum->fixed);
-      Item_sum_count *sum = (Item_sum_count *)item_sum;
+      auto *const sum = down_cast<Item_sum_count *>(item_sum);
       sum->count = 1;
       return false;
     }
@@ -1371,7 +1371,7 @@ bool Aggregator_distinct::add() {
     if (!check_unique_fields(table)) return false;
     error = table->file->ha_write_row(table->record[0]);
     if (error && !table->file->is_ignorable_error(error)) {
-      if (create_ondisk_from_heap(current_thd, table, error,
+      if (create_ondisk_from_heap(*current_thd, table, error,
                                   /*insert_last_record=*/true,
                                   /*ignore_last_dup=*/true,
                                   /*is_duplicate=*/nullptr) ||
@@ -1381,13 +1381,13 @@ bool Aggregator_distinct::add() {
     }
     return false;
   } else {
-    const enum_check_fields saved_value = thd->check_for_truncated_fields;
+    const auto saved_value = thd.check_for_truncated_fields;
     auto reset_check_truncated_fields = create_scope_guard(
-        [thd, saved_value] { thd->check_for_truncated_fields = saved_value; });
-    thd->check_for_truncated_fields = CHECK_FIELD_WARN;
+        [&thd, saved_value] { thd.check_for_truncated_fields = saved_value; });
+    thd.check_for_truncated_fields = CHECK_FIELD_WARN;
 
     item_sum->get_arg(0)->save_in_field(table->field[0], false);
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       return true;
     }
     if (table->field[0]->is_null()) return false;
@@ -1488,12 +1488,12 @@ my_decimal *Item_sum_int::val_decimal(my_decimal *decimal_value) {
   return val_decimal_from_int(decimal_value);
 }
 
-bool Item_sum_num::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_num::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
   if (init_sum_func_check(thd)) return true;
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   set_nullable(false);
 
@@ -1515,14 +1515,14 @@ bool Item_sum_num::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_bit::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
 
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
   if (init_sum_func_check(thd)) return true;
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   for (uint i = 0; i < arg_count; i++) {
     if ((!args[i]->fixed && args[i]->fix_fields(thd, args + i)) ||
@@ -1532,7 +1532,7 @@ bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
 
   if (resolve_type(thd)) return true;
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   if (check_sum_func(thd, ref)) return true;
 
@@ -1540,7 +1540,7 @@ bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-bool Item_sum_bit::resolve_type(THD *thd) {
+bool Item_sum_bit::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
 
   // Assume varbinary; if integer is provided then re-prepare.
@@ -1584,7 +1584,7 @@ bool Item_sum_bit::resolve_type(THD *thd) {
   }
 
   if (m_window != nullptr && !m_is_xor) {
-    m_digit_cnt = new (thd->mem_root) ulonglong[m_digit_cnt_card];
+    m_digit_cnt = new (thd.mem_root) ulonglong[m_digit_cnt_card];
     if (m_digit_cnt == nullptr) return true;
     std::memset(m_digit_cnt, 0, m_digit_cnt_card * sizeof(ulonglong));
   }
@@ -1821,14 +1821,14 @@ bool Item_sum_bit::add() {
   return false;
 }
 
-bool Item_sum_hybrid::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_hybrid::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
   Item *item = args[0];
 
   if (init_sum_func_check(thd)) return true;
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   // 'item' can be changed during fix_fields
   if ((!item->fixed && item->fix_fields(thd, args)) ||
@@ -1875,7 +1875,7 @@ Field *Item_sum_hybrid::create_tmp_field(bool group, TABLE *table) {
   if (args[0]->type() == Item::FIELD_ITEM) {
     field = down_cast<Item_field *>(args[0])->field;
 
-    field = create_tmp_field_from_field(current_thd, field, item_name.ptr(),
+    field = create_tmp_field_from_field(*current_thd, field, item_name.ptr(),
                                         table, nullptr);
     if (field == nullptr) return nullptr;
     field->clear_flag(NOT_NULL_FLAG);
@@ -1919,7 +1919,7 @@ Field *Item_sum_hybrid::create_tmp_field(bool group, TABLE *table) {
   @todo
   check if the following assignments are really needed
 */
-Item_sum_sum::Item_sum_sum(THD *thd, Item_sum_sum *item)
+Item_sum_sum::Item_sum_sum(THD &thd, Item_sum_sum *item)
     : Item_sum_num(thd, item),
       hybrid_type(item->hybrid_type),
       curr_dec_buff(item->curr_dec_buff),
@@ -1933,10 +1933,10 @@ Item_sum_sum::Item_sum_sum(THD *thd, Item_sum_sum *item)
     sum = item->sum;
 }
 
-Item *Item_sum_sum::copy_or_same(THD *thd) {
+Item *Item_sum_sum::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd->mem_root) Item_sum_sum(thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_sum(thd, this);
   return result;
 }
 
@@ -1954,7 +1954,7 @@ void Item_sum_sum::clear() {
 
 void Item_sum_sum::no_rows_in_result() { clear(); }
 
-bool Item_sum_sum::resolve_type(THD *thd) {
+bool Item_sum_sum::resolve_type(THD &thd) {
   DBUG_TRACE;
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
   if (reject_vector_args()) return true;
@@ -2001,7 +2001,7 @@ bool Item_sum_sum::resolve_type(THD *thd) {
   return false;
 }
 
-bool Item_sum_sum::check_wf_semantics1(THD *thd, Query_block *select,
+bool Item_sum_sum::check_wf_semantics1(THD &thd, Query_block *select,
                                        Window_evaluation_requirements *r) {
   bool result = Item_sum::check_wf_semantics1(thd, select, r);
   if (hybrid_type == REAL_RESULT) {
@@ -2016,8 +2016,8 @@ bool Item_sum_sum::check_wf_semantics1(THD *thd, Query_block *select,
     if (f->m_from->m_border_type == WBT_VALUE_PRECEDING ||
         f->m_from->m_border_type == WBT_VALUE_FOLLOWING ||
         f->m_from->m_border_type == WBT_CURRENT_ROW) {
-      r->row_optimizable &= !thd->variables.windowing_use_high_precision;
-      r->range_optimizable &= !thd->variables.windowing_use_high_precision;
+      r->row_optimizable &= !thd.variables.windowing_use_high_precision;
+      r->range_optimizable &= !thd.variables.windowing_use_high_precision;
     }
   }
   return result;
@@ -2246,10 +2246,10 @@ bool Aggregator_distinct::arg_is_null(bool use_null_value) {
                            item_sum->args[0]->is_null());
 }
 
-Item *Item_sum_count::copy_or_same(THD *thd) {
+Item *Item_sum_count::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result = m_is_window_function ? this
-                                      : new (thd->mem_root)
+                                      : new (thd.mem_root)
                                             Item_sum_count(thd, this);
   return result;
 }
@@ -2303,12 +2303,12 @@ void Item_sum_count::cleanup() {
   Item_sum_int::cleanup();
 }
 
-bool Item_sum_avg::resolve_type(THD *thd) {
+bool Item_sum_avg::resolve_type(THD &thd) {
   if (Item_sum_sum::resolve_type(thd)) return true;
 
   set_nullable(true);
   null_value = true;
-  prec_increment = thd->variables.div_precincrement;
+  prec_increment = thd.variables.div_precincrement;
   if (hybrid_type == DECIMAL_RESULT) {
     const int precision = min<uint>(
         args[0]->decimal_precision() + prec_increment, DECIMAL_MAX_PRECISION);
@@ -2330,10 +2330,10 @@ bool Item_sum_avg::resolve_type(THD *thd) {
   return false;
 }
 
-Item *Item_sum_avg::copy_or_same(THD *thd) {
+Item *Item_sum_avg::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd->mem_root) Item_sum_avg(thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_avg(thd, this);
   return result;
 }
 
@@ -2493,10 +2493,10 @@ double Item_sum_std::val_real() {
   return sqrt(nr);
 }
 
-Item *Item_sum_std::copy_or_same(THD *thd) {
+Item *Item_sum_std::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd->mem_root) Item_sum_std(thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_std(thd, this);
   return result;
 }
 
@@ -2664,7 +2664,7 @@ static double variance_fp_recurrence_result(double s, double s2,
   return is_sample_variance ? (s / (count - 1)) : (s / count);
 }
 
-Item_sum_variance::Item_sum_variance(THD *thd, Item_sum_variance *item)
+Item_sum_variance::Item_sum_variance(THD &thd, Item_sum_variance *item)
     : Item_sum_num(thd, item),
       hybrid_type(item->hybrid_type),
       count(item->count),
@@ -2676,14 +2676,14 @@ Item_sum_variance::Item_sum_variance(THD *thd, Item_sum_variance *item)
   recurrence_s2 = item->recurrence_s2;
 }
 
-bool Item_sum_variance::check_wf_semantics1(THD *thd, Query_block *select,
+bool Item_sum_variance::check_wf_semantics1(THD &thd, Query_block *select,
                                             Window_evaluation_requirements *r) {
   bool result = Item_sum::check_wf_semantics1(thd, select, r);
   const PT_frame *f = m_window->frame();
   if (f->m_from->m_border_type == WBT_VALUE_PRECEDING ||
       f->m_from->m_border_type == WBT_VALUE_FOLLOWING ||
       f->m_from->m_border_type == WBT_CURRENT_ROW) {
-    optimize = !thd->variables.windowing_use_high_precision;
+    optimize = !thd.variables.windowing_use_high_precision;
     r->row_optimizable &= optimize;
     r->range_optimizable &= optimize;
   } else
@@ -2692,7 +2692,7 @@ bool Item_sum_variance::check_wf_semantics1(THD *thd, Query_block *select,
   return result;
 }
 
-bool Item_sum_variance::resolve_type(THD *thd) {
+bool Item_sum_variance::resolve_type(THD &thd) {
   DBUG_TRACE;
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
   set_nullable(true);
@@ -2712,10 +2712,10 @@ bool Item_sum_variance::resolve_type(THD *thd) {
   return false;
 }
 
-Item *Item_sum_variance::copy_or_same(THD *thd) {
+Item *Item_sum_variance::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result = m_is_window_function ? this
-                                      : new (thd->mem_root)
+                                      : new (thd.mem_root)
                                             Item_sum_variance(thd, this);
   return result;
 }
@@ -2860,12 +2860,12 @@ void Item_sum_hybrid::clear() {
   m_saved_last_value_at = 0;
 }
 
-void Item_sum_hybrid::update_after_wf_arguments_changed(THD *) {
+void Item_sum_hybrid::update_after_wf_arguments_changed(THD &) {
   value->setup(args[0]);
   arg_cache->setup(args[0]);
 }
 
-bool Item_sum_hybrid::check_wf_semantics1(THD *thd, Query_block *select,
+bool Item_sum_hybrid::check_wf_semantics1(THD &thd, Query_block *select,
                                           Window_evaluation_requirements *r) {
   bool result = Item_sum::check_wf_semantics1(thd, select, r);
 
@@ -3132,7 +3132,7 @@ bool Item_sum_hybrid::val_json(Json_wrapper *wr) {
   return ok;
 }
 
-bool Item_sum_hybrid::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_sum_hybrid::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                                      mem_root_deque<Item *> *fields) {
   if (super::split_sum_func(thd, ref_item_array, fields)) {
     return true;
@@ -3166,19 +3166,19 @@ void Item_sum_hybrid::no_rows_in_result() {
   clear();
 }
 
-Item *Item_sum_hybrid::copy_or_same(THD *thd) {
+Item *Item_sum_hybrid::copy_or_same(THD &thd) {
   if (m_is_window_function) return this;
-  Item_sum_hybrid *item = clone_hybrid(thd);
+  auto *item = clone_hybrid(thd);
   if (item == nullptr || item->setup_hybrid(args[0], value)) return nullptr;
   return item;
 }
 
-Item_sum_min *Item_sum_min::clone_hybrid(THD *thd) const {
-  return new (thd->mem_root) Item_sum_min(thd, this);
+Item_sum_min *Item_sum_min::clone_hybrid(THD &thd) const {
+  return new (thd.mem_root) Item_sum_min(thd, this);
 }
 
-Item_sum_max *Item_sum_max::clone_hybrid(THD *thd) const {
-  return new (thd->mem_root) Item_sum_max(thd, this);
+Item_sum_max *Item_sum_max::clone_hybrid(THD &thd) const {
+  return new (thd.mem_root) Item_sum_max(thd, this);
 }
 
 /**
@@ -3347,24 +3347,24 @@ void Item_sum_bit::clear() {
   }
 }
 
-Item *Item_sum_or::copy_or_same(THD *thd) {
+Item *Item_sum_or::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd->mem_root) Item_sum_or(thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_or(thd, this);
   return result;
 }
 
-Item *Item_sum_xor::copy_or_same(THD *thd) {
+Item *Item_sum_xor::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd->mem_root) Item_sum_xor(thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_xor(thd, this);
   return result;
 }
 
-Item *Item_sum_and::copy_or_same(THD *thd) {
+Item *Item_sum_and::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd->mem_root) Item_sum_and(thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_and(thd, this);
   return result;
 }
 
@@ -4043,7 +4043,7 @@ void Item_udf_sum::cleanup() {
   Item_sum::cleanup();
 }
 
-void Item_udf_sum::print(const THD *thd, String *str,
+void Item_udf_sum::print(const THD &thd, String *str,
                          enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -4062,9 +4062,9 @@ uint64_t Item_udf_sum::hash() {
   return hash;
 }
 
-Item *Item_sum_udf_float::copy_or_same(THD *thd) {
+Item *Item_sum_udf_float::copy_or_same(THD &thd) {
   assert(udf.is_initialized());
-  return new (thd->mem_root) Item_sum_udf_float(thd, this);
+  return new (thd.mem_root) Item_sum_udf_float(thd, this);
 }
 
 double Item_sum_udf_float::val_real() {
@@ -4100,12 +4100,12 @@ my_decimal *Item_sum_udf_decimal::val_decimal(my_decimal *dec_buf) {
   return udf.val_decimal(&null_value, dec_buf);
 }
 
-Item *Item_sum_udf_decimal::copy_or_same(THD *thd) {
-  return new (thd->mem_root) Item_sum_udf_decimal(thd, this);
+Item *Item_sum_udf_decimal::copy_or_same(THD &thd) {
+  return new (thd.mem_root) Item_sum_udf_decimal(thd, this);
 }
 
-Item *Item_sum_udf_int::copy_or_same(THD *thd) {
-  return new (thd->mem_root) Item_sum_udf_int(thd, this);
+Item *Item_sum_udf_int::copy_or_same(THD &thd) {
+  return new (thd.mem_root) Item_sum_udf_int(thd, this);
 }
 
 longlong Item_sum_udf_int::val_int() {
@@ -4126,7 +4126,7 @@ my_decimal *Item_sum_udf_int::val_decimal(my_decimal *dec) {
 
 /** Default max_length is max argument length. */
 
-bool Item_sum_udf_str::resolve_type(THD *) {
+bool Item_sum_udf_str::resolve_type(THD &) {
   set_data_type(MYSQL_TYPE_VARCHAR);
   max_length = 0;
   for (uint i = 0; i < arg_count; i++)
@@ -4134,8 +4134,8 @@ bool Item_sum_udf_str::resolve_type(THD *) {
   return false;
 }
 
-Item *Item_sum_udf_str::copy_or_same(THD *thd) {
-  return new (thd->mem_root) Item_sum_udf_str(thd, this);
+Item *Item_sum_udf_str::copy_or_same(THD &thd) {
+  return new (thd.mem_root) Item_sum_udf_str(thd, this);
 }
 
 my_decimal *Item_sum_udf_str::val_decimal(my_decimal *dec) {
@@ -4322,8 +4322,8 @@ int dump_leaf_key(void *key_arg, element_count count [[maybe_unused]],
     result->length(old_length + add_length);
     item->warning_for_row = true;
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_CUT_VALUE_GROUP_CONCAT,
-        ER_THD(current_thd, ER_CUT_VALUE_GROUP_CONCAT), item->row_count);
+        *current_thd, Sql_condition::SL_WARNING, ER_CUT_VALUE_GROUP_CONCAT,
+        ER_THD(*current_thd, ER_CUT_VALUE_GROUP_CONCAT), item->row_count);
 
     /**
        To avoid duplicated warnings in Item_func_group_concat::val_str()
@@ -4391,7 +4391,7 @@ bool Item_func_group_concat::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-Item_func_group_concat::Item_func_group_concat(THD *thd,
+Item_func_group_concat::Item_func_group_concat(THD &thd,
                                                Item_func_group_concat *item)
     : Item_sum(thd, item),
       distinct(item->distinct),
@@ -4403,7 +4403,7 @@ Item_func_group_concat::Item_func_group_concat(THD *thd,
       tree(item->tree),
       unique_filter(item->unique_filter),
       table(item->table),
-      order_array(thd->mem_root),
+      order_array(thd.mem_root),
       row_count(item->row_count),
       group_concat_max_len(item->group_concat_max_len),
       warning_for_row(item->warning_for_row),
@@ -4501,10 +4501,10 @@ Field *Item_func_group_concat::make_string_field(TABLE *table_arg) const {
   return field;
 }
 
-Item *Item_func_group_concat::copy_or_same(THD *thd) {
+Item *Item_func_group_concat::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result = m_is_window_function ? this
-                                      : new (thd->mem_root)
+                                      : new (thd.mem_root)
                                             Item_func_group_concat(thd, this);
   return result;
 }
@@ -4525,7 +4525,7 @@ void Item_func_group_concat::clear() {
 
 bool Item_func_group_concat::add() {
   if (m_null_executed) return false;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   if (copy_funcs(tmp_table_param, thd)) return true;
 
   for (uint i = 0; i < m_field_arg_count; i++) {
@@ -4574,14 +4574,14 @@ bool Item_func_group_concat::add() {
   return false;
 }
 
-bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
+bool Item_func_group_concat::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true;
 
   if (init_sum_func_check(thd)) return true;
 
   set_nullable(true);
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   // Fix fields for select list and ORDER clause
 
@@ -4599,12 +4599,12 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
     return true;
 
   result.set_charset(collation.collation);
-  group_concat_max_len = thd->variables.group_concat_max_len;
-  if (thd->variables.group_concat_max_len > UINT_MAX32)
+  group_concat_max_len = thd.variables.group_concat_max_len;
+  if (thd.variables.group_concat_max_len > UINT_MAX32)
     group_concat_max_len = UINT_MAX32;
   else
     group_concat_max_len =
-        static_cast<uint>(thd->variables.group_concat_max_len);
+        static_cast<uint>(thd.variables.group_concat_max_len);
   const uint32 max_chars = group_concat_max_len / collation.collation->mbminlen;
   // Avoid arithmetic overflow
   uint32 max_byte_length = min<uint64>(
@@ -4619,11 +4619,11 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
                                   collation.collation, &offset)) {
     size_t buflen = collation.collation->mbmaxlen * separator->length();
 
-    char *buf = pointer_cast<char *>(thd->alloc(buflen));
+    char *buf = pointer_cast<char *>(thd.alloc(buflen));
     if (buf == nullptr) return true;
 
     String *new_separator =
-        new (thd->mem_root) String(buf, buflen, collation.collation);
+        new (thd.mem_root) String(buf, buflen, collation.collation);
     if (new_separator == nullptr) return true;
 
     uint errors;
@@ -4637,14 +4637,14 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
   if (check_sum_func(thd, ref)) return true;
 
   // Create a list with all the non-NULL fields:
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   for (uint i = 0; i < m_field_arg_count; i++) {
     Item *item = args[i];
     fields.push_back(item);
-    if (item->const_item() && !thd->lex->is_view_context_analysis() &&
+    if (item->const_item() && !thd.lex->is_view_context_analysis() &&
         item->is_null()) {
       // "is_null()" may cause error:
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       m_null_resolved = true;
     }
   }
@@ -4667,7 +4667,7 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-bool Item_func_group_concat::setup(THD *thd) {
+bool Item_func_group_concat::setup(THD &thd) {
   DBUG_TRACE;
   /*
     Currently setup() can be called twice. Please add
@@ -4680,13 +4680,13 @@ bool Item_func_group_concat::setup(THD *thd) {
   // Nothing to set up if value is NULL:
   if (m_null_executed) return false;
 
-  assert(thd->lex->current_query_block() == aggr_query_block);
+  assert(thd.lex->current_query_block() == aggr_query_block);
 
   uint new_max_len;
-  if (thd->variables.group_concat_max_len > UINT_MAX32)
+  if (thd.variables.group_concat_max_len > UINT_MAX32)
     new_max_len = UINT_MAX32;
   else
-    new_max_len = static_cast<uint>(thd->variables.group_concat_max_len);
+    new_max_len = static_cast<uint>(thd.variables.group_concat_max_len);
   if (group_concat_max_len < new_max_len) {
     /*
       Probably the user increased @@group_concat_max_len between preparation
@@ -4701,11 +4701,11 @@ bool Item_func_group_concat::setup(THD *thd) {
   const bool order_or_distinct = m_order_arg_count > 0 || distinct;
 
   assert(tmp_table_param == nullptr);
-  tmp_table_param = new (thd->mem_root) Temp_table_param;
+  tmp_table_param = new (thd.mem_root) Temp_table_param;
   if (tmp_table_param == nullptr) return true;
 
   // Create a temporary list with the required fields
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
 
   // First add the fields from the concat field list
   for (uint i = 0; i < m_field_arg_count; i++) {
@@ -4714,7 +4714,7 @@ bool Item_func_group_concat::setup(THD *thd) {
     if (item->const_for_execution() &&
         evaluate_during_optimization(item, aggr_query_block)) {
       if (item->is_null()) m_null_executed = true;
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       if (m_null_executed) return false;
     }
   }
@@ -4749,7 +4749,7 @@ bool Item_func_group_concat::setup(THD *thd) {
     with ORDER BY | DISTINCT and BLOB field count > 0.
   */
   if (order_or_distinct && table->s->blob_fields) {
-    table->blob_storage = new (thd->mem_root) Blob_mem_storage();
+    table->blob_storage = new (thd.mem_root) Blob_mem_storage();
     if (table->blob_storage == nullptr) return true;
   }
   /*
@@ -4771,7 +4771,7 @@ bool Item_func_group_concat::setup(THD *thd) {
   }
 
   if (distinct) {
-    unique_filter = new (thd->mem_root)
+    unique_filter = new (thd.mem_root)
         Unique(group_concat_key_cmp_with_distinct, (void *)this,
                tree_key_length, ram_limitation(thd));
     if (unique_filter == nullptr) return true;
@@ -4817,14 +4817,14 @@ String *Item_func_group_concat::val_str(String *) {
       table->blob_storage->is_truncated_value()) {
     warning_for_row = true;
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_CUT_VALUE_GROUP_CONCAT,
-        ER_THD(current_thd, ER_CUT_VALUE_GROUP_CONCAT), row_count);
+        *current_thd, Sql_condition::SL_WARNING, ER_CUT_VALUE_GROUP_CONCAT,
+        ER_THD(*current_thd, ER_CUT_VALUE_GROUP_CONCAT), row_count);
   }
 
   return &result;
 }
 
-void Item_func_group_concat::print(const THD *thd, String *str,
+void Item_func_group_concat::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("group_concat("));
   if (distinct) str->append(STRING_WITH_LEN("distinct "));
@@ -4879,7 +4879,7 @@ uint64_t Item_func_group_concat::hash() {
   return hash;
 }
 
-bool Item_non_framing_wf::fix_fields(THD *thd, Item **items) {
+bool Item_non_framing_wf::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
   if (init_sum_func_check(thd)) return true;
@@ -4934,31 +4934,31 @@ my_decimal *Item_row_number::val_decimal(my_decimal *buffer) {
 
 void Item_row_number::clear() { m_ctr = 0; }
 
-void Item_rank::update_after_wf_arguments_changed(THD *thd) {
-  const PT_order_list *order = m_window->effective_order_by();
+void Item_rank::update_after_wf_arguments_changed(THD &thd) {
+  const auto *order = m_window->effective_order_by();
   if (!order) return;
-  ORDER *o = order->value.first;
+  auto *o = order->value.first;
   for (unsigned i = 0; i < m_previous.size(); ++i, o = o->next) {
     // If using the old optimizer, the references created for ORDER BY
     // expressions should not be disturbed. The ref array slices depend
     // on them. This is called only during resolving with ROLLUP in case
     // of old optimizer.
     Item **item_to_be_changed;
-    if (!thd->lex->using_hypergraph_optimizer()) {
-      Item_ref *item_ref = down_cast<Item_ref *>(m_previous[i]->get_item());
+    if (!thd.lex->using_hypergraph_optimizer()) {
+      auto *item_ref = down_cast<Item_ref *>(m_previous[i]->get_item());
       item_to_be_changed = item_ref->ref_pointer();
     } else {
       item_to_be_changed = m_previous[i]->get_item_ptr();
     }
-    if (thd->lex->is_exec_started()) {
-      thd->change_item_tree(item_to_be_changed, (*o->item)->real_item());
+    if (thd.lex->is_exec_started()) {
+      thd.change_item_tree(item_to_be_changed, (*o->item)->real_item());
     } else {
       *item_to_be_changed = (*o->item)->real_item();
     }
   }
 }
 
-bool Item_rank::check_wf_semantics1(THD *thd, Query_block *select,
+bool Item_rank::check_wf_semantics1(THD &thd, Query_block *select,
                                     Window_evaluation_requirements *) {
   const PT_order_list *order = m_window->effective_order_by();
   // SQL2015 6.10 <window function> SR 6.a: require ORDER BY; we don't.
@@ -5039,7 +5039,7 @@ Item_rank::~Item_rank() {
   m_previous.clear();
 }
 
-bool Item_cume_dist::check_wf_semantics1(THD *, Query_block *,
+bool Item_cume_dist::check_wf_semantics1(THD &, Query_block *,
                                          Window_evaluation_requirements *r) {
   // we need to know partition cardinality, so two passes
   r->needs_buffer = true;
@@ -5078,7 +5078,7 @@ my_decimal *Item_cume_dist::val_decimal(my_decimal *buffer) {
   return buffer;
 }
 
-bool Item_percent_rank::check_wf_semantics1(THD *, Query_block *,
+bool Item_percent_rank::check_wf_semantics1(THD &, Query_block *,
                                             Window_evaluation_requirements *r) {
   // we need to know partition cardinality, so two passes
   r->needs_buffer = true;
@@ -5171,7 +5171,7 @@ bool Item_nth_value::check_wf_semantics2(Window_evaluation_requirements *r) {
   return false;
 }
 
-bool Item_ntile::fix_fields(THD *thd, Item **items) {
+bool Item_ntile::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
   return false;
@@ -5239,7 +5239,7 @@ my_decimal *Item_ntile::val_decimal(my_decimal *buffer) {
   return buffer;
 }
 
-bool Item_ntile::check_wf_semantics1(THD *, Query_block *,
+bool Item_ntile::check_wf_semantics1(THD &, Query_block *,
                                      Window_evaluation_requirements *r) {
   r->needs_buffer =
       true;  // we need to know partition cardinality, so two passes
@@ -5264,7 +5264,7 @@ bool Item_ntile::check_wf_semantics2(Window_evaluation_requirements *) {
 }
 
 bool Item_first_last_value::check_wf_semantics1(
-    THD *thd, Query_block *select, Window_evaluation_requirements *r) {
+    THD &thd, Query_block *select, Window_evaluation_requirements *r) {
   if (super::check_wf_semantics1(thd, select, r)) return true;
 
   r->opt_first_row = m_is_first;
@@ -5277,7 +5277,7 @@ bool Item_first_last_value::check_wf_semantics1(
   return false;
 }
 
-bool Item_first_last_value::resolve_type(THD *thd) {
+bool Item_first_last_value::resolve_type(THD &thd) {
   set_nullable(true);  // if empty frame, notwithstanding nullability of arg
   null_value = true;
   if (param_type_is_default(thd, 0, 1)) return true;
@@ -5288,7 +5288,7 @@ bool Item_first_last_value::resolve_type(THD *thd) {
   return false;
 }
 
-bool Item_first_last_value::fix_fields(THD *thd, Item **items) {
+bool Item_first_last_value::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
   if (init_sum_func_check(thd)) return true;
@@ -5307,7 +5307,7 @@ bool Item_first_last_value::fix_fields(THD *thd, Item **items) {
   return false;
 }
 
-bool Item_first_last_value::split_sum_func(THD *thd,
+bool Item_first_last_value::split_sum_func(THD &thd,
                                            Ref_item_array ref_item_array,
                                            mem_root_deque<Item *> *fields) {
   if (super::split_sum_func(thd, ref_item_array, fields)) {
@@ -5336,7 +5336,7 @@ void Item_first_last_value::clear() {
   cnt = 0;
 }
 
-void Item_first_last_value::update_after_wf_arguments_changed(THD *) {
+void Item_first_last_value::update_after_wf_arguments_changed(THD &) {
   m_value->setup(args[0]);
 }
 
@@ -5443,7 +5443,7 @@ String *Item_first_last_value::val_str(String *str) {
   return retval;
 }
 
-bool Item_nth_value::resolve_type(THD *thd) {
+bool Item_nth_value::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   if (args[1]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true)) return true;
@@ -5457,7 +5457,7 @@ bool Item_nth_value::resolve_type(THD *thd) {
   return false;
 }
 
-bool Item_nth_value::fix_fields(THD *thd, Item **items) {
+bool Item_nth_value::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
   if (init_sum_func_check(thd)) return true;
@@ -5497,7 +5497,7 @@ bool Item_nth_value::fix_fields(THD *thd, Item **items) {
   return false;
 }
 
-bool Item_nth_value::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_nth_value::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                                     mem_root_deque<Item *> *fields) {
   if (super::split_sum_func(thd, ref_item_array, fields)) {
     return true;
@@ -5525,11 +5525,11 @@ void Item_nth_value::clear() {
   m_cnt = 0;
 }
 
-void Item_nth_value::update_after_wf_arguments_changed(THD *) {
+void Item_nth_value::update_after_wf_arguments_changed(THD &) {
   m_value->setup(args[0]);
 }
 
-bool Item_nth_value::check_wf_semantics1(THD *thd, Query_block *select,
+bool Item_nth_value::check_wf_semantics1(THD &thd, Query_block *select,
                                          Window_evaluation_requirements *r) {
   if (super::check_wf_semantics1(thd, select, r)) return true;
 
@@ -5666,7 +5666,7 @@ bool Item_nth_value::val_json(Json_wrapper *jw) {
   return retval;
 }
 
-bool Item_lead_lag::resolve_type(THD *thd) {
+bool Item_lead_lag::resolve_type(THD &thd) {
   /*
     If we have default, check type compatibility of default_value to the main
     expression. Modeled on IFNULL, i.e. what's done for
@@ -5716,7 +5716,7 @@ bool Item_lead_lag::resolve_type(THD *thd) {
   return false;
 }
 
-bool Item_lead_lag::fix_fields(THD *thd, Item **items) {
+bool Item_lead_lag::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
   if (setup_lead_lag()) return true;
@@ -5776,7 +5776,7 @@ bool Item_lead_lag::check_wf_semantics2(Window_evaluation_requirements *r) {
   return false;
 }
 
-bool Item_lead_lag::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_lead_lag::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                                    mem_root_deque<Item *> *fields) {
   if (super::split_sum_func(thd, ref_item_array, fields)) {
     return true;
@@ -5803,7 +5803,7 @@ bool Item_lead_lag::setup_lead_lag() {
   return false;
 }
 
-bool Item_lead_lag::check_wf_semantics1(THD *thd [[maybe_unused]],
+bool Item_lead_lag::check_wf_semantics1(THD &thd [[maybe_unused]],
                                         Query_block *select [[maybe_unused]],
                                         Window_evaluation_requirements *r) {
   if (m_null_treatment == NT_IGNORE_NULLS) {
@@ -5822,7 +5822,7 @@ void Item_lead_lag::clear() {
   m_use_default = false;
 }
 
-void Item_lead_lag::update_after_wf_arguments_changed(THD *) {
+void Item_lead_lag::update_after_wf_arguments_changed(THD &) {
   m_value->setup(args[0]);
   if (m_default != nullptr) m_default->setup(args[2]);
 }
@@ -5975,12 +5975,12 @@ Item_sum_json::Item_sum_json(
 
 Item_sum_json::~Item_sum_json() = default;
 
-bool Item_sum_json::check_wf_semantics1(THD *thd, Query_block *select,
+bool Item_sum_json::check_wf_semantics1(THD &thd, Query_block *select,
                                         Window_evaluation_requirements *reqs) {
   return Item_sum::check_wf_semantics1(thd, select, reqs);
 }
 
-bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_json::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   result_field = nullptr;
 
@@ -5988,7 +5988,7 @@ bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
 
   if (init_sum_func_check(thd)) return true;
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   for (uint i = 0; i < arg_count; i++) {
     if ((!args[i]->fixed && args[i]->fix_fields(thd, args + i)) ||
@@ -6007,13 +6007,13 @@ bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
 }
 
 bool Item_sum_json::do_itemize(Parse_context *pc, Item **res) {
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
 
   if (m_json_constructor_null_clause ==
           Json_constructor_null_clause::ABSENT_ON_NULL &&
       !(lex->create_view_type == enum_view_type::JSON_DUALITY_VIEW ||
-        thd->parsing_json_duality_view)) {
+        thd.parsing_json_duality_view)) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
              "JSON constructor null clause ABSENT ON NULL in JSON_ARRAYAGG");
     return true;
@@ -6022,7 +6022,7 @@ bool Item_sum_json::do_itemize(Parse_context *pc, Item **res) {
   return super::do_itemize(pc, res);
 }
 
-void Item_sum_json::print(const THD *thd, String *str,
+void Item_sum_json::print(const THD &thd, String *str,
                           enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -6147,7 +6147,7 @@ bool Item_sum_json::val_datetime(Datetime_val *dt, my_time_flags_t) {
 
   return m_wrapper->coerce_datetime(JsonCoercionWarnHandler{func_name()},
                                     JsonCoercionDeprecatedDefaultHandler{}, dt,
-                                    DatetimeConversionFlags(current_thd));
+                                    DatetimeConversionFlags(*current_thd));
 }
 
 bool Item_sum_json::val_time(Time_val *time) {
@@ -6198,7 +6198,7 @@ void Item_sum_json::update_field() {
 }
 
 Item_sum_json_array::Item_sum_json_array(
-    THD *thd, Item_sum *item, unique_ptr_destroy_only<Json_wrapper> wrapper,
+    THD &thd, Item_sum *item, unique_ptr_destroy_only<Json_wrapper> wrapper,
     unique_ptr_destroy_only<Json_array> array)
     : Item_sum_json(std::move(wrapper),
                     Json_constructor_null_clause::NULL_ON_NULL, thd, item),
@@ -6225,7 +6225,7 @@ void Item_sum_json_array::clear() {
 }
 
 Item_sum_json_object::Item_sum_json_object(
-    THD *thd, Item_sum *item, unique_ptr_destroy_only<Json_wrapper> wrapper,
+    THD &thd, Item_sum *item, unique_ptr_destroy_only<Json_wrapper> wrapper,
     unique_ptr_destroy_only<Json_object> object)
     : Item_sum_json(std::move(wrapper),
                     Json_constructor_null_clause::NULL_ON_NULL, thd, item),
@@ -6252,7 +6252,7 @@ void Item_sum_json_object::clear() {
 }
 
 bool Item_sum_json_object::check_wf_semantics1(
-    THD *thd, Query_block *select, Window_evaluation_requirements *r) {
+    THD &thd, Query_block *select, Window_evaluation_requirements *r) {
   Item_sum_json::check_wf_semantics1(thd, select, r);
   /*
     As Json_object always stores only the last value for a key,
@@ -6279,13 +6279,13 @@ bool Item_sum_json_array::add() {
   assert(fixed);
   assert(arg_count == 1);
 
-  const THD *thd = base_query_block->parent_lex->thd;
+  const auto &thd = *base_query_block->parent_lex->thd;
   /*
      Checking if an error happened inside one of the functions that have no
      way of returning an error status. (reset_field(), update_field() or
      clear())
    */
-  if (thd->is_error()) return error_json();
+  if (thd.is_error()) return error_json();
 
   try {
     if (m_is_window_function) {
@@ -6324,16 +6324,16 @@ bool Item_sum_json_array::add() {
   return false;
 }
 
-Item *Item_sum_json_array::copy_or_same(THD *thd) {
+Item *Item_sum_json_array::copy_or_same(THD &thd) {
   if (m_is_window_function) return this;
 
-  auto wrapper = make_unique_destroy_only<Json_wrapper>(thd->mem_root);
+  auto wrapper = make_unique_destroy_only<Json_wrapper>(thd.mem_root);
   if (wrapper == nullptr) return nullptr;
 
-  unique_ptr_destroy_only<Json_array> array{::new (thd->mem_root) Json_array};
+  unique_ptr_destroy_only<Json_array> array{::new (thd.mem_root) Json_array};
   if (array == nullptr) return nullptr;
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Item_sum_json_array(thd, this, std::move(wrapper), std::move(array));
 }
 
@@ -6341,17 +6341,17 @@ bool Item_sum_json_object::add() {
   assert(fixed);
   assert(arg_count == 2);
 
-  const THD *thd = base_query_block->parent_lex->thd;
+  const auto &thd = *base_query_block->parent_lex->thd;
   /*
      Checking if an error happened inside one of the functions that have no
      way of returning an error status. (reset_field(), update_field() or
      clear())
    */
-  if (thd->is_error()) return error_json();
+  if (thd.is_error()) return error_json();
 
   try {
     // key
-    Item *key_item = args[0];
+    auto *const key_item = args[0];
     const char *safep;   // contents of key_item, possibly converted
     size_t safe_length;  // length of safep
 
@@ -6432,17 +6432,16 @@ bool Item_sum_json_object::add() {
   return false;
 }
 
-Item *Item_sum_json_object::copy_or_same(THD *thd) {
+Item *Item_sum_json_object::copy_or_same(THD &thd) {
   if (m_is_window_function) return this;
 
-  auto wrapper = make_unique_destroy_only<Json_wrapper>(thd->mem_root);
+  auto wrapper = make_unique_destroy_only<Json_wrapper>(thd.mem_root);
   if (wrapper == nullptr) return nullptr;
 
-  unique_ptr_destroy_only<Json_object> object{::new (thd->mem_root)
-                                                  Json_object};
+  unique_ptr_destroy_only<Json_object> object{::new (thd.mem_root) Json_object};
   if (object == nullptr) return nullptr;
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Item_sum_json_object(thd, this, std::move(wrapper), std::move(object));
 }
 
@@ -6464,7 +6463,7 @@ Item *Item_sum_json_object::copy_or_same(THD *thd) {
     false on success
 
 */
-bool Item_func_grouping::fix_fields(THD *thd, Item **ref) {
+bool Item_func_grouping::fix_fields(THD &thd, Item **ref) {
   // We do not allow GROUPING by position. However GROUP BY allows
   // it for now.
   Item **arg, **arg_end;
@@ -6477,7 +6476,7 @@ bool Item_func_grouping::fix_fields(THD *thd, Item **ref) {
 
   if (Item_func::fix_fields(thd, ref)) return true;
 
-  m_query_block = thd->lex->current_query_block();
+  m_query_block = thd.lex->current_query_block();
 
   // Make GROUPING function dependent upon all tables (prevents const-ness)
   used_tables_cache |= m_query_block->all_tables_map();
@@ -6661,7 +6660,7 @@ bool Item_rollup_sum_switcher::is_null() {
   return current_arg()->is_null();
 }
 
-void Item_rollup_sum_switcher::print(const THD *thd, String *str,
+void Item_rollup_sum_switcher::print(const THD &thd, String *str,
                                      enum_query_type query_type) const {
   if (query_type & QT_HIDE_ROLLUP_FUNCTIONS) {
     master()->print(thd, str, query_type);
@@ -6703,7 +6702,7 @@ int Item_rollup_sum_switcher::set_aggregator(
   return 0;
 }
 
-bool Item_rollup_sum_switcher::aggregator_setup(THD *thd) {
+bool Item_rollup_sum_switcher::aggregator_setup(THD &thd) {
   for (int i = 0; i < m_num_levels; ++i) {
     if (child(i)->aggregator_setup(thd)) {
       return true;
@@ -6741,7 +6740,7 @@ std::unique_ptr<gis::Geometrycollection> filtergeometries(
 }
 }  // namespace
 
-bool Item_sum_collect::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_collect::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   result_field = nullptr;
 
@@ -6763,7 +6762,7 @@ bool Item_sum_collect::fix_fields(THD *thd, Item **ref) {
   fixed = true;
   return false;
 }
-bool Item_sum_collect::check_wf_semantics1(THD *, Query_block *,
+bool Item_sum_collect::check_wf_semantics1(THD &, Query_block *,
                                            Window_evaluation_requirements *r) {
   const PT_frame *frame = m_window->frame();
   r->needs_buffer = !(frame->m_query_expression == WFU_ROWS &&
@@ -6782,10 +6781,9 @@ bool Item_sum_collect::add() {
   assert(fixed);
   assert(arg_count == 1);
 
-  THD *thd = base_query_block->parent_lex->thd;
+  auto &thd = *base_query_block->parent_lex->thd;
 
-  GeometryExtractionResult geometryExtractionResult =
-      ExtractGeometry(*args, thd, func_name());
+  auto geometryExtractionResult = ExtractGeometry(*args, &thd, func_name());
 
   std::unique_ptr<gis::Geometry> currentGeometry;
   gis::srid_t currentSrid = 0;
@@ -6828,9 +6826,9 @@ bool Item_sum_collect::add() {
   return false;
 }
 
-Item *Item_sum_collect::copy_or_same(THD *thd) {
+Item *Item_sum_collect::copy_or_same(THD &thd) {
   return m_is_window_function ? this
-                              : new (thd->mem_root) Item_sum_collect(thd, this);
+                              : new (thd.mem_root) Item_sum_collect(thd, this);
 }
 
 void Item_sum_collect::read_result_field() {
@@ -6898,7 +6896,7 @@ String *Item_sum_collect::val_str(String *str) {
   auto releaser = std::make_unique<dd::cache::Dictionary_client::Auto_releaser>(
       current_thd->dd_client());
   if (srid.has_value() && srid.value() != 0) {
-    Srs_fetcher fetcher(current_thd);
+    Srs_fetcher fetcher(*current_thd);
     if (fetcher.acquire(srid.value(), &srs)) {
       return error_str();
     }
@@ -6939,7 +6937,7 @@ void Item_sum_collect::store_result_field() {
         std::make_unique<dd::cache::Dictionary_client::Auto_releaser>(
             current_thd->dd_client());
     if (srid.has_value() && srid.value() != 0) {
-      if (Srs_fetcher(current_thd).acquire(srid.value(), &srs) ||
+      if (Srs_fetcher(*current_thd).acquire(srid.value(), &srs) ||
           srs == nullptr) {
         // We may end up here in two cases:
         //

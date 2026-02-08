@@ -64,7 +64,7 @@ class Sql_cmd_xa_start : public Sql_cmd {
 
     @return false if the execution is successful, true otherwise.
    */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /** The XID associated with the underlying XA transaction. */
@@ -80,7 +80,7 @@ class Sql_cmd_xa_start : public Sql_cmd {
     @retval false  Success
     @retval true   Failure
   */
-  bool trans_xa_start(THD *thd);
+  bool trans_xa_start(THD &thd);
 };
 
 #endif  // XA_SQL_CMD_XA_START

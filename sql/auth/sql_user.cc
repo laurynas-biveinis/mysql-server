@@ -123,7 +123,7 @@
   @param comma   If true, append a ',' before the the user.
   @param reason for the failure
  */
-void log_user(THD *thd, String *str, LEX_USER *user, bool comma,
+void log_user(THD &thd, String *str, LEX_USER *user, bool comma,
               const char *reason) {
   const String from_user(user->user.str, user->user.length,
                          system_charset_info);
@@ -137,9 +137,9 @@ void log_user(THD *thd, String *str, LEX_USER *user, bool comma,
                          system_charset_info);
 
   if (comma) str->append(',');
-  append_query_string(thd, system_charset_info, &from_user, str);
+  append_query_string(&thd, system_charset_info, &from_user, str);
   str->append(STRING_WITH_LEN("@"));
-  append_query_string(thd, system_charset_info, &from_host, str);
+  append_query_string(&thd, system_charset_info, &from_host, str);
   if (reason) {
     str->append(STRING_WITH_LEN(" ("));
     str->append(reason);
@@ -162,12 +162,11 @@ enum enum_acl_lists {
   LIB_PRIVILEGES_HASH,
 };
 
-bool check_change_password(THD *thd, const char *host, const char *user,
+bool check_change_password(THD &thd, const char *host, const char *user,
                            bool retain_current_password) {
-  Security_context *sctx;
   assert(initialized);
-  sctx = thd->security_context();
-  if (!thd->slave_thread &&
+  auto *sctx = thd.security_context();
+  if (!thd.slave_thread &&
       (strcmp(sctx->user().str, user) ||
        my_strcasecmp(system_charset_info, host, sctx->priv_host().str))) {
     if (sctx->password_expired()) {
@@ -193,8 +192,8 @@ bool check_change_password(THD *thd, const char *host, const char *user,
     }
   }
 
-  if (!thd->slave_thread && likely((get_server_state() == SERVER_OPERATING)) &&
-      !strcmp(thd->security_context()->priv_user().str, "")) {
+  if (!thd.slave_thread && likely((get_server_state() == SERVER_OPERATING)) &&
+      !strcmp(thd.security_context()->priv_user().str, "")) {
     my_error(ER_PASSWORD_ANONYMOUS_USER, MYF(0));
     return true;
   }
@@ -214,19 +213,19 @@ bool check_change_password(THD *thd, const char *host, const char *user,
 
   @sa @ref Item_func_can_access_user, @ref dd::system_views::User_attributes
 */
-bool acl_can_access_user(THD *thd, LEX_USER *user_arg) {
+bool acl_can_access_user(THD &thd, LEX_USER *user_arg) {
   /* if ACL is not initialized show everything */
   if (!initialized) return true;
 
   /* show everything if slave thread */
-  if (thd->slave_thread) return true;
+  if (thd.slave_thread) return true;
 
-  LEX_USER *user = get_current_user(thd, user_arg);
+  auto *user = get_current_user(thd, user_arg);
 
   /* hide the rows whose user can't be inited */
   if (!user) return false;
 
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
 
   /* show if it's the same user */
   if (!strcmp(sctx->priv_user().str, user->user.str) &&
@@ -265,12 +264,12 @@ bool acl_can_access_user(THD *thd, LEX_USER *user_arg) {
     1         Error.
  */
 
-bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
+bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
                             bool are_both_users_same) {
   int error = 0;
   ACL_USER *acl_user;
-  LEX *lex = thd->lex;
-  Protocol *protocol = thd->get_protocol();
+  auto *lex = thd.lex;
+  auto *protocol = thd.get_protocol();
   USER_RESOURCES tmp_user_resource;
   enum SSL_type ssl_type;
   const char *ssl_cipher, *x509_issuer, *x509_subject;
@@ -297,7 +296,7 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
   if (open_and_lock_tables(thd, &table_list, MYSQL_LOCK_IGNORE_TIMEOUT)) {
     if (!is_expected_or_transient_error(thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
-             thd->get_stmt_da()->message_text());
+             thd.get_stmt_da()->message_text());
     }
     return true;
   }
@@ -406,10 +405,10 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
   strxmov(buff, "CREATE USER for ", user_name->user.str, "@",
           user_name->host.str, NullS);
   field->item_name.set(buff);
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(field);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     error = 1;
     goto err;
   }
@@ -428,11 +427,11 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
         Make sure we reallocate the default_roles list when using it outside of
         parser code so it has the same mem root as its items.
       */
-      lex->default_roles = new (thd->mem_root) List<LEX_USER>;
+      lex->default_roles = new (thd.mem_root) List<LEX_USER>;
       for (auto &&role : default_roles) {
-        if (!(tmp_user = make_lex_string_root(thd->mem_root, role.first.str,
+        if (!(tmp_user = make_lex_string_root(thd.mem_root, role.first.str,
                                               role.first.length)) ||
-            !(tmp_host = make_lex_string_root(thd->mem_root, role.second.str,
+            !(tmp_host = make_lex_string_root(thd.mem_root, role.second.str,
                                               role.second.length))) {
           error = 1;
           goto err;
@@ -452,12 +451,12 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
     String metadata_str;
     if (read_user_application_user_metadata_from_table(
             user_name->user, user_name->host, &metadata_str, table_list.table,
-            thd->variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES)) {
+            thd.variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES)) {
       error = 1;
       goto err;
     }
     Show_user_params show_user_params(
-        hide_password_hash, thd->variables.print_identified_with_as_hex,
+        hide_password_hash, thd.variables.print_identified_with_as_hex,
         &metadata_str);
     /*
       By disabling instrumentation, we're requesting a rewrite to our
@@ -487,7 +486,7 @@ err:
   lex->x509_subject = x509_subject;
 
   lex->alter_password = alter_info;
-  if (!thd->get_stmt_da()->is_error()) my_eof(thd);
+  if (!thd.get_stmt_da()->is_error()) my_eof(thd);
   return error;
 }
 
@@ -550,7 +549,7 @@ static bool auth_verify_password_history(
   Field *user_field, *host_field, *ts_field, *cred_field;
   bool result = false;
 
-  Acl_table_intact intact(thd);
+  Acl_table_intact intact(*thd);
 
   if (!table) {
     if ((password_history || password_reuse_interval) && cred_hash_length) {
@@ -736,12 +735,12 @@ end:
   @retval false success
 */
 
-static bool handle_password_history_table(THD *thd, Table_ref *tables,
+static bool handle_password_history_table(THD &thd, Table_ref *tables,
                                           bool drop, LEX_USER *user_from,
                                           LEX_USER *user_to,
                                           bool *row_existed) {
-  bool result = false;
-  TABLE *table = tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table;
+  auto result = false;
+  auto *const table = tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table;
   uchar user_key[MAX_KEY_LENGTH];
   uint key_prefix_length;
   int error;
@@ -986,14 +985,14 @@ void generate_random_password(std::string *password, uint32_t length) {
 */
 
 bool send_password_result_set(
-    THD *thd, const Userhostpassword_list &generated_passwords) {
-  mem_root_deque<Item *> meta_data(thd->mem_root);
+    THD &thd, const Userhostpassword_list &generated_passwords) {
+  mem_root_deque<Item *> meta_data(thd.mem_root);
   meta_data.push_back(new Item_string("user", 4, system_charset_info));
   meta_data.push_back(new Item_string("host", 4, system_charset_info));
   meta_data.push_back(
       new Item_string("generated password", 18, system_charset_info));
   meta_data.push_back(new Item_uint(NAME_STRING("auth_factor"), 1, 12));
-  mem_root_deque<Item *> item_list(thd->mem_root);
+  mem_root_deque<Item *> item_list(thd.mem_root);
   Query_result_send output;
   if (output.send_result_set_metadata(
           thd, meta_data, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
@@ -1029,21 +1028,20 @@ bool send_password_result_set(
   @retval false registration successful
   @retval true  error
 */
-bool turn_off_sandbox_mode(THD *thd, LEX_USER *user) {
+bool turn_off_sandbox_mode(THD &thd, LEX_USER *user) {
   Acl_cache_lock_guard acl_cache_lock{thd, Acl_cache_lock_mode::READ_MODE};
   if (!acl_cache_lock.lock(false)) return true;
-  ACL_USER *acl_user = find_acl_user(user->host.str, user->user.str, true);
+  auto *acl_user = find_acl_user(user->host.str, user->user.str, true);
   bool should_sandbox_mode_be_on = false;
   if (acl_user->m_mfa) {
-    Multi_factor_auth_list *acl_factor =
-        acl_user->m_mfa->get_multi_factor_auth_list();
+    auto *acl_factor = acl_user->m_mfa->get_multi_factor_auth_list();
 
     for (auto m_it : acl_factor->get_mfa_list()) {
-      Multi_factor_auth_info *af = m_it->get_multi_factor_auth_info();
+      auto *af = m_it->get_multi_factor_auth_info();
       should_sandbox_mode_be_on |= af->get_requires_registration();
     }
   }
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   const bool is_self [[maybe_unused]] =
       !strcmp(sctx->user().str, user->user.str) &&
       !my_strcasecmp(system_charset_info, user->host.str,
@@ -1234,8 +1232,8 @@ error:
       violates authentication policy, report a warning
     */
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
-        ER_THD(thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
+        *thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
+        ER_THD(*thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
 
     return false;
   }
@@ -1347,7 +1345,7 @@ static bool add_default_auth_plugins(
 */
 
 bool set_and_validate_user_attributes(
-    THD *thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
+    THD &thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
     bool is_privileged_user, bool is_role, Table_ref *history_table,
     bool *history_check_done, const char *cmd,
     Userhostpassword_list &generated_passwords, I_multi_factor_auth **i_mfa,
@@ -1359,7 +1357,7 @@ bool set_and_validate_user_attributes(
   unsigned int buflen = MAX_FIELD_WIDTH, inbuflen;
   const char *inbuf;
   const char *password = nullptr;
-  const enum_sql_command command = thd->lex->sql_command;
+  const enum_sql_command command = thd.lex->sql_command;
   bool current_password_empty = false;
   bool new_password_empty = false;
   char new_password[MAX_FIELD_WIDTH]{0};
@@ -1381,19 +1379,19 @@ bool set_and_validate_user_attributes(
     what_to_set.m_what |= DEFAULT_AUTH_ATTR;
 
   /* update ssl attributes */
-  if (thd->lex->ssl_type != SSL_TYPE_NOT_SPECIFIED)
+  if (thd.lex->ssl_type != SSL_TYPE_NOT_SPECIFIED)
     what_to_set.m_what |= SSL_ATTR;
   /* update connection attributes */
-  if (thd->lex->mqh.specified_limits) what_to_set.m_what |= RESOURCE_ATTR;
+  if (thd.lex->mqh.specified_limits) what_to_set.m_what |= RESOURCE_ATTR;
 
   if ((acl_user = find_acl_user(Str->host.str, Str->user.str, true)))
     user_exists = true;
 
   /* copy password expire attributes to individual user */
-  Str->alter_status = thd->lex->alter_password;
+  Str->alter_status = thd.lex->alter_password;
 
-  if ((!user_exists && thd->lex->ignore_unknown_user) ||
-      (user_exists && thd->lex->grant_if_exists)) {
+  if ((!user_exists && thd.lex->ignore_unknown_user) ||
+      (user_exists && thd.lex->grant_if_exists)) {
     /*
      REVOKE IF EXISTS ... with missing privilege AND
      REVOKE ... IGNORE UNKNOWN USER with missing user account
@@ -1415,7 +1413,7 @@ bool set_and_validate_user_attributes(
     /* use the default plugin when it's not supplied */
     if (!Str->first_factor_auth_info.uses_identified_with_clause)
       authentication_policy::get_first_factor_default_plugin(
-          thd->mem_root, &Str->first_factor_auth_info.plugin);
+          thd.mem_root, &Str->first_factor_auth_info.plugin);
 
     /*
       Make sure the hashed credentials are set so the statement is logged
@@ -1450,7 +1448,7 @@ bool set_and_validate_user_attributes(
           generate_authentication_string may return error status
           without setting actual error.
         */
-        if (!thd->is_error()) {
+        if (!thd.is_error()) {
           String error_user;
           log_user(thd, &error_user, Str, false,
                    "The authentication plugin failed to generate an "
@@ -1460,7 +1458,7 @@ bool set_and_validate_user_attributes(
         }
         return true;
       }
-      password = strmake_root(thd->mem_root, outbuf, buflen);
+      password = strmake_root(thd.mem_root, outbuf, buflen);
       Str->first_factor_auth_info.auth = {password, buflen};
     } else if (Str->first_factor_auth_info.uses_authentication_string_clause) {
       assert(!is_role);
@@ -1515,7 +1513,7 @@ bool set_and_validate_user_attributes(
         */
         if (!Str->first_factor_auth_info.uses_identified_with_clause)
           authentication_policy::get_first_factor_default_plugin(
-              thd->mem_root, &Str->first_factor_auth_info.plugin);
+              thd.mem_root, &Str->first_factor_auth_info.plugin);
         break;
       }
       case SQLCOM_ALTER_USER: {
@@ -1651,7 +1649,7 @@ bool set_and_validate_user_attributes(
             acl_user->password_reuse_interval;
     }
   } else { /* User does not exist */
-    if (add_default_auth_plugins(thd, Str, policy_factors)) return true;
+    if (add_default_auth_plugins(&thd, Str, policy_factors)) return true;
 
     if (command == SQLCOM_GRANT) {
       my_error(ER_CANT_CREATE_USER_WITH_GRANT, MYF(0));
@@ -1706,9 +1704,9 @@ bool set_and_validate_user_attributes(
         */
         what_to_set.m_what = NONE_ATTR;
         my_error(ER_ACCESS_DENIED_ERROR, MYF(0),
-                 thd->security_context()->priv_user().str,
-                 thd->security_context()->priv_host().str,
-                 thd->password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO));
+                 thd.security_context()->priv_user().str,
+                 thd.security_context()->priv_host().str,
+                 thd.password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO));
         plugin_unlock(nullptr, plugin);
         return (true);
       }
@@ -1758,7 +1756,7 @@ bool set_and_validate_user_attributes(
       Plugin which requires registration step is not allowed as part of first
       factor auth method if user does not have PASSWORDLESS_USER_ADMIN privilege
     */
-    if (!(thd->security_context()
+    if (!(thd.security_context()
               ->has_global_grant(STRING_WITH_LEN("PASSWORDLESS_USER_ADMIN"))
               .first)) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -1781,9 +1779,9 @@ bool set_and_validate_user_attributes(
     inbuflen = (unsigned)Str->first_factor_auth_info.auth.length;
     std::string gen_password;
     if (Str->first_factor_auth_info.has_password_generator) {
-      thd->m_disable_password_validation = true;
+      thd.m_disable_password_validation = true;
       generate_random_password(&gen_password,
-                               thd->variables.generated_random_password_length);
+                               thd.variables.generated_random_password_length);
       inbuf = gen_password.c_str();
       inbuflen = gen_password.length();
       random_password_info p{std::string(Str->user.str),
@@ -1792,7 +1790,7 @@ bool set_and_validate_user_attributes(
     }
     if (auth->generate_authentication_string(outbuf, &buflen, inbuf,
                                              inbuflen) ||
-        auth_verify_password_history(thd, &Str->user, &Str->host,
+        auth_verify_password_history(&thd, &Str->user, &Str->host,
                                      Str->alter_status.password_history_length,
                                      Str->alter_status.password_reuse_interval,
                                      auth, inbuf, inbuflen, outbuf, buflen,
@@ -1803,7 +1801,7 @@ bool set_and_validate_user_attributes(
         generate_authentication_string may return error status
         without setting actual error.
       */
-      if (!thd->is_error()) {
+      if (!thd.is_error()) {
         String error_user;
         log_user(thd, &error_user, Str, false, nullptr);
         my_error(ER_CANNOT_USER, MYF(0), cmd, error_user.c_ptr_safe());
@@ -1811,10 +1809,10 @@ bool set_and_validate_user_attributes(
       return (true);
     }
     /* Allow for password validation in case it was disabled before */
-    thd->m_disable_password_validation = false;
+    thd.m_disable_password_validation = false;
     if (history_check_done) *history_check_done = true;
     if (buflen) {
-      password = strmake_root(thd->mem_root, outbuf, buflen);
+      password = strmake_root(thd.mem_root, outbuf, buflen);
     } else
       password = const_cast<char *>("");
     /*
@@ -1839,7 +1837,7 @@ bool set_and_validate_user_attributes(
 
   /* Check iff the REPLACE clause is specified correctly for the user */
   if ((what_to_set.m_what & PLUGIN_ATTR) &&
-      validate_password_require_current(thd, Str, acl_user, auth, new_password,
+      validate_password_require_current(&thd, Str, acl_user, auth, new_password,
                                         new_password_length, is_privileged_user,
                                         user_exists)) {
     plugin_unlock(nullptr, plugin);
@@ -1875,7 +1873,7 @@ bool set_and_validate_user_attributes(
       rewritten to IDENTIFIED ... WITH ... AS
     */
     if (auth_verify_password_history(
-            thd, &Str->user, &Str->host,
+            &thd, &Str->user, &Str->host,
             Str->alter_status.password_history_length,
             Str->alter_status.password_reuse_interval, auth, nullptr, 0,
             Str->first_factor_auth_info.auth.str,
@@ -1958,13 +1956,13 @@ bool set_and_validate_user_attributes(
     We issued a ALTER USER x ATTRIBUTE or COMMENT statement and need
     to update the user attributes.
   */
-  if (thd->lex->alter_user_attribute !=
+  if (thd.lex->alter_user_attribute !=
       enum_alter_user_attribute::ALTER_USER_COMMENT_NOT_USED) {
     what_to_set.m_what |= USER_ATTRIBUTES;
   }
   plugin_unlock(nullptr, plugin);
 
-  if (check_for_authentication_policy(thd, Str, command,
+  if (check_for_authentication_policy(&thd, Str, command,
                                       (acl_user ? acl_user->m_mfa : nullptr),
                                       policy_factors))
     return true;
@@ -2019,9 +2017,9 @@ bool set_and_validate_user_attributes(
           */
           if (tmp_lex_mfa->modify_factor) {
             lex_string_strmake(
-                thd->mem_root, &Str->first_factor_auth_info.plugin,
+                thd.mem_root, &Str->first_factor_auth_info.plugin,
                 tmp_lex_mfa->plugin.str, tmp_lex_mfa->plugin.length);
-            lex_string_strmake(thd->mem_root, &Str->first_factor_auth_info.auth,
+            lex_string_strmake(thd.mem_root, &Str->first_factor_auth_info.auth,
                                tmp_lex_mfa->auth.str, tmp_lex_mfa->auth.length);
           }
           what_to_set.m_what |= PLUGIN_ATTR;
@@ -2080,7 +2078,7 @@ bool set_and_validate_user_attributes(
    @retval 1 ERROR; In this case the error is sent to the client.
 */
 
-bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
+bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
                      const char *current_password,
                      bool retain_current_password) {
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
@@ -2095,7 +2093,7 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
   std::string authentication_plugin;
   bool is_role;
   int ret;
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const sql_mode_t old_sql_mode = thd.variables.sql_mode;
 
   DBUG_TRACE;
   assert(lex_user && lex_user->host.str);
@@ -2129,7 +2127,7 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
 
     table = tables[ACL_TABLES::TABLE_USER].table;
 
-    ACL_USER *acl_user =
+    auto *acl_user =
         find_acl_user(lex_user->host.str, lex_user->user.str, true);
     if (acl_user == nullptr) {
       my_error(ER_PASSWORD_NO_MATCH, MYF(0));
@@ -2149,11 +2147,11 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
     combo->first_factor_auth_info.plugin.str = acl_user->plugin.str;
     combo->first_factor_auth_info.plugin.length = acl_user->plugin.length;
 
-    lex_string_strmake(thd->mem_root, &combo->user, combo->user.str,
+    lex_string_strmake(thd.mem_root, &combo->user, combo->user.str,
                        strlen(combo->user.str));
-    lex_string_strmake(thd->mem_root, &combo->host, combo->host.str,
+    lex_string_strmake(thd.mem_root, &combo->host, combo->host.str,
                        strlen(combo->host.str));
-    lex_string_strmake(thd->mem_root, &combo->first_factor_auth_info.plugin,
+    lex_string_strmake(thd.mem_root, &combo->first_factor_auth_info.plugin,
                        combo->first_factor_auth_info.plugin.str,
                        strlen(combo->first_factor_auth_info.plugin.str));
     optimize_plugin_compare_by_pointer(&combo->first_factor_auth_info.plugin);
@@ -2171,9 +2169,9 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
     combo->first_factor_auth_info.has_password_generator = false;
 
     /* set default values */
-    thd->lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
-    memset(&(thd->lex->mqh), 0, sizeof(thd->lex->mqh));
-    thd->lex->alter_password.cleanup();
+    thd.lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
+    memset(&(thd.lex->mqh), 0, sizeof(thd.lex->mqh));
+    thd.lex->alter_password.cleanup();
 
     const bool is_privileged_user =
         is_privileged_user_for_credential_change(thd);
@@ -2201,20 +2199,20 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
     // unless the password was randomly generated in which case the
     // plain text password will live on in the calling function for the
     // purpose of returning it to the client.
-    thd->lex->contains_plaintext_password = false;
+    thd.lex->contains_plaintext_password = false;
     authentication_plugin.assign(combo->first_factor_auth_info.plugin.str);
-    thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+    thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
     ret = replace_user_table(thd, table, combo, 0, false, false, what_to_set,
                              nullptr, acl_user->m_mfa);
-    thd->variables.sql_mode = old_sql_mode;
+    thd.variables.sql_mode = old_sql_mode;
 
     if (ret) {
       result = true;
       goto end;
     }
-    if (!update_sctx_cache(thd->security_context(), acl_user, false) &&
-        thd->security_context()->password_expired()) {
+    if (!update_sctx_cache(thd.security_context(), acl_user, false) &&
+        thd.security_context()->password_expired()) {
       /* the current user is not the same as the user we operate on */
       my_error(ER_MUST_CHANGE_PASSWORD, MYF(0));
       result = true;
@@ -2237,8 +2235,8 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
                                            &user_params, false, !result);
 
     mysql_event_tracking_authentication_notify(
-        thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
-        thd->is_error() || result, lex_user->user.str, lex_user->host.str,
+        &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
+        thd.is_error() || result, lex_user->user.str, lex_user->host.str,
         authentication_plugin.c_str(), is_role, nullptr, nullptr);
   } /* Critical section */
 
@@ -2358,7 +2356,7 @@ static int handle_grant_struct(enum enum_acl_lists struct_no, bool drop,
     return match;
   };
 
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
 
   switch (struct_no) {
     case USER_ACL:
@@ -2513,7 +2511,7 @@ static int handle_grant_struct(enum enum_acl_lists struct_no, bool drop,
     @retval < 0  System error (OOM, error from storage engine).
 */
 
-static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
+static int handle_grant_data(THD &thd, Table_ref *tables, bool drop,
                              LEX_USER *user_from, LEX_USER *user_to,
                              bool on_drop_role_priv) {
   int result = 0;
@@ -2541,7 +2539,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
   }
 
   /* Handle user table. */
-  if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_USER, drop,
+  if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_USER, drop,
                                   user_from, user_to)) < 0) {
     /* Handle of table failed, don't touch the in-memory array. */
     return -1;
@@ -2560,7 +2558,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
   }
 
   /* Handle db table. */
-  if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_DB, drop,
+  if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_DB, drop,
                                   user_from, user_to)) < 0) {
     /* Handle of table failed, don't touch the in-memory array. */
     return -1;
@@ -2584,7 +2582,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
                   DBUG_SET("+d,wl7158_handle_grant_table_1"););
 
   /* Handle stored routines table. */
-  if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_PROCS_PRIV,
+  if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_PROCS_PRIV,
                                   drop, user_from, user_to)) < 0) {
     /* Handle of table failed, don't touch in-memory array. */
     DBUG_EXECUTE_IF("mysql_handle_grant_data_fail_on_routine_table",
@@ -2623,7 +2621,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
                   DBUG_SET("+d,wl7158_handle_grant_table_1"););
 
   /* Handle tables table. */
-  if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_TABLES_PRIV,
+  if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_TABLES_PRIV,
                                   drop, user_from, user_to)) < 0) {
     DBUG_EXECUTE_IF("mysql_handle_grant_data_fail_on_tables_table",
                     DBUG_SET("-d,wl7158_handle_grant_table_1"););
@@ -2640,7 +2638,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
                     DBUG_SET("+d,wl7158_handle_grant_table_1"););
 
     /* Handle columns table. */
-    if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_COLUMNS_PRIV,
+    if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_COLUMNS_PRIV,
                                     drop, user_from, user_to)) < 0) {
       DBUG_EXECUTE_IF("mysql_handle_grant_data_fail_on_columns_table",
                       DBUG_SET("-d,wl7158_handle_grant_table_1"););
@@ -2670,7 +2668,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
       goto end;
     }
 
-    if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_PROXIES_PRIV,
+    if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_PROXIES_PRIV,
                                     drop, user_from, user_to)) < 0) {
       DBUG_EXECUTE_IF("mysql_handle_grant_data_fail_on_proxies_priv_table",
                       DBUG_SET("-d,wl7158_handle_grant_table_1"););
@@ -2689,7 +2687,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
   }
 
   {
-    bool row_existed;
+    auto row_existed = false;
     if (handle_password_history_table(thd, tables, drop, user_from, user_to,
                                       &row_existed))
       return -1;
@@ -2714,16 +2712,16 @@ end:
   @retval false      user_name is allowed as an orphaned definer
   @retval true       user_name cannot be used as an orphaned definer
 */
-static bool stop_if_orphaned_definer(THD *thd, const LEX_USER *user_name,
+static bool stop_if_orphaned_definer(THD &thd, const LEX_USER *user_name,
                                      const std::string &object_type) {
   String wrong_user;
   log_user(thd, &wrong_user, const_cast<LEX_USER *>(user_name), false,
            nullptr);  // a specific error is used
-  if (!thd->security_context()
+  if (!thd.security_context()
            ->has_global_grant(STRING_WITH_LEN("ALLOW_NONEXISTENT_DEFINER"))
            .first) {
     std::string operation;
-    switch (thd->lex->sql_command) {
+    switch (thd.lex->sql_command) {
       case SQLCOM_CREATE_USER:
         operation = "CREATE USER";
         break;
@@ -2768,39 +2766,39 @@ static bool stop_if_orphaned_definer(THD *thd, const LEX_USER *user_name,
   @retval false      OK
   @retval true       Error
 */
-static bool check_orphaned_definers(THD *thd, List<LEX_USER> &list) {
+static bool check_orphaned_definers(THD &thd, List<LEX_USER> &list) {
   if (list.is_empty()) {
     assert(0);
     return false;
   }
   LEX_USER *user_name;
   List_iterator<LEX_USER> user_list(list);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   // iterate over each user to check if it is referenced in other objects.
   while ((user_name = user_list++) != nullptr) {
-    bool is_definer = false;
+    auto is_definer = false;
 
     // Check events.
-    if (thd->dd_client()->is_user_definer<dd::Event>(*user_name, &is_definer) ||
+    if (thd.dd_client()->is_user_definer<dd::Event>(*user_name, &is_definer) ||
         (is_definer && stop_if_orphaned_definer(thd, user_name, "an event")))
       return true;
 
     // Check views.
-    if (thd->dd_client()->is_user_definer<dd::View>(*user_name, &is_definer) ||
+    if (thd.dd_client()->is_user_definer<dd::View>(*user_name, &is_definer) ||
         (is_definer && stop_if_orphaned_definer(thd, user_name, "a view")))
       return true;
 
     // Check stored routines.
-    if (thd->dd_client()->is_user_definer<dd::Routine>(*user_name,
-                                                       &is_definer) ||
+    if (thd.dd_client()->is_user_definer<dd::Routine>(*user_name,
+                                                      &is_definer) ||
         (is_definer &&
          stop_if_orphaned_definer(thd, user_name, "a stored routine")))
       return true;
 
     // Check triggers.
-    if (thd->dd_client()->is_user_definer<dd::Trigger>(*user_name,
-                                                       &is_definer) ||
+    if (thd.dd_client()->is_user_definer<dd::Trigger>(*user_name,
+                                                      &is_definer) ||
         (is_definer && stop_if_orphaned_definer(thd, user_name, "a trigger")))
       return true;
   }
@@ -2822,7 +2820,7 @@ static bool check_orphaned_definers(THD *thd, List<LEX_USER> &list) {
     true        Error.
 */
 
-bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
+bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
                        bool is_role) {
   int result = 0;
   String wrong_users;
@@ -2953,8 +2951,8 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         fail the statement. If the role exists but isn't granted, this statement
         performs an implicit GRANT.
       */
-      if (thd->lex->default_roles != nullptr &&
-          thd->lex->sql_command == SQLCOM_CREATE_USER) {
+      if (thd.lex->default_roles != nullptr &&
+          thd.lex->sql_command == SQLCOM_CREATE_USER) {
         /* Grantee can not be an anonymous user */
         if (tmp_user_name->user.length == 0 ||
             *(tmp_user_name->user.str) == '\0') {
@@ -2963,7 +2961,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         }
 
         List_of_auth_id_refs default_roles;
-        List_iterator<LEX_USER> role_it(*(thd->lex->default_roles));
+        List_iterator<LEX_USER> role_it(*(thd.lex->default_roles));
         LEX_USER *role;
 
         /* Check for anonymous user in roles' list */
@@ -2979,7 +2977,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
 
         /* Check administrative access over roles */
         if (result == 0) {
-          if (!has_grant_role_privilege(thd, thd->lex->default_roles)) {
+          if (!has_grant_role_privilege(thd, thd.lex->default_roles)) {
             my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
                      "WITH ADMIN, ROLE_ADMIN, SUPER");
             result = 1;
@@ -2990,8 +2988,8 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         role_it.rewind();
         while ((role = role_it++) && result == 0) {
           const Auth_id role_id(role);
-          if (thd->security_context()->can_operate_with(role_id,
-                                                        consts::system_user)) {
+          if (thd.security_context()->can_operate_with(role_id,
+                                                       consts::system_user)) {
             result = 1;
           }
         }
@@ -3045,10 +3043,10 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
     }  // END while tmp_user_name= user_lists++
 
     // We must not have plain text password for any user at this point.
-    thd->lex->contains_plaintext_password = false;
+    thd.lex->contains_plaintext_password = false;
 
     /* In case of SE error, we would have raised error before reaching here. */
-    if (result && !thd->is_error()) {
+    if (result && !thd.is_error()) {
       my_error(ER_CANNOT_USER, MYF(0),
                (is_role ? "CREATE ROLE" : "CREATE USER"),
                is_anonymous_user ? "anonymous user" : wrong_users.c_ptr_safe());
@@ -3061,7 +3059,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
 
   if (!result) {
     LEX_USER *processed_user;
-    DEBUG_SYNC(thd, "before_reset_mqh_in_create_user");
+    DEBUG_SYNC(&thd, "before_reset_mqh_in_create_user");
     for (LEX_USER *one_user : processed_users) {
       if ((processed_user = get_current_user(thd, one_user))) {
         /* reset connection resources for processed users */
@@ -3096,8 +3094,8 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
   /*
     If this is a slave thread we should never have generated random passwords
   */
-  assert(!thd->slave_thread ||
-         (thd->slave_thread && generated_passwords.size() == 0));
+  assert(!thd.slave_thread ||
+         (thd.slave_thread && generated_passwords.size() == 0));
   return result;
 }
 
@@ -3113,14 +3111,14 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
   @retval true       Error
 */
 
-bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
+bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
                      bool on_drop_role_priv) {
   int result = 0;
   String wrong_users;
   LEX_USER *user_name, *tmp_user_name;
   List_iterator<LEX_USER> user_list(list);
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const sql_mode_t old_sql_mode = thd.variables.sql_mode;
   bool transactional_tables;
   std::set<LEX_USER *> audit_users;
   DBUG_TRACE;
@@ -3183,7 +3181,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
       }
     }
     user_list.rewind();
-    thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+    thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
     while ((tmp_user_name = user_list++)) {
       if (!(user_name = get_current_user(thd, tmp_user_name))) {
@@ -3225,9 +3223,9 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
     rebuild_cached_acl_users_for_name();
     clear_and_init_db_cache(); /* Clear privilege cache */
 
-    if (result && !thd->is_error()) {
+    if (result && !thd.is_error()) {
       String operation_str;
-      if (thd->query_plan.get_command() == SQLCOM_DROP_ROLE) {
+      if (thd.query_plan.get_command() == SQLCOM_DROP_ROLE) {
         operation_str.append("DROP ROLE");
       } else {
         operation_str.append("DROP USER");
@@ -3236,7 +3234,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
                wrong_users.c_ptr_safe());
     }
 
-    if (!thd->is_error())
+    if (!thd.is_error())
       result =
           populate_roles_caches(thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
 
@@ -3250,8 +3248,8 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
       for (LEX_USER *one_user : audit_users) {
         if ((audit_user = get_current_user(thd, one_user)))
           mysql_event_tracking_authentication_notify(
-              thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_DROP),
-              thd->is_error(), audit_user->user.str, audit_user->host.str,
+              &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_DROP),
+              thd.is_error(), audit_user->user.str, audit_user->host.str,
               audit_user->first_factor_auth_info.plugin.str,
               is_role_id(audit_user), nullptr, nullptr);
       }
@@ -3263,7 +3261,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
     acl_notify_htons(thd, SQLCOM_DROP_USER, &list);
   }
 
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   return result;
 }
 
@@ -3280,7 +3278,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
     true        Error.
 */
 
-bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
+bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
   int result = 0;
   String wrong_users;
   LEX_USER *tmp_user_from;
@@ -3415,13 +3413,13 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
                           tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table,
                           user_from, user_to);
       /* Update the security context if user renames self */
-      if (do_update_sctx(thd->security_context(), user_from)) {
+      if (do_update_sctx(thd.security_context(), user_from)) {
         /* Keep a copy of original security context if not done already */
         if (orig_sctx == nullptr) {
           orig_sctx = std::make_unique<Security_context>();
-          *(orig_sctx.get()) = *(thd->security_context());
+          *(orig_sctx.get()) = *(thd.security_context());
         }
-        update_sctx(thd->security_context(), tmp_user_to);
+        update_sctx(thd.security_context(), tmp_user_to);
       }
     }
 
@@ -3429,10 +3427,10 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
     rebuild_check_host();
     rebuild_cached_acl_users_for_name();
 
-    if (result && !thd->is_error())
+    if (result && !thd.is_error())
       my_error(ER_CANNOT_USER, MYF(0), "RENAME USER", wrong_users.c_ptr_safe());
 
-    if (!thd->is_error())
+    if (!thd.is_error())
       result =
           populate_roles_caches(thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
 
@@ -3441,7 +3439,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
       write the original definer/invoker in the binlog in order for slave
       to work
     */
-    Security_context *current_sctx = thd->security_context();
+    auto *current_sctx = thd.security_context();
     current_sctx->restore_security_context(thd, orig_sctx.get());
 
     result =
@@ -3461,8 +3459,8 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
       if ((((user_from = get_current_user(thd, audit_user_from)) &&
             ((user_to = get_current_user(thd, audit_user_to))))))
         mysql_event_tracking_authentication_notify(
-            thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_RENAME),
-            thd->is_error(), user_from->user.str, user_from->host.str,
+            &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_RENAME),
+            thd.is_error(), user_from->user.str, user_from->host.str,
             user_from->first_factor_auth_info.plugin.str, is_role_id(user_from),
             user_to->user.str, user_to->user.str);
     }
@@ -3489,7 +3487,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
     true        Error.
 */
 
-bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
+bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
   int result = 0;
   bool is_anonymous_user = false;
   bool write_to_binlog = true;
@@ -3564,7 +3562,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
           modified_user_lock_state_list);
 
       /* copy password expire attributes to individual lex user */
-      user_from->alter_status = thd->lex->alter_password;
+      user_from->alter_status = thd.lex->alter_password;
 
       if (set_and_validate_user_attributes(
               thd, user_from, what_to_alter, is_privileged_user, false,
@@ -3664,7 +3662,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
         continue;
       }
       if (update_sctx_cache(
-              thd->security_context(), acl_user,
+              thd.security_context(), acl_user,
               user_from->alter_status.update_password_expired_column)) {
         self = acl_user;
         password_expire_undo =
@@ -3688,14 +3686,14 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
     }
 
     // We must not have plain text password for any user at this point.
-    thd->lex->contains_plaintext_password = false;
+    thd.lex->contains_plaintext_password = false;
 
     clear_and_init_db_cache();  // Clear locked hostname cache
 
     if (result && self)
-      update_sctx_cache(thd->security_context(), self, password_expire_undo);
+      update_sctx_cache(thd.security_context(), self, password_expire_undo);
 
-    if (result && !thd->is_error()) {
+    if (result && !thd.is_error()) {
       if (is_anonymous_user)
         my_error(ER_PASSWORD_EXPIRE_ANONYMOUS_USER, MYF(0));
       else
@@ -3712,8 +3710,8 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
     for (LEX_USER *one_user : audit_users) {
       if ((audit_user = get_current_user(thd, one_user)))
         mysql_event_tracking_authentication_notify(
-            thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
-            thd->is_error(), audit_user->user.str, audit_user->host.str,
+            &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
+            thd.is_error(), audit_user->user.str, audit_user->host.str,
             audit_user->first_factor_auth_info.plugin.str,
             is_role_id(audit_user), nullptr, nullptr);
     }
@@ -3721,7 +3719,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
 
   if (!result) {
     LEX_USER *extra_user;
-    DEBUG_SYNC(thd, "before_reset_mqh_in_alter_user");
+    DEBUG_SYNC(&thd, "before_reset_mqh_in_alter_user");
     for (LEX_USER *one_user : reset_users) {
       if ((extra_user = get_current_user(thd, one_user))) {
         reset_mqh(thd, extra_user, false);
@@ -3760,7 +3758,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
           send_password_result_set(thd, generated_passwords)) {
         result = 1;
       } else if (server_challenge.size()) {
-        mem_root_deque<Item *> field_list(thd->mem_root);
+        mem_root_deque<Item *> field_list(thd.mem_root);
         field_list.push_back(
             new Item_string("Server_challenge", 16, system_charset_info));
         field_list.push_back(
@@ -3769,7 +3767,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
         if (output.send_result_set_metadata(thd, field_list,
                                             Protocol::SEND_NUM_ROWS))
           result = 1;
-        mem_root_deque<Item *> item_list(thd->mem_root);
+        mem_root_deque<Item *> item_list(thd.mem_root);
         for (auto sc : server_challenge) {
           Item *item_challenge = new Item_string(
               sc.first.c_str(), sc.first.length(), system_charset_info);

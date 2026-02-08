@@ -69,7 +69,7 @@ class Collations : public Entity_object_table_impl {
 
   Collations();
 
-  bool populate(THD *thd) const override;
+  bool populate(THD &thd) const override;
 
   Collation *create_entity_object(const Raw_record &) const override;
 

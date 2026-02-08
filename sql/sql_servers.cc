@@ -219,11 +219,11 @@ bool servers_init(THD *thd) {
       which will be freed there are global static objects and thus are
       initialized by zeros at startup.
     */
-    return_val = servers_reload(thd);
+    return_val = servers_reload(*thd);
     delete thd;
     return return_val;
   }
-  return servers_reload(thd);
+  return servers_reload(*thd);
 }
 
 /*
@@ -242,7 +242,7 @@ bool servers_init(THD *thd) {
     Revert back to old list if we failed to load new one.
 */
 
-static bool servers_load(THD *thd, TABLE *table) {
+static bool servers_load(THD &thd, TABLE *table) {
   DBUG_TRACE;
 
   if (servers_cache != nullptr) {
@@ -282,7 +282,7 @@ static bool servers_load(THD *thd, TABLE *table) {
     true   Failure
 */
 
-bool servers_reload(THD *thd) {
+bool servers_reload(THD &thd) {
   bool return_val = true;
   DBUG_TRACE;
 
@@ -295,9 +295,9 @@ bool servers_reload(THD *thd) {
       Execution might have been interrupted; only print the error message
       if an error condition has been raised.
     */
-    if (thd->get_stmt_da()->is_error())
+    if (thd.get_stmt_da()->is_error())
       LogErr(ERROR_LEVEL, ER_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
-             thd->get_stmt_da()->message_text());
+             thd.get_stmt_da()->message_text());
     goto end;
   }
 
@@ -389,13 +389,12 @@ static bool get_server_from_table_to_cache(TABLE *table) {
   if specified string is NULL, then any table with a connection string.
 */
 
-static bool close_cached_connection_tables(THD *thd,
+static bool close_cached_connection_tables(THD &thd,
                                            const char *connection_string,
                                            size_t connection_length) {
   Table_ref tmp, *tables = nullptr;
   bool result = false;
   DBUG_TRACE;
-  assert(thd);
 
   mysql_mutex_lock(&LOCK_open);
 
@@ -451,11 +450,11 @@ static bool close_cached_connection_tables(THD *thd,
     tmp.table_name = share->table_name.str;
     tmp.next_local = tables;
 
-    tables = new (thd->mem_root) Table_ref(tmp);
+    tables = new (thd.mem_root) Table_ref(tmp);
   }
   mysql_mutex_unlock(&LOCK_open);
 
-  if (tables) result = close_cached_tables(thd, tables, false, LONG_TIMEOUT);
+  if (tables) result = close_cached_tables(&thd, tables, false, LONG_TIMEOUT);
 
   return result;
 }
@@ -641,9 +640,9 @@ void Server_options::store_altered_server(TABLE *table,
   store_updated_field(table, SERVERS_FIELD_OWNER, existing->owner, &m_owner);
 }
 
-bool Sql_cmd_common_server::check_and_open_table(THD *thd) {
+bool Sql_cmd_common_server::check_and_open_table(THD &thd) {
   if (check_global_access(thd, SUPER_ACL) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
   Table_ref tables("mysql", "servers", TL_WRITE);
@@ -676,7 +675,7 @@ bool Sql_cmd_common_server::check_and_open_table(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_create_server::execute(THD *thd) {
+bool Sql_cmd_create_server::execute(THD &thd) {
   DBUG_TRACE;
 
   if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
@@ -740,11 +739,11 @@ bool Sql_cmd_create_server::execute(THD *thd) {
     trans_commit_stmt(thd);
   close_mysql_tables(thd);
 
-  if (error == 0 && !thd->killed) my_ok(thd, 1);
-  return error != 0 || thd->killed;
+  if (error == 0 && !thd.killed) my_ok(thd, 1);
+  return error != 0 || thd.killed;
 }
 
-bool Sql_cmd_alter_server::execute(THD *thd) {
+bool Sql_cmd_alter_server::execute(THD &thd) {
   DBUG_TRACE;
 
   if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
@@ -817,11 +816,11 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
                  "Server connection in use");
   }
 
-  if (error == 0 && !thd->killed) my_ok(thd, 1);
-  return error != 0 || thd->killed;
+  if (error == 0 && !thd.killed) my_ok(thd, 1);
+  return error != 0 || thd.killed;
 }
 
-bool Sql_cmd_drop_server::execute(THD *thd) {
+bool Sql_cmd_drop_server::execute(THD &thd) {
   DBUG_TRACE;
 
   if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
@@ -875,8 +874,8 @@ bool Sql_cmd_drop_server::execute(THD *thd) {
                  "Server connection in use");
   }
 
-  if (error == 0 && !thd->killed) my_ok(thd, 1);
-  return error != 0 || thd->killed;
+  if (error == 0 && !thd.killed) my_ok(thd, 1);
+  return error != 0 || thd.killed;
 }
 
 void servers_free(bool end) {

@@ -32,7 +32,7 @@ class JOIN;
 class THD;
 
 /// Print out an access path and all of its children (if any) in a tree.
-std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
+std::string PrintQueryPlan(THD &ethd, const THD &query_thd,
                            Query_expression *unit);
 /// For debugging purposes.
 std::string PrintQueryPlan(int level, AccessPath *path, JOIN *join,

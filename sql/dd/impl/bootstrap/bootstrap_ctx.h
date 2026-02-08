@@ -218,7 +218,7 @@ class DD_bootstrap_ctx {
            (m_actual_dd_version > dd::DD_VERSION);
   }
 
-  bool is_above_minor_downgrade_threshold(THD *thd) const;
+  bool is_above_minor_downgrade_threshold(THD &thd) const;
 
   bool is_initialize() const {
     return opt_initialize && (m_actual_dd_version == dd::DD_VERSION);

@@ -323,7 +323,7 @@ class HashJoinIterator final : public RowIterator {
   ///   since outer references may have changed value. It is used to know when
   ///   we need to drop our hash table; when the value changes, we need to drop
   ///   it. If it is nullptr, we _always_ drop it in DoInit().
-  HashJoinIterator(THD *thd, unique_ptr_destroy_only<RowIterator> build_input,
+  HashJoinIterator(THD &thd, unique_ptr_destroy_only<RowIterator> build_input,
                    const Prealloced_array<TABLE *, 4> &build_input_tables,
                    double estimated_build_rows,
                    unique_ptr_destroy_only<RowIterator> probe_input,

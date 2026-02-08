@@ -449,7 +449,7 @@ void Diagnostics_area::set_ok_status(ulonglong affected_rows,
   m_status = DA_OK;
 }
 
-void Diagnostics_area::set_eof_status(THD *thd) {
+void Diagnostics_area::set_eof_status(THD &thd) {
   DBUG_TRACE;
   assert_not_set(DA_EOF);
 
@@ -465,12 +465,12 @@ void Diagnostics_area::set_eof_status(THD *thd) {
     anyway.
   */
   m_last_statement_cond_count =
-      (thd->sp_runtime_ctx ? 0 : current_statement_cond_count());
+      (thd.sp_runtime_ctx ? 0 : current_statement_cond_count());
 
   m_status = DA_EOF;
 }
 
-void Diagnostics_area::set_error_status(THD *thd, uint mysql_errno) {
+void Diagnostics_area::set_error_status(THD &thd, uint mysql_errno) {
   set_error_status(mysql_errno, ER_THD_NONCONST(thd, mysql_errno),
                    mysql_errno_to_sqlstate(mysql_errno));
 }
@@ -533,7 +533,7 @@ const char *Diagnostics_area::get_first_condition_message() {
   return "";
 }
 
-void Diagnostics_area::reset_condition_info(THD *thd) {
+void Diagnostics_area::reset_condition_info(THD &thd) {
   /*
     Special case: @@session.error_count, @@session.warning_count
     These appear in non-diagnostics statements (SELECT ... [INTO ...], etc.),
@@ -542,7 +542,7 @@ void Diagnostics_area::reset_condition_info(THD *thd) {
     (rest of the) DA.  The system variables have special getters that access
     the saved values where applicable.
   */
-  if (thd->lex->keep_diagnostics == DA_KEEP_COUNTS) {
+  if (thd.lex->keep_diagnostics == DA_KEEP_COUNTS) {
     m_saved_error_count =
         m_current_statement_cond_count_by_qb[(uint)Sql_condition::SL_ERROR];
     m_saved_warn_count =
@@ -560,18 +560,18 @@ void Diagnostics_area::reset_condition_info(THD *thd) {
   m_current_row_for_condition = 1; /* Start counting from the first row */
 }
 
-ulong Diagnostics_area::error_count(THD *thd) const {
+ulong Diagnostics_area::error_count(const THD &thd) const {
   // DA_KEEP_COUNTS: it was SELECT @@error_count, not SHOW COUNT(*) ERRORS
-  if (thd->lex->keep_diagnostics == DA_KEEP_COUNTS) return m_saved_error_count;
+  if (thd.lex->keep_diagnostics == DA_KEEP_COUNTS) return m_saved_error_count;
   return m_current_statement_cond_count_by_qb[(uint)Sql_condition::SL_ERROR];
 }
 
-ulong Diagnostics_area::warn_count(THD *thd) const {
+ulong Diagnostics_area::warn_count(const THD &thd) const {
   // DA_KEEP_COUNTS: it was SELECT @@warning_count, not SHOW COUNT(*) ERRORS
-  if (thd->lex->keep_diagnostics == DA_KEEP_COUNTS) return m_saved_warn_count;
+  if (thd.lex->keep_diagnostics == DA_KEEP_COUNTS) return m_saved_warn_count;
   /*
     This may be higher than warn_list.elements() if we have
-    had more warnings than thd->variables.max_error_count.
+    had more warnings than thd.variables.max_error_count.
   */
   return m_current_statement_cond_count_by_qb[(uint)Sql_condition::SL_NOTE] +
          m_current_statement_cond_count_by_qb[(uint)Sql_condition::SL_ERROR] +
@@ -579,7 +579,7 @@ ulong Diagnostics_area::warn_count(THD *thd) const {
 }
 
 void Diagnostics_area::copy_sql_conditions_from_da(
-    THD *thd, const Diagnostics_area *src_da) {
+    THD &thd, const Diagnostics_area *src_da) {
   Sql_condition_iterator it(src_da->m_conditions_list);
   const Sql_condition *err;
 
@@ -589,7 +589,7 @@ void Diagnostics_area::copy_sql_conditions_from_da(
   }
 }
 
-void Diagnostics_area::copy_non_errors_from_da(THD *thd,
+void Diagnostics_area::copy_non_errors_from_da(THD &thd,
                                                const Diagnostics_area *src_da) {
   Sql_condition_iterator it(src_da->m_conditions_list);
   const Sql_condition *cond;
@@ -610,7 +610,7 @@ void Diagnostics_area::mark_preexisting_sql_conditions() {
     m_preexisting_sql_conditions.push_back(cond, &m_condition_root);
 }
 
-void Diagnostics_area::copy_new_sql_conditions(THD *thd,
+void Diagnostics_area::copy_new_sql_conditions(THD &thd,
                                                const Diagnostics_area *src_da) {
   Sql_condition_iterator it(src_da->m_conditions_list);
   const Sql_condition *cond;
@@ -639,20 +639,20 @@ Sql_condition *Diagnostics_area::error_condition() const {
   return nullptr;
 }
 
-void Diagnostics_area::reserve_number_of_conditions(THD *thd, uint count) {
+void Diagnostics_area::reserve_number_of_conditions(THD &thd, uint count) {
   while (m_conditions_list.elements() &&
          (m_conditions_list.elements() + count) >
-             thd->variables.max_error_count)
+             thd.variables.max_error_count)
     m_conditions_list.remove(m_conditions_list.front());
 }
 
 Sql_condition *Diagnostics_area::push_warning(
-    THD *thd, uint mysql_errno, const char *returned_sqlstate,
+    THD &thd, uint mysql_errno, const char *returned_sqlstate,
     Sql_condition::enum_severity_level severity, const char *message_text) {
   Sql_condition *cond = nullptr;
 
   if (m_allow_unlimited_conditions ||
-      m_conditions_list.elements() < thd->variables.max_error_count) {
+      m_conditions_list.elements() < thd.variables.max_error_count) {
     cond = new (&m_condition_root)
         Sql_condition(&m_condition_root, mysql_errno, returned_sqlstate,
                       severity, message_text);
@@ -664,7 +664,7 @@ Sql_condition *Diagnostics_area::push_warning(
 }
 
 Sql_condition *Diagnostics_area::push_warning(
-    THD *thd, const Sql_condition *sql_condition) {
+    THD &thd, const Sql_condition *sql_condition) {
   Sql_condition *new_condition = push_warning(
       thd, sql_condition->mysql_errno(), sql_condition->returned_sqlstate(),
       sql_condition->severity(), sql_condition->message_text());
@@ -674,7 +674,7 @@ Sql_condition *Diagnostics_area::push_warning(
   return new_condition;
 }
 
-void Diagnostics_area::push_diagnostics_area(THD *thd, Diagnostics_area *da,
+void Diagnostics_area::push_diagnostics_area(THD &thd, Diagnostics_area *da,
                                              bool copy_conditions) {
   assert(da->m_stacked_da == nullptr);
   da->m_stacked_da = this;
@@ -701,7 +701,7 @@ Diagnostics_area *Diagnostics_area::pop_diagnostics_area() {
   @param message_text  Clear error message
 */
 
-void push_warning(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning(THD &thd, Sql_condition::enum_severity_level severity,
                   uint code, const char *message_text) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("code: %d, msg: %s", code, message_text));
@@ -715,10 +715,10 @@ void push_warning(THD *thd, Sql_condition::enum_severity_level severity,
 
   if (severity == Sql_condition::SL_ERROR) severity = Sql_condition::SL_WARNING;
 
-  (void)thd->raise_condition(code, nullptr, severity, message_text);
+  (void)thd.raise_condition(code, nullptr, severity, message_text);
 }
 
-void push_warning(THD *thd, uint code) {
+void push_warning(THD &thd, uint code) {
   push_warning(thd, Sql_condition::SL_WARNING, code, nullptr);
 }
 
@@ -732,7 +732,7 @@ void push_warning(THD *thd, uint code) {
   code.
 */
 
-void push_warning_printf(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning_printf(THD &thd, Sql_condition::enum_severity_level severity,
                          uint code, const char *format, ...) {
   va_list args;
   char warning[MYSQL_ERRMSG_SIZE];
@@ -758,7 +758,7 @@ void push_warning_printf(THD *thd, Sql_condition::enum_severity_level severity,
                   code.
   @param args     Variadic argument list.
 */
-void push_warning_vprintf(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning_vprintf(THD &thd, Sql_condition::enum_severity_level severity,
                           uint code, const char *format, va_list args) {
   char warning[MYSQL_ERRMSG_SIZE];
   DBUG_TRACE;
@@ -780,8 +780,8 @@ void push_deprecated_warn(THD *thd, const char *old_syntax,
                           const char *new_syntax) {
   if (thd != nullptr)
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
-        ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX), old_syntax, new_syntax);
+        *thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
+        ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX), old_syntax, new_syntax);
   else
     LogErr(WARNING_LEVEL, ER_DEPRECATED_SYNTAX_WITH_REPLACEMENT, old_syntax,
            new_syntax);
@@ -789,9 +789,9 @@ void push_deprecated_warn(THD *thd, const char *old_syntax,
 
 void push_deprecated_warn_no_replacement(THD *thd, const char *old_syntax) {
   if (thd != nullptr)
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                        ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
+                        ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                         old_syntax);
   else
     LogErr(WARNING_LEVEL, ER_DEPRECATED_SYNTAX_NO_REPLACEMENT, old_syntax);
@@ -812,14 +812,14 @@ const LEX_CSTRING warning_level_names[] = {{STRING_WITH_LEN("Note")},
   @return error status.
 */
 
-bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
+bool mysqld_show_warnings(THD &thd, ulong levels_to_show) {
   Diagnostics_area new_stmt_da(false);
-  Diagnostics_area *first_da = thd->get_stmt_da();
+  auto *first_da = thd.get_stmt_da();
   bool rc = false;
   DBUG_TRACE;
 
   /* Push new Diagnostics Area, execute statement and pop. */
-  thd->push_diagnostics_area(&new_stmt_da);
+  thd.push_diagnostics_area(&new_stmt_da);
   /*
     Reset the condition counter.
     This statement has just started and has not generated any conditions
@@ -830,19 +830,19 @@ bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
   */
   new_stmt_da.reset_statement_cond_count();
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Level", 7));
   field_list.push_back(new Item_return_int("Code", 4, MYSQL_TYPE_LONG));
   field_list.push_back(new Item_empty_string("Message", MYSQL_ERRMSG_SIZE));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     rc = true;
 
-  Query_block *sel = thd->lex->query_block;
-  Query_expression *unit = thd->lex->unit;
+  auto *sel = thd.lex->query_block;
+  auto *unit = thd.lex->unit;
   ulonglong idx = 0;
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
 
   unit->set_limit(thd, sel);
 
@@ -862,7 +862,7 @@ bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
                            system_charset_info);
     if (protocol->end_row()) rc = true;
   }
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   if (!rc) {
     my_eof(thd);
@@ -875,7 +875,7 @@ bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
   const char *sqlstate = new_stmt_da.returned_sqlstate();
 
   /* In case of a fatal error, set it into the original DA.*/
-  if (thd->is_fatal_error()) {
+  if (thd.is_fatal_error()) {
     first_da->set_error_status(sql_errno, message, sqlstate);
     return true;
   }
@@ -1070,29 +1070,37 @@ static bool is_deprecated(const char *cs_name) {
   @param [in] thd       The connection handler.
   @param [in] cs        The character set to check for a deprecation.
   @param [in] alias     The name/alias of @c cs.
-  @param [in] option    Command line/config file option name, otherwise NULL.
 */
-void warn_on_deprecated_charset(THD *thd, const CHARSET_INFO *cs,
-                                const char *alias, const char *option) {
+void warn_on_deprecated_charset(THD &thd, const CHARSET_INFO *cs,
+                                const char *alias) {
   if (cs == &my_charset_utf8mb3_general_ci) {
-    if (native_strcasecmp(alias, "utf8") == 0) {
-      if (option == nullptr)
-        push_warning(thd, ER_DEPRECATED_UTF8_ALIAS);
-      else
-        LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8_ALIAS_OPTION, option);
-    } else {
-      if (option == nullptr)
-        push_deprecated_warn(thd, "utf8mb3", "utf8mb4");
-      else
-        LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_CHARSET_OPTION,
-               option);
-    }
-  } else if (is_deprecated(cs->csname)) {
-    if (option == nullptr)
-      push_deprecated_warn(thd, cs->csname, "utf8mb4");
+    if (native_strcasecmp(alias, "utf8") == 0)
+      push_warning(thd, ER_DEPRECATED_UTF8_ALIAS);
     else
-      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_CHARSET_OPTION, option,
-             cs->csname, "utf8mb4");
+      push_deprecated_warn(&thd, "utf8mb3", "utf8mb4");
+  } else if (is_deprecated(cs->csname)) {
+    push_deprecated_warn(&thd, cs->csname, "utf8mb4");
+  }
+}
+
+/**
+  Output warnings on deprecated character sets via error log
+
+  @param [in] cs        The character set to check for a deprecation.
+  @param [in] alias     The name/alias of @c cs.
+  @param [in] option    Command line/config file option name.
+*/
+void warn_on_deprecated_charset(const CHARSET_INFO *cs, const char *alias,
+                                const char *option) {
+  assert(option != nullptr);
+  if (cs == &my_charset_utf8mb3_general_ci) {
+    if (native_strcasecmp(alias, "utf8") == 0)
+      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8_ALIAS_OPTION, option);
+    else
+      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_CHARSET_OPTION, option);
+  } else if (is_deprecated(cs->csname)) {
+    LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_CHARSET_OPTION, option,
+           cs->csname, "utf8mb4");
   }
 }
 
@@ -1101,40 +1109,47 @@ void warn_on_deprecated_charset(THD *thd, const CHARSET_INFO *cs,
 
   @param [in] thd       The connection handler.
   @param [in] collation The collation to check for a deprecation.
-  @param [in] option    Command line/config file option name, otherwise NULL.
 */
-void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
-                                  const char *option) {
+void warn_on_deprecated_collation(THD &thd, const CHARSET_INFO *collation) {
   if (my_charset_same(collation, &my_charset_utf8mb3_general_ci)) {
-    if (option == nullptr)
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
-                          ER_WARN_DEPRECATED_UTF8MB3_COLLATION,
-                          ER_THD(thd, ER_WARN_DEPRECATED_UTF8MB3_COLLATION),
-                          collation->m_coll_name);
-    else
-      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_COLLATION_OPTION, option,
-             collation->m_coll_name);
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
+                        ER_WARN_DEPRECATED_UTF8MB3_COLLATION,
+                        ER_THD(thd, ER_WARN_DEPRECATED_UTF8MB3_COLLATION),
+                        collation->m_coll_name);
   } else if (is_deprecated(collation->csname)) {
-    if (option == nullptr)
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
-                          ER_WARN_DEPRECATED_COLLATION,
-                          ER_THD(thd, ER_WARN_DEPRECATED_COLLATION),
-                          collation->m_coll_name, collation->csname, "utf8mb4");
-    else
-      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_COLLATION_OPTION, option,
-             collation->m_coll_name, collation->csname, "utf8mb4");
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
+                        ER_WARN_DEPRECATED_COLLATION,
+                        ER_THD(thd, ER_WARN_DEPRECATED_COLLATION),
+                        collation->m_coll_name, collation->csname, "utf8mb4");
   }
   if (!(collation->state & MY_CS_COMPILED)) {
-    if (option == nullptr) {
-      push_warning_printf(
-          thd, Sql_condition::SL_WARNING,
-          ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
-          ER_THD(thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
-          collation->m_coll_name);
-    } else {
-      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS_OPTION,
-             option, collation->m_coll_name);
-    }
+    push_warning_printf(
+        thd, Sql_condition::SL_WARNING,
+        ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
+        ER_THD(thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
+        collation->m_coll_name);
+  }
+}
+
+/**
+  Output warnings on deprecated character collations via error log
+
+  @param [in] collation The collation to check for a deprecation.
+  @param [in] option    Command line/config file option name.
+*/
+void warn_on_deprecated_collation(const CHARSET_INFO *collation,
+                                  const char *option) {
+  assert(option != nullptr);
+  if (my_charset_same(collation, &my_charset_utf8mb3_general_ci)) {
+    LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_COLLATION_OPTION, option,
+           collation->m_coll_name);
+  } else if (is_deprecated(collation->csname)) {
+    LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_COLLATION_OPTION, option,
+           collation->m_coll_name, collation->csname, "utf8mb4");
+  }
+  if (!(collation->state & MY_CS_COMPILED)) {
+    LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS_OPTION,
+           option, collation->m_coll_name);
   }
 }
 
@@ -1142,7 +1157,7 @@ void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
   Check if status contains a deprecation warning. If it does, issue the
   warning and reset the status indication.
 */
-void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
+void check_deprecated_datetime_format(THD &thd, const CHARSET_INFO *cs,
                                       MYSQL_TIME_STATUS &status) {
   if (status.m_deprecation.m_kind == MYSQL_TIME_STATUS::DEPRECATION::DP_NONE)
     return;
@@ -1181,7 +1196,7 @@ void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
           sys_cs, warn_buff, sizeof(warn_buff),
           ER_THD(thd, ER_WARN_DEPRECATED_DATETIME_DELIMITER), delim,
           status.m_deprecation.m_position, argument.ptr(),
-          static_cast<int>(thd->get_stmt_da()->current_row_for_condition()),
+          static_cast<int>(thd.get_stmt_da()->current_row_for_condition()),
           status.m_deprecation.m_kind ==
                   MYSQL_TIME_STATUS::DEPRECATION::DP_WRONG_SPACE
               ? ' '
@@ -1194,7 +1209,7 @@ void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
           sys_cs, warn_buff, sizeof(warn_buff),
           ER_THD(thd, ER_WARN_DEPRECATED_SUPERFLUOUS_DELIMITER), delim,
           status.m_deprecation.m_position, argument.ptr(),
-          static_cast<int>(thd->get_stmt_da()->current_row_for_condition()));
+          static_cast<int>(thd.get_stmt_da()->current_row_for_condition()));
       push_warning(thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SUPERFLUOUS_DELIMITER, warn_buff);
       break;

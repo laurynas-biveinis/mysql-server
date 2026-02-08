@@ -39,13 +39,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 */
 DEFINE_BOOL_METHOD(mysql_security_context_imp::get,
                    (void *_thd, Security_context_handle *out_ctx)) {
-  THD *thd = reinterpret_cast<THD *>(_thd);
+  auto &thd = *reinterpret_cast<THD *>(_thd);
 
   if (!out_ctx) return true;
 
   try {
     *out_ctx =
-        reinterpret_cast<Security_context_handle>(thd->security_context());
+        reinterpret_cast<Security_context_handle>(thd.security_context());
     return false;
   } catch (...) {
     mysql_components_handle_std_exception(__func__);
@@ -63,14 +63,14 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::get,
 */
 DEFINE_BOOL_METHOD(mysql_security_context_imp::set,
                    (void *_thd, Security_context_handle in_ctx)) {
-  THD *thd = reinterpret_cast<THD *>(_thd);
+  auto &thd = *reinterpret_cast<THD *>(_thd);
 
   if (!in_ctx) return true;
 
   try {
-    Security_context *in_sctx = reinterpret_cast<Security_context *>(in_ctx);
+    auto *const in_sctx = reinterpret_cast<Security_context *>(in_ctx);
     if (in_sctx) {
-      thd->set_security_context(in_sctx);
+      thd.set_security_context(in_sctx);
       in_sctx->set_thd(thd);
 
       // Turn ON the flag in THD iff the user is granted SYSTEM_USER privilege
@@ -179,7 +179,7 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::lookup,
       if (!tmp_thd) return true;
     }
 
-    retval = acl_getroot(tmp_thd ? tmp_thd : current_thd,
+    retval = acl_getroot(*(tmp_thd ? tmp_thd : current_thd),
                          reinterpret_cast<Security_context *>(ctx), user, host,
                          ip, db)
                  ? true
@@ -190,14 +190,12 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::lookup,
       system_user and connection_admin flags in its referenced THD.
     */
     Security_context *sctx = reinterpret_cast<Security_context *>(ctx);
-    THD *sctx_thd = sctx->get_thd();
-    if (sctx_thd) {
-      set_system_user_flag(sctx_thd);
-      set_connection_admin_flag(sctx_thd);
-    }
+    THD &sctx_thd = sctx->get_thd();
+    set_system_user_flag(sctx_thd);
+    set_connection_admin_flag(sctx_thd);
 
     if (tmp_thd) {
-      destroy_internal_thd(tmp_thd);
+      destroy_internal_thd(*tmp_thd);
       tmp_thd = nullptr;
     }
     return retval;

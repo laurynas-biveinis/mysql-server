@@ -144,7 +144,7 @@ int log_message(int log_type, ...);
   @param   thd  a thd
   @retval       its thread-ID
 */
-my_thread_id log_get_thread_id(THD *thd);
+my_thread_id log_get_thread_id(THD &thd);
 
 /** Type of the log table */
 enum enum_log_table_type {
@@ -179,7 +179,7 @@ class Log_event_handler {
 
      @return true if error, false otherwise.
   */
-  virtual bool log_slow(THD *thd, ulonglong current_utime,
+  virtual bool log_slow(THD &thd, ulonglong current_utime,
                         ulonglong query_start_arg, const char *user_host,
                         size_t user_host_len, ulonglong query_utime,
                         ulonglong lock_utime, bool is_command,
@@ -213,7 +213,7 @@ class Log_event_handler {
      @retval  false   OK
      @retval  true    error occurred
   */
-  virtual bool log_general(THD *thd, ulonglong event_utime,
+  virtual bool log_general(THD &thd, ulonglong event_utime,
                            const char *user_host, size_t user_host_len,
                            my_thread_id thread_id, const char *command_type,
                            size_t command_type_len, const char *sql_text,
@@ -225,13 +225,13 @@ class Log_event_handler {
 class Log_to_csv_event_handler : public Log_event_handler {
  public:
   /** @see Log_event_handler::log_slow(). */
-  bool log_slow(THD *thd, ulonglong current_utime, ulonglong query_start_arg,
+  bool log_slow(THD &thd, ulonglong current_utime, ulonglong query_start_arg,
                 const char *user_host, size_t user_host_len,
                 ulonglong query_utime, ulonglong lock_utime, bool is_command,
                 const char *sql_text, size_t sql_text_len) override;
 
   /** @see Log_event_handler::log_general(). */
-  bool log_general(THD *thd, ulonglong event_utime, const char *user_host,
+  bool log_general(THD &thd, ulonglong event_utime, const char *user_host,
                    size_t user_host_len, my_thread_id thread_id,
                    const char *command_type, size_t command_type_len,
                    const char *sql_text, size_t sql_text_len,
@@ -246,7 +246,7 @@ class Log_to_csv_event_handler : public Log_event_handler {
 
      @return true if table could not be opened, false otherwise.
   */
-  bool activate_log(THD *thd, enum_log_table_type log_type);
+  bool activate_log(THD &thd, enum_log_table_type log_type);
 
   friend class Query_logger;
 };
@@ -342,7 +342,7 @@ class Query_logger {
 
      @return true if error, false otherwise.
   */
-  bool slow_log_write(THD *thd, const char *query, size_t query_length,
+  bool slow_log_write(THD &thd, const char *query, size_t query_length,
                       bool aggregate, ulonglong lock_usec, ulonglong exec_usec);
 
   /**
@@ -355,7 +355,7 @@ class Query_logger {
 
      @return true if error, false otherwise.
   */
-  bool general_log_print(THD *thd, enum_server_command command,
+  bool general_log_print(THD &thd, enum_server_command command,
                          const char *format, ...)
       MY_ATTRIBUTE((format(printf, 4, 5)));
 
@@ -369,7 +369,7 @@ class Query_logger {
 
      @return true if error, false otherwise.
   */
-  bool general_log_write(THD *thd, enum_server_command command,
+  bool general_log_write(THD &thd, enum_server_command command,
                          const char *query, size_t query_length);
 
   /**
@@ -389,7 +389,7 @@ class Query_logger {
 
      @return true if error, false otherwise.
   */
-  bool activate_log_handler(THD *thd, enum_log_table_type log_type);
+  bool activate_log_handler(THD &thd, enum_log_table_type log_type);
 
   /**
      Close file log for the given log type.
@@ -466,7 +466,7 @@ bool is_valid_log_name(const char *name, size_t len);
   @retval
     false             statement does not need to be logged
 */
-bool log_slow_applicable(THD *thd);
+bool log_slow_applicable(THD &thd);
 
 /**
   Unconditionally writes the current statement (or its rewritten version if it
@@ -474,7 +474,7 @@ bool log_slow_applicable(THD *thd);
 
   @param thd                 thread handle
 */
-void log_slow_do(THD *thd);
+void log_slow_do(THD &thd);
 
 /**
   Check whether we need to write the current statement to the slow query
@@ -488,7 +488,7 @@ void log_slow_do(THD *thd);
 
   @param thd                 thread handle
 */
-void log_slow_statement(THD *thd);
+void log_slow_statement(THD &thd);
 
 /**
   @class Log_throttle
@@ -574,7 +574,7 @@ class Log_throttle {
   static const ulong LOG_THROTTLE_WINDOW_SIZE = 60000000;
 };
 
-typedef bool (*log_summary_t)(THD *thd, const char *query, size_t query_length,
+typedef bool (*log_summary_t)(THD &thd, const char *query, size_t query_length,
                               bool aggregate, ulonglong lock_usec,
                               ulonglong exec_usec);
 
@@ -629,7 +629,7 @@ class Slow_log_throttle : public Log_throttle {
   /**
     Actually print the prepared summary to log.
   */
-  void print_summary(THD *thd, ulong suppressed, ulonglong print_lock_time,
+  void print_summary(THD &thd, ulong suppressed, ulonglong print_lock_time,
                      ulonglong print_exec_time);
 
  public:
@@ -656,7 +656,7 @@ class Slow_log_throttle : public Log_throttle {
     @retval false              Logging was not suppressed, no summary needed.
     @retval true               Logging was suppressed; a summary was printed.
   */
-  bool flush(THD *thd);
+  bool flush(THD &thd);
 
   /**
     Top-level function.
@@ -665,7 +665,7 @@ class Slow_log_throttle : public Log_throttle {
     @retval true               Logging should be suppressed.
     @retval false              Logging should not be suppressed.
   */
-  bool log(THD *thd, bool eligible);
+  bool log(THD &thd, bool eligible);
 };
 
 /**

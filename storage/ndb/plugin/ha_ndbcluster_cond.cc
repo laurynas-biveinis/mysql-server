@@ -2256,7 +2256,7 @@ int ha_ndbcluster_cond::generate_scan_filter_from_cond(
     const NdbError &err = filter.getNdbError();
     if (err.code == NdbScanFilter::FilterTooLarge) {
       DBUG_PRINT("info", ("%s", err.message));
-      push_warning(current_thd, Sql_condition::SL_WARNING, err.code,
+      push_warning(*current_thd, Sql_condition::SL_WARNING, err.code,
                    err.message);
     }
     return 1;

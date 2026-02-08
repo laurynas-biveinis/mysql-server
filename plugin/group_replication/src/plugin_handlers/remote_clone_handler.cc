@@ -483,7 +483,7 @@ int Remote_clone_handler::run_clone_query(
     const char act[] =
         "now signal signal.run_clone_query_waiting wait_for "
         "signal.run_clone_query_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
 
     DBUG_SET("-d,gr_run_clone_query_fail_once");
 
@@ -648,11 +648,11 @@ void Remote_clone_handler::gr_clone_debug_point() {
     const char act[] =
         "now signal signal.gr_clone_thd_paused wait_for "
         "signal.gr_clone_thd_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
   DBUG_EXECUTE_IF("gr_clone_before_applier_stop", {
     const char act[] = "now wait_for applier_stopped";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 }
 #endif /* NDEBUG */

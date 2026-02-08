@@ -63,8 +63,8 @@ class MockDiagInfoItem : public Diagnostics_information_item {
   MockDiagInfoItem(Item *target, int value)
       : Diagnostics_information_item(target), m_value(value) {}
 
-  Item *get_value(THD *thd, const Diagnostics_area *) {
-    return new (thd->mem_root) Item_int(m_value);
+  Item *get_value(THD &thd, const Diagnostics_area *) {
+    return new (thd.mem_root) Item_int(m_value);
   }
 
  private:
@@ -76,7 +76,7 @@ class MockDiagInfo : public Diagnostics_information, private FailHelper {
   MockDiagInfo(List<MockDiagInfoItem> *items) : m_items(items) {}
 
  protected:
-  bool aggregate(THD *thd, const Diagnostics_area *da) override {
+  bool aggregate(THD &thd, const Diagnostics_area *da) override {
     bool rv = false;
     MockDiagInfoItem *diag_info_item;
     List_iterator<MockDiagInfoItem> it(*m_items);
@@ -118,17 +118,17 @@ TEST_F(GetDiagnosticsTest, Cmd) {
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_FALSE(cmd->execute(thd()));
+  EXPECT_FALSE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_ok());
 
   // check var1 value
   var = new (mem_root) Item_func_get_user_var(var_name1);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(1, var->val_int());
 
   // check var2 value
   var = new (mem_root) Item_func_get_user_var(var_name2);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(2, var->val_int());
 }
 
@@ -157,7 +157,7 @@ TEST_F(GetDiagnosticsTestDeathTest, DieWhenUnsettableItem) {
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_DEATH(cmd->execute(thd()), ".*Assertion.*srp.*");
+  EXPECT_DEATH(cmd->execute(*thd()), ".*Assertion.*srp.*");
 }
 #endif  // GTEST_HAS_DEATH_TEST && !defined(NDEBUG)
 
@@ -166,10 +166,10 @@ class MockDiagInfoError : public Diagnostics_information {
   MockDiagInfoError(bool fatal_error) : m_fatal_error(fatal_error) {}
 
  protected:
-  bool aggregate(THD *thd, const Diagnostics_area *) override {
+  bool aggregate(THD &thd, const Diagnostics_area *) override {
     myf flag = m_fatal_error ? MYF(ME_FATALERROR) : MYF(0);
     my_message_sql(ER_UNKNOWN_ERROR, "Unknown error", flag);
-    return thd->is_error();
+    return thd.is_error();
   }
 
  private:
@@ -183,7 +183,7 @@ TEST_F(GetDiagnosticsTest, Error) {
   MEM_ROOT *mem_root = thd()->mem_root;
 
   // Pre-existing warning
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
                       "Data truncated");
 
   // Simulate GET DIAGNOSTICS as a new command separated
@@ -198,17 +198,17 @@ TEST_F(GetDiagnosticsTest, Error) {
   initializer.set_expected_error(ER_UNKNOWN_ERROR);
 
   // Should succeed, not a fatal error
-  EXPECT_FALSE(cmd->execute(thd()));
+  EXPECT_FALSE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_ok());
 
   // New condition for the error
   EXPECT_EQ(1U, thd()->get_stmt_da()->last_statement_cond_count());
 
   // Counted as a error
-  EXPECT_EQ(1U, thd()->get_stmt_da()->error_count(thd()));
+  EXPECT_EQ(1U, thd()->get_stmt_da()->error_count(*thd()));
 
   // Error is appended
-  EXPECT_EQ(2U, thd()->get_stmt_da()->warn_count(thd()));
+  EXPECT_EQ(2U, thd()->get_stmt_da()->warn_count(*thd()));
 }
 
 // GET DIAGNOSTICS itself causes a fatal error.
@@ -218,7 +218,7 @@ TEST_F(GetDiagnosticsTest, FatalError) {
   MEM_ROOT *mem_root = thd()->mem_root;
 
   // Pre-existing warning
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
                       "Data truncated");
 
   // Simulate GET DIAGNOSTICS as a new command separated
@@ -233,14 +233,14 @@ TEST_F(GetDiagnosticsTest, FatalError) {
   initializer.set_expected_error(ER_UNKNOWN_ERROR);
 
   // Should not succeed due to a fatal error
-  EXPECT_TRUE(cmd->execute(thd()));
+  EXPECT_TRUE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_error());
 
   // No new condition for the error
-  EXPECT_EQ(0U, thd()->get_stmt_da()->error_count(thd()));
+  EXPECT_EQ(0U, thd()->get_stmt_da()->error_count(*thd()));
 
   // Fatal error is set, not appended
-  EXPECT_EQ(1U, thd()->get_stmt_da()->warn_count(thd()));
+  EXPECT_EQ(1U, thd()->get_stmt_da()->warn_count(*thd()));
 }
 
 // GET [CURRENT] DIAGNOSTICS @var1 = NUMBER, @var2 = ROW_COUNT;
@@ -274,17 +274,17 @@ TEST_F(GetDiagnosticsTest, StatementInformation) {
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_FALSE(cmd->execute(thd()));
+  EXPECT_FALSE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_ok());
 
   // check var1 value
   var = new (mem_root) Item_func_get_user_var(var_name1);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(1U, var->val_uint());
 
   // check var2 value
   var = new (mem_root) Item_func_get_user_var(var_name2);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(5U, var->val_int());
 }
 
@@ -325,17 +325,17 @@ TEST_F(GetDiagnosticsTest, ConditionInformation) {
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_FALSE(cmd->execute(thd()));
+  EXPECT_FALSE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_ok());
 
   // check var1 value
   var = new (mem_root) Item_func_get_user_var(var_name1);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(ulonglong(ER_UNKNOWN_ERROR), var->val_uint());
 
   // check var2 value
   var = new (mem_root) Item_func_get_user_var(var_name2);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(&str, var->val_str(&str));
   EXPECT_STREQ("Unknown error", str.c_ptr_safe());
 }
@@ -366,12 +366,12 @@ static Item *get_cond_info_item(THD *thd, uint number,
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_FALSE(cmd->execute(thd));
+  EXPECT_FALSE(cmd->execute(*thd));
   EXPECT_TRUE(thd->get_stmt_da()->is_ok());
 
   // make a user var item
   var = new (mem_root) Item_func_get_user_var(var_name);
-  EXPECT_FALSE(var->fix_fields(thd, &var));
+  EXPECT_FALSE(var->fix_fields(*thd, &var));
 
   return var;
 }
@@ -383,11 +383,11 @@ TEST_F(GetDiagnosticsTest, ConditionInformationClassOrigin) {
   String str;
 
   // "MySQL" origin
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, ER_XAER_NOTA,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, ER_XAER_NOTA,
                       "Unknown XID");
 
   // "ISO 9075" origin
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                       "Unknown error");
 
   // Condition 1 CLASS_ORIGIN
@@ -454,16 +454,16 @@ TEST_F(GetDiagnosticsTest, PushDiagnosticsArea) {
   String str;
 
   // "MySQL" origin
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, ER_XAER_NOTA,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, ER_XAER_NOTA,
                       "Unknown XID");
 
   // "ISO 9075" origin
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                       "Unknown error");
 
   // Push new diagnostics area, clear old
   thd()->push_diagnostics_area(&da);
-  org_da->reset_condition_info(thd());
+  org_da->reset_condition_info(*thd());
   EXPECT_TRUE(org_da->cond_count() == 0);
   EXPECT_FALSE(da.cond_count() == 0);
   EXPECT_FALSE(thd()->get_stmt_da()->cond_count() == 0);

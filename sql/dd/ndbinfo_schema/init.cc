@@ -48,7 +48,7 @@
 
 static bool forced_upgrade{false};
 
-static bool create_schema(THD *thd, const char *schema_name) {
+static bool create_schema(THD &thd, const char *schema_name) {
   bool exists = false;
   if (dd::schema_exists(thd, schema_name, &exists)) return true;
 
@@ -70,16 +70,16 @@ static bool create_schema(THD *thd, const char *schema_name) {
    (or downgraded), and all existing ndbinfo tables and views should be dropped
    and re-created using the current definitions.
 */
-static bool check_ndbinfo_schema_has_correct_version(THD *thd) {
+static bool check_ndbinfo_schema_has_correct_version(THD &thd) {
   uint version;
 
-  dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
+  auto *d = dd::Dictionary_impl::instance();
   bool tag_exists = d->get_actual_ndbinfo_schema_version(thd, &version);
 
   return tag_exists ? (version == MYSQL_VERSION_ID) : false;
 }
 
-static bool drop_object(THD *thd, const Plugin_table &table) {
+static bool drop_object(THD &thd, const Plugin_table &table) {
   dd::String_type drop_sql("DROP ");
   drop_sql.append(table.get_object_type());  // TABLE or VIEW
   drop_sql.append(" IF EXISTS ").append(table.get_qualified_name());
@@ -87,19 +87,19 @@ static bool drop_object(THD *thd, const Plugin_table &table) {
   return dd::execute_query(thd, drop_sql);
 }
 
-static bool create_object(THD *thd, const Plugin_table &table) {
+static bool create_object(THD &thd, const Plugin_table &table) {
   if (table.get_table_definition()) {
     if (dd::execute_query(thd, table.get_ddl())) return true;
   }
   return false;  // success
 }
 
-static bool initialize_ndbinfo(THD *thd) {
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  Disable_autocommit_guard autocommit_guard(thd);
+static bool initialize_ndbinfo(THD &thd) {
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
+  Disable_autocommit_guard autocommit_guard(&thd);
 
   // Fetch the ndbinfo handler.
-  plugin_ref plugin = ha_resolve_by_name_raw(thd, LEX_CSTRING{"ndbinfo", 7});
+  plugin_ref plugin = ha_resolve_by_name_raw(&thd, LEX_CSTRING{"ndbinfo", 7});
 
   // If the plugin was not found, the server is running without ndbinfo
   if (plugin == nullptr) {
@@ -115,7 +115,7 @@ static bool initialize_ndbinfo(THD *thd) {
 
   // Also check that ndbcluster itself is enabled
   if (!ha_storage_engine_is_enabled(
-          ha_resolve_by_legacy_type(thd, DB_TYPE_NDBCLUSTER))) {
+          ha_resolve_by_legacy_type(&thd, DB_TYPE_NDBCLUSTER))) {
     return false;
   }
 
@@ -160,7 +160,7 @@ static bool initialize_ndbinfo(THD *thd) {
 
   // Update the stored version number
   if (!failed) {
-    dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
+    auto *d = dd::Dictionary_impl::instance();
     failed = d->set_ndbinfo_schema_version(thd, MYSQL_VERSION_ID);
   }
 

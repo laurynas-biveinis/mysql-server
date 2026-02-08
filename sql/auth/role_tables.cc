@@ -73,7 +73,7 @@ extern Role_index_map *g_authid_to_vertex;
 #define MYSQL_DEFAULT_ROLE_FIELD_ROLE_HOST 2
 #define MYSQL_DEFAULT_ROLE_FIELD_ROLE_USER 3
 
-bool modify_role_edges_in_table(THD *thd, TABLE *table,
+bool modify_role_edges_in_table(THD &thd, TABLE *table,
                                 const Auth_id_ref &from_user,
                                 const Auth_id_ref &to_user,
                                 bool with_admin_option, bool delete_option) {
@@ -143,7 +143,7 @@ bool modify_role_edges_in_table(THD *thd, TABLE *table,
   return ret != 0;
 }
 
-bool modify_default_roles_in_table(THD *thd, TABLE *table,
+bool modify_default_roles_in_table(THD &thd, TABLE *table,
                                    const Auth_id_ref &auth_id,
                                    const Auth_id_ref &role,
                                    bool delete_option) {
@@ -197,7 +197,7 @@ bool modify_default_roles_in_table(THD *thd, TABLE *table,
     @retval true failure
 */
 
-bool populate_roles_caches(THD *thd, Table_ref *tablelst) {
+bool populate_roles_caches(THD &thd, Table_ref *tablelst) {
   DBUG_TRACE;
   assert(assert_acl_cache_write_lock(thd));
   unique_ptr_destroy_only<RowIterator> iterator;

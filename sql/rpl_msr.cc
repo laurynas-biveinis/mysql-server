@@ -170,7 +170,7 @@ bool Multisource_info::delete_mi(const char *channel_name) {
   /* delete the master info */
   if (mi) {
     mi->channel_assert_some_wrlock();
-    mi->wait_until_no_reference(current_thd);
+    mi->wait_until_no_reference(*current_thd);
 
     if (mi->rli) {
       delete mi->rli;

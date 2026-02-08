@@ -31,16 +31,16 @@ class Query_block;
 class String;
 class THD;
 
-Query_block *build_show_global_status(const POS &pos, THD *thd,
+Query_block *build_show_global_status(const POS &pos, THD &thd,
                                       const String *wild, Item *where_cond);
 
-Query_block *build_show_session_status(const POS &pos, THD *thd,
+Query_block *build_show_session_status(const POS &pos, THD &thd,
                                        const String *wild, Item *where_cond);
 
-Query_block *build_show_global_variables(const POS &pos, THD *thd,
+Query_block *build_show_global_variables(const POS &pos, THD &thd,
                                          const String *wild, Item *where_cond);
 
-Query_block *build_show_session_variables(const POS &pos, THD *thd,
+Query_block *build_show_session_variables(const POS &pos, THD &thd,
                                           const String *wild, Item *where_cond);
 
 #endif /* SQL_SHOW_STATUS_H */

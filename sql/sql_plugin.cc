@@ -516,7 +516,7 @@ static void report_error(int where_to, uint error, ...) {
   va_list args;
   if (where_to & REPORT_TO_USER) {
     va_start(args, error);
-    my_printv_error(error, ER_THD_NONCONST(current_thd, error), MYF(0), args);
+    my_printv_error(error, ER_THD_NONCONST(*current_thd, error), MYF(0), args);
     va_end(args);
   }
   if (where_to & REPORT_TO_LOG) {
@@ -1743,9 +1743,9 @@ bool plugin_initialize_delayed_after_upgrade() {
   const dd::cache::Dictionary_client::Auto_releaser releaser(
       fake_session.thd->dd_client());
   if (plugin_init_initialize_and_reap())
-    return ::end_transaction(fake_session.thd, true);
+    return ::end_transaction(*fake_session.thd, true);
 
-  return ::end_transaction(fake_session.thd, false);
+  return ::end_transaction(*fake_session.thd, false);
 }
 
 /**
@@ -1823,10 +1823,10 @@ bool plugin_register_dynamic_and_init_all(int *argc, char **argv, int flags) {
       fake_session.thd->dd_client());
   if (!(flags & PLUGIN_INIT_SKIP_INITIALIZATION))
     if (plugin_init_initialize_and_reap()) {
-      return ::end_transaction(fake_session.thd, true);
+      return ::end_transaction(*fake_session.thd, true);
     }
 
-  return ::end_transaction(fake_session.thd, false);
+  return ::end_transaction(*fake_session.thd, false);
 }
 
 static bool register_builtin(st_mysql_plugin *plugin, st_plugin_int *tmp,
@@ -1870,7 +1870,7 @@ static void plugin_load(MEM_ROOT *tmp_root, int *argc, char **argv) {
   new_thd->set_db(db_lex_cstr);
   thd.get_protocol_classic()->wipe_net();
 
-  result = open_trans_system_tables_for_read(new_thd, &tables);
+  result = open_trans_system_tables_for_read(*new_thd, &tables);
 
   if (result) {
     DBUG_PRINT("error", ("Can't open plugin table"));
@@ -1879,10 +1879,10 @@ static void plugin_load(MEM_ROOT *tmp_root, int *argc, char **argv) {
   }
   table = tables.table;
   unique_ptr_destroy_only<RowIterator> iterator = init_table_iterator(
-      new_thd, table,
+      *new_thd, table,
       /*ignore_not_found_rows=*/false, /*count_examined_rows=*/false);
   if (iterator == nullptr) {
-    close_trans_system_tables(new_thd);
+    close_trans_system_tables(*new_thd);
     return;
   }
   table->use_all_columns();
@@ -1929,7 +1929,7 @@ static void plugin_load(MEM_ROOT *tmp_root, int *argc, char **argv) {
   iterator.reset();
   table->invalidate_dict();  // Force close to free memory
 
-  close_trans_system_tables(new_thd);
+  close_trans_system_tables(*new_thd);
 }
 
 /**
@@ -2187,7 +2187,7 @@ void plugin_shutdown() {
 }
 
 // Helper function to do rollback or commit, depending on error.
-bool end_transaction(THD *thd, bool error) {
+bool end_transaction(THD &thd, bool error) {
   if (error) {
     // Rollback the statement before we can rollback the real transaction.
     trans_rollback_stmt(thd);
@@ -2236,22 +2236,22 @@ bool plugin_early_load_one(int *argc, char **argv, const char *plugin) {
   return retval;
 }
 
-static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
+static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
                                  const LEX_STRING *dl) {
   TABLE *table;
-  bool error = true;
+  auto error = true;
   int argc;
   char **argv;
   char **argv_copy;
   st_plugin_int *tmp = nullptr;
-  bool store_infoschema_metadata = false;
+  auto store_infoschema_metadata = false;
   dd::Schema_MDL_locker mdl_handler(thd);
-  Persisted_variables_cache *pv = Persisted_variables_cache::get_instance();
+  auto *pv = Persisted_variables_cache::get_instance();
 
   DBUG_TRACE;
 
-  const Disable_autocommit_guard autocommit_guard(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const Disable_autocommit_guard autocommit_guard(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   Table_ref tables("mysql", "plugin", TL_WRITE);
 
@@ -2259,8 +2259,8 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
       check_table_access(thd, INSERT_ACL, &tables, false, 1, false))
     return true;
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
   /* need to open before acquiring LOCK_plugin or it will deadlock */
@@ -2306,7 +2306,7 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
     This hack should be removed when LOCK_plugin is fixed so it
     protects only what it supposed to protect.
     */
-  mysql_audit_acquire_plugins(thd, MYSQL_AUDIT_GENERAL_CLASS,
+  mysql_audit_acquire_plugins(&thd, MYSQL_AUDIT_GENERAL_CLASS,
                               MYSQL_AUDIT_GENERAL_ALL);
 
   mysql_mutex_lock(&LOCK_plugin_install);
@@ -2342,7 +2342,7 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
       goto err;
     }
     error =
-        plugin_add(thd->mem_root, name, dl, &argc, argv, REPORT_TO_USER, false);
+        plugin_add(thd.mem_root, name, dl, &argc, argv, REPORT_TO_USER, false);
   }
 
   /* LOCK_plugin and LOCK_system_variables_hash already unlocked by plugin_add()
@@ -2376,8 +2376,8 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
       MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE,
                        INFORMATION_SCHEMA_NAME.str, tmp->name.str,
                        MDL_EXCLUSIVE, MDL_TRANSACTION);
-      if (thd->mdl_context.acquire_lock(&mdl_request,
-                                        thd->variables.lock_wait_timeout))
+      if (thd.mdl_context.acquire_lock(&mdl_request,
+                                       thd.variables.lock_wait_timeout))
         error = true;
     } else
       error = true;
@@ -2421,7 +2421,7 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
         Store plugin I_S table metadata into DD tables. The
         tables are closed before the function returns.
        */
-      error = error || thd->transaction_rollback_request;
+      error = error || thd.transaction_rollback_request;
       if (!error && store_infoschema_metadata) {
         error = dd::info_schema::store_dynamic_plugin_I_S_metadata(thd, tmp);
         if (error) {
@@ -2466,12 +2466,12 @@ err:
   return end_transaction(thd, error);
 }
 
-static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
+static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
   TABLE *table;
   st_plugin_int *plugin;
-  bool error = true;
-  int rc = 0;
-  bool remove_IS_metadata_from_dd = false;
+  auto error = true;
+  auto rc = 0;
+  auto remove_IS_metadata_from_dd = false;
   const dd::Schema_MDL_locker mdl_handler(thd);
   dd::String_type orig_plugin_name;
 
@@ -2481,20 +2481,20 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
 
   if (!opt_noacl &&
       check_table_access(thd, DELETE_ACL, &tables, false, 1, false)) {
-    assert(thd->is_error());
+    assert(thd.is_error());
     return true;
   }
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
-  const Disable_autocommit_guard autocommit_guard(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const Disable_autocommit_guard autocommit_guard(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   /* need to open before acquiring LOCK_plugin or it will deadlock */
   if (!(table =
             open_ltable(thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT))) {
-    assert(thd->is_error());
+    assert(thd.is_error());
     return true;
   }
 
@@ -2544,7 +2544,7 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
     This hack should be removed when LOCK_plugin is fixed so it
     protects only what it supposed to protect.
   */
-  mysql_audit_acquire_plugins(thd, MYSQL_AUDIT_GENERAL_CLASS,
+  mysql_audit_acquire_plugins(&thd, MYSQL_AUDIT_GENERAL_CLASS,
                               MYSQL_AUDIT_GENERAL_ALL);
 
   mysql_mutex_lock(&LOCK_plugin);
@@ -2636,15 +2636,15 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
       of the delete from the plugin table, so that it is not replicated in
       row based mode.
     */
-    assert(!thd->is_error());
+    assert(!thd.is_error());
     const Disable_binlog_guard binlog_guard(thd);
     rc = table->file->ha_delete_row(table->record[0]);
     if (rc) {
-      assert(thd->is_error());
+      assert(thd.is_error());
     } else
       error = false;
   } else if (rc != HA_ERR_KEY_NOT_FOUND && rc != HA_ERR_END_OF_FILE) {
-    assert(thd->is_error());
+    assert(thd.is_error());
   } else
     error = false;
 
@@ -2657,12 +2657,12 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
     report_error(REPORT_TO_USER, ER_PLUGIN_UNINSTALL_ERROR, name.str, buf);
   }
 
-  if (!error && !thd->transaction_rollback_request &&
+  if (!error && !thd.transaction_rollback_request &&
       remove_IS_metadata_from_dd) {
     error = dd::info_schema::remove_I_S_view_metadata(
         thd,
         dd::String_type(orig_plugin_name.c_str(), orig_plugin_name.length()));
-    assert(!error || thd->is_error());
+    assert(!error || thd.is_error());
 
     if (!error) {
       Uncommitted_tables_guard uncommitted_tables(thd);
@@ -2679,7 +2679,7 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
 
 err:
   mysql_mutex_unlock(&LOCK_plugin_install);
-  return end_transaction(thd, error || thd->transaction_rollback_request);
+  return end_transaction(thd, error || thd.transaction_rollback_request);
 }
 
 bool plugin_foreach_with_mask(THD *thd, plugin_foreach_func **funcs, int type,
@@ -2784,7 +2784,7 @@ static void restore_pluginvar_names(sys_var *first) {
                           acquired while copying variables from global
                           variables copy.
 */
-void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
+void alloc_and_copy_thd_dynamic_variables(THD &thd, bool global_lock) {
   mysql_mutex_assert_not_owner(&LOCK_plugin);
   mysql_rwlock_rdlock(&LOCK_system_variables_hash);
 
@@ -2796,11 +2796,11 @@ void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
     MAINTAINER:
     The following assert is wrong on purpose, useful to debug
     when thd dynamic variables are expanded:
-    assert(thd->variables.dynamic_variables_ptr == NULL);
+    assert(thd.variables.dynamic_variables_ptr == NULL);
   */
 
-  thd->variables.dynamic_variables_ptr = (char *)my_realloc(
-      key_memory_THD_variables, thd->variables.dynamic_variables_ptr,
+  thd.variables.dynamic_variables_ptr = (char *)my_realloc(
+      key_memory_THD_variables, thd.variables.dynamic_variables_ptr,
       global_variables_dynamic_size, MYF(MY_WME | MY_FAE | MY_ALLOW_ZERO_PTR));
 
   /*
@@ -2809,12 +2809,12 @@ void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
   */
   DBUG_EXECUTE_IF("verify_innodb_thdvars", assert(0););
 
-  memcpy(thd->variables.dynamic_variables_ptr +
-             thd->variables.dynamic_variables_size,
+  memcpy(thd.variables.dynamic_variables_ptr +
+             thd.variables.dynamic_variables_size,
          global_system_variables.dynamic_variables_ptr +
-             thd->variables.dynamic_variables_size,
+             thd.variables.dynamic_variables_size,
          global_system_variables.dynamic_variables_size -
-             thd->variables.dynamic_variables_size);
+             thd.variables.dynamic_variables_size);
 
   /*
     Iterate through newly copied vars of string type with MEMALLOC
@@ -2828,7 +2828,7 @@ void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
     char **thdvar, **sysvar;
     st_bookmark *v = key_and_value.second;
 
-    if (v->version <= thd->variables.dynamic_variables_version ||
+    if (v->version <= thd.variables.dynamic_variables_version ||
         !(var = intern_find_sys_var(v->key + 1, v->name_len)) ||
         var->check_if_sensitive_in_context(thd) ||
         !(pi = var->cast_pluginvar()) ||
@@ -2836,48 +2836,48 @@ void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
       continue;
 
     varoff = *(int *)(pi->plugin_var + 1);
-    thdvar = (char **)(thd->variables.dynamic_variables_ptr + varoff);
+    thdvar = (char **)(thd.variables.dynamic_variables_ptr + varoff);
     sysvar = (char **)(global_system_variables.dynamic_variables_ptr + varoff);
     *thdvar = nullptr;
-    plugin_var_memalloc_session_update(thd, nullptr, thdvar, *sysvar);
+    plugin_var_memalloc_session_update(&thd, nullptr, thdvar, *sysvar);
   }
 
   if (global_lock) mysql_mutex_unlock(&LOCK_global_system_variables);
 
-  thd->variables.dynamic_variables_version =
+  thd.variables.dynamic_variables_version =
       global_system_variables.dynamic_variables_version;
-  thd->variables.dynamic_variables_head =
+  thd.variables.dynamic_variables_head =
       global_system_variables.dynamic_variables_head;
-  thd->variables.dynamic_variables_size =
+  thd.variables.dynamic_variables_size =
       global_system_variables.dynamic_variables_size;
 
   mysql_rwlock_unlock(&LOCK_system_variables_hash);
 }
 
-void plugin_thdvar_init(THD *thd, bool enable_plugins) {
-  plugin_ref old_table_plugin = thd->variables.table_plugin;
-  plugin_ref old_temp_table_plugin = thd->variables.temp_table_plugin;
+void plugin_thdvar_init(THD &thd, bool enable_plugins) {
+  auto old_table_plugin = thd.variables.table_plugin;
+  auto old_temp_table_plugin = thd.variables.temp_table_plugin;
   DBUG_TRACE;
 
-  thd->variables.table_plugin = nullptr;
-  thd->variables.temp_table_plugin = nullptr;
-  cleanup_variables(thd, &thd->variables);
+  thd.variables.table_plugin = nullptr;
+  thd.variables.temp_table_plugin = nullptr;
+  cleanup_variables(&thd, &thd.variables);
 
   mysql_mutex_lock(&LOCK_global_system_variables);
-  thd->variables = global_system_variables;
-  thd->variables.table_plugin = nullptr;
-  thd->variables.temp_table_plugin = nullptr;
+  thd.variables = global_system_variables;
+  thd.variables.table_plugin = nullptr;
+  thd.variables.temp_table_plugin = nullptr;
 
-  thd->variables.dynamic_variables_version = 0;
-  thd->variables.dynamic_variables_size = 0;
-  thd->variables.dynamic_variables_ptr = nullptr;
+  thd.variables.dynamic_variables_version = 0;
+  thd.variables.dynamic_variables_size = 0;
+  thd.variables.dynamic_variables_ptr = nullptr;
 
   if (enable_plugins) {
     mysql_mutex_lock(&LOCK_plugin);
-    thd->variables.table_plugin =
+    thd.variables.table_plugin =
         my_intern_plugin_lock(nullptr, global_system_variables.table_plugin);
     intern_plugin_unlock(nullptr, old_table_plugin);
-    thd->variables.temp_table_plugin = my_intern_plugin_lock(
+    thd.variables.temp_table_plugin = my_intern_plugin_lock(
         nullptr, global_system_variables.temp_table_plugin);
     intern_plugin_unlock(nullptr, old_temp_table_plugin);
     mysql_mutex_unlock(&LOCK_plugin);
@@ -2887,7 +2887,7 @@ void plugin_thdvar_init(THD *thd, bool enable_plugins) {
   /* Initialize all Sys_var_charptr variables here. */
 
   // @@session.session_track_system_variables
-  thd->session_sysvar_res_mgr.init(&thd->variables.track_sysvars_ptr);
+  thd.session_sysvar_res_mgr.init(&thd.variables.track_sysvars_ptr);
 }
 
 /*
@@ -2927,25 +2927,25 @@ static void cleanup_variables(THD *thd, struct System_variables *vars) {
   if (thd) mysql_mutex_unlock(&thd->LOCK_thd_data);
 }
 
-void plugin_thdvar_cleanup(THD *thd, bool enable_plugins) {
+void plugin_thdvar_cleanup(THD &thd, bool enable_plugins) {
   DBUG_TRACE;
 
   if (enable_plugins) {
     ha_reset_plugin_vars(thd);
     MUTEX_LOCK(plugin_lock, &LOCK_plugin);
-    unlock_variables(&thd->variables);
+    unlock_variables(&thd.variables);
     size_t idx;
-    if ((idx = thd->lex->plugins.size())) {
-      plugin_ref *list = thd->lex->plugins.end() - 1;
+    if ((idx = thd.lex->plugins.size())) {
+      plugin_ref *list = thd.lex->plugins.end() - 1;
       DBUG_PRINT("info", ("unlocking %u plugins", static_cast<uint>(idx)));
-      while (list >= thd->lex->plugins.begin())
-        intern_plugin_unlock(thd->lex, *list--);
+      while (list >= thd.lex->plugins.begin())
+        intern_plugin_unlock(thd.lex, *list--);
     }
 
     reap_plugins();
-    thd->lex->plugins.clear();
+    thd.lex->plugins.clear();
   }
-  cleanup_variables(thd, &thd->variables);
+  cleanup_variables(&thd, &thd.variables);
 }
 
 /**
@@ -3520,15 +3520,15 @@ st_plugin_int *plugin_find_by_type(const LEX_CSTRING &plugin, int type) {
   return ret && ret->state == PLUGIN_IS_READY ? ret : nullptr;
 }
 
-bool Sql_cmd_install_plugin::execute(THD *thd) {
-  const bool st = mysql_install_plugin(thd, m_comment, &m_ident);
+bool Sql_cmd_install_plugin::execute(THD &thd) {
+  const auto st = mysql_install_plugin(thd, m_comment, &m_ident);
   if (!st) my_ok(thd);
-  mysql_audit_release(thd);
+  mysql_audit_release(&thd);
   return st;
 }
 
-bool Sql_cmd_uninstall_plugin::execute(THD *thd) {
-  const bool st = mysql_uninstall_plugin(thd, m_comment);
+bool Sql_cmd_uninstall_plugin::execute(THD &thd) {
+  const auto st = mysql_uninstall_plugin(thd, m_comment);
   if (!st) my_ok(thd);
   return st;
 }

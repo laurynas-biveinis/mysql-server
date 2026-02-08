@@ -333,7 +333,7 @@ int Recovery_module::recovery_thread_handle() {
   DBUG_EXECUTE_IF("recovery_thread_start_wait", {
     const char act[] =
         "now signal signal.recovery_waiting wait_for signal.recovery_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 #endif  // NDEBUG
 
@@ -467,7 +467,7 @@ int Recovery_module::recovery_thread_handle() {
     const char act[] =
         "now signal signal.recovery_thread_wait_before_finish_reached "
         "wait_for signal.recovery_end";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 #endif  // NDEBUG
 
@@ -527,7 +527,7 @@ single_member_online:
             "wait_for "
             "signal.recovery_thread_resume_before_wait_for_applier_module_"
             "recovery";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 #endif  // NDEBUG
 
@@ -543,7 +543,7 @@ single_member_online:
             "wait_for "
             "signal.recovery_thread_resume_after_wait_for_applier_module_"
             "recovery";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 #endif  // NDEBUG
 
@@ -571,7 +571,7 @@ cleanup:
 #ifndef NDEBUG
   DBUG_EXECUTE_IF("recovery_thread_wait_before_cleanup", {
     const char act[] = "now wait_for signal.recovery_end_end";
-    debug_sync_set_action(current_thd, STRING_WITH_LEN(act));
+    debug_sync_set_action(*current_thd, STRING_WITH_LEN(act));
   });
 #endif  // NDEBUG
 

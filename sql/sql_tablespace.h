@@ -145,7 +145,7 @@ class Sql_cmd_create_tablespace final
                             const LEX_STRING &lfgname,
                             const Tablespace_options *options);
 
-  bool execute(THD *) override;
+  bool execute(THD &) override;
 };
 
 /**
@@ -163,7 +163,7 @@ class Sql_cmd_drop_tablespace final
   */
   Sql_cmd_drop_tablespace(const LEX_STRING &tsname,
                           const Tablespace_options *options);
-  bool execute(THD *) override;
+  bool execute(THD &) override;
 };
 
 /**
@@ -181,7 +181,7 @@ class Sql_cmd_alter_tablespace final : public Sql_cmd_tablespace {
   Sql_cmd_alter_tablespace(const LEX_STRING &ts_name,
                            const Tablespace_options *options);
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 /**
@@ -203,7 +203,7 @@ class Sql_cmd_alter_tablespace_add_datafile final
   Sql_cmd_alter_tablespace_add_datafile(const LEX_STRING &tsname,
                                         const LEX_STRING &dfname,
                                         const Tablespace_options *options);
-  bool execute(THD *) override;
+  bool execute(THD &) override;
 };
 
 /**
@@ -225,7 +225,7 @@ class Sql_cmd_alter_tablespace_drop_datafile final
   Sql_cmd_alter_tablespace_drop_datafile(const LEX_STRING &tsname,
                                          const LEX_STRING &dfname,
                                          const Tablespace_options *options);
-  bool execute(THD *) override;
+  bool execute(THD &) override;
 };
 
 /**
@@ -245,7 +245,7 @@ class Sql_cmd_alter_tablespace_rename final
    */
   Sql_cmd_alter_tablespace_rename(const LEX_STRING &old_name,
                                   const LEX_STRING &new_name);
-  bool execute(THD *) override;
+  bool execute(THD &) override;
 };
 
 /**
@@ -271,7 +271,7 @@ class Sql_cmd_create_undo_tablespace final : public Sql_cmd {
                                  const LEX_STRING &dfname,
                                  const Tablespace_options *options);
 
-  bool execute(THD *) override;
+  bool execute(THD &) override;
   enum_sql_command sql_command_code() const override;
 };
 
@@ -300,7 +300,7 @@ class Sql_cmd_alter_undo_tablespace final : public Sql_cmd {
       const LEX_STRING &dfname, const Tablespace_options *options,
       ts_alter_tablespace_type at_type = TS_ALTER_TABLESPACE_TYPE_NOT_DEFINED);
 
-  bool execute(THD *) override;
+  bool execute(THD &) override;
   enum_sql_command sql_command_code() const override;
 };
 
@@ -327,7 +327,7 @@ class Sql_cmd_drop_undo_tablespace final : public Sql_cmd {
                                const LEX_STRING &dfname,
                                const Tablespace_options *options);
 
-  bool execute(THD *) override;
+  bool execute(THD &) override;
   enum_sql_command sql_command_code() const override;
 };
 
@@ -355,7 +355,7 @@ class Sql_cmd_logfile_group final : public Sql_cmd /* purecov: inspected */
                         const Tablespace_options *options,
                         const LEX_STRING &undofile_name = {nullptr, 0});
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override;
 };

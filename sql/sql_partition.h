@@ -98,12 +98,12 @@ int get_part_for_delete(const uchar *buf, const uchar *rec0,
                         partition_info *part_info, uint32 *part_id);
 void prune_partition_set(const TABLE *table, part_id_range *part_spec);
 void set_linear_hash_mask(partition_info *part_info, uint num_parts);
-bool fix_partition_func(THD *thd, TABLE *table, bool create_table_ind);
+bool fix_partition_func(THD &thd, TABLE *table, bool create_table_ind);
 bool partition_key_modified(TABLE *table, const MY_BITMAP *fields);
 void get_partition_set(const TABLE *table, uchar *buf, const uint index,
                        const key_range *key_spec, part_id_range *part_spec);
 uint get_partition_field_store_length(Field *field);
-bool get_cs_converted_part_value_from_string(THD *thd, Item *item,
+bool get_cs_converted_part_value_from_string(THD &thd, Item *item,
                                              String *input_str,
                                              String *output_str,
                                              const CHARSET_INFO *cs,
@@ -111,7 +111,7 @@ bool get_cs_converted_part_value_from_string(THD *thd, Item *item,
 void get_full_part_id_from_key(const TABLE *table, uchar *buf, KEY *key_info,
                                const key_range *key_spec,
                                part_id_range *part_spec);
-bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
+bool mysql_unpack_partition(THD &thd, char *part_buf, uint part_info_len,
                             TABLE *table, bool is_create_table_ind,
                             handlerton *default_db_type,
                             bool *work_part_info_used);
@@ -136,7 +136,7 @@ bool set_part_state(Alter_info *alter_info, partition_info *tab_part_info,
                     bool include_subpartitions);
 void set_all_part_state(partition_info *tab_part_info,
                         enum partition_state part_state);
-uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
+uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
                            HA_CREATE_INFO *create_info,
                            Alter_table_ctx *alter_ctx, bool *partition_changed,
                            partition_info **new_part_info);

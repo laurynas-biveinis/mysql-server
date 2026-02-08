@@ -285,7 +285,7 @@ dict_table_t **Ha_innopart_share::open_table_parts(THD *thd, const TABLE *table,
   }
 
   dd::cache::Dictionary_client *client;
-  client = dd::get_dd_client(thd);
+  client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
   uint i = 0;
 
@@ -966,7 +966,7 @@ int ha_innopart::open(const char *name, int mode [[maybe_unused]],
       by printing a warning in addition to log a message
       in the errorlog. */
 
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
                           "Table %s has a"
                           " primary key in InnoDB data"
                           " dictionary, but not in"
@@ -1041,7 +1041,7 @@ int ha_innopart::open(const char *name, int mode [[maybe_unused]],
       by printing a warning in addition to log a message
       in the errorlog. */
 
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
                           "InnoDB: Table %s has no"
                           " primary key in InnoDB data"
                           " dictionary, but has one in"
@@ -1743,7 +1743,7 @@ int ha_innopart::change_active_index(uint part_id, uint keynr) {
       innobase_format_name(table_name, sizeof table_name,
                            m_prebuilt->index->table->name.m_name);
 
-      push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                           HA_ERR_INDEX_CORRUPT,
                           "InnoDB: Index %s for table %s is"
                           " marked as corrupted"
@@ -1751,7 +1751,7 @@ int ha_innopart::change_active_index(uint part_id, uint keynr) {
                           m_prebuilt->index->name(), table_name, part_id);
       return HA_ERR_INDEX_CORRUPT;
     } else {
-      push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                           HA_ERR_TABLE_DEF_CHANGED,
                           "InnoDB: insufficient history for index %u", keynr);
     }
@@ -2414,10 +2414,10 @@ int ha_innopart::create(const char *name, TABLE *form,
   char table_level_tablespace_name[NAME_LEN + 1];
   const char *table_index_file_name;
   uint created = 0;
-  THD *thd = ha_thd();
+  auto &thd = *ha_thd();
   trx_t *trx;
 
-  if (thd_sql_command(thd) == SQLCOM_TRUNCATE) {
+  if (thd_sql_command(&thd) == SQLCOM_TRUNCATE) {
     return (truncate_impl(name, form, table_def));
   }
 
@@ -2425,7 +2425,7 @@ int ha_innopart::create(const char *name, TABLE *form,
     return (HA_ERR_INNODB_READ_ONLY);
   }
 
-  trx = check_trx_exists(thd);
+  trx = check_trx_exists(&thd);
 
   DBUG_TRACE;
 
@@ -2435,7 +2435,7 @@ int ha_innopart::create(const char *name, TABLE *form,
     return HA_ERR_INTERNAL_ERROR;
   }
 
-  create_table_info_t info(thd, form, create_info, table_name, remote_path,
+  create_table_info_t info(&thd, form, create_info, table_name, remote_path,
                            tablespace_name, srv_file_per_table, false, 0, 0,
                            true);
 
@@ -2451,7 +2451,7 @@ int ha_innopart::create(const char *name, TABLE *form,
     ut_o(return HA_ERR_INTERNAL_ERROR);
   }
 
-  innobase_register_trx(ht, thd, trx);
+  innobase_register_trx(ht, &thd, trx);
 
   if (form->found_next_number_field) {
     dd_set_autoinc(table_def->se_private_data(),
@@ -2620,8 +2620,8 @@ int ha_innopart::create(const char *name, TABLE *form,
 @return error number
 @retval 0 on success */
 int ha_innopart::delete_table(const char *name, const dd::Table *dd_table) {
-  THD *thd = ha_thd();
-  trx_t *trx = check_trx_exists(thd);
+  auto &thd = *ha_thd();
+  auto *const trx = check_trx_exists(&thd);
   char norm_name[FN_REFLEN];
   int error = 0;
 
@@ -2639,15 +2639,15 @@ int ha_innopart::delete_table(const char *name, const dd::Table *dd_table) {
     return (HA_ERR_TOO_LONG_PATH);
   }
 
-  innobase_register_trx(ht, thd, trx);
+  innobase_register_trx(ht, &thd, trx);
   TrxInInnoDB trx_in_innodb(trx);
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  auto *const client = dd::get_dd_client(thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   TABLE_SHARE ts;
   TABLE td;
-  error = acquire_uncached_table(thd, client, dd_table, norm_name, &ts, &td);
+  error = acquire_uncached_table(&thd, client, dd_table, norm_name, &ts, &td);
   if (error != 0) {
     return (error);
   }
@@ -2669,7 +2669,7 @@ int ha_innopart::delete_table(const char *name, const dd::Table *dd_table) {
 
     const char *partition_name = part_table.c_str();
 
-    error = innobase_basic_ddl::delete_impl(thd, partition_name, dd_part, &td);
+    error = innobase_basic_ddl::delete_impl(&thd, partition_name, dd_part, &td);
 
     if (error != 0) {
       break;
@@ -2689,7 +2689,7 @@ int ha_innopart::delete_table(const char *name, const dd::Table *dd_table) {
 int ha_innopart::rename_table(const char *from, const char *to,
                               const dd::Table *from_table,
                               dd::Table *to_table) {
-  THD *thd = ha_thd();
+  auto &thd = *ha_thd();
   char norm_from[FN_REFLEN];
   char norm_to[FN_REFLEN];
   int error = 0;
@@ -2704,7 +2704,7 @@ int ha_innopart::rename_table(const char *from, const char *to,
   ut_ad(from_table->partition_type() == to_table->partition_type());
 
   if (high_level_read_only) {
-    ib_senderrf(thd, IB_LOG_LEVEL_WARN, ER_READ_ONLY_MODE);
+    ib_senderrf(&thd, IB_LOG_LEVEL_WARN, ER_READ_ONLY_MODE);
     return HA_ERR_TABLE_READONLY;
   }
 
@@ -2715,18 +2715,18 @@ int ha_innopart::rename_table(const char *from, const char *to,
 
   /* Get the transaction associated with the current thd, or create one
   if not yet created */
-  trx_t *trx = check_trx_exists(thd);
+  auto *const trx = check_trx_exists(&thd);
 
   trx_start_if_not_started(trx, false, UT_LOCATION_HERE);
-  innobase_register_trx(ht, thd, trx);
+  innobase_register_trx(ht, &thd, trx);
 
   TrxInInnoDB trx_in_innodb(trx);
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  auto *const client = dd::get_dd_client(thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   TABLE_SHARE ts;
   TABLE td;
-  error = acquire_uncached_table(thd, client, from_table, norm_from, &ts, &td);
+  error = acquire_uncached_table(&thd, client, from_table, norm_from, &ts, &td);
   if (error != 0) {
     return (error);
   }
@@ -2756,7 +2756,7 @@ int ha_innopart::rename_table(const char *from, const char *to,
       ut_o(return HA_ERR_INTERNAL_ERROR);
     }
     error = innobase_basic_ddl::rename_impl(
-        thd, from_name.c_str(), to_name.c_str(), from_part, *to_part, &td);
+        &thd, from_name.c_str(), to_name.c_str(), from_part, *to_part, &td);
     if (error != 0) {
       break;
     }
@@ -2791,13 +2791,13 @@ int ha_innopart::set_dd_discard_attribute(dd::Table *table_def, bool discard) {
     dd_set_discarded(*dd_part, discard);
 
     /* Set the discarded state in the dd::Tablespace */
-    THD *thd = ha_thd();
-    dd::Object_id dd_space_id = (*dd_part->indexes()->begin())->tablespace_id();
+    auto &thd = *ha_thd();
+    const auto dd_space_id = (*dd_part->indexes()->begin())->tablespace_id();
     std::string space_name(table->name.m_name);
     dict_name::convert_to_space(space_name);
-    dd_space_states dd_state =
+    const auto dd_state =
         (discard ? DD_SPACE_STATE_DISCARDED : DD_SPACE_STATE_NORMAL);
-    dd_tablespace_set_state(thd, dd_space_id, space_name, dd_state);
+    dd_tablespace_set_state(&thd, dd_space_id, space_name, dd_state);
 
     for (auto dd_index : *dd_part->indexes()) {
       const dict_index_t *index = dd_find_index(table, dd_index);
@@ -2995,12 +2995,12 @@ int ha_innopart::truncate_impl(const char *name, TABLE *form,
     return HA_ERR_TABLE_READONLY;
   }
 
-  THD *thd = ha_thd();
-  trx_t *trx = check_trx_exists(thd);
+  auto &thd = *ha_thd();
+  auto *const trx = check_trx_exists(&thd);
   bool has_autoinc = false;
   int error = 0;
 
-  innobase_register_trx(ht, thd, trx);
+  innobase_register_trx(ht, &thd, trx);
 
   const bool is_instant = dd_table_has_instant_cols(*table_def);
 
@@ -3024,7 +3024,7 @@ int ha_innopart::truncate_impl(const char *name, TABLE *form,
       /* purecov: end */
     }
 
-    innobase_truncate<dd::Partition> truncator(thd, norm_name, form, dd_part,
+    innobase_truncate<dd::Partition> truncator(&thd, norm_name, form, dd_part,
                                                false, true);
 
     error = truncator.open_table(part_table);
@@ -3035,7 +3035,7 @@ int ha_innopart::truncate_impl(const char *name, TABLE *form,
     has_autoinc = dict_table_has_autoinc_col(part_table);
 
     if (dict_table_is_discarded(part_table)) {
-      ib_senderrf(thd, IB_LOG_LEVEL_ERROR, ER_TABLESPACE_DISCARDED, norm_name);
+      ib_senderrf(&thd, IB_LOG_LEVEL_ERROR, ER_TABLESPACE_DISCARDED, norm_name);
       return HA_ERR_NO_SUCH_TABLE;
     } else if (part_table->ibd_file_missing) {
       return HA_ERR_TABLESPACE_MISSING;
@@ -3079,11 +3079,12 @@ at statement commit time.
 int ha_innopart::truncate_partition_low(dd::Table *dd_table) {
   int error = 0;
   const char *table_name = table->s->normalized_path.str;
-  THD *thd = ha_thd();
-  trx_t *trx = check_trx_exists(thd);
+  auto &thd = *ha_thd();
+  auto *const trx = check_trx_exists(&thd);
   uint part_num = 0;
   uint64_t autoinc = 0;
-  bool truncate_all = (m_part_info->num_partitions_used() == m_tot_parts);
+  const bool truncate_all =
+      (m_part_info->num_partitions_used() == m_tot_parts);
 
   DBUG_TRACE;
 
@@ -3091,7 +3092,7 @@ int ha_innopart::truncate_partition_low(dd::Table *dd_table) {
     return HA_ERR_TABLE_READONLY;
   }
 
-  innobase_register_trx(ht, thd, trx);
+  innobase_register_trx(ht, &thd, trx);
 
   const bool is_versioned = dd_table_has_row_versions(*dd_table);
   const bool is_instant = dd_table_is_upgraded_instant(*dd_table);
@@ -3117,7 +3118,7 @@ int ha_innopart::truncate_partition_low(dd::Table *dd_table) {
       /* purecov: end */
     }
 
-    innobase_truncate<dd::Partition> truncator(thd, norm_name, table, dd_part,
+    innobase_truncate<dd::Partition> truncator(&thd, norm_name, table, dd_part,
                                                !truncate_all, truncate_all);
 
     error = truncator.open_table(part_table);
@@ -3134,7 +3135,7 @@ int ha_innopart::truncate_partition_low(dd::Table *dd_table) {
     }
 
     if (dict_table_is_discarded(part_table)) {
-      ib_senderrf(thd, IB_LOG_LEVEL_ERROR, ER_TABLESPACE_DISCARDED, table_name);
+      ib_senderrf(&thd, IB_LOG_LEVEL_ERROR, ER_TABLESPACE_DISCARDED, table_name);
       return HA_ERR_NO_SUCH_TABLE;
     } else if (part_table->ibd_file_missing) {
       return HA_ERR_TABLESPACE_MISSING;
@@ -3604,10 +3605,10 @@ int ha_innopart::info_low(uint flag, bool is_analyze) {
           checked_sys_tablespace = true;
         }
 
-        uintmax_t space =
+        const auto space =
             fsp_get_available_space_in_free_extents(ib_table->space);
         if (space == UINTMAX_MAX) {
-          THD *thd = ha_thd();
+          auto &thd = *ha_thd();
           const char *table_name = ib_table->name.m_name;
 
           push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CANT_GET_STAT,
@@ -3944,7 +3945,7 @@ int ha_innopart::repair(THD *thd, HA_CHECK_OPT *repair_opt) {
   /* TODO: enable this warning to be clear about what is repaired.
   Currently disabled to generate smaller test diffs. */
 #ifdef ADD_WARNING_FOR_REPAIR_ONLY_PARTITION
-  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA,
+  push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA,
                       "Only moving rows from wrong partition to correct"
                       " partition is supported,"
                       " repairing InnoDB indexes is not supported!");

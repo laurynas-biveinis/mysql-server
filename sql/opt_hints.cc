@@ -131,7 +131,7 @@ Opt_hints *Opt_hints::find_by_name(const LEX_CSTRING *name_arg,
   return nullptr;
 }
 
-void Opt_hints::print(const THD *thd, String *str, enum_query_type query_type) {
+void Opt_hints::print(const THD &thd, String *str, enum_query_type query_type) {
   for (uint i = 0; i < MAX_HINT_ENUM; i++) {
     if (opt_hint_info[i].irregular_hint) continue;
     const opt_hints_enum hint = static_cast<opt_hints_enum>(i);
@@ -163,7 +163,7 @@ void Opt_hints::append_hint_type(String *str, opt_hints_enum type) {
   str->append(hint_name);
 }
 
-void Opt_hints::print_warn_unresolved(THD *thd) {
+void Opt_hints::print_warn_unresolved(THD &thd) {
   String hint_name_str, hint_type_str;
   append_name(thd, &hint_name_str);
 
@@ -180,7 +180,7 @@ void Opt_hints::print_warn_unresolved(THD *thd) {
   }
 }
 
-void Opt_hints::check_unresolved(THD *thd) {
+void Opt_hints::check_unresolved(THD &thd) {
   if (!is_resolved(MAX_HINT_ENUM)) print_warn_unresolved(thd);
 
   if (!is_all_resolved()) {
@@ -196,7 +196,7 @@ PT_hint *Opt_hints_global::get_complex_hints(opt_hints_enum type) {
   return nullptr;
 }
 
-void Opt_hints_global::print_irregular_hints(const THD *thd, String *str) {
+void Opt_hints_global::print_irregular_hints(const THD &thd, String *str) {
   if (sys_var_hint) sys_var_hint->print(thd, str);
 }
 
@@ -236,7 +236,7 @@ Opt_hints_table *Opt_hints_qb::adjust_table_hints(Table_ref *tr) {
   return tab;
 }
 
-bool Opt_hints_qb::semijoin_enabled(const THD *thd) const {
+bool Opt_hints_qb::semijoin_enabled(const THD &thd) const {
   if (subquery_hint)  // SUBQUERY hint disables semi-join
     return false;
 
@@ -250,7 +250,7 @@ bool Opt_hints_qb::semijoin_enabled(const THD *thd) const {
     // Fall through: NO_SEMIJOIN w/ strategies neither turns SEMIJOIN off nor on
   }
 
-  return thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
+  return thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
 }
 
 uint Opt_hints_qb::sj_enabled_strategies(uint opt_switches) const {
@@ -274,11 +274,11 @@ Subquery_strategy Opt_hints_qb::subquery_strategy() const {
   return Subquery_strategy::UNSPECIFIED;
 }
 
-void Opt_hints_qb::print_irregular_hints(const THD *thd, String *str) {
+void Opt_hints_qb::print_irregular_hints(const THD &thd, String *str) {
   /* Print join order hints */
   for (uint i = 0; i < join_order_hints.size(); i++) {
     if (join_order_hints_ignored & (1ULL << i)) continue;
-    const PT_qb_level_hint *hint = join_order_hints[i];
+    const auto *hint = join_order_hints[i];
     str->append(opt_hint_info[hint->type()].hint_name);
     str->append(STRING_WITH_LEN("("));
     append_name(thd, str);
@@ -296,7 +296,7 @@ void Opt_hints_qb::print_irregular_hints(const THD *thd, String *str) {
   @param hint_table table name
 */
 
-static void print_join_order_warn(THD *thd, opt_hints_enum type,
+static void print_join_order_warn(THD &thd, opt_hints_enum type,
                                   const Hint_param_table *hint_table) {
   String hint_name_str, hint_type_str;
   hint_type_str.append(opt_hint_info[type].hint_name);
@@ -496,7 +496,7 @@ static bool set_join_hint_deps(JOIN *join,
     }
 
     if (!hint_table_found) {
-      print_join_order_warn(join->thd, type, hint_table);
+      print_join_order_warn(*join->thd, type, hint_table);
       return true;
     }
   }
@@ -625,14 +625,14 @@ static void add_table_to_list(Table_ref *table, table_map exclude_table_map,
   @return Deque of tables sorted in reverse hinted order.
 */
 const mem_root_deque<Table_ref *> *Opt_hints_qb::sort_tables_in_join_order(
-    THD *thd, const mem_root_deque<Table_ref *> &join_list, bool toplevel) {
+    THD &thd, const mem_root_deque<Table_ref *> &join_list, bool toplevel) {
   assert(has_join_order_hints());
 
   if (join_list.size() <= 1) {
     return &join_list;
   }
 
-  MEM_ROOT *mem_root_arg = thd->mem_root;
+  auto *mem_root_arg = thd.mem_root;
   mem_root_deque<Table_ref *> *new_join_list =
       new (mem_root_arg) mem_root_deque<Table_ref *>(mem_root_arg);
 
@@ -1182,7 +1182,7 @@ void Opt_hints_table::update_index_hint_map(Key_map *keys_to_use,
   @return false if no index hint is specified, true otherwise.
 */
 
-bool Opt_hints_table::update_index_hint_maps(THD *thd, TABLE *tbl) {
+bool Opt_hints_table::update_index_hint_maps(THD &thd, TABLE *tbl) {
   if (!is_resolved(INDEX_HINT_ENUM) && !is_resolved(JOIN_INDEX_HINT_ENUM) &&
       !is_resolved(GROUP_INDEX_HINT_ENUM) &&
       !is_resolved(ORDER_INDEX_HINT_ENUM))
@@ -1266,7 +1266,7 @@ bool Index_key_hint::is_hint_conflicting(Opt_hints_table *table_hint,
   @param var            Pointer to set_var object
 */
 
-static void print_hint_from_var(const THD *thd, String *str, set_var *var) {
+static void print_hint_from_var(const THD &thd, String *str, set_var *var) {
   str->append(STRING_WITH_LEN("SET_VAR("));
   var->print_short(thd, str);
   str->append(STRING_WITH_LEN(") "));
@@ -1297,11 +1297,11 @@ static void print_hint_specified(String *str, const std::string &sys_var_name,
   str->append(STRING_WITH_LEN(") "));
 }
 
-bool Sys_var_hint::add_var(THD *thd, const System_variable_tracker &var_tracker,
+bool Sys_var_hint::add_var(THD &thd, const System_variable_tracker &var_tracker,
                            Item *sys_var_value) {
   for (uint i = 0; i < var_list.size(); i++) {
-    const Hint_set_var *hint_var = var_list[i];
-    set_var *var = hint_var->var;
+    const auto *hint_var = var_list[i];
+    auto *var = hint_var->var;
     std::string existent_name{var->m_var_tracker.get_var_name()};
     std::string new_name{var_tracker.get_var_name()};
     /*
@@ -1320,45 +1320,45 @@ bool Sys_var_hint::add_var(THD *thd, const System_variable_tracker &var_tracker,
     }
   }
 
-  set_var *var =
-      new (thd->mem_root) set_var(OPT_SESSION, var_tracker, sys_var_value);
+  auto *var =
+      new (thd.mem_root) set_var(OPT_SESSION, var_tracker, sys_var_value);
   if (!var) return true;
 
-  Hint_set_var *hint_var = new (thd->mem_root) Hint_set_var(var);
+  auto *hint_var = new (thd.mem_root) Hint_set_var(var);
   if (!hint_var) return true;
 
   return var_list.push_back(hint_var);
 }
 
-void Sys_var_hint::update_vars(THD *thd) {
+void Sys_var_hint::update_vars(THD &thd) {
   // Skip SET_VAR hint applying on the slave.
-  if (thd->slave_thread) return;
+  if (thd.slave_thread) return;
 
   Set_var_error_handler error_handler(false);
   for (uint i = 0; i < var_list.size(); i++) {
-    thd->push_internal_handler(&error_handler);
-    Hint_set_var *hint_var = var_list[i];
-    set_var *var = hint_var->var;
+    thd.push_internal_handler(&error_handler);
+    auto *hint_var = var_list[i];
+    auto *var = hint_var->var;
     if (!var->resolve(thd) && !var->check(thd)) {
-      auto f = [thd](const System_variable_tracker &, sys_var *v) -> Item * {
+      auto f = [&thd](const System_variable_tracker &, sys_var *v) -> Item * {
         return v->copy_value(thd);
       };
-      Item *save_value =
-          var->m_var_tracker.access_system_variable<Item *>(thd, f).value_or(
+      auto *save_value =
+          var->m_var_tracker.access_system_variable<Item *>(&thd, f).value_or(
               nullptr);
       if (!var->update(thd)) hint_var->save_value = save_value;
     }
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     error_handler.reset_state();
   }
 }
 
-void Sys_var_hint::restore_vars(THD *thd) {
+void Sys_var_hint::restore_vars(THD &thd) {
   Set_var_error_handler error_handler(true);
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
   for (uint i = 0; i < var_list.size(); i++) {
-    Hint_set_var *hint_var = var_list[i];
-    set_var *var = hint_var->var;
+    auto *hint_var = var_list[i];
+    auto *var = hint_var->var;
     if (hint_var->save_value) {
       /* Restore original value for update */
       std::swap(var->value, hint_var->save_value);
@@ -1376,10 +1376,10 @@ void Sys_var_hint::restore_vars(THD *thd) {
       std::swap(var->value, hint_var->save_value);
     }
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 }
 
-void Sys_var_hint::print(const THD *thd, String *str) {
+void Sys_var_hint::print(const THD &thd, String *str) {
   for (uint i = 0; i < var_list.size(); i++) {
     Hint_set_var *hint_var = var_list[i];
     if (hint_var->save_value) print_hint_from_var(thd, str, hint_var->var);
@@ -1432,24 +1432,24 @@ static bool get_hint_state(Opt_hints *hint, Opt_hints *parent_hint,
   return false;
 }
 
-bool hint_key_state(const THD *thd, const Table_ref *table, uint keyno,
+bool hint_key_state(const THD &thd, const Table_ref *table, uint keyno,
                     opt_hints_enum type_arg, uint optimizer_switch) {
-  Opt_hints_table *table_hints = table->opt_hints_table;
+  auto *table_hints = table->opt_hints_table;
 
   /* Parent should always be initialized */
   if (table_hints && keyno != MAX_KEY) {
-    Opt_hints_key *key_hints = table_hints->keyinfo_array.size() > 0
-                                   ? table_hints->keyinfo_array[keyno]
-                                   : nullptr;
+    auto *key_hints = table_hints->keyinfo_array.size() > 0
+                          ? table_hints->keyinfo_array[keyno]
+                          : nullptr;
     bool ret_val = false;
     if (get_hint_state(key_hints, table_hints, type_arg, &ret_val))
       return ret_val;
   }
 
-  return thd->optimizer_switch_flag(optimizer_switch);
+  return thd.optimizer_switch_flag(optimizer_switch);
 }
 
-bool hint_table_state(const THD *thd, const Table_ref *table_list,
+bool hint_table_state(const THD &thd, const Table_ref *table_list,
                       opt_hints_enum type_arg, uint optimizer_switch) {
   if (table_list->opt_hints_qb) {
     bool ret_val = false;
@@ -1458,10 +1458,10 @@ bool hint_table_state(const THD *thd, const Table_ref *table_list,
       return ret_val;
   }
 
-  return thd->optimizer_switch_flag(optimizer_switch);
+  return thd.optimizer_switch_flag(optimizer_switch);
 }
 
-void append_table_name(const THD *thd, String *str, const LEX_CSTRING *qb_name,
+void append_table_name(const THD &thd, String *str, const LEX_CSTRING *qb_name,
                        const LEX_CSTRING *table_name) {
   /* Append table name */
   append_identifier(thd, str, table_name->str, table_name->length);
@@ -1491,7 +1491,7 @@ bool compound_hint_key_enabled(const TABLE *table, uint keyno,
   return true;
 }
 
-bool idx_merge_hint_state(THD *thd, const TABLE *table,
+bool idx_merge_hint_state(THD &thd, const TABLE *table,
                           bool *use_cheapest_index_merge) {
   const bool force_index_merge =
       hint_table_state(thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);

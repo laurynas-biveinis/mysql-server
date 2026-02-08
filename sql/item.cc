@@ -186,7 +186,7 @@ Item::Item()
   current_thd->add_item(this);
 }
 
-Item::Item(THD *thd, const Item *item)
+Item::Item(THD &thd, const Item *item)
     : super(POS()),
       next_free(nullptr),
       str_value(item->str_value),
@@ -211,7 +211,7 @@ Item::Item(THD *thd, const Item *item)
 #endif  // NDEBUG
 
   // Add item to global list
-  thd->add_item(this);
+  thd.add_item(this);
 }
 
 Item::Item(const POS &pos)
@@ -234,8 +234,8 @@ Item::Item(const POS &pos)
       m_is_window_function(false),
       m_accum_properties(0) {}
 
-bool Item::may_eval_const_item(const THD *thd) const {
-  return !thd->lex->is_view_context_analysis() || basic_const_item();
+bool Item::may_eval_const_item(const THD &thd) const {
+  return !thd.lex->is_view_context_analysis() || basic_const_item();
 }
 
 /**
@@ -387,8 +387,8 @@ my_decimal *Item::val_decimal_from_string(my_decimal *decimal_value) {
     */
     const ErrConvString err(res);
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-        ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE), "DECIMAL", err.ptr());
+        *current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+        ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "DECIMAL", err.ptr());
   }
   return decimal_value;
 }
@@ -439,7 +439,7 @@ longlong Item::val_temporal_with_round(enum_field_types type, uint8 dec) {
         int warnings = 0;
         TIME_from_longlong_datetime_packed(&ltime, nr);
         return propagate_datetime_overflow(
-                   current_thd, &warnings,
+                   *current_thd, &warnings,
                    my_datetime_adjust_frac(&ltime, dec, &warnings,
                                            current_thd->is_fsp_truncate_mode()))
                    ? 0
@@ -507,7 +507,7 @@ longlong Item::val_int_from_datetime() {
   if (current_thd->is_fsp_truncate_mode()) {
     return TIME_to_ulonglong_datetime(dt);
   } else {
-    return propagate_datetime_overflow(current_thd, [&](int *warnings) {
+    return propagate_datetime_overflow(*current_thd, [&](int *warnings) {
       return TIME_to_ulonglong_datetime_round(dt, warnings);
     });
   }
@@ -844,7 +844,7 @@ uint Item::datetime_precision() {
     // Nanosecond rounding is not needed, for performance purposes
     if ((tmp = val_str(&buf)) &&
         !propagate_datetime_overflow(
-            current_thd, &status.warnings,
+            *current_thd, &status.warnings,
             str_to_datetime(tmp, &ltime, TIME_FRAC_TRUNCATE | TIME_FUZZY_DATE,
                             &status)))
       return min(status.fractional_digits, uint{DATETIME_MAX_DECIMALS});
@@ -852,7 +852,7 @@ uint Item::datetime_precision() {
   return min(decimals, uint8{DATETIME_MAX_DECIMALS});
 }
 
-void Item::print_item_w_name(const THD *thd, String *str,
+void Item::print_item_w_name(const THD &thd, String *str,
                              enum_query_type query_type) const {
   print(thd, str, query_type);
 
@@ -882,7 +882,7 @@ void Item::print_item_w_name(const THD *thd, String *str,
    expression. This does not cause problems with only_full_group_by, because a
    merge-able view never has GROUP BY. @see mysql_register_view().
 */
-void Item::print_for_order(const THD *thd, String *str,
+void Item::print_for_order(const THD &thd, String *str,
                            enum_query_type query_type,
                            const char *used_alias) const {
   if ((query_type & QT_NORMALIZED_FORMAT) != 0) {
@@ -1255,7 +1255,7 @@ Item *Item_field::replace_with_derived_expr(uchar *arg) {
   if (derived_table != m_table_ref) return this;
   Query_block *query_block = dti->m_derived_query_block;
   return query_block->clone_expression(
-      current_thd, query_block->get_derived_expr(field->field_index()),
+      *current_thd, query_block->get_derived_expr(field->field_index()),
       derived_table);
 }
 
@@ -1278,7 +1278,7 @@ Item *Item_field::replace_with_derived_expr_ref(uchar *arg) {
   Item **found;
   uint counter;
   enum_resolution_type resolution;
-  if (find_item_in_list(current_thd, select_item,
+  if (find_item_in_list(*current_thd, select_item,
                         query_block->get_fields_list(), &found, &counter,
                         &resolution)) {
     return nullptr;
@@ -1365,8 +1365,8 @@ bool Item_field::check_column_privileges(uchar *arg) {
   THD *thd = (THD *)arg;
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, context->view_error_handler, context->view_error_handler_arg);
-  if (check_column_grant_in_table_ref(thd, m_table_ref, field_name,
+      *thd, context->view_error_handler, context->view_error_handler_arg);
+  if (check_column_grant_in_table_ref(*thd, m_table_ref, field_name,
                                       strlen(field_name),
                                       thd->want_privilege)) {
     return true;
@@ -1390,23 +1390,23 @@ bool Item_view_ref::check_column_privileges(uchar *arg) {
     return false;
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, context->view_error_handler, context->view_error_handler_arg);
+      *thd, context->view_error_handler, context->view_error_handler_arg);
 
   assert(strlen(m_table_ref->get_table_name()) > 0);
 
-  if (check_column_grant_in_table_ref(thd, m_table_ref, field_name,
+  if (check_column_grant_in_table_ref(*thd, m_table_ref, field_name,
                                       strlen(field_name), thd->want_privilege))
     return true;
 
   return false;
 }
 
-bool Item::may_evaluate_const(const THD *thd) const {
+bool Item::may_evaluate_const(const THD &thd) const {
   // Ensure tables are locked whenever preparation is complete
-  assert(!thd->lex->is_exec_started() || thd->lex->is_query_tables_locked());
-  return !(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
+  assert(!thd.lex->is_exec_started() || thd.lex->is_query_tables_locked());
+  return !(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
          (const_item() ||
-          (const_for_execution() && thd->lex->is_exec_started()));
+          (const_for_execution() && thd.lex->is_exec_started()));
 }
 
 bool Item::check_cols(uint c) {
@@ -1456,12 +1456,12 @@ void Item_name_string::copy(const char *str_arg, size_t length_arg,
     const ErrConvString tmp(str_arg, static_cast<uint>(length_arg), cs_arg);
     if (length() == 0)
       push_warning_printf(
-          current_thd, Sql_condition::SL_WARNING, ER_NAME_BECOMES_EMPTY,
-          ER_THD(current_thd, ER_NAME_BECOMES_EMPTY), tmp.ptr());
+          *current_thd, Sql_condition::SL_WARNING, ER_NAME_BECOMES_EMPTY,
+          ER_THD(*current_thd, ER_NAME_BECOMES_EMPTY), tmp.ptr());
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_REMOVED_SPACES,
-                          ER_THD(current_thd, ER_REMOVED_SPACES), tmp.ptr());
+                          ER_THD(*current_thd, ER_REMOVED_SPACES), tmp.ptr());
   }
 }
 
@@ -1507,14 +1507,14 @@ const Item *Item::unwrap_for_eq() const {
   return item;
 }
 
-Item *Item::convert_charset(THD *thd, const CHARSET_INFO *tocs,
+Item *Item::convert_charset(THD &thd, const CHARSET_INFO *tocs,
                             bool ignore_errors) {
   // Function is only applicable to a const value
   assert(const_item() ||
-         (const_for_execution() && thd->lex->is_exec_started()));
+         (const_for_execution() && thd.lex->is_exec_started()));
   String tmp;
   String *ostr = val_str(&tmp);
-  if (thd->is_error()) return nullptr;
+  if (thd.is_error()) return nullptr;
 
   if (null_value) {
     Item_null *const null_item = new Item_null();
@@ -1530,9 +1530,9 @@ Item *Item::convert_charset(THD *thd, const CHARSET_INFO *tocs,
                               ostr->charset());
       return nullptr;
     }
-    char *ptr = thd->strmake(cstr.ptr(), cstr.length());
+    char *ptr = thd.strmake(cstr.ptr(), cstr.length());
     if (ptr == nullptr) return nullptr;
-    Item_string *const string_item = new (thd->mem_root)
+    Item_string *const string_item = new (thd.mem_root)
         Item_string(ptr, cstr.length(), cstr.charset(), collation.derivation);
     if (string_item == nullptr) return nullptr;
     string_item->mark_result_as_const();
@@ -1609,7 +1609,7 @@ bool Item::get_date_from_time(Date_val *date) {
     return true;
   }
   MYSQL_TIME mtime = MYSQL_TIME(time);
-  time_to_datetime(current_thd, &mtime, date);
+  time_to_datetime(*current_thd, &mtime, date);
   return false;
 }
 
@@ -1620,7 +1620,7 @@ bool Item::get_datetime_from_time(Datetime_val *dt) {
     return true;
   }
   MYSQL_TIME mtime = MYSQL_TIME(time);
-  time_to_datetime(current_thd, &mtime, dt);
+  time_to_datetime(*current_thd, &mtime, dt);
   return false;
 }
 
@@ -1818,11 +1818,11 @@ const CHARSET_INFO *Item::default_charset() {
 type_conversion_status Item::save_in_field_no_warnings(Field *field,
                                                        bool no_conversions) {
   DBUG_TRACE;
-  TABLE *table = field->table;
-  THD *thd = current_thd;
-  const enum_check_fields tmp = thd->check_for_truncated_fields;
-  my_bitmap_map *old_map = dbug_tmp_use_all_columns(table, table->write_set);
-  const sql_mode_t sql_mode = thd->variables.sql_mode;
+  auto *const table = field->table;
+  auto &thd = *current_thd;
+  const auto tmp = thd.check_for_truncated_fields;
+  auto *const old_map = dbug_tmp_use_all_columns(table, table->write_set);
+  const auto sql_mode = thd.variables.sql_mode;
   /*
     For cases like data truncation still warning is reported here. Which was
     avoided before with THD::abort_on_warning flag. Since the flag is removed
@@ -1830,16 +1830,16 @@ type_conversion_status Item::save_in_field_no_warnings(Field *field,
     MODE_ERROR_FOR_DIVISION_BY_ZERO are merged with strict mode, removing even
     strict modes from sql_mode here to avoid warnings.
   */
-  thd->variables.sql_mode &=
+  thd.variables.sql_mode &=
       ~(MODE_NO_ZERO_IN_DATE | MODE_NO_ZERO_DATE | MODE_STRICT_ALL_TABLES |
         MODE_STRICT_TRANS_TABLES);
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
-  const type_conversion_status res = save_in_field(field, no_conversions);
+  const auto res = save_in_field(field, no_conversions);
 
-  thd->check_for_truncated_fields = tmp;
+  thd.check_for_truncated_fields = tmp;
   dbug_tmp_restore_column_map(table->write_set, old_map);
-  thd->variables.sql_mode = sql_mode;
+  thd.variables.sql_mode = sql_mode;
   return res;
 }
 
@@ -1861,7 +1861,7 @@ bool Item::is_blob_field() const {
 Item_sp_variable::Item_sp_variable(const Name_string sp_var_name)
     : m_name(sp_var_name) {}
 
-bool Item_sp_variable::fix_fields(THD *thd, Item **) {
+bool Item_sp_variable::fix_fields(THD &thd, Item **) {
   if (sp_inl::needs_stored_function_inlining(thd)) {
     std::string err_reason{"Cannot inline stored function variable"};
     err_reason.append(" [").append(m_name.ptr()).append("].");
@@ -1996,10 +1996,10 @@ const Item *Item_splocal::this_item() const {
   return current_thd->sp_runtime_ctx->get_item(m_var_idx);
 }
 
-Item **Item_splocal::this_item_addr(THD *thd, Item **) {
-  assert(m_sp == thd->sp_runtime_ctx->sp);
+Item **Item_splocal::this_item_addr(THD &thd, Item **) {
+  assert(m_sp == thd.sp_runtime_ctx->sp);
 
-  return thd->sp_runtime_ctx->get_item_addr(m_var_idx);
+  return thd.sp_runtime_ctx->get_item_addr(m_var_idx);
 }
 
 bool Item_splocal::val_json(Json_wrapper *result) {
@@ -2009,13 +2009,13 @@ bool Item_splocal::val_json(Json_wrapper *result) {
   return ret;
 }
 
-void Item_splocal::print(const THD *thd, String *str, enum_query_type) const {
+void Item_splocal::print(const THD &thd, String *str, enum_query_type) const {
   // While reparsing a derived table condition, print the SP variable name.
   // Otherwise, print the SP variable name, followed by '@' and the variable
   // index.
   str->reserve(m_name.length() + 8);
   str->append(m_name);
-  if (!thd->lex->reparse_derived_table_condition) {
+  if (!thd.lex->reparse_derived_table_condition) {
     str->append('@');
     qs_append(m_var_idx, str);
   }
@@ -2026,7 +2026,7 @@ uint64_t Item_splocal::hash() {
                                    HashNumber(m_var_idx));
 }
 
-bool Item_splocal::set_value(THD *thd, sp_rcontext *ctx, Item **it) {
+bool Item_splocal::set_value(THD &thd, sp_rcontext *ctx, Item **it) {
   return ctx->set_variable(thd, false, get_var_idx(), it);
 }
 
@@ -2050,13 +2050,13 @@ const Item *Item_case_expr::this_item() const {
   return current_thd->sp_runtime_ctx->get_case_expr(m_case_expr_id);
 }
 
-Item **Item_case_expr::this_item_addr(THD *thd, Item **) {
-  assert(m_sp == thd->sp_runtime_ctx->sp);
+Item **Item_case_expr::this_item_addr(THD &thd, Item **) {
+  assert(m_sp == thd.sp_runtime_ctx->sp);
 
-  return thd->sp_runtime_ctx->get_case_expr_addr(m_case_expr_id);
+  return thd.sp_runtime_ctx->get_case_expr_addr(m_case_expr_id);
 }
 
-void Item_case_expr::print(const THD *, String *str, enum_query_type) const {
+void Item_case_expr::print(const THD &, String *str, enum_query_type) const {
   if (str->reserve(MAX_INT_WIDTH + sizeof("case_expr@")))
     return; /* purecov: inspected */
   (void)str->append(STRING_WITH_LEN("case_expr@"));
@@ -2168,7 +2168,7 @@ bool Item_name_const::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_name_const::fix_fields(THD *thd, Item **) {
+bool Item_name_const::fix_fields(THD &thd, Item **) {
   char buf[128];
   String *tmp;
   String s(buf, sizeof(buf), &my_charset_bin);
@@ -2194,7 +2194,7 @@ bool Item_name_const::fix_fields(THD *thd, Item **) {
   return false;
 }
 
-void Item_name_const::print(const THD *thd, String *str,
+void Item_name_const::print(const THD &thd, String *str,
                             enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("NAME_CONST("));
   name_item->print(thd, str, query_type);
@@ -2224,7 +2224,7 @@ class Item_aggregate_ref : public Item_ref {
     depended_from = depended_from_arg;
   }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     ref_item()->print(thd, str, query_type);
   }
@@ -2250,12 +2250,12 @@ class Item_aggregate_ref : public Item_ref {
 // Determine if a subquery can be evaluated before any window function in its
 // containing expression and, if it contains a window function, determine
 // whether it contains outer references also.
-static bool subquery_split(THD *thd, Item *item, bool *outer_refs_wf) {
+static bool subquery_split(THD &thd, Item *item, bool *outer_refs_wf) {
   assert(item->type() == Item::SUBQUERY_ITEM);
 
   // This code is only relevant if we are splitting in an expression containing
   // window functions.
-  if (!thd->lex->splitting_window_expression()) return false;
+  if (!thd.lex->splitting_window_expression()) return false;
 
   Item_subselect *subq = down_cast<Item_subselect *>(item);
   switch (subq->subquery_type()) {
@@ -2392,7 +2392,7 @@ static bool subquery_split(THD *thd, Item *item, bool *outer_refs_wf) {
        FROM t1 AS upper;
 */
 
-bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
+bool Item::split_sum_func2(THD &thd, Ref_item_array ref_item_array,
                            mem_root_deque<Item *> *fields, Item **ref,
                            bool skip_registered) {
   DBUG_TRACE;
@@ -2435,11 +2435,11 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
     if (type() == SUBQUERY_ITEM) {
       (void)subquery_split(thd, this, &outer_refs_wf);  // (3)
     }
-  } else if (!const_for_execution() &&                       // (1)
-             (type() != REF_ITEM ||                          // (2)
-              down_cast<Item_ref *>(this)->ref_type() ==     //
-                  Item_ref::VIEW_REF) &&                     //
-             (type() != SUBQUERY_ITEM ||                     //
+  } else if (!const_for_execution() &&                      // (1)
+             (type() != REF_ITEM ||                         // (2)
+              down_cast<Item_ref *>(this)->ref_type() ==    //
+                  Item_ref::VIEW_REF) &&                    //
+             (type() != SUBQUERY_ITEM ||                    //
               subquery_split(thd, this, &outer_refs_wf))) {  // (3)
     /*
       (1) Replace non-constant item with a reference so that we can easily
@@ -2485,12 +2485,12 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
     Query_block *depended_from = nullptr;
     if (is_aggr_func) {
       Item_sum *const item = down_cast<Item_sum *>(this);
-      assert(thd->lex->current_query_block() == item->aggr_query_block);
+      assert(thd.lex->current_query_block() == item->aggr_query_block);
       base_query_block = item->base_query_block;
       if (item->aggr_query_block != base_query_block)
         depended_from = item->aggr_query_block;
     } else {
-      base_query_block = thd->lex->current_query_block();
+      base_query_block = thd.lex->current_query_block();
     }
 
     Item_aggregate_ref *const item_ref = new Item_aggregate_ref(
@@ -2524,7 +2524,7 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
     // See also possibly_outerize_replacement called (indirectly via
     // ReplaceMaterializedItems) from CreateFramebufferTable.
     auto *iis = down_cast<Item_subselect *>(this);
-    Mem_root_array<Item_field *> outer_flds(thd->mem_root);
+    Mem_root_array<Item_field *> outer_flds(thd.mem_root);
     if (iis->walk(&Item::collect_outer_field_processor,
                   enum_walk::SUBQUERY_PREFIX,
                   pointer_cast<uchar *>(&outer_flds)))
@@ -2536,7 +2536,7 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
                          return f->type() == FIELD_ITEM &&
                                 down_cast<Item_field *>(f)->field == of->field;
                        }) == (*fields).end()) {
-        Item_field *new_field = new (thd->mem_root) Item_field(of->field);
+        Item_field *new_field = new (thd.mem_root) Item_field(of->field);
         if (new_field == nullptr) return true;
         new_field->hidden = true;
         ref_item_array[fields->size()] = new_field;
@@ -2858,10 +2858,10 @@ bool agg_item_collations_for_comparison(DTCollation &c, const char *fname,
   @returns false if successful, true if error
 */
 bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   for (uint i = 0; i < nargs; i++) {
-    Item *arg = args[i];
+    auto *const arg = args[i];
     size_t dummy_offset;
     if (!String::needs_conversion(1, arg->collation.collation, coll.collation,
                                   &dummy_offset)) {
@@ -2873,7 +2873,7 @@ bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
           coll.collation != arg->collation.collation &&
           (my_charset_same(coll.collation, arg->collation.collation) ||
            coll.collation == &my_charset_bin)) {
-        Item_string *string = down_cast<Item_string *>(arg);
+        auto *const string = down_cast<Item_string *>(arg);
         string->collation.set(coll.collation);
         string->set_value_collation();
       }
@@ -2901,7 +2901,7 @@ bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
     if (!arg->may_evaluate_const(thd)) {
       continue;
     }
-    Item *conv = arg->convert_charset(thd, coll.collation);
+    auto *const conv = arg->convert_charset(thd, coll.collation);
     if (conv == nullptr) return true;
 
     assert(conv->fixed);
@@ -2909,8 +2909,8 @@ bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
     conv->disable_constant_propagation(nullptr);
 
     // Update the Item pointer in-place
-    if (thd->lex->is_exec_started()) {
-      thd->change_item_tree(args + i, conv);
+    if (thd.lex->is_exec_started()) {
+      thd.change_item_tree(args + i, conv);
     } else {
       args[i] = conv;
     }
@@ -2962,7 +2962,7 @@ void Item_ident_for_show::make_field(Send_field *tmp_field) {
   tmp_field->field = false;
 }
 
-bool Item_ident_for_show::fix_fields(THD *, Item **) {
+bool Item_ident_for_show::fix_fields(THD &, Item **) {
   set_nullable(field->is_nullable());
   decimals = field->decimals();
   unsigned_flag = field->is_flag_set(UNSIGNED_FLAG);
@@ -2987,7 +2987,7 @@ bool Item_ident_for_show::fix_fields(THD *, Item **) {
                      as well as table reference with table and schema name.
 */
 
-Item_field::Item_field(THD *thd, Name_resolution_context *context_arg, Field *f)
+Item_field::Item_field(THD &thd, Name_resolution_context *context_arg, Field *f)
     : Item_ident(context_arg, f->table->s->db.str, *f->table_name,
                  f->field_name) {
   set_field(f);
@@ -2999,7 +2999,7 @@ Item_field::Item_field(THD *thd, Name_resolution_context *context_arg, Field *f)
     The field pointer may have shorter lifetime than the Item that is created
     here, so ensure the name is created in durable memory.
   */
-  m_orig_field_name = thd->mem_strdup(f->field_name);
+  m_orig_field_name = thd.mem_strdup(f->field_name);
   field_name = m_orig_field_name;
   item_name.set(m_orig_field_name);
 }
@@ -3054,7 +3054,7 @@ bool Item_field::do_itemize(Parse_context *pc, Item **res) {
   @param item Column reference to make a copy from.
 */
 
-Item_field::Item_field(THD *thd, Item_field *item)
+Item_field::Item_field(THD &thd, Item_field *item)
     : Item_ident(thd, item),
       field(item->field),
       result_field(item->result_field),
@@ -3220,7 +3220,7 @@ const char *Item_ident::full_name() const {
   return tmp;
 }
 
-void Item_ident::print(const THD *thd, String *str, enum_query_type query_type,
+void Item_ident::print(const THD &thd, String *str, enum_query_type query_type,
                        const char *db_name_arg,
                        const char *table_name_arg) const {
   char d_name_buff[MAX_ALIAS_NAME], t_name_buff[MAX_ALIAS_NAME];
@@ -3503,7 +3503,7 @@ void Item_ident::fix_after_pullout(Query_block *parent_query_block,
   }
 }
 
-Item *Item_field::get_tmp_table_item(THD *thd) {
+Item *Item_field::get_tmp_table_item(THD &thd) {
   DBUG_TRACE;
   Item_field *new_item = new Item_field(thd, this);
   if (new_item == nullptr) return nullptr; /* purecov: inspected */
@@ -3557,7 +3557,7 @@ String *Item_int::val_str(String *str) {
   return str;
 }
 
-void Item_int::print(const THD *, String *str,
+void Item_int::print(const THD &, String *str,
                      enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -3588,7 +3588,7 @@ String *Item_uint::val_str(String *str) {
   return str;
 }
 
-void Item_uint::print(const THD *, String *str,
+void Item_uint::print(const THD &, String *str,
                       enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -3676,7 +3676,7 @@ String *Item_decimal::val_str(String *result) {
   return result;
 }
 
-void Item_decimal::print(const THD *, String *str,
+void Item_decimal::print(const THD &, String *str,
                          enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -3762,7 +3762,7 @@ bool Item_string::set_str_with_copy(const char *str_arg, uint length_arg,
    a change of this length can influence results of CONCAT(), REPEAT(),
    ENCODE()...
 */
-void Item_string::print(const THD *, String *str,
+void Item_string::print(const THD &, String *str,
                         enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -3830,8 +3830,8 @@ double double_from_string_with_check(const CHARSET_INFO *cs, const char *cptr,
   if (error || (end != endptr && !check_if_only_end_space(cs, endptr, end))) {
     const ErrConvString err(cptr, end - cptr, cs);
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-        ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE), "DOUBLE", err.ptr());
+        *current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+        ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "DOUBLE", err.ptr());
   }
   return tmp;
 }
@@ -3866,19 +3866,19 @@ longlong longlong_from_string_with_check(const CHARSET_INFO *cs,
     const ErrConvString errstr(cptr, end - cptr, cs);
 
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-        ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE), "INTEGER", errstr.ptr());
+        *current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+        ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "INTEGER", errstr.ptr());
   }
   if (err < 0 &&             // string has a minus sign.
       unsigned_target == 1)  // value will be used as unsigned.
-    push_warning(current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(*current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Cast to unsigned converted negative integer to its "
                  "positive complement");
   else if (err == 0 &&  // string had no minus sign
            tmp < 0 &&   // the unsigned value is greater than max signed int
            unsigned_target == 0)  // and will be used as signed.
   {
-    push_warning(current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(*current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Cast to signed converted positive out-of-range integer to "
                  "its negative complement");
   }
@@ -4017,7 +4017,7 @@ bool Item_param::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_param::fix_fields(THD *, Item **) {
+bool Item_param::fix_fields(THD &, Item **) {
   assert(!fixed);
   if (param_state() == NO_VALUE) {
     // Parameter has no value, set data type from context
@@ -4071,7 +4071,7 @@ bool Item_param::fix_fields(THD *, Item **) {
   return false;
 }
 
-bool Item_param::propagate_type(THD *, const Type_properties &type) {
+bool Item_param::propagate_type(THD &, const Type_properties &type) {
   assert(type.m_type != MYSQL_TYPE_INVALID);
   switch (type.m_type) {
     case MYSQL_TYPE_TINY:
@@ -4266,7 +4266,7 @@ void Item_param::set_time(MYSQL_TIME *tm, enum_mysql_timestamp_type time_type) {
       TODO : Add error handling for Item_param::set_* functions.
       make_truncated_value_warning() can return error in STRICT mode.
     */
-    (void)make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    (void)make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                        ErrConvString(&value.time, decimals),
                                        time_type, NullS);
     set_zero_time(&value.time, MYSQL_TIMESTAMP_ERROR);
@@ -4350,7 +4350,7 @@ bool Item_param::set_longdata(const char *str, ulong length) {
   @returns false if success, true if error
 */
 
-bool Item_param::set_from_user_var(THD *thd [[maybe_unused]],
+bool Item_param::set_from_user_var(THD &thd [[maybe_unused]],
                                    const user_var_entry *entry) {
   DBUG_TRACE;
   if (entry != nullptr && entry->ptr() != nullptr) {
@@ -4592,7 +4592,7 @@ longlong Item_param::val_int() {
     case MYSQL_TYPE_DATE:
     case MYSQL_TYPE_TIME:
     case MYSQL_TYPE_DATETIME:
-      return (longlong)propagate_datetime_overflow(current_thd, [&](int *w) {
+      return (longlong)propagate_datetime_overflow(*current_thd, [&](int *w) {
         return TIME_to_ulonglong_round(value.time, w);
       });
     default:
@@ -4729,7 +4729,7 @@ void Item_param::copy_param_actual_type(Item_param *from) {
     that binary log contains wrong statement
 */
 
-const String *Item_param::query_val_str(const THD *thd, String *str) const {
+const String *Item_param::query_val_str(const THD &thd, String *str) const {
   switch (m_param_state) {
     case INT_VALUE:
       str->set_int(value.integer, is_unsigned_actual(), &my_charset_bin);
@@ -4763,7 +4763,7 @@ const String *Item_param::query_val_str(const THD *thd, String *str) const {
     case STRING_VALUE:
     case LONG_DATA_VALUE: {
       str->length(0);
-      if (append_query_string(thd, thd->variables.character_set_client,
+      if (append_query_string(&thd, thd.variables.character_set_client,
                               &str_value, str))
         return nullptr;
       break;
@@ -5090,7 +5090,7 @@ bool Item_param::eq(const Item *arg) const { return this == arg; }
 
 /* End of Item_param related */
 
-void Item_param::print(const THD *thd, String *str,
+void Item_param::print(const THD &thd, String *str,
                        enum_query_type query_type) const {
   if (m_param_state == NO_VALUE ||
       query_type & (QT_NORMALIZED_FORMAT | QT_NO_DATA_EXPANSION)) {
@@ -5199,7 +5199,7 @@ void Item_param::set_param_type_and_swap_value(Item_param *src) {
     @retval false on success
 */
 
-bool Item_param::set_value(THD *, sp_rcontext *, Item **it) {
+bool Item_param::set_value(THD &, sp_rcontext *, Item **it) {
   Item *arg = *it;
 
   if (arg->is_null()) {
@@ -5321,7 +5321,7 @@ void Item_param::make_field(Send_field *field) {
   Functions to convert item to field (for send_result_set_metadata)
 */
 
-bool Item::fix_fields(THD *, Item **) {
+bool Item::fix_fields(THD &, Item **) {
   assert(is_contextualized());
 
   // We do not check fields which are fixed during construction
@@ -5397,11 +5397,12 @@ bool Item_ref_null_helper::val_datetime(Datetime_val *dt,
   marked anyway.
 */
 
-static void mark_as_dependent(THD *thd, Query_block *last, Query_block *current,
+static void mark_as_dependent(THD &thd, Query_block *last, Query_block *current,
                               Item_ident *resolved_item,
                               Item_ident *mark_item) {
-  const char *db_name = (resolved_item->db_name ? resolved_item->db_name : "");
-  const char *table_name =
+  const char *const db_name =
+      (resolved_item->db_name ? resolved_item->db_name : "");
+  const char *const table_name =
       (resolved_item->table_name ? resolved_item->table_name : "");
   /* store pointer on Query_block from which item is dependent */
   if (mark_item) mark_item->depended_from = last;
@@ -5414,7 +5415,7 @@ static void mark_as_dependent(THD *thd, Query_block *last, Query_block *current,
   assert(resolved_item->context->query_block == current);
 
   current->mark_as_dependent(last, false);
-  if (thd->lex->is_explain()) {
+  if (thd.lex->is_explain()) {
     /*
       For set operations, the number of the first SELECT in the UNION
       is printed as names in ORDER BY are resolved against select list of the
@@ -5564,13 +5565,13 @@ static Item **find_field_in_group_list(Item *find_item, ORDER *group_list) {
            whether the column was found or not.
 */
 
-static bool resolve_ref_in_select_and_group(THD *thd, Item_ident *ref,
+static bool resolve_ref_in_select_and_group(THD &thd, Item_ident *ref,
                                             Query_block *select,
                                             Item ***found) {
   DBUG_TRACE;
   *found = nullptr;
   Item **select_ref = nullptr;
-  ORDER *group_list = select->group_list.first;
+  ORDER *const group_list = select->group_list.first;
   uint counter;
   enum_resolution_type resolution;
 
@@ -5596,16 +5597,16 @@ static bool resolve_ref_in_select_and_group(THD *thd, Item_ident *ref,
   }
   /* If this is a non-aggregated field inside HAVING, search in GROUP BY. */
   if (select->having_fix_field && !ref->has_aggregation() && group_list) {
-    Item **group_by_ref = find_field_in_group_list(ref, group_list);
+    Item **const group_by_ref = find_field_in_group_list(ref, group_list);
 
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     /* Check if the fields found in SELECT and GROUP BY are the same field. */
     if (group_by_ref != nullptr && select_ref != nullptr &&
         !((*group_by_ref)->eq(*select_ref))) {
       push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
                           ER_THD(thd, ER_NON_UNIQ_ERROR), ref->full_name(),
-                          thd->where);
+                          thd.where);
     }
 
     if (group_by_ref != nullptr) {
@@ -5616,7 +5617,7 @@ static bool resolve_ref_in_select_and_group(THD *thd, Item_ident *ref,
 
   if (select_ref == nullptr) return false;
 
-  if ((*select_ref)->has_wf() && (thd->lex->deny_window_function(select))) {
+  if ((*select_ref)->has_wf() && (thd.lex->deny_window_function(select))) {
     // E.g. SELECT wf() AS x .. grouped-aggregate-function( ..x.. )
     //      SELECT wf() AS x .., (SELECT ... x FROM..)
     my_error(ER_WINDOW_INVALID_WINDOW_FUNC_ALIAS_USE, MYF(0), ref->field_name);
@@ -5679,7 +5680,7 @@ static bool resolve_ref_in_select_and_group(THD *thd, Item_ident *ref,
   @endcode
 */
 
-bool Item_field::fix_outer_field(THD *thd, Field **base_field,
+bool Item_field::fix_outer_field(THD &thd, Field **base_field,
                                  Item_ident **ref_field, bool *complete) {
   *complete = false;
 
@@ -5775,7 +5776,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
     if (find_field_in_tables(
             thd, this, outer_context->first_name_resolution_table,
             outer_context->last_name_resolution_table, REPORT_NON_UNIQUE,
-            thd->want_privilege, &result, base_field, ref_field)) {
+            thd.want_privilege, &result, base_field, ref_field)) {
       return true;
     }
     if (result == BASE_FIELD_FOUND) {  // base_field is the resolved field
@@ -5794,7 +5795,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
         */
         Item_outer_ref *rf = new Item_outer_ref(context, this, select);
         if (rf == nullptr) return true;
-        rf->in_sum_func = thd->lex->in_sum_func;
+        rf->in_sum_func = thd.lex->in_sum_func;
         *ref_field = rf;
         if (rf->fix_fields(thd, nullptr)) return true;
       }
@@ -5803,11 +5804,11 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
         the same as the nest level of the enclosing set function :
         adjust the value of max_aggr_level for the function if needed.
       */
-      if (thd->lex->in_sum_func != nullptr &&
-          thd->lex->in_sum_func->base_query_block->nest_level >=
+      if (thd.lex->in_sum_func != nullptr &&
+          thd.lex->in_sum_func->base_query_block->nest_level >=
               select->nest_level) {
-        thd->lex->in_sum_func->max_aggr_level = max(
-            thd->lex->in_sum_func->max_aggr_level, int8(select->nest_level));
+        thd.lex->in_sum_func->max_aggr_level = max(
+            thd.lex->in_sum_func->max_aggr_level, int8(select->nest_level));
         set_field(*base_field);
         fixed = true;
         mark_as_dependent(thd, last_checked_context->query_block,
@@ -5840,16 +5841,16 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
         Item_outer_ref *const rf =
             new Item_outer_ref(context, *ref_field, select);
         if (rf == nullptr) return true;
-        rf->in_sum_func = thd->lex->in_sum_func;
+        rf->in_sum_func = thd.lex->in_sum_func;
         *ref_field = rf;
         if (rf->fix_fields(thd, nullptr)) return true;
       }
 
-      if (thd->lex->in_sum_func != nullptr &&
-          thd->lex->in_sum_func->base_query_block->nest_level >=
+      if (thd.lex->in_sum_func != nullptr &&
+          thd.lex->in_sum_func->base_query_block->nest_level >=
               select->nest_level)
-        thd->lex->in_sum_func->max_aggr_level = max(
-            thd->lex->in_sum_func->max_aggr_level, int8(select->nest_level));
+        thd.lex->in_sum_func->max_aggr_level = max(
+            thd.lex->in_sum_func->max_aggr_level, int8(select->nest_level));
 
       if ((*ref_field)->used_tables() != 0) {
         mark_as_dependent(thd, last_checked_context->query_block,
@@ -5891,13 +5892,13 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
   if (ref == nullptr && result == FIELD_NOT_FOUND) {
     if (has_outer_context) {
       // We can't say exactly what absent table or field
-      my_error(ER_BAD_FIELD_ERROR, MYF(0), full_name(), thd->where);
+      my_error(ER_BAD_FIELD_ERROR, MYF(0), full_name(), thd.where);
     } else {
       // Call find_field_in_tables to report error based on original context.
       if (find_field_in_tables(thd, this, context->first_name_resolution_table,
                                context->last_name_resolution_table,
                                REPORT_ALL_ERRORS,
-                               any_privileges ? 0 : thd->want_privilege,
+                               any_privileges ? 0 : thd.want_privilege,
                                &result, &field, ref_field))
         return true;
     }
@@ -5926,7 +5927,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
     if (rf == nullptr) return true;
 
     if (!use_plain_ref)
-      ((Item_outer_ref *)rf)->in_sum_func = thd->lex->in_sum_func;
+      ((Item_outer_ref *)rf)->in_sum_func = thd.lex->in_sum_func;
 
     *ref_field = rf;
     /*
@@ -5975,7 +5976,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
   Such column references are rejected if the ONLY_FULL_GROUP_BY SQL mode is
   enabled, in a later resolution phase.
 */
-bool is_null_on_empty_table(THD *thd, Item_field *i) {
+bool is_null_on_empty_table(THD &thd, Item_field *i) {
   /*
     Nullability of a column item 'i' is normally determined from table's or
     view's definition. Additionally, an item may be nullable because its table
@@ -6036,9 +6037,9 @@ bool is_null_on_empty_table(THD *thd, Item_field *i) {
             qsl->olap == ROLLUP_TYPE);
   else
     return (sl->resolve_place == Query_block::RESOLVE_SELECT_LIST ||
-            (thd->lex->using_hypergraph_optimizer() && sl->is_ordered())) &&
+            (thd.lex->using_hypergraph_optimizer() && sl->is_ordered())) &&
            ((sl->with_sum_func && sl->group_list.elements == 0 &&
-             thd->lex->in_sum_func == nullptr) ||
+             thd.lex->in_sum_func == nullptr) ||
             sl->olap == ROLLUP_TYPE);
 }
 
@@ -6090,12 +6091,12 @@ bool is_null_on_empty_table(THD *thd, Item_field *i) {
   @returns false on success, true on error
 */
 
-bool Item_field::fix_fields(THD *thd, Item **reference) {
+bool Item_field::fix_fields(THD &thd, Item **reference) {
   assert(!fixed);
   Field *base_field = nullptr;
   Item_ident *ref_field = nullptr;
 
-  Query_block *qb = thd->lex->current_query_block();
+  Query_block *qb = thd.lex->current_query_block();
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
       thd, context->view_error_handler, context->view_error_handler_arg);
@@ -6140,10 +6141,10 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
 
   Find_field_result result;
   int report_error =
-      thd->lex->use_only_table_context ? REPORT_ALL_ERRORS : REPORT_NON_UNIQUE;
+      thd.lex->use_only_table_context ? REPORT_ALL_ERRORS : REPORT_NON_UNIQUE;
   if (find_field_in_tables(thd, this, context->first_name_resolution_table,
                            context->last_name_resolution_table, report_error,
-                           any_privileges ? 0 : thd->want_privilege, &result,
+                           any_privileges ? 0 : thd.want_privilege, &result,
                            &base_field, &ref_field))
     return true;
   if (result == FIELD_NOT_FOUND) {
@@ -6193,7 +6194,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
           if (resolution == RESOLVED_AGAINST_ALIAS) {
             res = &qb->base_ref_items[counter];
 
-            if ((*res)->has_wf() && thd->lex->deny_window_function(qb)) {
+            if ((*res)->has_wf() && thd.lex->deny_window_function(qb)) {
               // SELECT wf() AS x .. ORDER BY grouped-aggregate-function(..x..)
               my_error(ER_WINDOW_INVALID_WINDOW_FUNC_ALIAS_USE, MYF(0),
                        field_name);
@@ -6242,11 +6243,11 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
     Even if a view reference is found, the level is still the query block
     associated with the context of the current item:
   */
-  if (thd->lex->in_sum_func &&
-      thd->lex->in_sum_func->base_query_block->nest_level ==
+  if (thd.lex->in_sum_func &&
+      thd.lex->in_sum_func->base_query_block->nest_level ==
           context->query_block->nest_level)
-    thd->lex->in_sum_func->max_aggr_level =
-        max(thd->lex->in_sum_func->max_aggr_level,
+    thd.lex->in_sum_func->max_aggr_level =
+        max(thd.lex->in_sum_func->max_aggr_level,
             int8(context->query_block->nest_level));
 
   // If this is a view column reference, returned item is completely resolved:
@@ -6270,7 +6271,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
       This field is either hidden by the storage engine or SQL layer. In
       either case, report column "not found" error.
     */
-    my_error(ER_BAD_FIELD_ERROR, MYF(0), base_field->field_name, thd->where);
+    my_error(ER_BAD_FIELD_ERROR, MYF(0), base_field->field_name, thd.where);
     return true;
   }
 
@@ -6286,8 +6287,8 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
                       VIEW_ANY_ACL;
     if (!have_privileges) {
       my_error(ER_COLUMNACCESS_DENIED_ERROR, MYF(0), "ANY",
-               thd->security_context()->priv_user().str,
-               thd->security_context()->host_or_ip().str, field_name,
+               thd.security_context()->priv_user().str,
+               thd.security_context()->host_or_ip().str, field_name,
                table_name);
       return true;
     }
@@ -6558,8 +6559,9 @@ Item *Item_field::replace_item_field(uchar *arg) {
     if (info->m_outer_field != nullptr)  // have made one already, reuse it
       return info->m_outer_field;
 
-    THD *const thd = current_thd;
-    Item_field *outer_field = new (thd->mem_root) Item_field(thd, info->m_item);
+    auto &thd = *current_thd;
+    auto *const outer_field =
+        new (thd.mem_root) Item_field(thd, info->m_item);
     if (outer_field == nullptr) return nullptr; /* purecov: inspected */
     outer_field->depended_from = info->m_trans_block;
     outer_field->context = &info->m_curr_block->context;
@@ -6572,8 +6574,7 @@ Item *Item_field::replace_item_field(uchar *arg) {
 }
 
 bool Item_default_value::collect_item_field_or_view_ref_processor(uchar *argp) {
-  Collect_item_fields_or_view_refs *info =
-      pointer_cast<Collect_item_fields_or_view_refs *>(argp);
+  auto *const info = pointer_cast<Collect_item_fields_or_view_refs *>(argp);
   if (info->is_stopped(this)) return false;
 
   List_iterator<Item> item_list_it(*info->m_item_fields_or_view_refs);
@@ -6596,11 +6597,11 @@ bool Item_default_value::collect_item_field_or_view_ref_processor(uchar *argp) {
 */
 
 Item *Item_default_value::replace_item_field(uchar *argp) {
-  auto *info = pointer_cast<Item::Item_field_replacement *>(argp);
+  auto *const info = pointer_cast<Item::Item_field_replacement *>(argp);
   if (info->m_default_value == Item::Item_field_replacement::Mode::CONFLATE)
     return Item_field::Item::replace_item_field(argp);
 
-  Item_field *f = down_cast<Item_field *>(this->arg->real_item());
+  auto *const f = down_cast<Item_field *>(this->arg->real_item());
   if (f->field == info->m_target &&
       info->m_default_value ==
           Item::Item_field_replacement::Mode::DEFAULT_VALUE) {
@@ -6608,8 +6609,9 @@ Item *Item_default_value::replace_item_field(uchar *argp) {
 
     // The field is an outer reference, so we cannot reuse transformed query
     // block's Item_field; make a new one for this query block
-    THD *const thd = current_thd;
-    Item_field *outer_field = new (thd->mem_root) Item_field(thd, info->m_item);
+    auto &thd = *current_thd;
+    auto *const outer_field =
+        new (thd.mem_root) Item_field(thd, info->m_item);
     if (outer_field == nullptr) return nullptr; /* purecov: inspected */
     outer_field->depended_from = info->m_trans_block;
     outer_field->context = &info->m_curr_block->context;
@@ -6729,18 +6731,18 @@ String *Item::check_well_formed_result(String *str, bool send_error,
 
   if (validate_string(cs, str->ptr(), str->length(), &valid_length,
                       &length_error)) {
-    const char *str_end = str->ptr() + str->length();
-    const char *print_byte = str->ptr() + valid_length;
-    THD *thd = current_thd;
+    const auto *const str_end = str->ptr() + str->length();
+    const auto *const print_byte = str->ptr() + valid_length;
+    auto &thd = *current_thd;
     char hexbuf[7];
-    const size_t diff = min(size_t(str_end - print_byte), size_t(3));
+    const auto diff = min(size_t(str_end - print_byte), size_t(3));
     octet2hex(hexbuf, print_byte, diff);
     if (send_error && length_error) {
       my_error(ER_INVALID_CHARACTER_STRING, MYF(0), cs->csname, hexbuf);
       return nullptr;
     }
     if (truncate && length_error) {
-      if (thd->is_strict_mode()) {
+      if (thd.is_strict_mode()) {
         null_value = true;
         str = nullptr;
       } else {
@@ -7071,7 +7073,7 @@ type_conversion_status Item::save_in_field(Field *field, bool no_conversions) {
   // index name.
 
   const Functional_index_error_handler functional_index_error_handler(
-      field, current_thd);
+      field, *current_thd);
 
   const type_conversion_status ret = save_in_field_inner(field, no_conversions);
 
@@ -7337,7 +7339,7 @@ Item *Item_datetime_with_ref::clone_item() const {
                            ref->val_date_temporal(), ref->max_length);
 }
 
-void Item_temporal_with_ref::print(const THD *, String *str,
+void Item_temporal_with_ref::print(const THD &, String *str,
                                    enum_query_type) const {
   char buff[MAX_DATE_STRING_REP_LENGTH];
   MYSQL_TIME ltime;
@@ -7429,7 +7431,7 @@ type_conversion_status Item_float::save_in_field_inner(Field *field, bool) {
   return field->store(nr);
 }
 
-void Item_float::print(const THD *, String *str,
+void Item_float::print(const THD &, String *str,
                        enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -7566,7 +7568,7 @@ longlong Item_hex_string::val_int() {
         }
         *errptr++ = '\'';
         *errptr++ = 0;
-        THD *thd = current_thd;
+        auto &thd = *current_thd;
         push_warning_printf(
             thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
             ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "BINARY", errbuff);
@@ -7619,7 +7621,7 @@ warn:
   return res;
 }
 
-void Item_hex_string::print(const THD *, String *str,
+void Item_hex_string::print(const THD &, String *str,
                             enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -7713,7 +7715,7 @@ Item_json::Item_json(unique_ptr_destroy_only<Json_wrapper> value,
 
 Item_json::~Item_json() = default;
 
-void Item_json::print(const THD *, String *str, enum_query_type) const {
+void Item_json::print(const THD &, String *str, enum_query_type) const {
   str->append("json'");
   m_value->to_string(str, true, "", JsonDepthErrorHandler);
   str->append("'");
@@ -7764,7 +7766,7 @@ bool Item_json::val_date(Date_val *date, my_time_flags_t flags) {
 bool Item_json::val_datetime(Datetime_val *dt, my_time_flags_t) {
   return m_value->coerce_datetime(JsonCoercionWarnHandler{item_name.ptr()},
                                   JsonCoercionDeprecatedDefaultHandler{}, dt,
-                                  DatetimeConversionFlags(current_thd));
+                                  DatetimeConversionFlags(*current_thd));
 }
 
 bool Item_json::val_time(Time_val *time) {
@@ -7773,8 +7775,8 @@ bool Item_json::val_time(Time_val *time) {
 }
 
 Item *Item_json::clone_item() const {
-  THD *const thd = current_thd;
-  auto wr = make_unique_destroy_only<Json_wrapper>(thd->mem_root,
+  auto &thd = *current_thd;
+  auto wr = make_unique_destroy_only<Json_wrapper>(thd.mem_root,
                                                    m_value->clone_dom());
   if (wr == nullptr) return nullptr;
   return new Item_json(std::move(wr), item_name);
@@ -7876,7 +7878,7 @@ bool Item::send(Protocol *protocol, String *buffer) {
 bool Item::update_null_value() {
   char buff[STRING_BUFFER_USUAL_SIZE];
   String str(buff, sizeof(buff), collation.collation);
-  return evaluate(current_thd, &str);
+  return evaluate(*current_thd, &str);
 }
 
 /**
@@ -7892,7 +7894,7 @@ bool Item::update_null_value() {
   a successful execution).
 */
 
-bool Item::evaluate(THD *thd, String *buffer) {
+bool Item::evaluate(THD &thd, String *buffer) {
   assert(result_type() != ROW_RESULT);
 
   switch (data_type()) {
@@ -7960,7 +7962,7 @@ bool Item::evaluate(THD *thd, String *buffer) {
       break;
     }
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -8382,7 +8384,7 @@ Item *Item_field::update_value_transformer(uchar *select_arg) {
   return this;
 }
 
-void Item_field::print(const THD *thd, String *str,
+void Item_field::print(const THD &thd, String *str,
                        enum_query_type query_type) const {
   if (field != nullptr && field->is_field_for_functional_index()) {
     field->gcol_info->expr_item->print(thd, str, query_type);
@@ -8411,7 +8413,7 @@ void Item_field::print(const THD *thd, String *str,
   implicitly means "WHERE field <> 0". The filtering effect is
   therefore identical to that of Item_func_ne.
 */
-float Item_field::get_filtering_effect(THD *, table_map filter_for_table,
+float Item_field::get_filtering_effect(THD &, table_map filter_for_table,
                                        table_map,
                                        const MY_BITMAP *fields_to_ignore,
                                        double rows_in_table) {
@@ -8557,7 +8559,7 @@ bool Item_ref::clean_up_after_removal(uchar *arg) {
   @returns false on success, true on error
 */
 
-bool Item_ref::fix_fields(THD *thd, Item **reference) {
+bool Item_ref::fix_fields(THD &thd, Item **reference) {
   DBUG_TRACE;
   assert(!fixed);
 
@@ -8566,7 +8568,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
 
   if (m_ref_item == nullptr) {
     Query_block *qb = context->query_block;
-    assert(qb == thd->lex->current_query_block());
+    assert(qb == thd.lex->current_query_block());
     if (resolve_ref_in_select_and_group(thd, this, qb, &m_ref_item)) {
       return true;  // Some error occurred (e.g. ambiguous names).
     }
@@ -8575,13 +8577,13 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
       Field *base_field = nullptr;
       Item_ident *ref_field = nullptr;
       Find_field_result result;
-      const int report_error = thd->lex->use_only_table_context
+      const int report_error = thd.lex->use_only_table_context
                                    ? REPORT_ALL_ERRORS
                                    : REPORT_NON_UNIQUE;
 
       if (find_field_in_tables(thd, this, context->first_name_resolution_table,
                                context->last_name_resolution_table,
-                               report_error, thd->want_privilege, &result,
+                               report_error, thd.want_privilege, &result,
                                &base_field, &ref_field)) {
         return true;
       }
@@ -8613,7 +8615,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
       Name_resolution_context *outer_context = context->outer_context;
       if (outer_context == nullptr) {
         /* The current reference cannot be resolved in this query. */
-        my_error(ER_BAD_FIELD_ERROR, MYF(0), this->full_name(), thd->where);
+        my_error(ER_BAD_FIELD_ERROR, MYF(0), this->full_name(), thd.where);
         return true;
       }
 
@@ -8691,7 +8693,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
           if (find_field_in_tables(
                   thd, this, outer_context->first_name_resolution_table,
                   outer_context->last_name_resolution_table, REPORT_NON_UNIQUE,
-                  thd->want_privilege, &result, &base_field, &ref_field))
+                  thd.want_privilege, &result, &base_field, &ref_field))
             return true;
           if (result == VIEW_FIELD_FOUND) {
             assert(ref_field != nullptr);
@@ -8732,17 +8734,17 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
           the nest level of the enclosing set function : adjust the value of
           max_aggr_level for the function if it's needed.
         */
-        if (thd->lex->in_sum_func &&
-            thd->lex->in_sum_func->base_query_block->nest_level >=
+        if (thd.lex->in_sum_func &&
+            thd.lex->in_sum_func->base_query_block->nest_level >=
                 last_checked_context->query_block->nest_level)
-          thd->lex->in_sum_func->max_aggr_level =
-              max(thd->lex->in_sum_func->max_aggr_level,
+          thd.lex->in_sum_func->max_aggr_level =
+              max(thd.lex->in_sum_func->max_aggr_level,
                   int8(last_checked_context->query_block->nest_level));
         return false;
       }
       if (m_ref_item == nullptr) {
         /* The item was not a table field and not a reference */
-        my_error(ER_BAD_FIELD_ERROR, MYF(0), this->full_name(), thd->where);
+        my_error(ER_BAD_FIELD_ERROR, MYF(0), this->full_name(), thd.where);
         return true;
       }
       /* Should be checked in resolve_ref_in_select_and_group(). */
@@ -8754,11 +8756,11 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
         the nest level of the enclosing set function : adjust the value of
         max_aggr_level for the function if it's needed.
       */
-      if (thd->lex->in_sum_func &&
-          thd->lex->in_sum_func->base_query_block->nest_level >=
+      if (thd.lex->in_sum_func &&
+          thd.lex->in_sum_func->base_query_block->nest_level >=
               last_checked_context->query_block->nest_level)
-        thd->lex->in_sum_func->max_aggr_level =
-            max(thd->lex->in_sum_func->max_aggr_level,
+        thd.lex->in_sum_func->max_aggr_level =
+            max(thd.lex->in_sum_func->max_aggr_level,
                 int8(last_checked_context->query_block->nest_level));
     }
   }
@@ -8782,8 +8784,8 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
     happens before aggregation.
   */
   bool is_having_or_qualify =
-      (thd->lex->current_query_block()->having_fix_field ||
-       thd->lex->current_query_block()->resolve_place ==
+      (thd.lex->current_query_block()->having_fix_field ||
+       thd.lex->current_query_block()->resolve_place ==
            Query_block::RESOLVE_QUALIFY);
   if ((ref_item()->has_aggregation() && !is_having_or_qualify) ||  // 1
       walk(&Item::has_aggregate_ref_in_group_by,                   // 2
@@ -8882,12 +8884,12 @@ Item *Item_ref::compile(Item_analyzer analyzer, uchar **arg_p,
   return (this->*transformer)(arg_t);
 }
 
-void Item_ref::print(const THD *thd, String *str,
+void Item_ref::print(const THD &thd, String *str,
                      enum_query_type query_type) const {
   if (m_ref_item == nullptr)  // Unresolved reference: print reference
     return Item_ident::print(thd, str, query_type);
 
-  if (!thd->lex->reparse_derived_table_condition && m_alias_of_expr &&
+  if (!thd.lex->reparse_derived_table_condition && m_alias_of_expr &&
       ref_item()->type() != Item::CACHE_ITEM && ref_type() != VIEW_REF &&
       table_name == nullptr && item_name.ptr()) {
     const Simple_cstring str1 = ref_item()->real_item()->item_name;
@@ -9013,7 +9015,7 @@ void Item_ref::make_field(Send_field *field) {
   if (real_item()->type() != Item::FIELD_ITEM) field->db_name = "";
 }
 
-Item *Item_ref::get_tmp_table_item(THD *thd) {
+Item *Item_ref::get_tmp_table_item(THD &thd) {
   DBUG_TRACE;
   if (!result_field) {
     Item *result = ref_item()->get_tmp_table_item(thd);
@@ -9033,7 +9035,7 @@ Item *Item_ref::get_tmp_table_item(THD *thd) {
   return item;
 }
 
-void Item_ref_null_helper::print(const THD *thd, String *str,
+void Item_ref_null_helper::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("<ref_null_helper>("));
   assert(m_ref_item != nullptr);
@@ -9064,7 +9066,7 @@ bool Item_ref::collect_item_field_or_ref_processor(uchar *arg) {
     true    Error
 */
 
-bool Item_view_ref::fix_fields(THD *thd, Item **reference) {
+bool Item_view_ref::fix_fields(THD &thd, Item **reference) {
   assert(ref_item() != nullptr);  // view field reference must be defined
 
   // ref_item()->check_cols() will be made in Item_ref::fix_fields
@@ -9073,7 +9075,7 @@ bool Item_view_ref::fix_fields(THD *thd, Item **reference) {
       Underlying Item_field objects may be shared. Make sure that the use
       is marked regardless of how many ref items that point to this field.
     */
-    Mark_field mf(thd->mark_used_columns);
+    Mark_field mf(thd.mark_used_columns);
     ref_item()->walk(&Item::mark_field_in_map, enum_walk::POSTFIX,
                      pointer_cast<uchar *>(&mf));
   } else {
@@ -9112,7 +9114,7 @@ bool Item_view_ref::fix_fields(THD *thd, Item **reference) {
   @returns true if error
 */
 
-bool Item_outer_ref::fix_fields(THD *thd, Item **reference) {
+bool Item_outer_ref::fix_fields(THD &thd, Item **reference) {
   /* outer_ref->check_cols() will be made in Item_ref::fix_fields */
   if (ref_item() != nullptr && !ref_item()->fixed &&
       ref_item()->fix_fields(thd, reference)) {
@@ -9350,7 +9352,7 @@ Item *Item_view_ref::replace_view_refs_with_clone(uchar *arg) {
   // block, the context to resolve the field will be different than
   // the derived table context (dt1).
   return dti->m_derived_query_block->outer_query_block()->clone_expression(
-      current_thd, ref_item(), dti->m_derived_table);
+      *current_thd, ref_item(), dti->m_derived_table);
 }
 
 bool Item_default_value::do_itemize(Parse_context *pc, Item **res) {
@@ -9374,7 +9376,7 @@ bool Item_default_value::eq(const Item *item) const {
          down_cast<const Item_default_value *>(item)->arg->eq(arg);
 }
 
-bool Item_default_value::fix_fields(THD *thd, Item **) {
+bool Item_default_value::fix_fields(THD &thd, Item **) {
   assert(!fixed);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
@@ -9405,7 +9407,7 @@ bool Item_default_value::fix_fields(THD *thd, Item **) {
     return true;
   }
 
-  Field *const def_field = field_arg->field->clone(thd->mem_root);
+  Field *const def_field = field_arg->field->clone(thd.mem_root);
   if (def_field == nullptr) return true;
 
   def_field->move_field_offset(def_field->table->default_values_offset());
@@ -9434,7 +9436,7 @@ void Item_default_value::bind_fields() {
   field->table->mark_column_used(field, MARK_COLUMNS_READ);
 }
 
-void Item_default_value::print(const THD *thd, String *str,
+void Item_default_value::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   if (!arg) {
     str->append(STRING_WITH_LEN("default"));
@@ -9452,7 +9454,7 @@ uint64_t Item_default_value::hash() {
 
 type_conversion_status Item_default_value::save_in_field_inner(
     Field *field_arg, bool no_conversions) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   if (!arg) {
     if ((field_arg->is_flag_set(NO_DEFAULT_VALUE_FLAG) &&
          field_arg->m_default_val_expr == nullptr) &&
@@ -9463,7 +9465,7 @@ type_conversion_status Item_default_value::save_in_field_inner(
       }
 
       if (context->view_error_handler) {
-        Table_ref *view = m_table_ref->top_table();
+        auto *const view = m_table_ref->top_table();
         push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_NO_DEFAULT_FOR_VIEW_FIELD,
                             ER_THD(thd, ER_NO_DEFAULT_FOR_VIEW_FIELD), view->db,
@@ -9489,7 +9491,7 @@ type_conversion_status Item_default_value::save_in_field_inner(
     }
 
     field_arg->set_default();
-    return field_arg->validate_stored_val(current_thd);
+    return field_arg->validate_stored_val(thd);
   }
   return Item_field::save_in_field_inner(field_arg, no_conversions);
 }
@@ -9512,7 +9514,7 @@ bool Item_insert_value::eq(const Item *item) const {
          (down_cast<const Item_insert_value *>(item))->arg->eq(arg);
 }
 
-bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
+bool Item_insert_value::fix_fields(THD &thd, Item **reference) {
   assert(!fixed);
   // Argument must be resolved from first table
   if (!arg->fixed) {
@@ -9531,9 +9533,9 @@ bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
 
   Item_field *field_arg = down_cast<Item_field *>(arg);
 
-  if (thd->lex->in_update_value_clause &&
+  if (thd.lex->in_update_value_clause &&
       field_arg->field->table->insert_values) {
-    Field *def_field = field_arg->field->clone(thd->mem_root);
+    Field *def_field = field_arg->field->clone(thd.mem_root);
     if (def_field == nullptr) return true;
 
     def_field->move_field_offset((ptrdiff_t)(def_field->table->insert_values -
@@ -9552,7 +9554,7 @@ bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
          def_field->type() == MYSQL_TYPE_VECTOR ||
          def_field->type() == MYSQL_TYPE_GEOMETRY)) {
       try {
-        thd->lex->insert_values_map(field_arg, def_field);
+        thd.lex->insert_values_map(field_arg, def_field);
       } catch (std::bad_alloc const &) {
         my_error(ER_STD_BAD_ALLOC_ERROR, MYF(0), "", "fix_fields");
         return true;
@@ -9568,7 +9570,7 @@ bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
     // The VALUES function is deprecated.
     if (m_is_values_function)
       push_deprecated_warn(
-          thd, "VALUES function",
+          &thd, "VALUES function",
           "an alias (INSERT INTO ... VALUES (...) AS alias) and replace "
           "VALUES(col) in the ON DUPLICATE KEY UPDATE clause with alias.col");
   } else {
@@ -9585,11 +9587,11 @@ bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
     // probably meant something else. In that case, suggest an alternative
     // syntax which doesn't always return NULL.
     assert(m_is_values_function);
-    if (thd->lex->in_update_value_clause) {
+    if (thd.lex->in_update_value_clause) {
       push_warning(thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
                    ER_THD(thd, ER_WARN_DEPRECATED_VALUES_FUNCTION_ALWAYS_NULL));
     } else {
-      push_deprecated_warn_no_replacement(thd, "VALUES function");
+      push_deprecated_warn_no_replacement(&thd, "VALUES function");
     }
   }
   return false;
@@ -9623,7 +9625,7 @@ void Item_insert_value::cleanup() {
   Item::cleanup();
 }
 
-void Item_insert_value::print(const THD *thd, String *str,
+void Item_insert_value::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("values("));
   arg->print(thd, str, query_type);
@@ -9678,8 +9680,8 @@ bool Item_trigger_field::eq(const Item *item) const {
              down_cast<const Item_trigger_field *>(item)->field_name);
 }
 
-bool Item_trigger_field::set_value(THD *thd, sp_rcontext *, Item **it) {
-  Item *item = sp_prepare_func_item(thd, true, it);
+bool Item_trigger_field::set_value(THD &thd, sp_rcontext *, Item **it) {
+  auto *const item = sp_prepare_func_item(thd, true, it);
   if (item == nullptr) return true;
 
   if (!fixed) {
@@ -9688,7 +9690,7 @@ bool Item_trigger_field::set_value(THD *thd, sp_rcontext *, Item **it) {
     if (fix_fields(thd, nullptr)) return true;
   } else {
     if (walk(&Item::check_column_privileges, enum_walk::PREFIX,
-             pointer_cast<uchar *>(thd)))
+             pointer_cast<uchar *>(&thd)))
       return true;
   }
 
@@ -9705,7 +9707,7 @@ bool Item_trigger_field::set_value(THD *thd, sp_rcontext *, Item **it) {
   return err_code < 0;
 }
 
-bool Item_trigger_field::fix_fields(THD *thd, Item **) {
+bool Item_trigger_field::fix_fields(THD &thd, Item **) {
   /*
     Since trigger is object tightly associated with TABLE object most
     of its set up can be performed during trigger loading i.e. trigger
@@ -9726,7 +9728,7 @@ bool Item_trigger_field::fix_fields(THD *thd, Item **) {
       if (check_grant_column(
               thd, table_grants, triggers->get_subject_table()->s->db.str,
               triggers->get_subject_table()->s->table_name.str, field_name,
-              strlen(field_name), thd->security_context(), want_privilege))
+              strlen(field_name), thd.security_context(), want_privilege))
         return true;
     }
 
@@ -9765,7 +9767,7 @@ void Item_trigger_field::bind_fields() {
 bool Item_trigger_field::check_column_privileges(uchar *arg) {
   THD *const thd = pointer_cast<THD *>(arg);
   TABLE *table = triggers->get_subject_table();
-  if (check_grant_column(thd, table_grants, table->s->db.str,
+  if (check_grant_column(*thd, table_grants, table->s->db.str,
                          table->s->table_name.str, field_name,
                          strlen(field_name), thd->security_context(),
                          want_privilege))
@@ -9773,7 +9775,7 @@ bool Item_trigger_field::check_column_privileges(uchar *arg) {
   return false;
 }
 
-void Item_trigger_field::print(const THD *, String *str,
+void Item_trigger_field::print(const THD &, String *str,
                                enum_query_type) const {
   str->append((trigger_var_type == TRG_NEW_ROW) ? "NEW" : "OLD", 3);
   str->append('.');
@@ -9815,8 +9817,8 @@ Item_result item_cmp_type(Item_result a, Item_result b) {
   @returns false if success, true if error
 */
 
-bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
-  Item *item = *ref;
+bool resolve_const_item(THD &thd, Item **ref, Item *comp_item) {
+  auto *const item = *ref;
   assert(item->const_item());
 
   Item *new_item = nullptr;
@@ -9826,7 +9828,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
   switch (res_type) {
     case STRING_RESULT: {
       if (item->data_type() == MYSQL_TYPE_JSON) {
-        auto wr = make_unique_destroy_only<Json_wrapper>(thd->mem_root);
+        auto wr = make_unique_destroy_only<Json_wrapper>(thd.mem_root);
         if (wr == nullptr) return true;
         if (item->val_json(wr.get())) return true;
         if (item->null_value)
@@ -9838,7 +9840,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
       char buff[MAX_FIELD_WIDTH];
       String tmp(buff, sizeof(buff), &my_charset_bin), *result;
       result = item->val_str(&tmp);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       if (item->null_value)
         new_item = new Item_null(item->item_name);
       else if (item->is_temporal()) {
@@ -9857,7 +9859,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
     }
     case INT_RESULT: {
       const longlong result = item->val_int();
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       const uint length = item->max_length;
       const bool null_value = item->null_value;
       if (null_value)
@@ -9899,7 +9901,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
     }
     case REAL_RESULT: {  // It must REAL_RESULT
       const double result = item->val_real();
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       const uint length = item->max_length, decimals = item->decimals;
       const bool null_value = item->null_value;
       new_item = (null_value ? (Item *)new Item_null(item->item_name)
@@ -9910,7 +9912,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
     case DECIMAL_RESULT: {
       my_decimal decimal_value;
       my_decimal *result = item->val_decimal(&decimal_value);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       const bool null_value = item->null_value;
       new_item = (null_value ? (Item *)new Item_null(item->item_name)
                              : (Item *)new Item_decimal(item->item_name, result,
@@ -9949,7 +9951,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
         is done correctly (as int/decimal/float according to literal type).
 */
 
-int stored_field_cmp_to_item(THD *thd, Field *field, Item *item) {
+int stored_field_cmp_to_item(THD &thd, Field *field, Item *item) {
   const Item_result res_type =
       item_cmp_type(field->result_type(), item->result_type());
   if (field->type() == MYSQL_TYPE_TIME &&
@@ -10084,7 +10086,7 @@ inline static const char *whence(const Item_field *cached_field) {
   return cached_field != nullptr ? cached_field->field_name : "?";
 }
 
-void Item_cache::print(const THD *thd, String *str,
+void Item_cache::print(const THD &thd, String *str,
                        enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("<cache>("));
   if (example)
@@ -10240,7 +10242,7 @@ bool Item_cache_time::val_datetime(Datetime_val *dt, my_time_flags_t) {
     return (null_value = true);
 
   MYSQL_TIME tm = MYSQL_TIME(time_value);
-  time_to_datetime(current_thd, &tm, dt);
+  time_to_datetime(*current_thd, &tm, dt);
   return false;
 }
 
@@ -10531,7 +10533,7 @@ bool Item_cache_json::val_datetime(Datetime_val *dt, my_time_flags_t) {
 
   return wr.coerce_datetime(JsonCoercionWarnHandler{whence(cached_field)},
                             JsonCoercionDeprecatedDefaultHandler{}, dt,
-                            DatetimeConversionFlags(current_thd));
+                            DatetimeConversionFlags(*current_thd));
 }
 
 bool Item_cache_json::val_time(Time_val *time) {
@@ -10736,9 +10738,9 @@ type_conversion_status Item_cache_str::save_in_field_inner(
 
 bool Item_cache_row::allocate(uint num) {
   item_count = num;
-  THD *thd = current_thd;
-  return (!(values = (Item_cache **)thd->mem_calloc(sizeof(Item_cache *) *
-                                                    item_count)));
+  auto &thd = *current_thd;
+  return (!(values = static_cast<Item_cache **>(
+                thd.mem_calloc(sizeof(Item_cache *) * item_count))));
 }
 
 bool Item_cache_row::setup(Item *item) {
@@ -10822,7 +10824,7 @@ void Item_cache_row::bring_value() {
   for (uint i = 0; i < item_count; i++) values[i]->bring_value();
 }
 
-Item_aggregate_type::Item_aggregate_type(THD *thd, Item *item)
+Item_aggregate_type::Item_aggregate_type(THD &thd, Item *item)
     : Item(thd, item) {
   assert(item->fixed);
   set_nullable(item->is_nullable());
@@ -11171,7 +11173,7 @@ type_conversion_status Item_values_column::save_in_field_inner(
   return res;
 }
 
-Item_values_column::Item_values_column(THD *thd, Item *ref) : super(thd, ref) {
+Item_values_column::Item_values_column(THD &thd, Item *ref) : super(thd, ref) {
   fixed = true;
 }
 
@@ -11286,7 +11288,7 @@ void Item_result_field::raise_numeric_overflow(const char *type_name) {
   char buf[256];
   String str(buf, sizeof(buf), system_charset_info);
   str.length(0);
-  print(current_thd, &str, QT_NO_DATA_EXPANSION);
+  print(*current_thd, &str, QT_NO_DATA_EXPANSION);
   str.append('\0');
   my_error(ER_DATA_OUT_OF_RANGE, MYF(0), type_name, str.ptr());
 }
@@ -11304,10 +11306,10 @@ void convert_and_print(const String *from_str, String *to_str,
     from_str->print(to_str);  // already in to_cs, no need to convert
   } else                      // need to convert
   {
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
     LEX_STRING lex_str;
-    thd->convert_string(&lex_str, to_cs, from_str->ptr(), from_str->length(),
-                        from_str->charset());
+    thd.convert_string(&lex_str, to_cs, from_str->ptr(), from_str->length(),
+                       from_str->charset());
     const String tmp(lex_str.str, lex_str.length, to_cs);
     tmp.print(to_str);
   }
@@ -11389,7 +11391,7 @@ bool Item_ident::aggregate_check_distinct(uchar *arg) {
   uint counter;
   enum_resolution_type resolution;
   Item **res;
-  if (find_item_in_list(current_thd, this, &sl->fields, &res, &counter,
+  if (find_item_in_list(*current_thd, this, &sl->fields, &res, &counter,
                         &resolution)) {
     return true;
   }
@@ -11468,7 +11470,7 @@ string ItemToString(const Item *item, enum_query_type q_type) {
   String str;
   const ulonglong save_bits = current_thd->variables.option_bits;
   current_thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
-  item->print(current_thd, &str, q_type);
+  item->print(*current_thd, &str, q_type);
   current_thd->variables.option_bits = save_bits;
   return to_string(str);
 }
@@ -11540,7 +11542,7 @@ Item_field *FindEqualField(Item_field *item_field, table_map reachable_tables,
     if ((item_field_used_tables & reachable_tables) == item_field_used_tables) {
       *found = true;
       if (replace) {
-        Item_field *new_item_field = new Item_field(current_thd, item_field);
+        Item_field *new_item_field = new Item_field(*current_thd, item_field);
         new_item_field->reset_field(other_item_field.field);
         return new_item_field;
       } else {

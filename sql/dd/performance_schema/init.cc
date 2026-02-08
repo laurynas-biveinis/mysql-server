@@ -78,7 +78,7 @@ namespace {
   @return       Upon failure, return true, otherwise false.
 */
 
-bool create_and_use_pfs_schema(THD *thd) {
+bool create_and_use_pfs_schema(THD &thd) {
   return dd::performance_schema::create_pfs_schema(thd) ||
          dd::execute_query(thd,
                            dd::String_type("USE ") +
@@ -95,8 +95,8 @@ bool create_and_use_pfs_schema(THD *thd) {
   @return       true in case versions are matched, else false
 */
 
-bool check_perf_schema_has_correct_version(THD *thd) {
-  dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
+bool check_perf_schema_has_correct_version(THD &thd) {
+  auto *d = dd::Dictionary_impl::instance();
 
   // Stop if P_S version is same.
   uint actual_version = d->get_actual_P_S_version(thd);
@@ -142,9 +142,9 @@ String_type build_ddl_drop_ps_table(const String_type &table_name) {
   @return                Upon failure, return true, otherwise false.
 */
 
-bool create_pfs_tables(THD *thd) {
-  sql_mode_t sql_mode_saved = thd->variables.sql_mode;
-  thd->variables.sql_mode = 0;
+bool create_pfs_tables(THD &thd) {
+  sql_mode_t sql_mode_saved = thd.variables.sql_mode;
+  thd.variables.sql_mode = 0;
 
   bool ret = false;
   for (System_tables::Const_iterator it =
@@ -153,7 +153,7 @@ bool create_pfs_tables(THD *thd) {
        it = System_tables::instance()->next(it, System_tables::Types::PFS)) {
     bool exists = false;
 
-    if (dd::table_exists(thd->dd_client(), PERFORMANCE_SCHEMA_DB_NAME.str,
+    if (dd::table_exists(thd.dd_client(), PERFORMANCE_SCHEMA_DB_NAME.str,
                          (*it)->entity()->name().c_str(), &exists)) {
       ret = true;
       break;
@@ -171,14 +171,14 @@ bool create_pfs_tables(THD *thd) {
   }
 
   if (!ret) {
-    dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
+    auto *d = dd::Dictionary_impl::instance();
 
     ret = d->set_P_S_version(thd, d->get_target_P_S_version());
   }
 
   ret = dd::end_transaction(thd, ret);
 
-  thd->variables.sql_mode = sql_mode_saved;
+  thd.variables.sql_mode = sql_mode_saved;
 
   return ret;
 }
@@ -193,18 +193,18 @@ const dd::String_type SERVER_PS_TABLE_PROPERTY_NAME("server_p_s_table");
   @return      Upon failure, return true, otherwise false.
 */
 
-bool drop_old_pfs_tables(THD *thd) {
+bool drop_old_pfs_tables(THD &thd) {
   const dd::Schema *sch_obj = nullptr;
 
-  dd::cache::Dictionary_client::Auto_releaser auto_releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser auto_releaser(thd.dd_client());
   dd::Schema_MDL_locker mdl_handler(thd);
 
   if (mdl_handler.ensure_locked(PERFORMANCE_SCHEMA_DB_NAME.str) ||
-      thd->dd_client()->acquire(PERFORMANCE_SCHEMA_DB_NAME.str, &sch_obj))
+      thd.dd_client()->acquire(PERFORMANCE_SCHEMA_DB_NAME.str, &sch_obj))
     return true;
 
   std::vector<const dd::Table *> pfs_tables_in_dd;
-  if (thd->dd_client()->fetch_schema_components(sch_obj, &pfs_tables_in_dd))
+  if (thd.dd_client()->fetch_schema_components(sch_obj, &pfs_tables_in_dd))
     return true;
 
   if (pfs_tables_in_dd.empty()) return false;
@@ -255,19 +255,19 @@ void add_pfs_definition(const Plugin_table *table) {
   @return       Upon failure, return true, otherwise false.
 */
 
-bool initialize_pfs(THD *thd) {
+bool initialize_pfs(THD &thd) {
   /*
     Set tx_read_only to false to allow installing DD tables even
     if the server is started with --transaction-read-only=true.
   */
-  thd->variables.transaction_read_only = false;
-  thd->tx_read_only = false;
+  thd.variables.transaction_read_only = false;
+  thd.tx_read_only = false;
 
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
 
-  cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  if (thd->system_thread == SYSTEM_THREAD_DD_RESTART &&
+  if (thd.system_thread == SYSTEM_THREAD_DD_RESTART &&
       check_perf_schema_has_correct_version(thd))
     return false;
 
@@ -279,7 +279,7 @@ bool initialize_pfs(THD *thd) {
     return true;
 
   handlerton *pfs_se =
-      ha_resolve_by_legacy_type(thd, DB_TYPE_PERFORMANCE_SCHEMA);
+      ha_resolve_by_legacy_type(&thd, DB_TYPE_PERFORMANCE_SCHEMA);
 
   /*
     The lists with element wrappers are mem root allocated.
@@ -314,7 +314,7 @@ bool initialize_pfs(THD *thd) {
 namespace dd {
 namespace performance_schema {
 
-bool create_pfs_schema(THD *thd) {
+bool create_pfs_schema(THD &thd) {
   bool exists = false;
   if (dd::schema_exists(thd, PERFORMANCE_SCHEMA_DB_NAME.str, &exists))
     return true;

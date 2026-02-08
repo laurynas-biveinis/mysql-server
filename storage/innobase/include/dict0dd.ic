@@ -234,7 +234,7 @@ inline bool create_table_check_doc_id_col(THD *thd, const TABLE *form,
           (strcmp(field->field_name, FTS_DOC_ID_COL_NAME) == 0)) {
         *doc_id_col = i;
       } else {
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING,
                             ER_ILLEGAL_HA_CREATE_OPTION,
                             "InnoDB: FTS_DOC_ID column must be"
                             " of BIGINT NOT NULL type, and named"
@@ -322,7 +322,7 @@ inline const char *get_row_format_name(enum row_type row_format) {
 #endif /* !_WIN32 */
   }
 
-  ret = dd::acquire_shared_table_mdl(thd, db_p, table_p, false, mdl);
+  ret = dd::acquire_shared_table_mdl(*thd, db_p, table_p, false, mdl);
 
   return (ret);
 }

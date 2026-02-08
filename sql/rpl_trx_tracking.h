@@ -104,7 +104,7 @@ class Commit_order_trx_dependency_tracker {
     @param [in,out] sequence_number sequence_number initialized and returned.
     @param [in,out] commit_parent   commit_parent to be returned.
    */
-  void get_dependency(THD *thd, bool parallelization_barrier,
+  void get_dependency(THD &thd, bool parallelization_barrier,
                       int64 &sequence_number, int64 &commit_parent);
 
   void update_max_committed(int64 sequence_number);
@@ -151,7 +151,7 @@ class Writeset_trx_dependency_tracker {
     @param [in,out] sequence_number sequence_number initialized and returned.
     @param [in,out] commit_parent   commit_parent to be returned.
    */
-  void get_dependency(THD *thd, int64 &sequence_number, int64 &commit_parent);
+  void get_dependency(THD &thd, int64 &sequence_number, int64 &commit_parent);
 
   void rotate(int64 start);
 
@@ -187,10 +187,10 @@ class Transaction_dependency_tracker {
  public:
   Transaction_dependency_tracker() : m_writeset(10000000) {}
 
-  void get_dependency(THD *thd, bool parallelization_barrier,
+  void get_dependency(THD &thd, bool parallelization_barrier,
                       int64 &sequence_number, int64 &commit_parent);
 
-  void update_max_committed(THD *thd);
+  void update_max_committed(THD &thd);
   int64 get_max_committed_timestamp();
 
   int64 step();

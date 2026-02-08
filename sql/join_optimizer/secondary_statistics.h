@@ -38,6 +38,6 @@ namespace secondary_statistics {
  @returns NDV if secondary engine is active and has information on column,
           -1.0, otherwise
  */
-double NumDistinctValues(THD *thd, const Field &field);
+double NumDistinctValues(THD &thd, const Field &field);
 
 }  // namespace secondary_statistics

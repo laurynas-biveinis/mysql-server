@@ -47,7 +47,7 @@ enum class enum_fk_dml_type {
  * @return true        If table for foreign key is already opened.
  * @return false       If table is not opened.
  */
-bool is_foreign_key_table_opened(THD *thd, const char *db_name,
+bool is_foreign_key_table_opened(THD &thd, const char *db_name,
                                  const char *table_name, const char *fk_name);
 
 /**
@@ -61,7 +61,7 @@ bool is_foreign_key_table_opened(THD *thd, const char *db_name,
  * @return true         On error.
  * @return false        On Success.
  */
-bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
+bool check_all_parent_fk_ref(THD &thd, const TABLE *table_c,
                              enum_fk_dml_type dml_type);
 
 /**
@@ -75,5 +75,5 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
  * @return true         On error.
  * @return false        On Success.
  */
-bool check_all_child_fk_ref(THD *thd, const TABLE *table_p,
+bool check_all_child_fk_ref(THD &thd, const TABLE *table_p,
                             enum_fk_dml_type dml_type);

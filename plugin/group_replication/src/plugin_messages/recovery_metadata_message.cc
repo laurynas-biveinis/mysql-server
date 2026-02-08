@@ -714,7 +714,7 @@ void Recovery_metadata_message::delete_members_left(
             "now signal "
             "signal.group_replication_recovery_metadata_message_member_is_"
             "being_deleted_reached";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 }
 

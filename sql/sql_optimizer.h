@@ -132,7 +132,7 @@ class ORDER_with_src {
 
 class JOIN {
  public:
-  JOIN(THD *thd_arg, Query_block *select);
+  JOIN(THD &thd_arg, Query_block *select);
   JOIN(const JOIN &rhs) = delete;
   JOIN &operator=(const JOIN &rhs) = delete;
 
@@ -656,7 +656,7 @@ class JOIN {
 
     @returns false if success, true if error
   */
-  bool alloc_ref_item_slice(THD *thd_arg, int sliceno);
+  bool alloc_ref_item_slice(THD &thd_arg, int sliceno);
 
   /**
     Overwrite the base slice of ref_items with the slice supplied as argument.
@@ -685,7 +685,7 @@ class JOIN {
   mem_root_deque<Item *> *get_current_fields();
 
   bool optimize_rollup();
-  bool finalize_table_conditions(THD *thd);
+  bool finalize_table_conditions(THD &thd);
   /**
     Release memory and, if possible, the open tables held by this execution
     plan (and nested plans). It's used to release some tables before
@@ -1108,21 +1108,21 @@ uint get_tmp_table_rec_length(const mem_root_deque<Item *> &items,
                               bool include_hidden, bool can_skip_aggs);
 bool uses_index_fields_only(Item *item, TABLE *tbl, uint keyno,
                             bool other_tbls_ok);
-bool remove_eq_conds(THD *thd, Item *cond, Item **retcond,
+bool remove_eq_conds(THD &thd, Item *cond, Item **retcond,
                      Item::cond_result *cond_value);
-bool optimize_cond(THD *thd, Item **conds, COND_EQUAL **cond_equal,
+bool optimize_cond(THD &thd, Item **conds, COND_EQUAL **cond_equal,
                    mem_root_deque<Table_ref *> *join_list,
                    Item::cond_result *cond_value);
-Item *substitute_for_best_equal_field(THD *thd, Item *cond,
+Item *substitute_for_best_equal_field(THD &thd, Item *cond,
                                       COND_EQUAL *cond_equal,
                                       JOIN_TAB **table_join_idx);
 bool is_indexed_agg_distinct(JOIN *join,
                              mem_root_deque<Item_field *> *out_args);
 Key_use_array *create_keyuse_for_table(
-    THD *thd, uint keyparts, Item_field **fields,
+    THD &thd, uint keyparts, Item_field **fields,
     const mem_root_deque<Item *> &outer_exprs);
 Item_field *get_best_field(Item_field *item_field, COND_EQUAL *cond_equal);
-Item *make_cond_for_table(THD *thd, Item *cond, table_map tables,
+Item *make_cond_for_table(THD &thd, Item *cond, table_map tables,
                           table_map used_table, bool exclude_expensive_cond);
 uint build_bitmap_for_nested_joins(mem_root_deque<Table_ref *> *join_list,
                                    uint first_unused);
@@ -1137,7 +1137,7 @@ uint build_bitmap_for_nested_joins(mem_root_deque<Table_ref *> *join_list,
   Try to put the items in "order_list" first, to allow one to optimize away
   a later ORDER BY.
  */
-ORDER *create_order_from_distinct(THD *thd, Ref_item_array ref_item_array,
+ORDER *create_order_from_distinct(THD &thd, Ref_item_array ref_item_array,
                                   ORDER *order_list,
                                   mem_root_deque<Item *> *fields,
                                   bool skip_aggregates,
@@ -1155,7 +1155,7 @@ inline bool field_time_cmp_date(const Field *f, const Item *v) {
          v->is_temporal_with_date();
 }
 
-bool substitute_gc(THD *thd, Query_block *query_block, Item *where_cond,
+bool substitute_gc(THD &thd, Query_block *query_block, Item *where_cond,
                    ORDER *group_list, ORDER *order);
 
 /**
@@ -1258,7 +1258,7 @@ double find_worst_seeks(const TABLE *table, double num_rows,
 
   @returns false if success, true if error
  */
-bool ref_lookup_subsumes_comparison(THD *thd, Field *field, Item *right_item,
+bool ref_lookup_subsumes_comparison(THD &thd, Field *field, Item *right_item,
                                     bool can_evaluate, bool *subsumes);
 
 /**
@@ -1269,7 +1269,7 @@ bool ref_lookup_subsumes_comparison(THD *thd, Field *field, Item *right_item,
   we don't need to bother with creating the iterators needed by the MySQL
   executor.
  */
-bool IteratorsAreNeeded(const THD *thd, AccessPath *root_path);
+bool IteratorsAreNeeded(const THD &thd, AccessPath *root_path);
 
 /**
   Estimates the number of base table row accesses that will be performed when

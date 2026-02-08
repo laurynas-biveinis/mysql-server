@@ -64,7 +64,7 @@ class Sql_cmd_xa_rollback : public Sql_cmd_xa_second_phase {
 
     @return false if the execution is successful, true otherwise.
    */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /**
@@ -76,7 +76,7 @@ class Sql_cmd_xa_rollback : public Sql_cmd_xa_second_phase {
     @retval false  Success
     @retval true   Failure
   */
-  bool trans_xa_rollback(THD *thd);
+  bool trans_xa_rollback(THD &thd);
   /**
     Handle the statement XA ROLLBACK for the case when xid corresponds to an
     XA transaction that is attached to the thread's THD object, that is a
@@ -89,7 +89,7 @@ class Sql_cmd_xa_rollback : public Sql_cmd_xa_second_phase {
       @retval false  Success
       @retval true   Failure
   */
-  bool process_attached_xa_rollback(THD *thd) const;
+  bool process_attached_xa_rollback(THD &thd) const;
   /**
     Handle the statement XA ROLLBACK for the case when xid corresponds to an
     XA transaction that is detached from the thread's THD, that it a
@@ -102,7 +102,7 @@ class Sql_cmd_xa_rollback : public Sql_cmd_xa_second_phase {
       @retval false  Success
       @retval true   Failure
   */
-  bool process_detached_xa_rollback(THD *thd);
+  bool process_detached_xa_rollback(THD &thd);
 };
 
 #endif  // XA_SQL_CMD_XA_ROLLBACK

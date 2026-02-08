@@ -62,7 +62,7 @@ static bool is_key_scan_ror(RANGE_OPT_PARAM *param, uint keynr, uint nparts);
 static bool eq_ranges_exceeds_limit(const SEL_ROOT *keypart, uint *count,
                                     uint limit);
 static bool get_ranges_from_tree_given_base(
-    THD *thd, MEM_ROOT *return_mem_root, const KEY *table_key, KEY_PART *key,
+    THD &thd, MEM_ROOT *return_mem_root, const KEY *table_key, KEY_PART *key,
     SEL_ROOT *key_tree, uchar *const base_min_key, uchar *min_key,
     uint min_key_flag, uchar *const base_max_key, uchar *max_key,
     uint max_key_flag, bool first_keypart_is_asc, uint num_key_parts,
@@ -565,7 +565,7 @@ static uint sel_arg_range_seq_next(range_seq_t rseq, KEY_MULTI_RANGE *range) {
   return 0;
 }
 
-ha_rows check_quick_select(THD *thd, RANGE_OPT_PARAM *param, uint idx,
+ha_rows check_quick_select(THD &thd, RANGE_OPT_PARAM *param, uint idx,
                            bool index_only, SEL_ROOT *tree,
                            bool update_tbl_stats, enum_order order_direction,
                            bool skip_records_in_range, uint *mrr_flags,
@@ -578,9 +578,9 @@ ha_rows check_quick_select(THD *thd, RANGE_OPT_PARAM *param, uint idx,
                              skip_records_in_range);
   RANGE_SEQ_IF seq_if = {sel_arg_range_seq_init, sel_arg_range_seq_next,
                          nullptr};
-  handler *file = param->table->file;
+  auto *file = param->table->file;
   ha_rows rows;
-  uint keynr = param->real_keynr[idx];
+  auto keynr = param->real_keynr[idx];
   DBUG_TRACE;
 
   /* Handle cases when we don't have a valid non-empty list of range */
@@ -602,7 +602,7 @@ ha_rows check_quick_select(THD *thd, RANGE_OPT_PARAM *param, uint idx,
   */
   uint range_count = 0;
   param->use_index_statistics = eq_ranges_exceeds_limit(
-      tree, &range_count, thd->variables.eq_range_index_dive_limit);
+      tree, &range_count, thd.variables.eq_range_index_dive_limit);
   *is_imerge_scan = true;
   *is_ror_scan = !(file->index_flags(keynr, 0, true) & HA_KEY_SCAN_NOT_ROR);
 
@@ -619,10 +619,10 @@ ha_rows check_quick_select(THD *thd, RANGE_OPT_PARAM *param, uint idx,
       !(pk_is_clustered && keynr == param->table->s->primary_key))
     *mrr_flags |= HA_MRR_INDEX_ONLY;
 
-  if (thd->lex->sql_command != SQLCOM_SELECT)
+  if (thd.lex->sql_command != SQLCOM_SELECT)
     *mrr_flags |= HA_MRR_SORTED;  // Assumed to give faster ins/upd/del
 
-  *bufsize = thd->variables.read_rnd_buff_size;
+  *bufsize = thd.variables.read_rnd_buff_size;
   // Sets is_ror_scan to false for some queries, e.g. multi-ranges
   bool force_default_mrr = false;
   rows = file->multi_range_read_info_const(keynr, &seq_if, (void *)&seq, 0,
@@ -784,7 +784,7 @@ bool get_ranges_from_tree(MEM_ROOT *return_mem_root, TABLE *table,
   uchar max_key[MAX_KEY_LENGTH + MAX_FIELD_WIDTH];
   *num_exact_key_parts = num_key_parts;
   if (get_ranges_from_tree_given_base(
-          current_thd, return_mem_root, &table->key_info[keyno], key, key_tree,
+          *current_thd, return_mem_root, &table->key_info[keyno], key, key_tree,
           min_key, min_key, 0, max_key, max_key, 0, first_keypart_is_asc,
           num_key_parts, used_key_parts, num_exact_key_parts, ranges)) {
     return true;
@@ -793,20 +793,20 @@ bool get_ranges_from_tree(MEM_ROOT *return_mem_root, TABLE *table,
   return false;
 }
 
-void trace_basic_info_index_range_scan(THD *thd, const AccessPath *path,
+void trace_basic_info_index_range_scan(THD &thd, const AccessPath *path,
                                        const RANGE_OPT_PARAM *param,
                                        Opt_trace_object *trace_object) {
   assert(param->using_real_indexes);
-  const uint keynr_in_table = path->index_range_scan().index;
+  const auto keynr_in_table = path->index_range_scan().index;
 
-  const KEY &cur_key = param->table->key_info[keynr_in_table];
-  const KEY_PART_INFO *key_part = cur_key.key_part;
+  const auto &cur_key = param->table->key_info[keynr_in_table];
+  const auto *key_part = cur_key.key_part;
 
   trace_object->add_alnum("type", "range_scan")
       .add_utf8("index", cur_key.name)
       .add("rows", path->num_output_rows());
 
-  Opt_trace_array trace_range(&thd->opt_trace, "ranges");
+  Opt_trace_array trace_range(&thd.opt_trace, "ranges");
 
   String range_info;
   range_info.set_charset(system_charset_info);
@@ -819,7 +819,7 @@ void trace_basic_info_index_range_scan(THD *thd, const AccessPath *path,
   }
 }
 
-AccessPath *get_key_scans_params(THD *thd, RANGE_OPT_PARAM *param,
+AccessPath *get_key_scans_params(THD &thd, RANGE_OPT_PARAM *param,
                                  SEL_TREE *tree, bool index_read_must_be_used,
                                  bool update_tbl_stats,
                                  enum_order order_direction,
@@ -832,7 +832,7 @@ AccessPath *get_key_scans_params(THD *thd, RANGE_OPT_PARAM *param,
   uint best_mrr_flags = 0, best_buf_size = 0;
   double read_cost = cost_est;
   DBUG_TRACE;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   /*
     Note that there may be trees that have type SEL_TREE::KEY but contain no
     key reads at all, e.g. tree for expression "key1 is not null" where key1
@@ -882,8 +882,8 @@ AccessPath *get_key_scans_params(THD *thd, RANGE_OPT_PARAM *param,
       }
 
       // check_quick_select() says don't use range if it returns HA_POS_ERROR
-      if (found_records != HA_POS_ERROR && thd->opt_trace.is_started()) {
-        Opt_trace_array trace_range(&thd->opt_trace, "ranges");
+      if (found_records != HA_POS_ERROR && thd.opt_trace.is_started()) {
+        Opt_trace_array trace_range(&thd.opt_trace, "ranges");
 
         const KEY &cur_key = param->table->key_info[keynr];
         const KEY_PART_INFO *key_part = cur_key.key_part;
@@ -1053,7 +1053,7 @@ static bool null_part_in_key(KEY_PART *key_part, const uchar *key,
 */
 
 static bool get_ranges_from_tree_given_base(
-    THD *thd, MEM_ROOT *return_mem_root, const KEY *table_key, KEY_PART *key,
+    THD &thd, MEM_ROOT *return_mem_root, const KEY *table_key, KEY_PART *key,
     SEL_ROOT *key_tree, uchar *const base_min_key, uchar *min_key,
     uint min_key_flag, uchar *const base_max_key, uchar *max_key,
     uint max_key_flag, bool first_keypart_is_asc, uint num_key_parts,
@@ -1181,7 +1181,7 @@ static bool get_ranges_from_tree_given_base(
       flag |= DESC_FLAG;
     }
 
-    assert(!thd->m_mem_cnt.is_error());
+    assert(!thd.m_mem_cnt.is_error());
     /* Get range for retrieving rows in RowIterator::Read() */
     QUICK_RANGE *range = new (return_mem_root) QUICK_RANGE(
         return_mem_root, base_min_key, (uint)(tmp_min_key - base_min_key),
@@ -1189,7 +1189,7 @@ static bool get_ranges_from_tree_given_base(
         (uint)(tmp_max_key - base_max_key),
         max_part >= 0 ? make_keypart_map(max_part) : 0, flag,
         node->rkey_func_flag);
-    if (range == nullptr || thd->killed) {
+    if (range == nullptr || thd.killed) {
       return true;  // out of memory
     }
 

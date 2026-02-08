@@ -78,7 +78,7 @@ namespace {
   @return true if lock acquisition failed else false.
 */
 
-static bool acquire_exclusive_mdl_for_resource_group(THD *thd,
+static bool acquire_exclusive_mdl_for_resource_group(THD &thd,
                                                      const char *res_grp_name) {
   DBUG_TRACE;
 
@@ -88,8 +88,8 @@ static bool acquire_exclusive_mdl_for_resource_group(THD *thd,
   MDL_request mdl_request;
   MDL_REQUEST_INIT_BY_KEY(&mdl_request, &mdl_key, MDL_EXCLUSIVE,
                           MDL_TRANSACTION);
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
 
   return false;
@@ -187,12 +187,12 @@ inline bool is_default_resource_group(const char *res_grp_name) {
 
 }  // Anonymous namespace
 
-bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
+bool resourcegroups::Sql_cmd_create_resource_group::execute(THD &thd) {
   DBUG_TRACE;
 
   if (check_readonly(thd, true)) return true;
 
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   if (!sctx->has_global_grant(STRING_WITH_LEN("RESOURCE_GROUP_ADMIN")).first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "RESOURCE_GROUP_ADMIN");
     return true;
@@ -217,8 +217,8 @@ bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
                                  num_vcpus))
     return true;
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
   // Acquire exclusive lock on the resource group name.
@@ -233,7 +233,7 @@ bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
 
   bool resource_group_exists;
   // Check the disk also for existence of resource group.
-  if (dd::resource_group_exists(thd->dd_client(), dd::String_type(m_name.str),
+  if (dd::resource_group_exists(thd.dd_client(), dd::String_type(m_name.str),
                                 &resource_group_exists))
     return true;
 
@@ -247,7 +247,7 @@ bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
 
   if (resource_group_ptr == nullptr) return true;
 
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
   if (dd::create_resource_group(thd, *resource_group_ptr)) {
     Resource_group_mgr::instance()->remove_resource_group(
         std::string(m_name.str));
@@ -309,12 +309,12 @@ static inline resourcegroups::Resource_group *check_and_load_resource_group(
   return resource_group;
 }
 
-bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
+bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD &thd) {
   DBUG_TRACE;
 
   if (check_readonly(thd, true)) return true;
 
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   if (!sctx->has_global_grant(STRING_WITH_LEN("RESOURCE_GROUP_ADMIN")).first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "RESOURCE_GROUP_ADMIN");
     return true;
@@ -330,14 +330,14 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
     return true;
   }
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
   // Acquire exclusive lock on the resource group name.
   if (acquire_exclusive_mdl_for_resource_group(thd, m_name.str)) return true;
 
-  auto resource_group = check_and_load_resource_group(thd, m_name);
+  auto resource_group = check_and_load_resource_group(&thd, m_name);
 
   if (resource_group == nullptr) return true;
 
@@ -385,9 +385,9 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
     thr_res_ctrl_change = resource_group->enabled();
 
   // Update on-disk resource group.
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
   dd::String_type name(m_name.str);
-  if (update_resource_group(thd, name, *resource_group)) return true;
+  if (dd::update_resource_group(thd, name, *resource_group)) return true;
 
   /*
     Reapply controls on threads if there was some change in
@@ -425,12 +425,12 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
   return false;
 }
 
-bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD *thd) {
+bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD &thd) {
   DBUG_TRACE;
 
   if (check_readonly(thd, true)) return true;
 
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   if (!sctx->has_global_grant(STRING_WITH_LEN("RESOURCE_GROUP_ADMIN")).first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "RESOURCE_GROUP_ADMIN");
     return true;
@@ -446,14 +446,14 @@ bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD *thd) {
     return true;
   }
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
   // Acquire exclusive lock on the resource group name.
   if (acquire_exclusive_mdl_for_resource_group(thd, m_name.str)) return true;
 
-  auto resource_group = check_and_load_resource_group(thd, m_name);
+  auto resource_group = check_and_load_resource_group(&thd, m_name);
 
   if (resource_group == nullptr) return true;
 
@@ -470,7 +470,7 @@ bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD *thd) {
   }
 
   // Remove from on-disk resource group.
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
   if (dd::drop_resource_group(thd, m_name.str)) return true;
 
   // Remove from in-memory hash the resource group.
@@ -506,9 +506,9 @@ static inline bool check_and_apply_resource_grp(
     if (error)
       my_error(ER_INVALID_THREAD_ID, MYF(0), thread_id);
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_INVALID_THREAD_ID,
-                          ER_THD(current_thd, ER_INVALID_THREAD_ID), thread_id);
+                          ER_THD(*current_thd, ER_INVALID_THREAD_ID), thread_id);
     return true;
   }
 
@@ -524,9 +524,9 @@ static inline bool check_and_apply_resource_grp(
                resource_group->name().c_str(), thread_id,
                "Resource group type and thread type doesn't match.");
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
-                          ER_THD(thd, ER_RESOURCE_GROUP_BIND_FAILED),
+                          ER_THD(*thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
                           "Resource group type & thread type doesn't match");
     return true;
@@ -534,9 +534,9 @@ static inline bool check_and_apply_resource_grp(
 
   if (!res_grp_mgr->thread_priority_available() &&
       resource_group->controller()->priority() != 0)
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_ATTRIBUTE_IGNORED,
-                        ER_THD(current_thd, ER_ATTRIBUTE_IGNORED),
+                        ER_THD(*current_thd, ER_ATTRIBUTE_IGNORED),
                         "thread_priority", "using default value");
 
   // Check if resource group is already bound to this thread.
@@ -544,16 +544,16 @@ static inline bool check_and_apply_resource_grp(
 
   MDL_ticket *ticket = nullptr;
   if (res_grp_mgr->acquire_shared_mdl_for_resource_group(
-          thd, pfs_thread_attr.m_groupname, MDL_EXPLICIT, &ticket, true)) {
+          *thd, pfs_thread_attr.m_groupname, MDL_EXPLICIT, &ticket, true)) {
     if (error)
       my_error(ER_RESOURCE_GROUP_BIND_FAILED, MYF(0),
                resource_group->name().c_str(), thread_id,
                "Unable to acquire  MDL lock.");
     else {
       thd->clear_error();
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
-                          ER_THD(current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
+                          ER_THD(*current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
                           "Unable to acquire MDL lock.");
     }
@@ -571,12 +571,12 @@ static inline bool check_and_apply_resource_grp(
                resource_group->name().c_str(), thread_id,
                "Failed to apply thread controls.");
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
-                          ER_THD(current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
+                          ER_THD(*current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
                           "Failed to apply thread controls.");
-    res_grp_mgr->release_shared_mdl_for_resource_group(thd, ticket);
+    res_grp_mgr->release_shared_mdl_for_resource_group(*thd, ticket);
     return true;
   }
 
@@ -595,7 +595,7 @@ static inline bool check_and_apply_resource_grp(
 
   res_grp_mgr->set_res_grp_in_pfs(resource_group->name().c_str(),
                                   resource_group->name().length(), thread_id);
-  res_grp_mgr->release_shared_mdl_for_resource_group(thd, ticket);
+  res_grp_mgr->release_shared_mdl_for_resource_group(*thd, ticket);
   return false;
 }
 
@@ -617,16 +617,16 @@ static bool check_resource_group_set_privilege(Security_context *sctx) {
   return false;
 }
 
-bool resourcegroups::Sql_cmd_set_resource_group::execute(THD *thd) {
+bool resourcegroups::Sql_cmd_set_resource_group::execute(THD &thd) {
   DBUG_TRACE;
 
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   if (check_resource_group_set_privilege(sctx)) return true;
 
   // Acquire exclusive lock on the resource group name to synchronize with hint.
   if (acquire_exclusive_mdl_for_resource_group(thd, m_name.str)) return true;
 
-  auto resource_group = check_and_load_resource_group(thd, m_name);
+  auto resource_group = check_and_load_resource_group(&thd, m_name);
   if (resource_group == nullptr) return true;
 
   if ((resource_group->type() == Type::SYSTEM_RESOURCE_GROUP) &&
@@ -656,11 +656,11 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD *thd) {
 
     auto res_grp_mgr = resourcegroups::Resource_group_mgr::instance();
     const char *resource_group_name = nullptr;
-    mysql_mutex_lock(&thd->LOCK_thd_data);
-    auto cur_res_grp = thd->resource_group_ctx()->m_cur_resource_group;
+    mysql_mutex_lock(&thd.LOCK_thd_data);
+    auto cur_res_grp = thd.resource_group_ctx()->m_cur_resource_group;
     if (cur_res_grp != nullptr)
       resource_group_name = cur_res_grp->name().c_str();
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
 
     MDL_ticket *ticket = nullptr;
     if (resource_group_name != nullptr &&
@@ -679,10 +679,10 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD *thd) {
       return true;
     }
 
-    mysql_mutex_lock(&thd->LOCK_thd_data);
-    cur_res_grp = thd->resource_group_ctx()->m_cur_resource_group;
-    thd->resource_group_ctx()->m_cur_resource_group = resource_group;
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+    mysql_mutex_lock(&thd.LOCK_thd_data);
+    cur_res_grp = thd.resource_group_ctx()->m_cur_resource_group;
+    thd.resource_group_ctx()->m_cur_resource_group = resource_group;
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
 
     if (cur_res_grp != nullptr)
       cur_res_grp->remove_pfs_thread_id(pfs_thread_id);
@@ -695,12 +695,12 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD *thd) {
       res_grp_mgr->release_shared_mdl_for_resource_group(thd, ticket);
   } else {
     if (m_thread_id_list->size() == 1 &&
-        check_and_apply_resource_grp(thd, m_thread_id_list->at(0),
+        check_and_apply_resource_grp(&thd, m_thread_id_list->at(0),
                                      resource_group, true))
       return true;
     else
       for (const auto &thread_id : *m_thread_id_list)
-        (void)check_and_apply_resource_grp(thd, thread_id, resource_group,
+        (void)check_and_apply_resource_grp(&thd, thread_id, resource_group,
                                            false);
   }
 
@@ -708,12 +708,12 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD *thd) {
   return false;
 }
 
-bool resourcegroups::Sql_cmd_set_resource_group::prepare(THD *thd) {
+bool resourcegroups::Sql_cmd_set_resource_group::prepare(THD &thd) {
   DBUG_TRACE;
 
   if (Sql_cmd::prepare(thd)) return true;
 
-  bool rc = check_resource_group_set_privilege(thd->security_context());
+  bool rc = check_resource_group_set_privilege(thd.security_context());
 
   return rc;
 }

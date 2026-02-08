@@ -561,7 +561,7 @@ void Clone_persist_gtid::flush_gtids(THD *thd) {
     m_compression_gtid_counter = 0;
     /* Write non-innodb GTIDs before compression. */
     write_other_gtids();
-    err = gtid_table_persistor->compress(thd);
+    err = gtid_table_persistor->compress(*thd);
   }
   if (err != 0) {
     ib::error(ER_IB_CLONE_GTID_PERSIST) << "Error persisting GTIDs to table";
@@ -650,7 +650,7 @@ void Clone_persist_gtid::periodic_write() {
   }
 
   m_active.store(false);
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
   m_thread_active.store(false);
 }
 

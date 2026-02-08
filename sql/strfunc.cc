@@ -267,7 +267,7 @@ size_t strconvert(const CHARSET_INFO *from_cs, const char *from,
   return static_cast<size_t>(to - to_start);
 }
 
-char *set_to_string(THD *thd, LEX_STRING *result, ulonglong set,
+char *set_to_string(const THD &thd, LEX_STRING *result, ulonglong set,
                     const char *lib[], bool quoted) {
   char buff[STRING_BUFFER_USUAL_SIZE * 8];
   String tmp(buff, sizeof(buff), &my_charset_latin1);
@@ -286,7 +286,7 @@ char *set_to_string(THD *thd, LEX_STRING *result, ulonglong set,
     }
 
   if (tmp.length()) {
-    result->str = thd->strmake(tmp.ptr(), tmp.length() - 1);
+    result->str = thd.strmake(tmp.ptr(), tmp.length() - 1);
     result->length = tmp.length() - 1;
   } else {
     result->str = const_cast<char *>("");
@@ -295,12 +295,12 @@ char *set_to_string(THD *thd, LEX_STRING *result, ulonglong set,
   return result->str;
 }
 
-char *set_to_string(THD *thd, LEX_STRING *result, ulonglong set,
+char *set_to_string(const THD &thd, LEX_STRING *result, ulonglong set,
                     const char *lib[]) {
   return set_to_string(thd, result, set, lib, false);
 }
 
-char *flagset_to_string(THD *thd, LEX_STRING *result, ulonglong set,
+char *flagset_to_string(const THD &thd, LEX_STRING *result, ulonglong set,
                         const char *lib[]) {
   char buff[STRING_BUFFER_USUAL_SIZE * 8];
   String tmp(buff, sizeof(buff), &my_charset_latin1);
@@ -316,7 +316,7 @@ char *flagset_to_string(THD *thd, LEX_STRING *result, ulonglong set,
     tmp.append(set & 1 ? "=on," : "=off,");
   }
 
-  result->str = thd->strmake(tmp.ptr(), tmp.length() - 1);
+  result->str = thd.strmake(tmp.ptr(), tmp.length() - 1);
   result->length = tmp.length() - 1;
 
   return result->str;

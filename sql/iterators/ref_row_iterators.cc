@@ -74,7 +74,7 @@ using std::pair;
 static inline pair<uchar *, key_part_map> FindKeyBufferAndMap(
     const Index_lookup *ref);
 
-ConstIterator::ConstIterator(THD *thd, TABLE *table, Index_lookup *table_ref,
+ConstIterator::ConstIterator(THD &thd, TABLE *table, Index_lookup *table_ref,
                              ha_rows *examined_rows)
     : TableRowIterator(thd, table),
       m_ref(table_ref),
@@ -107,7 +107,7 @@ int ConstIterator::DoRead() {
   return err;
 }
 
-EQRefIterator::EQRefIterator(THD *thd, TABLE *table, Index_lookup *ref,
+EQRefIterator::EQRefIterator(THD &thd, TABLE *table, Index_lookup *ref,
                              ha_rows *examined_rows)
     : TableRowIterator(thd, table),
       m_ref(ref),
@@ -180,7 +180,7 @@ int EQRefIterator::DoRead() {
     memcpy(m_ref->key_buff2, m_ref->key_buff, m_ref->key_length);
 
   // Create new key for lookup
-  m_ref->key_err = construct_lookup(thd(), table(), m_ref);
+  m_ref->key_err = construct_lookup(*thd(), table(), m_ref);
   if (m_ref->key_err) {
     table()->set_no_row();
     return -1;
@@ -248,7 +248,7 @@ void EQRefIterator::UnlockRow() {
   if (m_ref->use_count) m_ref->use_count--;
 }
 
-PushedJoinRefIterator::PushedJoinRefIterator(THD *thd, TABLE *table,
+PushedJoinRefIterator::PushedJoinRefIterator(THD &thd, TABLE *table,
                                              Index_lookup *ref, bool use_order,
                                              bool is_unique,
                                              ha_rows *examined_rows)
@@ -284,7 +284,7 @@ int PushedJoinRefIterator::DoRead() {
       return -1;
     }
 
-    if (construct_lookup(thd(), table(), m_ref)) {
+    if (construct_lookup(*thd(), table(), m_ref)) {
       table()->set_no_row();
       return -1;
     }
@@ -372,7 +372,7 @@ int RefIterator<false>::DoRead() {  // Forward read.
       table()->set_no_row();
       return -1;
     }
-    if (construct_lookup(thd(), table(), m_ref)) {
+    if (construct_lookup(*thd(), table(), m_ref)) {
       table()->set_no_row();
       return -1;
     }
@@ -425,7 +425,7 @@ int RefIterator<true>::DoRead() {  // Reverse read.
       table()->set_no_row();
       return -1;
     }
-    if (construct_lookup(thd(), table(), m_ref)) {
+    if (construct_lookup(*thd(), table(), m_ref)) {
       table()->set_no_row();
       return -1;
     }
@@ -473,13 +473,13 @@ template class RefIterator<true>;
 template class RefIterator<false>;
 //! @endcond
 
-DynamicRangeIterator::DynamicRangeIterator(THD *thd, TABLE *table,
+DynamicRangeIterator::DynamicRangeIterator(THD &thd, TABLE *table,
                                            QEP_TAB *qep_tab,
                                            ha_rows *examined_rows)
     : TableRowIterator(thd, table),
       m_qep_tab(qep_tab),
       m_mem_root(key_memory_test_quick_select_exec,
-                 thd->variables.range_alloc_block_size),
+                 thd.variables.range_alloc_block_size),
       m_examined_rows(examined_rows) {}
 
 DynamicRangeIterator::~DynamicRangeIterator() {
@@ -541,7 +541,7 @@ bool DynamicRangeIterator::DoInit() {
 
   AccessPath *range_scan;
 
-  int rc = test_quick_select(thd(), &m_mem_root, &m_mem_root, m_qep_tab->keys(),
+  int rc = test_quick_select(*thd(), &m_mem_root, &m_mem_root, m_qep_tab->keys(),
                              const_tables, read_tables, HA_POS_ERROR,
                              false,  // don't force quick range
                              ORDER_NOT_RELEVANT, m_qep_tab->table(),
@@ -558,7 +558,7 @@ bool DynamicRangeIterator::DoInit() {
   if (range_scan == nullptr) {
     m_qep_tab->set_type(JT_ALL);
   } else {
-    qck = CreateIteratorFromAccessPath(thd(), &m_mem_root, range_scan,
+    qck = CreateIteratorFromAccessPath(*thd(), &m_mem_root, range_scan,
                                        /*join=*/nullptr,
                                        /*eligible_for_batch_mode=*/false);
     if (qck == nullptr || thd()->is_error()) {
@@ -578,7 +578,7 @@ bool DynamicRangeIterator::DoInit() {
     m_iterator = std::move(qck);
   } else {
     m_iterator = NewIterator<TableScanIterator>(
-        thd(), &m_mem_root, table(), m_qep_tab->position()->rows_fetched,
+        *thd(), &m_mem_root, table(), m_qep_tab->position()->rows_fetched,
         m_examined_rows);
   }
   return m_iterator->Init();
@@ -592,7 +592,7 @@ int DynamicRangeIterator::DoRead() {
   }
 }
 
-FullTextSearchIterator::FullTextSearchIterator(THD *thd, TABLE *table,
+FullTextSearchIterator::FullTextSearchIterator(THD &thd, TABLE *table,
                                                Index_lookup *ref,
                                                Item_func_match *ft_func,
                                                bool use_order, bool use_limit,
@@ -610,7 +610,7 @@ FullTextSearchIterator::FullTextSearchIterator(THD *thd, TABLE *table,
   // hand, maintains alternative plans with and without index scans throughout
   // the planning, and doesn't determine whether it should use the indexed or
   // non-indexed plan until the full query plan has been constructed.
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // Should not already be enabled.
     assert(!ft_func->score_from_index_scan);
     // Should operate on the main object.
@@ -685,7 +685,7 @@ int FullTextSearchIterator::DoRead() {
   Reading of key with key reference and one part that may be NULL.
 */
 
-RefOrNullIterator::RefOrNullIterator(THD *thd, TABLE *table, Index_lookup *ref,
+RefOrNullIterator::RefOrNullIterator(THD &thd, TABLE *table, Index_lookup *ref,
                                      bool use_order, double expected_rows,
                                      ha_rows *examined_rows)
     : TableRowIterator(thd, table),
@@ -716,7 +716,7 @@ int RefOrNullIterator::DoRead() {
     /* Perform "Late NULLs Filtering" (see internals manual for explanations)
      */
     if (m_ref->impossible_null_ref() ||
-        construct_lookup(thd(), table(), m_ref)) {
+        construct_lookup(*thd(), table(), m_ref)) {
       // Skip searching for non-NULL rows; go straight to NULL rows.
       *m_ref->null_ref_key = true;
     }
@@ -767,7 +767,7 @@ RefOrNullIterator::~RefOrNullIterator() {
 }
 
 AlternativeIterator::AlternativeIterator(
-    THD *thd, TABLE *table, unique_ptr_destroy_only<RowIterator> source,
+    THD &thd, TABLE *table, unique_ptr_destroy_only<RowIterator> source,
     unique_ptr_destroy_only<RowIterator> table_scan_iterator, Index_lookup *ref)
     : RowIterator(thd),
       m_source_iterator(std::move(source)),
@@ -866,7 +866,7 @@ int UnqualifiedCountIterator::DoRead() {
   // If we are outputting to a temporary table, we need to copy the results
   // into it here. It is also used for nonaggregated items, even when there are
   // no temporary tables involved.
-  if (copy_funcs(&m_join->tmp_table_param, m_join->thd)) {
+  if (copy_funcs(&m_join->tmp_table_param, *m_join->thd)) {
     return 1;
   }
 
@@ -904,7 +904,7 @@ int ZeroRowsAggregatedIterator::DoRead() {
 }
 
 TableValueConstructorIterator::TableValueConstructorIterator(
-    THD *thd, ha_rows *examined_rows,
+    THD &thd, ha_rows *examined_rows,
     const mem_root_deque<mem_root_deque<Item *> *> &row_value_list,
     Mem_root_array<Item_values_column *> *output_refs)
     : RowIterator(thd),

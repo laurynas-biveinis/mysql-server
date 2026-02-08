@@ -229,7 +229,7 @@ class Sys_var_integer : public sys_var {
     assert(def_val % block_size == 0);
     assert(option.max_value % block_size == 0);
   }
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     bool fixed = false;
     longlong v;
     ulonglong uv;
@@ -297,25 +297,25 @@ class Sys_var_integer : public sys_var {
         thd, name.str, var->save_result.ulonglong_value != (ulonglong)v,
         var->value->unsigned_flag, v);
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     session_var(thd, T) = static_cast<T>(var->save_result.ulonglong_value);
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     global_var(T) = static_cast<T>(var->save_result.ulonglong_value);
     return false;
   }
   bool check_update_type(Item_result type) override {
     return type != INT_RESULT;
   }
-  void session_save_default(THD *thd, set_var *var) override {
+  void session_save_default(THD &thd, set_var *var) override {
     var->save_result.ulonglong_value = static_cast<ulonglong>(
       *pointer_cast<const T *>(global_value_ptr(thd, {})));
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = option.def_value;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     if (SIGNED)
       longlong10_to_str((longlong)var->save_result.ulonglong_value,
                         def_val, -10);
@@ -416,7 +416,7 @@ class Sys_var_alias : public sys_var {
     m_base_var.set_is_plugin(is_plugin);
   }
   bool is_non_persistent() override { return m_base_var.is_non_persistent(); }
-  void saved_value_to_string(THD *thd, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &thd, set_var *var, char *def_val) override {
     return m_base_var.saved_value_to_string(thd, var, def_val);
   }
   bool check_update_type(Item_result type) override {
@@ -439,33 +439,33 @@ class Sys_var_alias : public sys_var {
   ulonglong get_timestamp() const override {
     return m_base_var.get_timestamp();
   }
-  void set_user_host(THD *thd) override { m_base_var.set_user_host(thd); }
+  void set_user_host(THD &thd) override { m_base_var.set_user_host(thd); }
   void set_timestamp() override { m_base_var.set_timestamp(); }
   void set_timestamp(ulonglong ts) override { m_base_var.set_timestamp(ts); }
 
  private:
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     return m_base_var.do_check(thd, var);
   }
-  void session_save_default(THD *thd, set_var *var) override {
+  void session_save_default(THD &thd, set_var *var) override {
     return m_base_var.session_save_default(thd, var);
   }
-  void global_save_default(THD *thd, set_var *var) override {
+  void global_save_default(THD &thd, set_var *var) override {
     return m_base_var.global_save_default(thd, var);
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     return m_base_var.session_update(thd, var);
   }
-  bool global_update(THD *thd, set_var *var) override {
+  bool global_update(THD &thd, set_var *var) override {
     return m_base_var.global_update(thd, var);
   }
 
  protected:
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view keycache_name) override {
     return m_base_var.session_value_ptr(running_thd, target_thd, keycache_name);
   }
-  const uchar *global_value_ptr(THD *thd,
+  const uchar *global_value_ptr(THD &thd,
                                 std::string_view keycache_name) override {
     return m_base_var.global_value_ptr(thd, keycache_name);
   }
@@ -588,7 +588,7 @@ class Sys_var_typelib : public sys_var {
     typelib.type_lengths = nullptr;  // only used by Fields_enum and Field_set
     option.typelib = &typelib;
   }
-  bool do_check(THD *, set_var *var) override  // works for enums and bool
+  bool do_check(THD &, set_var *var) override  // works for enums and bool
   {
     char buff[STRING_BUFFER_USUAL_SIZE];
     String str(buff, sizeof(buff), system_charset_info), *res;
@@ -648,31 +648,31 @@ class Sys_var_enum : public Sys_var_typelib {
     assert(def_val < typelib.count);
     assert(size == sizeof(ulong));
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     session_var(thd, ulong) =
         static_cast<ulong>(var->save_result.ulonglong_value);
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     global_var(ulong) = static_cast<ulong>(var->save_result.ulonglong_value);
     return false;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = global_var(ulong);
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = option.def_value;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     // Copy the symbolic name, not the numeric value.
     strcpy(def_val, typelib.type_names[var->save_result.ulonglong_value]);
   }
-  const uchar *session_value_ptr(THD *, THD *target_thd,
+  const uchar *session_value_ptr(THD &, THD &target_thd,
                                  std::string_view) override {
     return pointer_cast<const uchar *>(
         typelib.type_names[session_var(target_thd, ulong)]);
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     return pointer_cast<const uchar *>(typelib.type_names[global_var(ulong)]);
   }
 };
@@ -701,23 +701,23 @@ class Sys_var_bool : public Sys_var_typelib {
     assert(getopt.arg_type == OPT_ARG || getopt.id == -1);
     assert(size == sizeof(bool));
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     session_var(thd, bool) =
         static_cast<bool>(var->save_result.ulonglong_value);
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     global_var(bool) = static_cast<bool>(var->save_result.ulonglong_value);
     return false;
   }
-  void session_save_default(THD *thd, set_var *var) override {
+  void session_save_default(THD &thd, set_var *var) override {
     var->save_result.ulonglong_value = static_cast<ulonglong>(
         *pointer_cast<const bool *>(global_value_ptr(thd, {})));
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = option.def_value;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     longlong10_to_str((longlong)var->save_result.ulonglong_value, def_val, 10);
   }
 };
@@ -882,7 +882,7 @@ class Sys_var_multi_enum : public sys_var {
     return nullptr;
   }
 
-  bool do_check(THD *, set_var *var) override {
+  bool do_check(THD &, set_var *var) override {
     DBUG_TRACE;
     char buff[STRING_BUFFER_USUAL_SIZE];
     String str(buff, sizeof(buff), system_charset_info), *res;
@@ -913,7 +913,7 @@ class Sys_var_multi_enum : public sys_var {
   bool check_update_type(Item_result type) override {
     return type != INT_RESULT && type != STRING_RESULT;
   }
-  bool session_update(THD *, set_var *) override {
+  bool session_update(THD &, set_var *) override {
     DBUG_TRACE;
     assert(0);
     /*
@@ -925,7 +925,7 @@ class Sys_var_multi_enum : public sys_var {
     */
     return false;
   }
-  bool global_update(THD *, set_var *) override {
+  bool global_update(THD &, set_var *) override {
     DBUG_TRACE;
     assert(0);
     /*
@@ -938,7 +938,7 @@ class Sys_var_multi_enum : public sys_var {
     */
     return false;
   }
-  void session_save_default(THD *, set_var *) override {
+  void session_save_default(THD &, set_var *) override {
     DBUG_TRACE;
     assert(0);
     /*
@@ -951,18 +951,18 @@ class Sys_var_multi_enum : public sys_var {
     */
     return;
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     DBUG_TRACE;
     const int value = find_value((char *)option.def_value);
     assert(value != -1);
     var->save_result.ulonglong_value = value;
     return;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     longlong10_to_str((longlong)var->save_result.ulonglong_value, def_val, 10);
   }
 
-  const uchar *session_value_ptr(THD *, THD *, std::string_view) override {
+  const uchar *session_value_ptr(THD &, THD &, std::string_view) override {
     DBUG_TRACE;
     assert(0);
     /*
@@ -973,7 +973,7 @@ class Sys_var_multi_enum : public sys_var {
     */
     return nullptr;
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     DBUG_TRACE;
     return pointer_cast<const uchar *>(aliases[global_var(ulong)].alias);
   }
@@ -1032,7 +1032,7 @@ class Sys_var_charptr : public sys_var {
     flags &= ~ALLOCATED;
   }
 
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     char buff[STRING_BUFFER_USUAL_SIZE], buff2[STRING_BUFFER_USUAL_SIZE];
     String str(buff, sizeof(buff), charset(thd));
     String str2(buff2, sizeof(buff2), charset(thd)), *res;
@@ -1049,31 +1049,31 @@ class Sys_var_charptr : public sys_var {
         res = &str2;
       }
       var->save_result.string_value.str =
-          thd->strmake(res->ptr(), res->length());
+          thd.strmake(res->ptr(), res->length());
       var->save_result.string_value.length = res->length();
     }
 
     return false;
   }
 
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     char *new_val = var->save_result.string_value.str;
     size_t new_val_len = var->save_result.string_value.length;
-    char *ptr = ((char *)&thd->variables + offset);
+    char *ptr = ((char *)&thd.variables + offset);
 
-    return thd->session_sysvar_res_mgr.update((char **)ptr, new_val,
-                                              new_val_len);
+    return thd.session_sysvar_res_mgr.update((char **)ptr, new_val,
+                                             new_val_len);
   }
 
-  bool global_update(THD *thd, set_var *var) override;
+  bool global_update(THD &thd, set_var *var) override;
 
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     char *ptr = (char *)(intptr)option.def_value;
     var->save_result.string_value.str = ptr;
     var->save_result.string_value.length = ptr ? strlen(ptr) : 0;
   }
 
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     char *ptr = (char *)(intptr)option.def_value;
     /*
      TODO: default values should not be null. Fix all and turn this into an
@@ -1089,7 +1089,7 @@ class Sys_var_charptr : public sys_var {
             : const_cast<char *>("");
     var->save_result.string_value.length = ptr ? strlen(ptr) : 0;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     memcpy(def_val, var->save_result.string_value.str,
            var->save_result.string_value.length);
   }
@@ -1108,7 +1108,7 @@ class Sys_var_version : public Sys_var_charptr {
 
   ~Sys_var_version() override = default;
 
-  const uchar *global_value_ptr(THD *thd,
+  const uchar *global_value_ptr(THD &thd,
                                 std::string_view keycache_name) override {
     const uchar *value = Sys_var_charptr::global_value_ptr(thd, keycache_name);
 
@@ -1133,29 +1133,29 @@ class Sys_var_proxy_user : public sys_var {
     is_os_charset = is_os_charset_arg == IN_FS_CHARSET;
     option.var_type = GET_STR;
   }
-  bool do_check(THD *, set_var *) override {
+  bool do_check(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  bool session_update(THD *, set_var *) override {
+  bool session_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  bool global_update(THD *, set_var *) override {
+  bool global_update(THD &, set_var *) override {
     assert(false);
     return false;
   }
-  void session_save_default(THD *, set_var *) override { assert(false); }
-  void global_save_default(THD *, set_var *) override { assert(false); }
-  void saved_value_to_string(THD *, set_var *, char *) override {
+  void session_save_default(THD &, set_var *) override { assert(false); }
+  void global_save_default(THD &, set_var *) override { assert(false); }
+  void saved_value_to_string(THD &, set_var *, char *) override {
     assert(false);
   }
   bool check_update_type(Item_result) override { return true; }
 
  protected:
-  const uchar *session_value_ptr(THD *, THD *target_thd,
+  const uchar *session_value_ptr(THD &, THD &target_thd,
                                  std::string_view) override {
-    const char *proxy_user = target_thd->security_context()->proxy_user().str;
+    const char *proxy_user = target_thd.security_context()->proxy_user().str;
     return proxy_user[0] ? pointer_cast<const uchar *>(proxy_user) : nullptr;
   }
 };
@@ -1167,10 +1167,10 @@ class Sys_var_external_user : public Sys_var_proxy_user {
       : Sys_var_proxy_user(name_arg, comment_arg, is_os_charset_arg) {}
 
  protected:
-  const uchar *session_value_ptr(THD *, THD *target_thd,
+  const uchar *session_value_ptr(THD &, THD &target_thd,
                                  std::string_view) override {
     const LEX_CSTRING external_user =
-        target_thd->security_context()->external_user();
+        target_thd.security_context()->external_user();
     return external_user.length ? pointer_cast<const uchar *>(external_user.str)
                                 : nullptr;
   }
@@ -1207,7 +1207,7 @@ class Sys_var_lexstring : public Sys_var_charptr {
     assert(size == sizeof(LEX_STRING));
     *const_cast<SHOW_TYPE *>(&show_val_type) = SHOW_LEX_STRING;
   }
-  bool global_update(THD *thd, set_var *var) override {
+  bool global_update(THD &thd, set_var *var) override {
     if (Sys_var_charptr::global_update(thd, var)) return true;
     global_var(LEX_STRING).length = var->save_result.string_value.length;
     return false;
@@ -1241,7 +1241,7 @@ class Sys_var_dbug : public sys_var {
                 parse_flag) {
     option.var_type = GET_NO_ARG;
   }
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     char buff[STRING_BUFFER_USUAL_SIZE];
     String str(buff, sizeof(buff), system_charset_info), *res;
 
@@ -1249,10 +1249,10 @@ class Sys_var_dbug : public sys_var {
       var->save_result.string_value.str = const_cast<char *>("");
     else
       var->save_result.string_value.str =
-          thd->strmake(res->ptr(), res->length());
+          thd.strmake(res->ptr(), res->length());
     return false;
   }
-  bool session_update(THD *, set_var *var) override {
+  bool session_update(THD &, set_var *var) override {
     const char *val = var->save_result.string_value.str;
     if (!var->value)
       DBUG_POP();
@@ -1260,30 +1260,30 @@ class Sys_var_dbug : public sys_var {
       DBUG_SET(val);
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     const char *val = var->save_result.string_value.str;
     DBUG_SET_INITIAL(val);
     return false;
   }
-  void session_save_default(THD *, set_var *) override {}
-  void global_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *) override {}
+  void global_save_default(THD &, set_var *var) override {
     char *ptr = (char *)(intptr)option.def_value;
     var->save_result.string_value.str = ptr;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     memcpy(def_val, var->save_result.string_value.str,
            var->save_result.string_value.length);
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *,
+  const uchar *session_value_ptr(THD &running_thd, THD &,
                                  std::string_view) override {
     char buf[512];
     DBUG_EXPLAIN(buf, sizeof(buf));
-    return (uchar *)running_thd->mem_strdup(buf);
+    return (uchar *)running_thd.mem_strdup(buf);
   }
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
     char buf[512];
     DBUG_EXPLAIN_INITIAL(buf, sizeof(buf));
-    return (uchar *)thd->mem_strdup(buf);
+    return (uchar *)thd.mem_strdup(buf);
   }
   bool check_update_type(Item_result type) override {
     return type != STRING_RESULT;
@@ -1332,7 +1332,7 @@ class Sys_var_keycache : public Sys_var_ulonglong {
     keycache_var(dflt_key_cache, off) = def_val;
     assert(scope() == GLOBAL);
   }
-  bool global_update(THD *thd, set_var *var) override {
+  bool global_update(THD &thd, set_var *var) override {
     const ulonglong new_value = var->save_result.ulonglong_value;
 
     assert(var->m_var_tracker.is_keycache_var());
@@ -1363,9 +1363,9 @@ class Sys_var_keycache : public Sys_var_ulonglong {
     */
     if (key_cache->in_init) return true;
 
-    return keycache_update(thd, key_cache, offset, new_value);
+    return keycache_update(&thd, key_cache, offset, new_value);
   }
-  const uchar *global_value_ptr(THD *thd,
+  const uchar *global_value_ptr(THD &thd,
                                 std::string_view keycache_name) override {
     if (!keycache_name.empty())
       push_warning_printf(thd, Sql_condition::SL_WARNING,
@@ -1413,7 +1413,7 @@ class Sys_var_double : public sys_var {
     assert(max_val >= def_val);
     assert(size == sizeof(double));
   }
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     bool fixed;
     const double v = var->value->val_real();
     var->save_result.double_value =
@@ -1421,24 +1421,24 @@ class Sys_var_double : public sys_var {
 
     return throw_bounds_warning(thd, name.str, fixed, v);
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     session_var(thd, double) = var->save_result.double_value;
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     global_var(double) = var->save_result.double_value;
     return false;
   }
   bool check_update_type(Item_result type) override {
     return type != INT_RESULT && type != REAL_RESULT && type != DECIMAL_RESULT;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->save_result.double_value = global_var(double);
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     var->save_result.double_value = getopt_ulonglong2double(option.def_value);
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     my_fcvt(var->save_result.double_value, 6, def_val, nullptr);
   }
 };
@@ -1465,7 +1465,7 @@ class Sys_var_test_flag : public Sys_var_bool {
                      NO_CMD_LINE, DEFAULT(false)) {
     test_flag_mask = mask;
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     test_flag_value = ((test_flags & test_flag_mask) > 0);
     return (uchar *)&test_flag_value;
   }
@@ -1494,9 +1494,9 @@ class Sys_var_max_user_conn : public Sys_var_uint {
       : Sys_var_uint(name_arg, comment, SESSION, off, size, getopt, min_val,
                      max_val, def_val, block_size, lock, binlog_status_arg,
                      on_check_func, on_update_func, substitute) {}
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view keycache_name) override {
-    const USER_CONN *uc = target_thd->get_user_connect();
+    const USER_CONN *uc = target_thd.get_user_connect();
     if (uc && uc->user_resources.user_conn)
       return pointer_cast<const uchar *>(&(uc->user_resources.user_conn));
     return global_value_ptr(running_thd, keycache_name);
@@ -1541,7 +1541,7 @@ class Sys_var_flagset : public Sys_var_typelib {
     assert(strcmp(values[typelib.count - 1], "default") == 0);
     assert(size == sizeof(ulonglong));
   }
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     char buff[STRING_BUFFER_USUAL_SIZE];
     String str(buff, sizeof(buff), system_charset_info), *res;
     ulonglong default_value, current_value;
@@ -1580,32 +1580,32 @@ class Sys_var_flagset : public Sys_var_typelib {
 
     return false;
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     session_var(thd, ulonglong) = var->save_result.ulonglong_value;
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     global_var(ulonglong) = var->save_result.ulonglong_value;
     return false;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = global_var(ulonglong);
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = option.def_value;
   }
-  void saved_value_to_string(THD *thd, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &thd, set_var *var, char *def_val) override {
     strcpy(def_val,
            flagset_to_string(thd, nullptr, var->save_result.ulonglong_value,
                              typelib.type_names));
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view) override {
     return (uchar *)flagset_to_string(running_thd, nullptr,
                                       session_var(target_thd, ulonglong),
                                       typelib.type_names);
   }
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
     return (uchar *)flagset_to_string(thd, nullptr, global_var(ulonglong),
                                       typelib.type_names);
   }
@@ -1640,7 +1640,7 @@ class Sys_var_set : public Sys_var_typelib {
     assert(def_val < MAX_SET(typelib.count));
     assert(size == sizeof(ulonglong));
   }
-  bool do_check(THD *, set_var *var) override {
+  bool do_check(THD &, set_var *var) override {
     char buff[STRING_BUFFER_USUAL_SIZE];
     String str(buff, sizeof(buff), system_charset_info), *res;
 
@@ -1677,32 +1677,32 @@ class Sys_var_set : public Sys_var_typelib {
 
     return false;
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     session_var(thd, ulonglong) = var->save_result.ulonglong_value;
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     global_var(ulonglong) = var->save_result.ulonglong_value;
     return false;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = global_var(ulonglong);
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = option.def_value;
   }
-  void saved_value_to_string(THD *thd, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &thd, set_var *var, char *def_val) override {
     strcpy(def_val,
            set_to_string(thd, nullptr, var->save_result.ulonglong_value,
                          typelib.type_names));
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view) override {
     return (uchar *)set_to_string(running_thd, nullptr,
                                   session_var(target_thd, ulonglong),
                                   typelib.type_names);
   }
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
     return (uchar *)set_to_string(thd, nullptr, global_var(ulonglong),
                                   typelib.type_names);
   }
@@ -1743,7 +1743,7 @@ class Sys_var_plugin : public sys_var {
     assert(size == sizeof(plugin_ref));
     assert(getopt.id == -1);  // force NO_CMD_LINE
   }
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     char buff[STRING_BUFFER_USUAL_SIZE];
     String str(buff, sizeof(buff), system_charset_info), *res;
 
@@ -1755,9 +1755,9 @@ class Sys_var_plugin : public sys_var {
 
     // special code for storage engines (e.g. to handle historical aliases)
     if (plugin_type == MYSQL_STORAGE_ENGINE_PLUGIN)
-      plugin = ha_resolve_by_name(thd, &pname_cstr, false);
+      plugin = ha_resolve_by_name(&thd, &pname_cstr, false);
     else {
-      plugin = my_plugin_lock_by_name(thd, pname_cstr, plugin_type);
+      plugin = my_plugin_lock_by_name(&thd, pname_cstr, plugin_type);
     }
 
     if (!plugin) {
@@ -1788,19 +1788,19 @@ class Sys_var_plugin : public sys_var {
       plugin_unlock(nullptr, oldval);
     }
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     do_update((plugin_ref *)session_var_ptr(thd), var->save_result.plugin);
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     do_update((plugin_ref *)global_var_ptr(), var->save_result.plugin);
     return false;
   }
-  void session_save_default(THD *thd, set_var *var) override {
+  void session_save_default(THD &thd, set_var *var) override {
     plugin_ref plugin = global_var(plugin_ref);
-    var->save_result.plugin = my_plugin_lock(thd, &plugin);
+    var->save_result.plugin = my_plugin_lock(&thd, &plugin);
   }
-  void global_save_default(THD *thd, set_var *var) override {
+  void global_save_default(THD &thd, set_var *var) override {
     LEX_CSTRING pname;
     char **default_value = reinterpret_cast<char **>(option.def_value);
     pname.str = *default_value;
@@ -1808,31 +1808,31 @@ class Sys_var_plugin : public sys_var {
 
     plugin_ref plugin;
     if (plugin_type == MYSQL_STORAGE_ENGINE_PLUGIN)
-      plugin = ha_resolve_by_name(thd, &pname, false);
+      plugin = ha_resolve_by_name(&thd, &pname, false);
     else {
-      plugin = my_plugin_lock_by_name(thd, pname, plugin_type);
+      plugin = my_plugin_lock_by_name(&thd, pname, plugin_type);
     }
     assert(plugin);
 
-    var->save_result.plugin = my_plugin_lock(thd, &plugin);
+    var->save_result.plugin = my_plugin_lock(&thd, &plugin);
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     strncpy(def_val, plugin_name(var->save_result.plugin)->str,
             plugin_name(var->save_result.plugin)->length);
   }
   bool check_update_type(Item_result type) override {
     return type != STRING_RESULT;
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view) override {
     plugin_ref plugin = session_var(target_thd, plugin_ref);
-    return (uchar *)(plugin ? running_thd->strmake(plugin_name(plugin)->str,
+    return (uchar *)(plugin ? running_thd.strmake(plugin_name(plugin)->str,
                                                    plugin_name(plugin)->length)
                             : nullptr);
   }
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
     plugin_ref plugin = global_var(plugin_ref);
-    return (uchar *)(plugin ? thd->strmake(plugin_name(plugin)->str,
+    return (uchar *)(plugin ? thd.strmake(plugin_name(plugin)->str,
                                            plugin_name(plugin)->length)
                             : nullptr);
   }
@@ -1858,7 +1858,7 @@ class Sys_var_debug_sync : public sys_var {
     assert(scope() == ONLY_SESSION);
     option.var_type = GET_NO_ARG;
   }
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     char buff[STRING_BUFFER_USUAL_SIZE];
     String str(buff, sizeof(buff), system_charset_info), *res;
 
@@ -1866,29 +1866,29 @@ class Sys_var_debug_sync : public sys_var {
       var->save_result.string_value.str = const_cast<char *>("");
     else
       var->save_result.string_value.str =
-          thd->strmake(res->ptr(), res->length());
+          thd.strmake(res->ptr(), res->length());
     return false;
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     return debug_sync_update(thd, var->save_result.string_value.str);
   }
-  bool global_update(THD *, set_var *) override {
+  bool global_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->save_result.string_value.str = const_cast<char *>("");
     var->save_result.string_value.length = 0;
   }
-  void global_save_default(THD *, set_var *) override { assert(false); }
-  void saved_value_to_string(THD *, set_var *, char *) override {
+  void global_save_default(THD &, set_var *) override { assert(false); }
+  void saved_value_to_string(THD &, set_var *, char *) override {
     assert(false);
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *,
+  const uchar *session_value_ptr(THD &running_thd, THD &,
                                  std::string_view) override {
     return debug_sync_value_ptr(running_thd);
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     assert(false);
     return nullptr;
   }
@@ -1948,34 +1948,34 @@ class Sys_var_bit : public Sys_var_typelib {
     assert(getopt.id == -1);  // force NO_CMD_LINE
     assert(size == sizeof(ulonglong));
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     set(session_var_ptr(thd), var->save_result.ulonglong_value);
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     set(global_var_ptr(), var->save_result.ulonglong_value);
     return false;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = global_var(ulonglong) & bitmask;
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     var->save_result.ulonglong_value = option.def_value;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     longlong10_to_str((longlong)var->save_result.ulonglong_value, def_val, 10);
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view) override {
-    running_thd->sys_var_tmp.bool_value = static_cast<bool>(
+    running_thd.sys_var_tmp.bool_value = static_cast<bool>(
         reverse_semantics ^
         ((session_var(target_thd, ulonglong) & bitmask) != 0));
-    return (uchar *)&running_thd->sys_var_tmp.bool_value;
+    return (uchar *)&running_thd.sys_var_tmp.bool_value;
   }
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
-    thd->sys_var_tmp.bool_value = static_cast<bool>(
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
+    thd.sys_var_tmp.bool_value = static_cast<bool>(
         reverse_semantics ^ ((global_var(ulonglong) & bitmask) != 0));
-    return (uchar *)&thd->sys_var_tmp.bool_value;
+    return (uchar *)&thd.sys_var_tmp.bool_value;
   }
 };
 
@@ -2019,26 +2019,26 @@ class Sys_var_session_special : public Sys_var_ulonglong {
     assert(scope() == ONLY_SESSION);
     assert(getopt.id == -1);  // NO_CMD_LINE, because the offset is fake
   }
-  bool session_update(THD *thd, set_var *var) override {
-    return update_func(thd, var);
+  bool session_update(THD &thd, set_var *var) override {
+    return update_func(&thd, var);
   }
-  bool global_update(THD *, set_var *) override {
+  bool global_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->value = nullptr;
   }
-  void global_save_default(THD *, set_var *) override { assert(false); }
-  void saved_value_to_string(THD *, set_var *, char *) override {
+  void global_save_default(THD &, set_var *) override { assert(false); }
+  void saved_value_to_string(THD &, set_var *, char *) override {
     assert(false);
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view) override {
-    running_thd->sys_var_tmp.ulonglong_value = read_func(target_thd);
-    return (uchar *)&running_thd->sys_var_tmp.ulonglong_value;
+    running_thd.sys_var_tmp.ulonglong_value = read_func(&target_thd);
+    return (uchar *)&running_thd.sys_var_tmp.ulonglong_value;
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     assert(false);
     return nullptr;
   }
@@ -2071,26 +2071,26 @@ class Sys_var_session_special_double : public Sys_var_double {
     assert(scope() == ONLY_SESSION);
     assert(getopt.id == -1);  // NO_CMD_LINE, because the offset is fake
   }
-  bool session_update(THD *thd, set_var *var) override {
-    return update_func(thd, var);
+  bool session_update(THD &thd, set_var *var) override {
+    return update_func(&thd, var);
   }
-  bool global_update(THD *, set_var *) override {
+  bool global_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->value = nullptr;
   }
-  void global_save_default(THD *, set_var *) override { assert(false); }
-  void saved_value_to_string(THD *, set_var *, char *) override {
+  void global_save_default(THD &, set_var *) override { assert(false); }
+  void saved_value_to_string(THD &, set_var *, char *) override {
     assert(false);
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view) override {
-    running_thd->sys_var_tmp.double_value = read_func(target_thd);
-    return (uchar *)&running_thd->sys_var_tmp.double_value;
+    running_thd.sys_var_tmp.double_value = read_func(&target_thd);
+    return (uchar *)&running_thd.sys_var_tmp.double_value;
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     assert(false);
     return nullptr;
   }
@@ -2126,26 +2126,26 @@ class Sys_var_have : public sys_var {
     assert(on_update == nullptr);
     assert(size == sizeof(enum SHOW_COMP_OPTION));
   }
-  bool do_check(THD *, set_var *) override {
+  bool do_check(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  bool session_update(THD *, set_var *) override {
+  bool session_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  bool global_update(THD *, set_var *) override {
+  bool global_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  void session_save_default(THD *, set_var *) override {}
-  void global_save_default(THD *, set_var *) override {}
-  void saved_value_to_string(THD *, set_var *, char *) override {}
-  const uchar *session_value_ptr(THD *, THD *, std::string_view) override {
+  void session_save_default(THD &, set_var *) override {}
+  void global_save_default(THD &, set_var *) override {}
+  void saved_value_to_string(THD &, set_var *, char *) override {}
+  const uchar *session_value_ptr(THD &, THD &, std::string_view) override {
     assert(false);
     return nullptr;
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     return pointer_cast<const uchar *>(
         show_comp_option_name[global_var(enum SHOW_COMP_OPTION)]);
   }
@@ -2170,7 +2170,7 @@ class Sys_var_have_func : public Sys_var_have {
     @param substitute If the variable is deprecated what to use instead
   */
   Sys_var_have_func(const char *name_arg, const char *comment,
-                    enum SHOW_COMP_OPTION (*func)(THD *),
+                    enum SHOW_COMP_OPTION (*func)(THD &),
                     const char *substitute = nullptr)
       /*
         Note: it doesn't really matter what variable we use, as long as we are
@@ -2182,12 +2182,12 @@ class Sys_var_have_func : public Sys_var_have {
                      substitute),
         func_(func) {}
 
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
     return pointer_cast<const uchar *>(show_comp_option_name[func_(thd)]);
   }
 
  protected:
-  enum SHOW_COMP_OPTION (*func_)(THD *);
+  enum SHOW_COMP_OPTION (*func_)(THD &);
   static enum SHOW_COMP_OPTION dummy_;
 };
 /**
@@ -2231,23 +2231,23 @@ class Sys_var_struct : public sys_var {
     assert(getopt.id == -1);
     assert(size == sizeof(void *));
   }
-  bool do_check(THD *, set_var *) override { return false; }
-  bool session_update(THD *thd, set_var *var) override {
+  bool do_check(THD &, set_var *) override { return false; }
+  bool session_update(THD &thd, set_var *var) override {
     session_var(thd, const void *) = var->save_result.ptr;
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     global_var(const void *) = var->save_result.ptr;
     return false;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->save_result.ptr = global_var(void *);
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     void **default_value = reinterpret_cast<void **>(option.def_value);
     var->save_result.ptr = *default_value;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     const Struct_type *ptr =
         static_cast<const Struct_type *>(var->save_result.ptr);
     if (ptr)
@@ -2256,12 +2256,12 @@ class Sys_var_struct : public sys_var {
   bool check_update_type(Item_result type) override {
     return type != INT_RESULT && type != STRING_RESULT;
   }
-  const uchar *session_value_ptr(THD *, THD *target_thd,
+  const uchar *session_value_ptr(THD &, THD &target_thd,
                                  std::string_view) override {
     const Struct_type *ptr = session_var(target_thd, const Struct_type *);
     return ptr ? Name_getter(ptr).get_name() : nullptr;
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     const Struct_type *ptr = global_var(const Struct_type *);
     return ptr ? Name_getter(ptr).get_name() : nullptr;
   }
@@ -2294,7 +2294,7 @@ class Sys_var_tz : public sys_var {
     assert(size == sizeof(Time_zone *));
     option.var_type = GET_STR;
   }
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     char buff[MAX_TIME_ZONE_NAME_LENGTH];
     String str(buff, sizeof(buff), &my_charset_latin1);
     String *res = var->value->val_str(&str);
@@ -2308,24 +2308,24 @@ class Sys_var_tz : public sys_var {
     }
     return false;
   }
-  bool session_update(THD *thd, set_var *var) override {
+  bool session_update(THD &thd, set_var *var) override {
     session_var(thd, Time_zone *) = var->save_result.time_zone;
     return false;
   }
-  bool global_update(THD *, set_var *var) override {
+  bool global_update(THD &, set_var *var) override {
     global_var(Time_zone *) = var->save_result.time_zone;
     return false;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     var->save_result.time_zone = global_var(Time_zone *);
   }
-  void global_save_default(THD *, set_var *var) override {
+  void global_save_default(THD &, set_var *var) override {
     var->save_result.time_zone = *(Time_zone **)(intptr)option.def_value;
   }
-  void saved_value_to_string(THD *, set_var *var, char *def_val) override {
+  void saved_value_to_string(THD &, set_var *var, char *def_val) override {
     strcpy(def_val, var->save_result.time_zone->get_name()->ptr());
   }
-  const uchar *session_value_ptr(THD *, THD *target_thd,
+  const uchar *session_value_ptr(THD &, THD &target_thd,
                                  std::string_view) override {
     /*
       This is an ugly fix for replication: we don't replicate properly queries
@@ -2335,11 +2335,11 @@ class Sys_var_tz : public sys_var {
       timezone). If it's the global value which was used we can't replicate
       (binlog code stores session value only).
     */
-    target_thd->time_zone_used = true;
+    target_thd.time_zone_used = true;
     return pointer_cast<const uchar *>(
         session_var(target_thd, Time_zone *)->get_name()->ptr());
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     return pointer_cast<const uchar *>(
         global_var(Time_zone *)->get_name()->ptr());
   }
@@ -2364,7 +2364,7 @@ class Sys_var_transaction_isolation : public Sys_var_enum {
                                 on_check_function on_check_func)
       : Sys_var_enum(name_arg, comment, flag_args, off, size, getopt, values,
                      def_val, lock, binlog_status_arg, on_check_func) {}
-  bool session_update(THD *thd, set_var *var) override;
+  bool session_update(THD &thd, set_var *var) override;
 };
 
 /**
@@ -2385,7 +2385,7 @@ class Sys_var_transaction_read_only : public Sys_var_bool {
                                 on_check_function on_check_func)
       : Sys_var_bool(name_arg, comment, flag_args, off, size, getopt, def_val,
                      lock, binlog_status_arg, on_check_func) {}
-  bool session_update(THD *thd, set_var *var) override;
+  bool session_update(THD &thd, set_var *var) override;
 };
 
 /**
@@ -2403,7 +2403,7 @@ class Sys_var_enum_binlog_checksum : public Sys_var_enum {
       : Sys_var_enum(name_arg, comment, flag_args | PERSIST_AS_READ_ONLY, off,
                      size, getopt, values, def_val, lock, binlog_status_arg,
                      on_check_func, nullptr) {}
-  bool global_update(THD *thd, set_var *var) override;
+  bool global_update(THD &thd, set_var *var) override;
 };
 
 /**
@@ -2425,28 +2425,28 @@ class Sys_var_gtid_next : public sys_var {
                 parse_flag) {
     assert(size == sizeof(Gtid_specification));
   }
-  bool session_update(THD *thd, set_var *var) override;
+  bool session_update(THD &thd, set_var *var) override;
 
-  bool global_update(THD *, set_var *) override {
+  bool global_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  void session_save_default(THD *, set_var *var) override {
+  void session_save_default(THD &, set_var *var) override {
     DBUG_TRACE;
     char *ptr = (char *)(intptr)option.def_value;
     var->save_result.string_value.str = ptr;
     var->save_result.string_value.length = ptr ? strlen(ptr) : 0;
     return;
   }
-  void global_save_default(THD *, set_var *) override { assert(false); }
-  void saved_value_to_string(THD *, set_var *, char *) override {
+  void global_save_default(THD &, set_var *) override { assert(false); }
+  void saved_value_to_string(THD &, set_var *, char *) override {
     assert(false);
   }
-  bool do_check(THD *, set_var *) override { return false; }
+  bool do_check(THD &, set_var *) override { return false; }
   bool check_update_type(Item_result type) override {
     return type != STRING_RESULT;
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view) override {
     DBUG_TRACE;
     char buf[Gtid_specification::MAX_TEXT_LENGTH + 1];
@@ -2454,10 +2454,10 @@ class Sys_var_gtid_next : public sys_var {
     ((Gtid_specification *)session_var_ptr(target_thd))
         ->to_string(global_tsid_map, buf);
     global_tsid_lock->unlock();
-    char *ret = running_thd->mem_strdup(buf);
+    char *ret = running_thd.mem_strdup(buf);
     return (uchar *)ret;
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     assert(false);
     return nullptr;
   }
@@ -2486,13 +2486,13 @@ class Sys_var_gtid_set : public sys_var {
                 parse_flag) {
     assert(size == sizeof(Gtid_set_or_null));
   }
-  bool session_update(THD *thd, set_var *var);
+  bool session_update(THD &thd, set_var *var);
 
-  bool global_update(THD *thd, set_var *var) {
+  bool global_update(THD &, set_var *) {
     assert(false);
     return true;
   }
-  void session_save_default(THD *thd, set_var *var) {
+  void session_save_default(THD &, set_var *var) {
     DBUG_TRACE;
     global_tsid_lock->rdlock();
     char *ptr = (char *)(intptr)option.def_value;
@@ -2501,9 +2501,9 @@ class Sys_var_gtid_set : public sys_var {
     global_tsid_lock->unlock();
     return;
   }
-  void global_save_default(THD *thd, set_var *var) { assert(false); }
-  void saved_value_to_string(THD *, set_var *, char *) { assert(false); }
-  bool do_check(THD *thd, set_var *var) {
+  void global_save_default(THD &, set_var *) { assert(false); }
+  void saved_value_to_string(THD &, set_var *, char *) { assert(false); }
+  bool do_check(THD &thd, set_var *var) {
     DBUG_TRACE;
     String str;
     String *res = var->value->val_str(&str);
@@ -2512,7 +2512,7 @@ class Sys_var_gtid_set : public sys_var {
       return false;
     }
     assert(res->ptr() != nullptr);
-    var->save_result.string_value.str = thd->strmake(res->ptr(), res->length());
+    var->save_result.string_value.str = thd.strmake(res->ptr(), res->length());
     if (var->save_result.string_value.str == nullptr) {
       my_error(ER_OUT_OF_RESOURCES, MYF(0));  // thd->strmake failed
       return 1;
@@ -2522,7 +2522,7 @@ class Sys_var_gtid_set : public sys_var {
     return ret;
   }
   bool check_update_type(Item_result type) { return type != STRING_RESULT; }
-  uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                            const std::string &) override {
     DBUG_TRACE;
     Gtid_set_or_null *gsn = (Gtid_set_or_null *)session_var_ptr(target_thd);
@@ -2530,7 +2530,7 @@ class Sys_var_gtid_set : public sys_var {
     if (gs == nullptr) return nullptr;
     char *buf;
     global_tsid_lock->rdlock();
-    buf = (char *)running_thd->alloc(gs->get_string_length() + 1);
+    buf = (char *)running_thd.alloc(gs->get_string_length() + 1);
     if (buf)
       gs->to_string(buf);
     else
@@ -2538,7 +2538,7 @@ class Sys_var_gtid_set : public sys_var {
     global_tsid_lock->unlock();
     return (uchar *)buf;
   }
-  uchar *global_value_ptr(THD *thd, const std::string &) override {
+  uchar *global_value_ptr(THD &, const std::string &) override {
     assert(false);
     return nullptr;
   }
@@ -2565,20 +2565,20 @@ class Sys_var_charptr_func : public sys_var {
     assert(flag_arg == sys_var::GLOBAL || flag_arg == sys_var::SESSION ||
            flag_arg == sys_var::ONLY_SESSION);
   }
-  bool session_update(THD *, set_var *) override {
+  bool session_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  bool global_update(THD *, set_var *) override {
+  bool global_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
-  void session_save_default(THD *, set_var *) override { assert(false); }
-  void global_save_default(THD *, set_var *) override { assert(false); }
-  void saved_value_to_string(THD *, set_var *, char *) override {
+  void session_save_default(THD &, set_var *) override { assert(false); }
+  void global_save_default(THD &, set_var *) override { assert(false); }
+  void saved_value_to_string(THD &, set_var *, char *) override {
     assert(false);
   }
-  bool do_check(THD *, set_var *) override {
+  bool do_check(THD &, set_var *) override {
     assert(false);
     return true;
   }
@@ -2586,11 +2586,11 @@ class Sys_var_charptr_func : public sys_var {
     assert(false);
     return true;
   }
-  const uchar *session_value_ptr(THD *, THD *, std::string_view) override {
+  const uchar *session_value_ptr(THD &, THD &, std::string_view) override {
     assert(false);
     return nullptr;
   }
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     assert(false);
     return nullptr;
   }
@@ -2604,11 +2604,11 @@ class Sys_var_gtid_executed : Sys_var_charptr_func {
   Sys_var_gtid_executed(const char *name_arg, const char *comment_arg)
       : Sys_var_charptr_func(name_arg, comment_arg, GLOBAL) {}
 
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
     DBUG_TRACE;
     global_tsid_lock->wrlock();
     const Gtid_set *gs = gtid_state->get_executed_gtids();
-    char *buf = (char *)thd->alloc(gs->get_string_length() + 1);
+    char *buf = (char *)thd.alloc(gs->get_string_length() + 1);
     if (buf == nullptr)
       my_error(ER_OUT_OF_RESOURCES, MYF(0));
     else
@@ -2628,7 +2628,7 @@ class Sys_var_system_time_zone : Sys_var_charptr_func {
     is_os_charset = true;
   }
 
-  const uchar *global_value_ptr(THD *, std::string_view) override {
+  const uchar *global_value_ptr(THD &, std::string_view) override {
     DBUG_TRACE;
     time_t current_time = time(nullptr);
     DBUG_EXECUTE_IF("set_cet_before_dst", {
@@ -2664,30 +2664,30 @@ class Sys_var_gtid_purged : public sys_var {
                 binlog_status_arg, on_check_func, on_update_func, substitute,
                 parse_flag) {}
 
-  bool session_update(THD *, set_var *) override {
+  bool session_update(THD &, set_var *) override {
     assert(false);
     return true;
   }
 
-  void session_save_default(THD *, set_var *) override { assert(false); }
+  void session_save_default(THD &, set_var *) override { assert(false); }
 
-  bool global_update(THD *thd, set_var *var) override;
+  bool global_update(THD &thd, set_var *var) override;
 
-  void global_save_default(THD *, set_var *) override {
+  void global_save_default(THD &, set_var *) override {
     /* gtid_purged does not have default value */
     my_error(ER_NO_DEFAULT, MYF(0), name.str);
   }
-  void saved_value_to_string(THD *, set_var *, char *) override {
+  void saved_value_to_string(THD &, set_var *, char *) override {
     my_error(ER_NO_DEFAULT, MYF(0), name.str);
   }
 
-  bool do_check(THD *thd, set_var *var) override {
+  bool do_check(THD &thd, set_var *var) override {
     DBUG_TRACE;
     char buf[1024];
     String str(buf, sizeof(buf), system_charset_info);
     String *res = var->value->val_str(&str);
     if (!res) return true;
-    var->save_result.string_value.str = thd->strmake(res->ptr(), res->length());
+    var->save_result.string_value.str = thd.strmake(res->ptr(), res->length());
     if (!var->save_result.string_value.str) {
       my_error(ER_OUT_OF_RESOURCES, MYF(0));  // thd->strmake failed
       return true;
@@ -2703,7 +2703,7 @@ class Sys_var_gtid_purged : public sys_var {
     return type != STRING_RESULT;
   }
 
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
     DBUG_TRACE;
     const Gtid_set *gs;
     global_tsid_lock->wrlock();
@@ -2718,7 +2718,7 @@ class Sys_var_gtid_purged : public sys_var {
         improving performance.
       */
       gs = gtid_state->get_executed_gtids();
-    char *buf = (char *)thd->alloc(gs->get_string_length() + 1);
+    char *buf = (char *)thd.alloc(gs->get_string_length() + 1);
     if (buf == nullptr)
       my_error(ER_OUT_OF_RESOURCES, MYF(0));
     else
@@ -2727,7 +2727,7 @@ class Sys_var_gtid_purged : public sys_var {
     return (uchar *)buf;
   }
 
-  const uchar *session_value_ptr(THD *, THD *, std::string_view) override {
+  const uchar *session_value_ptr(THD &, THD &, std::string_view) override {
     assert(false);
     return nullptr;
   }
@@ -2739,24 +2739,24 @@ class Sys_var_gtid_owned : Sys_var_charptr_func {
       : Sys_var_charptr_func(name_arg, comment_arg, SESSION) {}
 
  public:
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view) override {
     DBUG_TRACE;
     char *buf = nullptr;
-    const bool remote = (target_thd != running_thd);
+    const bool remote = (&target_thd != &running_thd);
 
-    if (target_thd->owned_gtid.sidno == 0)
-      return (uchar *)running_thd->mem_strdup("");
-    else if (target_thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
+    if (target_thd.owned_gtid.sidno == 0)
+      return (uchar *)running_thd.mem_strdup("");
+    else if (target_thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
       assert(gtid_state->get_anonymous_ownership_count() > 0);
-      return (uchar *)running_thd->mem_strdup("ANONYMOUS");
-    } else if (target_thd->owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
+      return (uchar *)running_thd.mem_strdup("ANONYMOUS");
+    } else if (target_thd.owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
 #ifdef HAVE_GTID_NEXT_LIST
-      buf = (char *)running_thd->alloc(
-          target_thd->owned_gtid_set.get_string_length() + 1);
+      buf = (char *)running_thd.alloc(
+          target_thd.owned_gtid_set.get_string_length() + 1);
       if (buf) {
         global_tsid_lock->rdlock();
-        target_thd->owned_gtid_set.to_string(buf);
+        target_thd.owned_gtid_set.to_string(buf);
         global_tsid_lock->unlock();
       } else
         my_error(ER_OUT_OF_RESOURCES, MYF(0));
@@ -2764,11 +2764,11 @@ class Sys_var_gtid_owned : Sys_var_charptr_func {
       assert(0);
 #endif
     } else {
-      buf = (char *)running_thd->alloc(Gtid::MAX_TEXT_LENGTH + 1);
+      buf = (char *)running_thd.alloc(Gtid::MAX_TEXT_LENGTH + 1);
       if (buf) {
         /* Take the lock if accessing another session. */
         if (remote) global_tsid_lock->rdlock();
-        running_thd->owned_gtid.to_string(target_thd->owned_tsid, buf);
+        running_thd.owned_gtid.to_string(target_thd.owned_tsid, buf);
         if (remote) global_tsid_lock->unlock();
       } else
         my_error(ER_OUT_OF_RESOURCES, MYF(0));
@@ -2776,11 +2776,11 @@ class Sys_var_gtid_owned : Sys_var_charptr_func {
     return (uchar *)buf;
   }
 
-  const uchar *global_value_ptr(THD *thd, std::string_view) override {
+  const uchar *global_value_ptr(THD &thd, std::string_view) override {
     DBUG_TRACE;
     const Owned_gtids *owned_gtids = gtid_state->get_owned_gtids();
     global_tsid_lock->wrlock();
-    char *buf = (char *)thd->alloc(owned_gtids->get_max_string_length());
+    char *buf = (char *)thd.alloc(owned_gtids->get_max_string_length());
     if (buf)
       owned_gtids->to_string(buf);
     else
@@ -2801,7 +2801,7 @@ class Sys_var_gtid_mode : public Sys_var_enum {
       : Sys_var_enum(name_arg, comment, flag_args, off, size, getopt, values,
                      def_val, lock, binlog_status_arg, on_check_func) {}
 
-  bool global_update(THD *thd, set_var *var) override;
+  bool global_update(THD &thd, set_var *var) override;
 };
 
 class Sys_var_enforce_gtid_consistency : public Sys_var_multi_enum {
@@ -2817,7 +2817,7 @@ class Sys_var_enforce_gtid_consistency : public Sys_var_multi_enum {
                            aliases, value_count, def_val, command_line_no_value,
                            lock, binlog_status_arg, on_check_func) {}
 
-  bool global_update(THD *thd, set_var *var) override;
+  bool global_update(THD &thd, set_var *var) override;
 };
 
 class Sys_var_binlog_encryption : public Sys_var_bool {
@@ -2830,7 +2830,7 @@ class Sys_var_binlog_encryption : public Sys_var_bool {
       : Sys_var_bool(name_arg, comment, flag_args | PERSIST_AS_READ_ONLY, off,
                      size, getopt, def_val, lock, binlog_status_arg,
                      on_check_func) {}
-  bool global_update(THD *thd, set_var *var) override;
+  bool global_update(THD &thd, set_var *var) override;
 };
 
 void update_temptable_max_ram_default();

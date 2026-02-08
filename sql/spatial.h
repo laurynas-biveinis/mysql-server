@@ -479,7 +479,7 @@ class Geometry {
 
   /* read from wkb the wkb data and write into res as wkb encoded data. */
   /* returns the length of the wkb that was read */
-  virtual uint init_from_wkb(THD *thd [[maybe_unused]],
+  virtual uint init_from_wkb(THD &thd [[maybe_unused]],
                              const char *wkb [[maybe_unused]],
                              uint len [[maybe_unused]],
                              wkbByteOrder bo [[maybe_unused]],
@@ -601,7 +601,7 @@ class Geometry {
                                    Gis_read_stream *trs, String *wkt,
                                    bool init_stream = true,
                                    bool check_trailing = true);
-  static Geometry *create_from_wkb(THD *thd, Geometry_buffer *buffer,
+  static Geometry *create_from_wkb(THD &thd, Geometry_buffer *buffer,
                                    const char *wkb, uint32 len, String *res,
                                    bool init);
   bool as_wkt(String *wkt, wkb_parser *wkb) const {
@@ -1166,7 +1166,7 @@ class Gis_point : public Geometry {
   bool init_from_wkt(Gis_read_stream *trs, String *wkb) override {
     return init_from_wkt(trs, wkb, true);
   }
-  uint init_from_wkb(THD *thd, const char *wkb, uint len, wkbByteOrder bo,
+  uint init_from_wkb(THD &thd, const char *wkb, uint len, wkbByteOrder bo,
                      String *res) override;
   bool get_data_as_wkt(String *txt, wkb_parser *wkb) const override;
   bool get_mbr(MBR *mbr, wkb_parser *wkb) const override;
@@ -2105,7 +2105,7 @@ class Gis_line_string : public Gis_wkb_vector<Gis_point> {
  public:
   uint32 get_data_size() const override;
   bool init_from_wkt(Gis_read_stream *trs, String *wkb) override;
-  uint init_from_wkb(THD *thd, const char *wkb, uint len, wkbByteOrder bo,
+  uint init_from_wkb(THD &thd, const char *wkb, uint len, wkbByteOrder bo,
                      String *res) override;
   bool get_data_as_wkt(String *txt, wkb_parser *wkb) const override;
   bool get_mbr(MBR *mbr, wkb_parser *wkb) const override;
@@ -2188,7 +2188,7 @@ class Gis_polygon : public Geometry {
  public:
   uint32 get_data_size() const override;
   bool init_from_wkt(Gis_read_stream *trs, String *wkb) override;
-  uint init_from_wkb(THD *thd, const char *wkb, uint len, wkbByteOrder bo,
+  uint init_from_wkb(THD &thd, const char *wkb, uint len, wkbByteOrder bo,
                      String *res) override;
   bool get_data_as_wkt(String *txt, wkb_parser *wkb) const override;
   bool get_mbr(MBR *mbr, wkb_parser *wkb) const override;
@@ -2296,7 +2296,7 @@ class Gis_multi_point : public Gis_wkb_vector<Gis_point> {
  public:
   uint32 get_data_size() const override;
   bool init_from_wkt(Gis_read_stream *trs, String *wkb) override;
-  uint init_from_wkb(THD *thd, const char *wkb, uint len, wkbByteOrder bo,
+  uint init_from_wkb(THD &thd, const char *wkb, uint len, wkbByteOrder bo,
                      String *res) override;
   bool get_data_as_wkt(String *txt, wkb_parser *wkb) const override;
   bool get_mbr(MBR *mbr, wkb_parser *wkb) const override;
@@ -2334,7 +2334,7 @@ class Gis_multi_line_string : public Gis_wkb_vector<Gis_line_string> {
  public:
   uint32 get_data_size() const override;
   bool init_from_wkt(Gis_read_stream *trs, String *wkb) override;
-  uint init_from_wkb(THD *thd, const char *wkb, uint len, wkbByteOrder bo,
+  uint init_from_wkb(THD &thd, const char *wkb, uint len, wkbByteOrder bo,
                      String *res) override;
   bool get_data_as_wkt(String *txt, wkb_parser *wkb) const override;
   bool get_mbr(MBR *mbr, wkb_parser *wkb) const override;
@@ -2374,7 +2374,7 @@ class Gis_multi_polygon : public Gis_wkb_vector<Gis_polygon> {
  public:
   uint32 get_data_size() const override;
   bool init_from_wkt(Gis_read_stream *trs, String *wkb) override;
-  uint init_from_wkb(THD *thd, const char *wkb, uint len, wkbByteOrder bo,
+  uint init_from_wkb(THD &thd, const char *wkb, uint len, wkbByteOrder bo,
                      String *res) override;
   bool get_data_as_wkt(String *txt, wkb_parser *wkb) const override;
   bool get_mbr(MBR *mbr, wkb_parser *wkb) const override;
@@ -2424,7 +2424,7 @@ class Gis_geometry_collection : public Geometry {
                        String *gcbuf);
   uint32 get_data_size() const override;
   bool init_from_wkt(Gis_read_stream *trs, String *wkb) override;
-  uint init_from_wkb(THD *thd, const char *wkb, uint len, wkbByteOrder bo,
+  uint init_from_wkb(THD &thd, const char *wkb, uint len, wkbByteOrder bo,
                      String *res) override;
   bool get_data_as_wkt(String *txt, wkb_parser *wkb) const override;
   bool get_mbr(MBR *mbr, wkb_parser *wkb) const override;
@@ -2485,6 +2485,6 @@ class WKB_scanner_event_handler {
   virtual bool continue_scan() const { return true; }
 };
 
-const char *wkb_scanner(THD *thd, const char *wkb, uint32 *len, uint32 geotype,
+const char *wkb_scanner(THD &thd, const char *wkb, uint32 *len, uint32 geotype,
                         bool has_hdr, WKB_scanner_event_handler *handler);
 #endif

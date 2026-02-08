@@ -274,7 +274,7 @@ static int get_index_max_value(TABLE *table, Index_lookup *ref, uint range_fl) {
     will be candidates for delayed execution.
 */
 
-bool optimize_aggregated_query(THD *thd, Query_block *select,
+bool optimize_aggregated_query(THD &thd, Query_block *select,
                                const mem_root_deque<Item *> &fields,
                                Item *conds, aggregate_evaluated *decision) {
   DBUG_TRACE;
@@ -450,7 +450,7 @@ bool optimize_aggregated_query(THD *thd, Query_block *select,
             aggr_impossible = true;
 
           // See comment above for get_exact_record_count()
-          if (!thd->lex->is_explain() && !aggr_impossible && !aggr_delayed) {
+          if (!thd.lex->is_explain() && !aggr_impossible && !aggr_delayed) {
             item_count->make_const((longlong)row_count);
             recalc_const_item = true;
           }
@@ -605,7 +605,7 @@ bool optimize_aggregated_query(THD *thd, Query_block *select,
     }
   }
 
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   /*
     With a where clause, only ignore searching in the tables if MIN/MAX

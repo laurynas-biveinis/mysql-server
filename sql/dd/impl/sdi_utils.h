@@ -58,8 +58,8 @@ namespace sdi_utils {
  */
 inline bool checked_return(bool ret) {
 #ifndef NDEBUG
-  THD *cthd = current_thd;
-  assert(!ret || cthd->is_system_thread() || cthd->is_error() || cthd->killed);
+  auto &cthd = *current_thd;
+  assert(!ret || cthd.is_system_thread() || cthd.is_error() || cthd.killed);
 #endif /*!NDEBUG*/
   return ret;
 }
@@ -76,7 +76,7 @@ inline bool checked_return(bool ret) {
   @param md MDL duration
   @return value from Mdl_context::acquire_lock
  */
-inline bool mdl_lock(THD *thd, MDL_key::enum_mdl_namespace ns,
+inline bool mdl_lock(THD &thd, MDL_key::enum_mdl_namespace ns,
                      const String_type &schema_name,
                      const String_type &object_name,
                      enum_mdl_type mt = MDL_EXCLUSIVE,
@@ -84,8 +84,8 @@ inline bool mdl_lock(THD *thd, MDL_key::enum_mdl_namespace ns,
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, ns, schema_name.c_str(), object_name.c_str(),
                    mt, md);
-  return checked_return(thd->mdl_context.acquire_lock(
-      &mdl_request, thd->variables.lock_wait_timeout));
+  return checked_return(thd.mdl_context.acquire_lock(
+      &mdl_request, thd.variables.lock_wait_timeout));
 }
 
 template <typename T>
@@ -102,7 +102,7 @@ const T &ptr_as_cref(const T *p) {
 template <typename CONDITION_HANDLER_CLOS>
 class Closure_error_handler : public Internal_error_handler {
   CONDITION_HANDLER_CLOS m_ch;
-  bool handle_condition(THD *, uint sql_errno, const char *sqlstate,
+  bool handle_condition(THD &, uint sql_errno, const char *sqlstate,
                         Sql_condition::enum_severity_level *level,
                         const char *msg) override {
     return m_ch(sql_errno, sqlstate, level, msg);
@@ -127,11 +127,11 @@ class Closure_error_handler : public Internal_error_handler {
   @retval false otherwise
  */
 template <typename CH_CLOS, typename ACTION_CLOS>
-bool handle_errors(THD *thd, CH_CLOS &&chc, ACTION_CLOS &&ac) {
+bool handle_errors(THD &thd, CH_CLOS &&chc, ACTION_CLOS &&ac) {
   Closure_error_handler<CH_CLOS> eh{std::forward<CH_CLOS>(chc)};
-  thd->push_internal_handler(&eh);
+  thd.push_internal_handler(&eh);
   bool r = ac();
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   return r;
 }
 

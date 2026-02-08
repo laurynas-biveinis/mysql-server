@@ -165,7 +165,7 @@ Log_event *Rpl_applier_reader::read_next_event() {
   DBUG_EXECUTE_IF("block_applier_updates", {
     const char act[] =
         "now SIGNAL applier_read_blocked WAIT_FOR resume_applier_read";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
   DBUG_EXECUTE_IF("force_sql_thread_error", return nullptr;);
 
@@ -174,7 +174,7 @@ Log_event *Rpl_applier_reader::read_next_event() {
       m_relaylog_file_reader.position() >= m_log_end_pos) {
     applier_metrics.get_work_from_source_wait_metric().increment_counter();
     while (true) {
-      if (sql_slave_killed(m_rli->info_thd, m_rli)) return nullptr;
+      if (sql_slave_killed(*m_rli->info_thd, m_rli)) return nullptr;
 
 #ifndef NDEBUG
       debug_print_next_event_positions();
@@ -234,7 +234,7 @@ Log_event *Rpl_applier_reader::read_next_event() {
       if (m_rli->ign_master_log_name_end[0]) return generate_rotate_event();
 
       stage_controller.enter_stage();
-      if (sql_slave_killed(m_rli->info_thd, m_rli)) return nullptr;
+      if (sql_slave_killed(*m_rli->info_thd, m_rli)) return nullptr;
 
       if (wait_for_new_event()) return nullptr;
     }
@@ -427,7 +427,7 @@ bool Rpl_applier_reader::move_to_next_log(bool force) {
       const char dbug_wait[] =
           "now SIGNAL signal.rpl_before_applier_purge_logs WAIT_FOR "
           "signal.rpl_unblock_purge";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(dbug_wait)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(dbug_wait)));
     });
 
     if (purge_applied_logs()) return true;
@@ -455,7 +455,7 @@ bool Rpl_applier_reader::purge_applied_logs() {
   if (!relay_log_purge) return false;
 
   // lock BACKUP lock for the duration of PURGE operation
-  Shared_backup_lock_guard backup_lock{current_thd};
+  Shared_backup_lock_guard backup_lock{*current_thd};
   switch (backup_lock) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;

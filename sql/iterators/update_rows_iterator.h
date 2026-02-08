@@ -45,7 +45,7 @@ class mem_root_deque;
 /// An iterator that performs updates to rows returned by its child iterator.
 class UpdateRowsIterator final : public RowIterator {
  public:
-  UpdateRowsIterator(THD *thd, unique_ptr_destroy_only<RowIterator> source,
+  UpdateRowsIterator(THD &thd, unique_ptr_destroy_only<RowIterator> source,
                      TABLE *outermost_table, TABLE *immediate_table,
                      Table_ref *update_tables, TABLE **tmp_tables,
                      Copy_field *copy_fields,

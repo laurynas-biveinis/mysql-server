@@ -376,7 +376,7 @@ class Table_impl : public Abstract_table_impl, virtual public Table {
   bool load_foreign_key_parents(Open_dictionary_tables_ctx *otx);
 
  public:
-  bool reload_foreign_key_parents(THD *thd) override;
+  bool reload_foreign_key_parents(THD &thd) override;
 
   const Foreign_key_parent_collection &foreign_key_parents() const override {
     return m_foreign_key_parents;

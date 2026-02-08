@@ -90,14 +90,14 @@ class Protocol_classic : public Protocol {
   bool bad_packet;
   Protocol_classic()
       : send_metadata(false), input_packet_length(0), bad_packet(true) {}
-  Protocol_classic(THD *thd)
+  Protocol_classic(THD &thd)
       : send_metadata(false),
         input_packet_length(0),
         input_raw_packet(nullptr),
         bad_packet(true) {
     init(thd);
   }
-  void init(THD *thd_arg);
+  void init(THD &thd_arg);
   bool store_field(const Field *field) final;
   bool store_string(const char *from, size_t length,
                     const CHARSET_INFO *cs) final;
@@ -220,7 +220,7 @@ class Protocol_classic : public Protocol {
 class Protocol_text : public Protocol_classic {
  public:
   Protocol_text() = default;
-  Protocol_text(THD *thd_arg) : Protocol_classic(thd_arg) {}
+  Protocol_text(THD &thd_arg) : Protocol_classic(thd_arg) {}
   bool store_null() override;
   bool store_tiny(longlong from, uint32 zerofill) override;
   bool store_short(longlong from, uint32 zerofill) override;
@@ -245,7 +245,7 @@ class Protocol_binary final : public Protocol_text {
 
  public:
   Protocol_binary() = default;
-  Protocol_binary(THD *thd_arg) : Protocol_text(thd_arg) {}
+  Protocol_binary(THD &thd_arg) : Protocol_text(thd_arg) {}
   void start_row() override;
   bool store_null() override;
   bool store_tiny(longlong from, uint32 zerofill) override;
@@ -269,7 +269,7 @@ class Protocol_binary final : public Protocol_text {
   enum enum_protocol_type type() const override { return PROTOCOL_BINARY; }
 };
 
-bool net_send_error(THD *thd, uint sql_errno, const char *err);
+bool net_send_error(THD &thd, uint sql_errno, const char *err);
 bool net_send_error(NET *net, uint sql_errno, const char *err);
 uchar *net_store_data(uchar *to, const uchar *from, size_t length);
 bool store(Protocol *prot, I_List<i_string> *str_list);

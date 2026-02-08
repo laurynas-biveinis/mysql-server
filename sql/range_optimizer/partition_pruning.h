@@ -37,7 +37,7 @@ class Query_block;
 class THD;
 struct TABLE;
 
-bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
+bool prune_partitions(THD &thd, TABLE *table, Query_block *query_block,
                       Item *pprune_cond);
 
 #endif  // SQL_RANGE_OPTIMIZER_PARTITION_PRUNING_H_

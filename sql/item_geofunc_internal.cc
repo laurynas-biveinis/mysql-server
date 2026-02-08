@@ -69,8 +69,8 @@ bool Srs_fetcher::lock(gis::srid_t srid, enum_mdl_type lock_type) {
   MDL_request mdl_request;
   mdl_request.init_with_source(MDL_key::SRID, "", id_str, lock_type,
                                MDL_TRANSACTION, __FILE__, __LINE__);
-  if (m_thd->mdl_context.acquire_lock(&mdl_request,
-                                      m_thd->variables.lock_wait_timeout)) {
+  if (m_thd.mdl_context.acquire_lock(&mdl_request,
+                                     m_thd.variables.lock_wait_timeout)) {
     /* purecov: begin inspected */
     // If locking fails, an error has already been flagged.
     return true;
@@ -84,7 +84,7 @@ bool Srs_fetcher::acquire(gis::srid_t srid,
                           const dd::Spatial_reference_system **srs) {
   if (lock(srid, MDL_SHARED_READ)) return true; /* purecov: inspected */
 
-  if (m_thd->dd_client()->acquire(srid, srs))
+  if (m_thd.dd_client()->acquire(srid, srs))
     return true; /* purecov: inspected */
   return false;
 }
@@ -93,15 +93,15 @@ bool Srs_fetcher::acquire_for_modification(gis::srid_t srid,
                                            dd::Spatial_reference_system **srs) {
   if (lock(srid, MDL_EXCLUSIVE)) return true; /* purecov: inspected */
 
-  if (m_thd->dd_client()->acquire_for_modification(srid, srs))
+  if (m_thd.dd_client()->acquire_for_modification(srid, srs))
     return true; /* purecov: inspected */
   return false;
 }
 
-bool Srs_fetcher::srs_exists(THD *thd, gis::srid_t srid, bool *exists) {
+bool Srs_fetcher::srs_exists(THD &thd, gis::srid_t srid, bool *exists) {
   assert(exists);
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
-      new dd::cache::Dictionary_client::Auto_releaser(thd->dd_client()));
+      new dd::cache::Dictionary_client::Auto_releaser(thd.dd_client()));
   Srs_fetcher fetcher(thd);
   const dd::Spatial_reference_system *srs = nullptr;
   if (fetcher.acquire(srid, &srs)) return true; /* purecov: inspected */
@@ -235,7 +235,7 @@ bool is_empty_geocollection(const Geometry *g) {
 
   Is_empty_geometry checker;
   uint32 len = g->get_data_size();
-  wkb_scanner(current_thd, g->get_cptr(), &len,
+  wkb_scanner(*current_thd, g->get_cptr(), &len,
               Geometry::wkb_geometrycollection, false, &checker);
   return checker.is_empty;
 }
@@ -252,7 +252,7 @@ bool is_empty_geocollection(const String &wkbres) {
 
   Is_empty_geometry checker;
   uint32 len = static_cast<uint32>(wkbres.length()) - GEOM_HEADER_SIZE;
-  wkb_scanner(current_thd, wkbres.ptr() + GEOM_HEADER_SIZE, &len,
+  wkb_scanner(*current_thd, wkbres.ptr() + GEOM_HEADER_SIZE, &len,
               Geometry::wkb_geometrycollection, false, &checker);
   return checker.is_empty;
 }

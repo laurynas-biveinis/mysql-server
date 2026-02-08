@@ -82,7 +82,7 @@ namespace dd {
   @param[out] sf         dd::Function object.
 */
 
-static void fill_dd_function_return_type(THD *thd, sp_head *sp, Function *sf) {
+static void fill_dd_function_return_type(THD &thd, sp_head *sp, Function *sf) {
   DBUG_TRACE;
 
   Create_field *return_field = &sp->m_return_field_def;
@@ -96,7 +96,7 @@ static void fill_dd_function_return_type(THD *thd, sp_head *sp, Function *sf) {
   TABLE table;
   TABLE_SHARE share;
   table.s = &share;
-  table.in_use = thd;
+  table.in_use = &thd;
   table.s->db_low_byte_first = true;
 
   // Reset result data type in utf8
@@ -151,7 +151,7 @@ static void fill_dd_function_return_type(THD *thd, sp_head *sp, Function *sf) {
                        object.
 */
 
-static void fill_parameter_info_from_field(THD *thd, Create_field *field,
+static void fill_parameter_info_from_field(THD &thd, Create_field *field,
                                            dd::Parameter *param) {
   DBUG_TRACE;
 
@@ -163,7 +163,7 @@ static void fill_parameter_info_from_field(THD *thd, Create_field *field,
   TABLE table;
   TABLE_SHARE share;
   table.s = &share;
-  table.in_use = thd;
+  table.in_use = &thd;
   table.s->db_low_byte_first = true;
 
   // Reset data type in utf8
@@ -235,7 +235,7 @@ static void fill_parameter_info_from_field(THD *thd, Create_field *field,
   @retval true   ON FAILURE
 */
 
-static bool fill_routine_parameters_info(THD *thd, sp_head *sp,
+static bool fill_routine_parameters_info(THD &thd, sp_head *sp,
                                          Routine *routine) {
   DBUG_TRACE;
 
@@ -372,7 +372,7 @@ static std::string create_options_string(
   @retval true   ON FAILURE
 */
 
-static bool fill_dd_routine_info(THD *thd, const dd::Schema &schema,
+static bool fill_dd_routine_info(THD &thd, const dd::Schema &schema,
                                  sp_head *sp, Routine *routine,
                                  const LEX_USER *definer) {
   DBUG_TRACE;
@@ -452,28 +452,28 @@ static bool fill_dd_routine_info(THD *thd, const dd::Schema &schema,
   routine->set_definer(definer->user.str, definer->host.str);
 
   // Set sql_mode.
-  routine->set_sql_mode(thd->variables.sql_mode);
+  routine->set_sql_mode(thd.variables.sql_mode);
 
   // Set client collation id and connection collation id.
   if (sp->is_sql()) {
-    routine->set_client_collation_id(thd->charset()->number);
+    routine->set_client_collation_id(thd.charset()->number);
     routine->set_connection_collation_id(
-        thd->variables.collation_connection->number);
+        thd.variables.collation_connection->number);
   } else {
     // For non-SQL routines, we will always use utf8mb4
     routine->set_client_collation_id(
-        convert_if_not_utf8mb4(thd->charset())->number);
+        convert_if_not_utf8mb4(thd.charset())->number);
     routine->set_connection_collation_id(
-        convert_if_not_utf8mb4(thd->variables.collation_connection)->number);
+        convert_if_not_utf8mb4(thd.variables.collation_connection)->number);
   }
 
   // Set schema collation id.
   const CHARSET_INFO *db_cs = nullptr;
   if (get_default_db_collation(schema, &db_cs)) {
-    assert(thd->is_error());
+    assert(thd.is_error());
     return true;
   }
-  if (db_cs == nullptr) db_cs = thd->collation();
+  if (db_cs == nullptr) db_cs = thd.collation();
 
   routine->set_schema_collation_id(db_cs->number);
 
@@ -550,7 +550,7 @@ static bool fill_dd_library_info(sp_head *sp, const LEX_USER *definer,
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool create_routine(THD *thd, const Schema &schema, sp_head *sp,
+bool create_routine(THD &thd, const Schema &schema, sp_head *sp,
                     const LEX_USER *definer) {
   DBUG_TRACE;
 
@@ -566,11 +566,10 @@ bool create_routine(THD *thd, const Schema &schema, sp_head *sp,
     if (fill_dd_routine_info(thd, schema, sp, func.get(), definer)) return true;
 
     // Store routine metadata in DD table.
-    enum_check_fields saved_check_for_truncated_fields =
-        thd->check_for_truncated_fields;
-    thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-    error = thd->dd_client()->store(func.get());
-    thd->check_for_truncated_fields = saved_check_for_truncated_fields;
+    auto saved_check_for_truncated_fields = thd.check_for_truncated_fields;
+    thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+    error = thd.dd_client()->store(func.get());
+    thd.check_for_truncated_fields = saved_check_for_truncated_fields;
   } else if (sp->m_type == enum_sp_type::PROCEDURE) {
     std::unique_ptr<Procedure> proc(schema.create_procedure(thd));
 
@@ -578,25 +577,22 @@ bool create_routine(THD *thd, const Schema &schema, sp_head *sp,
     if (fill_dd_routine_info(thd, schema, sp, proc.get(), definer)) return true;
 
     // Store routine metadata in DD table.
-    enum_check_fields saved_check_for_truncated_fields =
-        thd->check_for_truncated_fields;
-    thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-    error = thd->dd_client()->store(proc.get());
-    thd->check_for_truncated_fields = saved_check_for_truncated_fields;
+    auto saved_check_for_truncated_fields = thd.check_for_truncated_fields;
+    thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+    error = thd.dd_client()->store(proc.get());
+    thd.check_for_truncated_fields = saved_check_for_truncated_fields;
   } else if (sp->m_type == enum_sp_type::LIBRARY) {
     std::unique_ptr<Library> library(schema.create_library(thd));
 
     // Fill library object.
-    if (fill_dd_library_info(sp, definer, thd->variables.sql_mode,
-                             library.get()))
+    if (fill_dd_library_info(sp, definer, thd.variables.sql_mode, library.get()))
       return true;
 
     // Store library metadata in DD table.
-    enum_check_fields saved_check_for_truncated_fields =
-        thd->check_for_truncated_fields;
-    thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-    error = thd->dd_client()->store(library.get());
-    thd->check_for_truncated_fields = saved_check_for_truncated_fields;
+    auto saved_check_for_truncated_fields = thd.check_for_truncated_fields;
+    thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+    error = thd.dd_client()->store(library.get());
+    thd.check_for_truncated_fields = saved_check_for_truncated_fields;
   } else {
     assert(false);
     return false;
@@ -607,12 +603,12 @@ bool create_routine(THD *thd, const Schema &schema, sp_head *sp,
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool alter_routine(THD *thd, Routine *routine, st_sp_chistics *chistics) {
+bool alter_routine(THD &thd, Routine *routine, st_sp_chistics *chistics) {
   DBUG_TRACE;
 
   // Set last altered time.
   routine->set_last_altered(
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs()));
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs()));
 
   // Set security type.
   if (chistics->suid != SP_IS_DEFAULT_SUID) {
@@ -683,7 +679,7 @@ bool alter_routine(THD *thd, Routine *routine, st_sp_chistics *chistics) {
     }
   }
   // Update routine.
-  return thd->dd_client()->update(routine);
+  return thd.dd_client()->update(routine);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

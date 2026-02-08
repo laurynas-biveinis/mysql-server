@@ -237,7 +237,7 @@ class Rpl_encryption {
     @retval false Success.
     @retval true Error. If error happens when generating new key, it will fail.
   */
-  bool enable(THD *thd);
+  bool enable(THD &thd);
   /**
     Disable binlog encryption option. It rotates replication logs to make
     encryption ineffective immediately.
@@ -246,7 +246,7 @@ class Rpl_encryption {
 
     @param[in] thd the thd object of the session.
   */
-  void disable(THD *thd);
+  void disable(THD &thd);
   /**
     Return is the replication logs encryption feature is enabled.
 
@@ -337,7 +337,7 @@ class Rpl_encryption {
 
     @param[in] thd The thd object of current session.
   */
-  void rotate_logs(THD *thd);
+  void rotate_logs(THD &thd);
 
   /**
     Get a sequence number from the keyring. The sequence number to be returned

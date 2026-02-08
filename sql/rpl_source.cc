@@ -139,7 +139,7 @@ static bool check_and_report_dump_thread_blocked(
     1	Error.   Error message sent to client
 */
 
-int register_replica(THD *thd, uchar *packet, size_t packet_length) {
+int register_replica(THD &thd, uchar *packet, size_t packet_length) {
   int res;
   uchar *p = packet, *p_end = packet + packet_length;
   const char *errmsg = "Wrong parameters when registering replica";
@@ -150,11 +150,11 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
   if (check_access(thd, REPL_SLAVE_ACL, any_db, nullptr, nullptr, false, false))
     return 1;
 
-  thd->rpl_thd_ctx.dump_thread_user =
+  thd.rpl_thd_ctx.dump_thread_user =
       resource_blocker::User(get_dump_thread_resource());
   // failed to create a user, resource is blocked
   if (!check_and_report_dump_thread_blocked(
-          thd->rpl_thd_ctx.dump_thread_user)) {
+          thd.rpl_thd_ctx.dump_thread_user)) {
     return 1;
   }
 
@@ -168,7 +168,7 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
     return 1;
   }
 
-  thd->server_id = si->server_id = uint4korr(p);
+  thd.server_id = si->server_id = uint4korr(p);
   p += 4;
   get_object(p, si->host, "Failed to register replica: too long 'report-host'");
   get_object(p, si->user, "Failed to register replica: too long 'report-user'");
@@ -185,7 +185,7 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
   */
   p += 4;
   if (!(si->master_id = uint4korr(p))) si->master_id = server_id;
-  si->thd_id = thd->thread_id();
+  si->thd_id = thd.thread_id();
   si->valid_replica_uuid = false;
   if (get_replica_uuid(thd, &replica_uuid)) {
     si->valid_replica_uuid =
@@ -203,16 +203,16 @@ err:
   return 1;
 }
 
-void unregister_replica(THD *thd, bool only_mine, bool need_lock_slave_list) {
-  if (thd->server_id) {
+void unregister_replica(THD &thd, bool only_mine, bool need_lock_slave_list) {
+  if (thd.server_id) {
     if (need_lock_slave_list)
       mysql_mutex_lock(&LOCK_replica_list);
     else
       mysql_mutex_assert_owner(&LOCK_replica_list);
 
-    auto it = slave_list.find(thd->server_id);
+    auto it = slave_list.find(thd.server_id);
     if (it != slave_list.end() &&
-        (!only_mine || it->second->thd_id == thd->thread_id()))
+        (!only_mine || it->second->thd_id == thd.thread_id()))
       slave_list.erase(it);
 
     if (need_lock_slave_list) mysql_mutex_unlock(&LOCK_replica_list);
@@ -228,9 +228,9 @@ void unregister_replica(THD *thd, bool only_mine, bool need_lock_slave_list) {
   @retval false success
   @retval true failure
 */
-bool show_replicas(THD *thd) {
-  mem_root_deque<Item *> field_list(thd->mem_root);
-  Protocol *protocol = thd->get_protocol();
+bool show_replicas(THD &thd) {
+  mem_root_deque<Item *> field_list(thd.mem_root);
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   field_list.push_back(new Item_return_int("Server_Id", 10, MYSQL_TYPE_LONG));
@@ -243,8 +243,8 @@ bool show_replicas(THD *thd) {
   field_list.push_back(new Item_return_int("Source_Id", 10, MYSQL_TYPE_LONG));
   field_list.push_back(new Item_empty_string("Replica_UUID", UUID_LENGTH));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   mysql_mutex_lock(&LOCK_replica_list);
@@ -918,27 +918,27 @@ bool show_replicas(THD *thd) {
     VAR[BYTES] = '\0';                                     \
   } while (0)
 
-bool com_binlog_dump(THD *thd, char *packet, size_t packet_length) {
+bool com_binlog_dump(THD &thd, char *packet, size_t packet_length) {
   DBUG_TRACE;
   ulong pos;
   ushort flags = 0;
   const uchar *packet_position = (uchar *)packet;
   size_t packet_bytes_todo = packet_length;
 
-  assert(!thd->status_var_aggregated);
-  thd->status_var.com_other++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  assert(!thd.status_var_aggregated);
+  thd.status_var.com_other++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
   if (check_global_access(thd, REPL_SLAVE_ACL)) return false;
 
   // if we first registered a replica, user will already be initialized and
   // using a resource
-  if (!thd->rpl_thd_ctx.dump_thread_user) {
-    thd->rpl_thd_ctx.dump_thread_user =
+  if (!thd.rpl_thd_ctx.dump_thread_user) {
+    thd.rpl_thd_ctx.dump_thread_user =
         resource_blocker::User(get_dump_thread_resource());
     // failed to create a user, resource is blocked
     if (!check_and_report_dump_thread_blocked(
-            thd->rpl_thd_ctx.dump_thread_user)) {
+            thd.rpl_thd_ctx.dump_thread_user)) {
       return false;
     }
   }
@@ -949,16 +949,16 @@ bool com_binlog_dump(THD *thd, char *packet, size_t packet_length) {
   */
   READ_INT(pos, 4);
   READ_INT(flags, 2);
-  READ_INT(thd->server_id, 4);
+  READ_INT(thd.server_id, 4);
 
   DBUG_PRINT("info",
-             ("pos=%lu flags=%d server_id=%d", pos, flags, thd->server_id));
+             ("pos=%lu flags=%d server_id=%d", pos, flags, thd.server_id));
 
   kill_zombie_dump_threads(thd);
 
-  query_logger.general_log_print(thd, thd->get_command(), "Log: '%s'  Pos: %ld",
+  query_logger.general_log_print(thd, thd.get_command(), "Log: '%s'  Pos: %ld",
                                  packet + 10, (long)pos);
-  mysql_binlog_send(thd, thd->mem_strdup(packet + 10), (my_off_t)pos, nullptr,
+  mysql_binlog_send(&thd, thd.mem_strdup(packet + 10), (my_off_t)pos, nullptr,
                     flags);
 
   unregister_replica(thd, true, true /*need_lock_slave_list=true*/);
@@ -970,7 +970,7 @@ error_malformed_packet:
   return true;
 }
 
-bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length) {
+bool com_binlog_dump_gtid(THD &thd, char *packet, size_t packet_length) {
   DBUG_TRACE;
   /*
     Before going GA, we need to make this protocol extensible without
@@ -988,31 +988,31 @@ bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length) {
       nullptr /*no tsid_lock because this is a completely local object*/);
   Gtid_set slave_gtid_executed(&tsid_map);
 
-  assert(!thd->status_var_aggregated);
-  thd->status_var.com_other++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  assert(!thd.status_var_aggregated);
+  thd.status_var.com_other++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
   if (check_global_access(thd, REPL_SLAVE_ACL)) return false;
 
   // if we first registered a replica, user will already be initialized and
   // using a resource
-  if (!thd->rpl_thd_ctx.dump_thread_user) {
-    thd->rpl_thd_ctx.dump_thread_user =
+  if (!thd.rpl_thd_ctx.dump_thread_user) {
+    thd.rpl_thd_ctx.dump_thread_user =
         resource_blocker::User(get_dump_thread_resource());
     // failed to create a user, resource is blocked
     if (!check_and_report_dump_thread_blocked(
-            thd->rpl_thd_ctx.dump_thread_user)) {
+            thd.rpl_thd_ctx.dump_thread_user)) {
       return false;
     }
   }
 
   READ_INT(flags, 2);
-  READ_INT(thd->server_id, 4);
+  READ_INT(thd.server_id, 4);
   READ_INT(name_size, 4);
   READ_STRING(name, name_size, sizeof(name));
   READ_INT(pos, 8);
   DBUG_PRINT("info", ("pos=%" PRIu64 " flags=%d server_id=%d", pos, flags,
-                      thd->server_id));
+                      thd.server_id));
   READ_INT(data_size, 4);
   CHECK_PACKET_SIZE(data_size);
   if (slave_gtid_executed.add_gtid_encoding(packet_position, data_size) !=
@@ -1022,14 +1022,14 @@ bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length) {
   DBUG_PRINT("info", ("Replica %d requested to read %s at position %" PRIu64
                       " gtid set "
                       "'%s'.",
-                      thd->server_id, name, pos, gtid_string));
+                      thd.server_id, name, pos, gtid_string));
 
   kill_zombie_dump_threads(thd);
-  query_logger.general_log_print(thd, thd->get_command(),
+  query_logger.general_log_print(thd, thd.get_command(),
                                  "Log: '%s' Pos: %" PRIu64 " GTIDs: '%s'", name,
                                  pos, gtid_string);
   my_free(gtid_string);
-  mysql_binlog_send(thd, name, (my_off_t)pos, &slave_gtid_executed, flags);
+  mysql_binlog_send(&thd, name, (my_off_t)pos, &slave_gtid_executed, flags);
 
   unregister_replica(thd, true, true /*need_lock_slave_list=true*/);
   /*  fake COM_QUIT -- if we get here, the thread needs to terminate */
@@ -1042,16 +1042,16 @@ error_malformed_packet:
 
 void mysql_binlog_send(THD *thd, char *log_ident, my_off_t pos,
                        Gtid_set *slave_gtid_executed, uint32 flags) {
-  Binlog_sender sender(thd, log_ident, pos, slave_gtid_executed, flags);
+  Binlog_sender sender(*thd, log_ident, pos, slave_gtid_executed, flags);
 
   sender.run();
 }
 
-const user_var_entry *get_user_var_from_alternatives(const THD *thd,
+const user_var_entry *get_user_var_from_alternatives(const THD &thd,
                                                      const std::string alt1,
                                                      const std::string alt2) {
-  mysql_mutex_assert_owner(&thd->LOCK_thd_data);
-  const auto &uv = thd->user_vars;
+  mysql_mutex_assert_owner(&thd.LOCK_thd_data);
+  const auto &uv = thd.user_vars;
   auto it = uv.find(alt1);
   if (it == uv.end()) it = uv.find(alt2);
   if (it == uv.end()) return nullptr;
@@ -1066,11 +1066,11 @@ const user_var_entry *get_user_var_from_alternatives(const THD *thd,
 
   @return       if success value is returned else NULL is returned.
 */
-String *get_replica_uuid(THD *thd, String *value) {
+String *get_replica_uuid(THD &thd, String *value) {
   if (value == nullptr) return nullptr;
 
   /* Protects thd->user_vars. */
-  MUTEX_LOCK(lock_guard, &thd->LOCK_thd_data);
+  MUTEX_LOCK(lock_guard, &thd.LOCK_thd_data);
 
   // Get user_var.
   const auto &uv =
@@ -1094,10 +1094,10 @@ String *get_replica_uuid(THD *thd, String *value) {
 class Find_zombie_dump_thread : public Find_THD_Impl {
  public:
   Find_zombie_dump_thread(String value) : m_replica_uuid(value) {}
-  bool operator()(THD *thd) override {
-    THD *cur_thd = current_thd;
-    if (thd != cur_thd && (thd->get_command() == COM_BINLOG_DUMP ||
-                           thd->get_command() == COM_BINLOG_DUMP_GTID)) {
+  bool operator()(THD &thd) override {
+    auto &cur_thd = *current_thd;
+    if (&thd != &cur_thd && (thd.get_command() == COM_BINLOG_DUMP ||
+                              thd.get_command() == COM_BINLOG_DUMP_GTID)) {
       String tmp_uuid;
       bool is_zombie_thread = false;
       get_replica_uuid(thd, &tmp_uuid);
@@ -1111,7 +1111,7 @@ class Find_zombie_dump_thread : public Find_THD_Impl {
           same && dump thread should not contain 'UUID'.
         */
         is_zombie_thread =
-            ((thd->server_id == cur_thd->server_id) && !tmp_uuid.length());
+            ((thd.server_id == cur_thd.server_id) && !tmp_uuid.length());
       }
       if (is_zombie_thread) return true;
     }
@@ -1142,10 +1142,10 @@ class Find_zombie_dump_thread : public Find_THD_Impl {
 
 */
 
-void kill_zombie_dump_threads(THD *thd) {
+void kill_zombie_dump_threads(THD &thd) {
   String replica_uuid;
   get_replica_uuid(thd, &replica_uuid);
-  if (replica_uuid.length() == 0 && thd->server_id == 0) return;
+  if (replica_uuid.length() == 0 && thd.server_id == 0) return;
 
   Find_zombie_dump_thread find_zombie_dump_thread(replica_uuid);
   THD_ptr tmp_ptr =
@@ -1162,7 +1162,7 @@ void kill_zombie_dump_threads(THD *thd) {
                "UUID", replica_uuid.c_ptr(), "UUID", tmp_ptr->thread_id());
       } else {
         char numbuf[32];
-        snprintf(numbuf, sizeof(numbuf), "%u", thd->server_id);
+        snprintf(numbuf, sizeof(numbuf), "%u", thd.server_id);
         LogErr(INFORMATION_LEVEL, ER_RPL_KILL_OLD_DUMP_THREAD_ENCOUNTERED,
                "server_id", numbuf, "server_id", tmp_ptr->thread_id());
       }
@@ -1184,7 +1184,7 @@ void kill_zombie_dump_threads(THD *thd) {
   @retval false success
   @retval true error
 */
-bool reset_binary_logs_and_gtids(THD *thd, bool unlock_global_read_lock) {
+bool reset_binary_logs_and_gtids(THD &thd, bool unlock_global_read_lock) {
   bool ret = false;
 
   /*
@@ -1196,7 +1196,7 @@ bool reset_binary_logs_and_gtids(THD *thd, bool unlock_global_read_lock) {
     is not enabled, as RESET BINARY LOGS AND GTIDS command will clear
     'gtid_executed' table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
 
   /*
     No RESET BINARY LOGS AND GTIDS commands are allowed while Group Replication
@@ -1234,8 +1234,8 @@ end:
     which informs plugins.
   */
   if (unlock_global_read_lock) {
-    assert(thd->global_read_lock.is_acquired());
-    thd->global_read_lock.unlock_global_read_lock(thd);
+    assert(thd.global_read_lock.is_acquired());
+    thd.global_read_lock.unlock_global_read_lock(thd);
   }
 
   /*
@@ -1243,7 +1243,7 @@ end:
     have succeeded.
   */
   if (!ret)
-    (void)RUN_HOOK(binlog_transmit, after_reset_master, (thd, 0 /* flags */));
+    (void)RUN_HOOK(binlog_transmit, after_reset_master, (&thd, 0 /* flags */));
   return ret;
 }
 
@@ -1256,15 +1256,15 @@ end:
   @retval false success
   @retval true failure
 */
-bool show_binary_log_status(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
+bool show_binary_log_status(THD &thd) {
+  auto *protocol = thd.get_protocol();
   char *gtid_set_buffer = nullptr;
   int gtid_set_size = 0;
 
   DBUG_TRACE;
 
   global_tsid_lock->wrlock();
-  const Gtid_set *gtid_set = gtid_state->get_executed_gtids();
+  const auto *gtid_set = gtid_state->get_executed_gtids();
   if ((gtid_set_size = gtid_set->to_string(&gtid_set_buffer)) < 0) {
     global_tsid_lock->unlock();
     my_eof(thd);
@@ -1273,7 +1273,7 @@ bool show_binary_log_status(THD *thd) {
   }
   global_tsid_lock->unlock();
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("File", FN_REFLEN));
   field_list.push_back(
       new Item_return_int("Position", 20, MYSQL_TYPE_LONGLONG));
@@ -1282,8 +1282,8 @@ bool show_binary_log_status(THD *thd) {
   field_list.push_back(
       new Item_empty_string("Executed_Gtid_Set", gtid_set_size));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     my_free(gtid_set_buffer);
     return true;
   }
@@ -1317,14 +1317,14 @@ bool show_binary_log_status(THD *thd) {
   @retval false success
   @retval true failure
 */
-bool show_binlogs(THD *thd) {
+bool show_binlogs(THD &thd) {
   IO_CACHE *index_file;
   Log_info cur;
   File file;
   char fname[FN_REFLEN];
   size_t length;
   size_t cur_dir_len;
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   if (!mysql_bin_log.is_open()) {
@@ -1332,17 +1332,17 @@ bool show_binlogs(THD *thd) {
     return true;
   }
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Log_name", 255));
   field_list.push_back(
       new Item_return_int("File_size", 20, MYSQL_TYPE_LONGLONG));
   field_list.push_back(new Item_empty_string("Encrypted", 3));
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   mysql_mutex_lock(mysql_bin_log.get_log_lock());
-  DEBUG_SYNC(thd, "show_binlogs_after_lock_log_before_lock_index");
+  DEBUG_SYNC(&thd, "show_binlogs_after_lock_log_before_lock_index");
   mysql_bin_log.lock_index();
   index_file = mysql_bin_log.get_index_file();
 

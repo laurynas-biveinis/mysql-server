@@ -92,7 +92,7 @@ using std::swap;
   functional dependency was collected.
  */
 static int AddFunctionalDependencyFromCondition(
-    THD *thd, Item *condition, bool always_active,
+    THD &thd, Item *condition, bool always_active,
     bool possibly_null_complemented_later, LogicalOrderings *orderings) {
   if (condition->type() != Item::FUNC_ITEM) {
     return -1;
@@ -182,7 +182,7 @@ static int AddFunctionalDependencyFromCondition(
   However, do note the comment about FD propagation in the calling function.
  */
 static void CollectFunctionalDependenciesFromJoins(
-    THD *thd, JoinHypergraph *graph, LogicalOrderings *orderings) {
+    THD &thd, JoinHypergraph *graph, LogicalOrderings *orderings) {
   for (JoinPredicate &pred : graph->edges) {
     const RelationalExpression *expr = pred.expr;
     if (expr->type != RelationalExpression::INNER_JOIN &&
@@ -190,7 +190,7 @@ static void CollectFunctionalDependenciesFromJoins(
         expr->type != RelationalExpression::SEMIJOIN) {
       continue;
     }
-    pred.functional_dependencies_idx.init(thd->mem_root);
+    pred.functional_dependencies_idx.init(thd.mem_root);
     pred.functional_dependencies_idx.reserve(expr->equijoin_conditions.size() +
                                              expr->join_conditions.size());
     const bool inner_to_outer_join =
@@ -227,7 +227,7 @@ static void CollectFunctionalDependenciesFromJoins(
   they become {} → item instead.
  */
 static void CollectFunctionalDependenciesFromPredicates(
-    THD *thd, JoinHypergraph *graph, LogicalOrderings *orderings) {
+    THD &thd, JoinHypergraph *graph, LogicalOrderings *orderings) {
   for (Predicate &pred : graph->filter_predicates()) {
     bool always_active =
         !Overlaps(pred.total_eligibility_set, PSEUDO_TABLE_BITS) &&
@@ -242,7 +242,7 @@ static void CollectFunctionalDependenciesFromPredicates(
 }
 
 static void CollectFunctionalDependenciesFromUniqueIndexes(
-    THD *thd, JoinHypergraph *graph, LogicalOrderings *orderings) {
+    THD &thd, JoinHypergraph *graph, LogicalOrderings *orderings) {
   // Collect functional dependencies from unique indexes.
   for (JoinHypergraph::Node &node : graph->nodes) {
     TABLE *table = node.table();
@@ -284,7 +284,7 @@ static void CollectFunctionalDependenciesFromUniqueIndexes(
       FunctionalDependency fd;
       fd.type = FunctionalDependency::FD;
       fd.head =
-          Bounds_checked_array<ItemHandle>::Alloc(thd->mem_root, num_key_parts);
+          Bounds_checked_array<ItemHandle>::Alloc(thd.mem_root, num_key_parts);
       for (unsigned keypart_idx = 0; keypart_idx < fd.head.size();
            ++keypart_idx) {
         Field *field = key->key_part[keypart_idx].field;
@@ -318,11 +318,11 @@ size_t CountOrderElements(const ORDER *order) {
   return count;
 }
 
-static Ordering::Elements CollectInterestingOrder(THD *thd, const ORDER *order,
+static Ordering::Elements CollectInterestingOrder(THD &thd, const ORDER *order,
                                                   bool unwrap_rollup,
                                                   LogicalOrderings *orderings) {
-  Ordering::Elements elements =
-      Ordering::Elements::Alloc(thd->mem_root, CountOrderElements(order));
+  auto elements =
+      Ordering::Elements::Alloc(thd.mem_root, CountOrderElements(order));
 
   for (int i = 0; order != nullptr; order = order->next, ++i) {
     Item *item = *order->item;
@@ -335,12 +335,12 @@ static Ordering::Elements CollectInterestingOrder(THD *thd, const ORDER *order,
   return elements;
 }
 
-ORDER *BuildSortAheadOrdering(THD *thd, const LogicalOrderings *orderings,
+ORDER *BuildSortAheadOrdering(THD &thd, const LogicalOrderings *orderings,
                               Ordering ordering) {
   ORDER *order = nullptr;
   ORDER *last_order = nullptr;
   for (OrderElement element : ordering.GetElements()) {
-    ORDER *new_ptr = new (thd->mem_root) ORDER;
+    ORDER *new_ptr = new (thd.mem_root) ORDER;
     new_ptr->item_initial = orderings->item(element.item);
     new_ptr->item = &new_ptr->item_initial;
     new_ptr->direction = element.direction;
@@ -356,7 +356,7 @@ ORDER *BuildSortAheadOrdering(THD *thd, const LogicalOrderings *orderings,
   return order;
 }
 
-static int AddOrdering(THD *thd, Ordering ordering, bool used_at_end,
+static int AddOrdering(THD &thd, Ordering ordering, bool used_at_end,
                        table_map homogenize_tables,
                        LogicalOrderings *orderings) {
   if (ordering.GetElements().empty()) {
@@ -433,16 +433,16 @@ static ORDER *RemoveRedundantOrderElements(ORDER *order,
   return first;
 }
 
-Ordering ReduceFinalOrdering(THD *thd, const LogicalOrderings &orderings,
+Ordering ReduceFinalOrdering(THD &thd, const LogicalOrderings &orderings,
                              int ordering_idx) {
   Ordering full_ordering = orderings.ordering(ordering_idx);
   return orderings.ReduceOrdering(
       full_ordering, /*all_fds=*/true,
-      Ordering::Elements::Alloc(thd->mem_root, full_ordering.size()));
+      Ordering::Elements::Alloc(thd.mem_root, full_ordering.size()));
 }
 
 static void CollectOrderingsFromSpatialIndex(
-    THD *thd, TABLE *table, int key_idx, LogicalOrderings *orderings,
+    THD &thd, TABLE *table, int key_idx, LogicalOrderings *orderings,
     Mem_root_array<SpatialDistanceScanInfo> *spatial_indexes) {
   const KEY_PART_INFO &key_part = table->key_info[key_idx].key_part[0];
   // The debug_hton_distance_scan check can be removed after the
@@ -500,7 +500,7 @@ static void CollectOrderingsFromSpatialIndex(
 }
 
 void BuildInterestingOrders(
-    THD *thd, JoinHypergraph *graph, Query_block *query_block,
+    THD &thd, JoinHypergraph *graph, Query_block *query_block,
     LogicalOrderings *orderings,
     Mem_root_array<SortAheadOrdering> *sort_ahead_orderings,
     int *order_by_ordering_idx, int *group_by_ordering_idx,
@@ -511,9 +511,8 @@ void BuildInterestingOrders(
 
   // Collect ordering from ORDER BY.
   if (join->order.order != nullptr) {
-    Ordering::Elements elements =
-        CollectInterestingOrder(thd, join->order.order,
-                                /*unwrap_rollup=*/false, orderings);
+    auto elements = CollectInterestingOrder(thd, join->order.order,
+                                            /*unwrap_rollup=*/false, orderings);
 
     *order_by_ordering_idx =
         AddOrdering(thd, Ordering(elements, Ordering::Kind::kOrder),
@@ -522,9 +521,8 @@ void BuildInterestingOrders(
 
   // Collect grouping from GROUP BY.
   if (!join->group_list.empty()) {
-    Ordering::Elements elements =
-        CollectInterestingOrder(thd, join->group_list.order,
-                                /*unwrap_rollup=*/true, orderings);
+    auto elements = CollectInterestingOrder(thd, join->group_list.order,
+                                            /*unwrap_rollup=*/true, orderings);
 
     if (join->rollup_state == JOIN::RollupState::NONE) {
       CanonicalizeGrouping(&elements);
@@ -532,7 +530,7 @@ void BuildInterestingOrders(
           AddOrdering(thd, Ordering(elements, Ordering::Kind::kGroup),
                       /*used_at_end=*/true, /*homogenize_tables=*/0, orderings);
     } else {
-      for (OrderElement &elem : elements) {
+      for (auto &elem : elements) {
         elem.direction = ORDER_NOT_RELEVANT;
       }
       *group_by_ordering_idx =
@@ -557,7 +555,7 @@ void BuildInterestingOrders(
   // just pure groupings or pure orderings, we only accept #1 here.
   // For PARTITION BY with no ORDER BY, we use a grouping as usual.
   for (Window &window : join->m_windows) {
-    ORDER *order = window.sorting_order(thd);
+    ORDER *order = window.sorting_order(&thd);
     if (order == nullptr) {
       window.m_ordering_idx = 0;
       continue;
@@ -571,9 +569,8 @@ void BuildInterestingOrders(
       }
     }
 
-    Ordering::Elements elements =
-        CollectInterestingOrder(thd, order,
-                                /*unwrap_rollup=*/false, orderings);
+    auto elements = CollectInterestingOrder(thd, order,
+                                            /*unwrap_rollup=*/false, orderings);
     Ordering::Kind kind;
     if (window.effective_order_by() == nullptr) {
       CanonicalizeGrouping(&elements);
@@ -594,17 +591,16 @@ void BuildInterestingOrders(
   // dealt with by the more general intesting order framework, which can also
   // combine e.g. GROUP BY groupings with ORDER BY.
   if (join->select_distinct) {
-    bool all_order_fields_used = false;
-    ORDER *order = create_order_from_distinct(
+    auto all_order_fields_used = false;
+    auto *const order = create_order_from_distinct(
         thd, Ref_item_array(), /*order=*/nullptr, join->fields,
         /*skip_aggregates=*/false, &all_order_fields_used);
 
     if (order == nullptr) {
       *distinct_ordering_idx = 0;  // 0 is the empty ordering.
     } else {
-      Ordering::Elements elements =
-          CollectInterestingOrder(thd, order,
-                                  /*unwrap_rollup=*/false, orderings);
+      auto elements = CollectInterestingOrder(thd, order,
+                                              /*unwrap_rollup=*/false, orderings);
 
       CanonicalizeGrouping(&elements);
       *distinct_ordering_idx =
@@ -629,7 +625,7 @@ void BuildInterestingOrders(
     }
     const table_map inner_tables = pred.expr->right->tables_in_subtree;
     Ordering::Elements elements = Ordering::Elements::Alloc(
-        thd->mem_root, pred.expr->equijoin_conditions.size());
+        thd.mem_root, pred.expr->equijoin_conditions.size());
 
     bool contains_row_item = false;
     for (size_t i = 0; i < pred.expr->equijoin_conditions.size(); ++i) {
@@ -711,7 +707,7 @@ void BuildInterestingOrders(
   if (orderings->num_orderings() <= 1) {
     if (TraceStarted(thd)) {
       Trace(thd) << "\nNo interesting orders found. Not collecting functional "
-                    "dependencies.\n\n";
+                     "dependencies.\n\n";
     }
     orderings->Build(thd);
     return;
@@ -745,7 +741,7 @@ void BuildInterestingOrders(
 
     // First add the forward order.
     Ordering::Elements elements =
-        Ordering::Elements::Alloc(thd->mem_root, sortable_key_parts);
+        Ordering::Elements::Alloc(thd.mem_root, sortable_key_parts);
     for (int keypart_idx = 0; keypart_idx < sortable_key_parts; ++keypart_idx) {
       const KEY_PART_INFO &key_part = key->key_part[keypart_idx];
       elements[keypart_idx].item = orderings->GetHandle(key_part.field);
@@ -843,7 +839,7 @@ void BuildInterestingOrders(
   // AddFDsFromAggregateItems() later.
   if (!join->group_list.empty()) {
     auto head = Bounds_checked_array<ItemHandle>::Alloc(
-        thd->mem_root, CountOrderElements(join->group_list.order));
+        thd.mem_root, CountOrderElements(join->group_list.order));
     int idx = 0;
     for (ORDER *group = join->group_list.order; group != nullptr;
          group = group->next, ++idx) {
@@ -923,7 +919,7 @@ void BuildInterestingOrders(
           orderings->ordering(pred.ordering_idx_needed_for_semijoin_rewrite)
               .GetElements();
 
-      pred.semijoin_group = AllocSpan<Item *>(thd->mem_root, grouping.size());
+      pred.semijoin_group = AllocSpan<Item *>(thd.mem_root, grouping.size());
 
       std::ranges::transform(grouping, pred.semijoin_group.begin(),
                              [&](const OrderElement &element) {

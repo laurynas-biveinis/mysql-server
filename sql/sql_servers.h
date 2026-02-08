@@ -57,7 +57,7 @@ class FOREIGN_SERVER {
 
 /* cache handlers */
 bool servers_init(THD *thd);
-bool servers_reload(THD *thd);
+bool servers_reload(THD &thd);
 void servers_free(bool end = false);
 
 /* lookup functions */
@@ -160,7 +160,7 @@ class Sql_cmd_common_server : public Sql_cmd {
 
      @returns false if success, true otherwise
   */
-  bool check_and_open_table(THD *thd);
+  bool check_and_open_table(THD &thd);
 };
 
 /**
@@ -192,7 +192,7 @@ class Sql_cmd_create_server : public Sql_cmd_common_server {
 
      @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 /**
@@ -224,7 +224,7 @@ class Sql_cmd_alter_server : public Sql_cmd_common_server {
 
      @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 /**
@@ -256,7 +256,7 @@ class Sql_cmd_drop_server : public Sql_cmd_common_server {
 
      @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 #endif /* SQL_SERVERS_INCLUDED */

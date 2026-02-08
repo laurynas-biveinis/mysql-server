@@ -260,7 +260,7 @@ class sp_pcontext {
   };
 
  public:
-  sp_pcontext(THD *thd);
+  sp_pcontext(THD &thd);
   ~sp_pcontext();
 
   /// Create and push a new context in the tree.
@@ -268,7 +268,7 @@ class sp_pcontext {
   /// @param thd   thread context.
   /// @param scope scope of the new parsing context.
   /// @return the node created.
-  sp_pcontext *push_context(THD *thd, enum_scope scope);
+  sp_pcontext *push_context(THD &thd, enum_scope scope);
 
   /// Pop a node from the parsing context tree.
   /// @return the parent node.
@@ -331,7 +331,7 @@ class sp_pcontext {
   /// @param mode Mode of the SP-variable.
   ///
   /// @return instance of newly added SP-variable.
-  sp_variable *add_variable(THD *thd, LEX_STRING name,
+  sp_variable *add_variable(THD &thd, LEX_STRING name,
                             enum enum_field_types type,
                             sp_variable::enum_mode mode);
 
@@ -393,7 +393,7 @@ class sp_pcontext {
   // Labels.
   /////////////////////////////////////////////////////////////////////////
 
-  sp_label *push_label(THD *thd, LEX_CSTRING name, uint ip);
+  sp_label *push_label(THD &thd, LEX_CSTRING name, uint ip);
 
   sp_label *find_label(LEX_CSTRING name);
 
@@ -411,7 +411,7 @@ class sp_pcontext {
   // Conditions.
   /////////////////////////////////////////////////////////////////////////
 
-  bool add_condition(THD *thd, LEX_STRING name, sp_condition_value *value);
+  bool add_condition(THD &thd, LEX_STRING name, sp_condition_value *value);
 
   /// See comment for find_variable() above.
   sp_condition_value *find_condition(LEX_STRING name,
@@ -421,7 +421,7 @@ class sp_pcontext {
   // Handlers.
   /////////////////////////////////////////////////////////////////////////
 
-  sp_handler *add_handler(THD *thd, sp_handler::enum_type type);
+  sp_handler *add_handler(THD &thd, sp_handler::enum_type type);
 
   /// This is an auxiliary parsing-time function to check if an SQL-handler
   /// exists in the current parsing context (current scope) for the given
@@ -476,7 +476,7 @@ class sp_pcontext {
   /// @param thd  thread context
   /// @param prev the parent parsing context
   /// @param scope scope of this parsing context
-  sp_pcontext(THD *thd, sp_pcontext *prev, enum_scope scope);
+  sp_pcontext(THD &thd, sp_pcontext *prev, enum_scope scope);
 
   void init(uint var_offset, uint cursor_offset, int num_case_expressions);
 

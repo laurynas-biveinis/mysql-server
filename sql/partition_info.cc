@@ -75,11 +75,11 @@ using std::string;
 
 // TODO: Create ::get_copy() for getting a deep copy.
 
-partition_info *partition_info::get_clone(THD *thd, bool reset /* = false */) {
+partition_info *partition_info::get_clone(THD &thd, bool reset /* = false */) {
   DBUG_TRACE;
   List_iterator<partition_element> part_it(partitions);
   partition_element *part;
-  partition_info *clone = new (thd->mem_root) partition_info(*this);
+  partition_info *clone = new (thd.mem_root) partition_info(*this);
   if (!clone) {
     mem_alloc_error(sizeof(partition_info));
     return nullptr;
@@ -94,16 +94,16 @@ partition_info *partition_info::get_clone(THD *thd, bool reset /* = false */) {
     List_iterator<partition_element> subpart_it(part->subpartitions);
     partition_element *subpart;
     partition_element *part_clone =
-        new (thd->mem_root) partition_element(*part);
+        new (thd.mem_root) partition_element(*part);
     if (!part_clone) {
       mem_alloc_error(sizeof(partition_element));
       return nullptr;
     }
 
-    /* Explicitly copy the tablespace name, use the thd->mem_root. */
+    /* Explicitly copy the tablespace name, use the thd.mem_root. */
     if (part->tablespace_name != nullptr)
       part_clone->tablespace_name =
-          strmake_root(thd->mem_root, part->tablespace_name,
+          strmake_root(thd.mem_root, part->tablespace_name,
                        strlen(part->tablespace_name) + 1);
 
     /*
@@ -125,16 +125,16 @@ partition_info *partition_info::get_clone(THD *thd, bool reset /* = false */) {
     part_clone->subpartitions.clear();
     while ((subpart = (subpart_it++))) {
       partition_element *subpart_clone =
-          new (thd->mem_root) partition_element(*subpart);
+          new (thd.mem_root) partition_element(*subpart);
       if (!subpart_clone) {
         mem_alloc_error(sizeof(partition_element));
         return nullptr;
       }
 
-      /* Explicitly copy the tablespace name, use the thd->mem_root. */
+      /* Explicitly copy the tablespace name, use the thd.mem_root. */
       if (subpart->tablespace_name != nullptr)
         subpart_clone->tablespace_name =
-            strmake_root(thd->mem_root, subpart->tablespace_name,
+            strmake_root(thd.mem_root, subpart->tablespace_name,
                          strlen(subpart->tablespace_name) + 1);
 
       part_clone->subpartitions.push_back(subpart_clone);
@@ -144,7 +144,7 @@ partition_info *partition_info::get_clone(THD *thd, bool reset /* = false */) {
   return clone;
 }
 
-partition_info *partition_info::get_full_clone(THD *thd) {
+partition_info *partition_info::get_full_clone(THD &thd) {
   partition_info *clone;
   DBUG_TRACE;
   clone = get_clone(thd);
@@ -310,7 +310,7 @@ bool partition_info::set_partition_bitmaps(Table_ref *table_list) {
 */
 
 bool partition_info::can_prune_insert(
-    THD *thd, enum_duplicates duplic, COPY_INFO &update,
+    THD &thd, enum_duplicates duplic, COPY_INFO &update,
     const mem_root_deque<Item *> &update_fields,
     const mem_root_deque<Item *> &fields, bool empty_values,
     enum_can_prune *can_prune_partitions, bool *prune_needs_default_values,
@@ -438,7 +438,7 @@ bool partition_info::can_prune_insert(
     Pruning possible, have to initialize the used_partitions bitmap.
     This also clears all bits.
   */
-  if (init_partition_bitmap(used_partitions, thd->mem_root)) return true;
+  if (init_partition_bitmap(used_partitions, thd.mem_root)) return true;
 
   /*
     If no partitioning field in set (e.g. defaults) check pruning only once.
@@ -470,13 +470,11 @@ bool partition_info::can_prune_insert(
 */
 
 bool partition_info::set_used_partition(
-    THD *thd, const mem_root_deque<Item *> &fields,
+    THD &thd, const mem_root_deque<Item *> &fields,
     const mem_root_deque<Item *> &values, COPY_INFO &info,
     bool copy_default_values, MY_BITMAP *used_partitions, bool tables_locked) {
   uint32 part_id;
   longlong func_value;
-
-  assert(thd);
 
   /*
     In prepare phase, allow partition pruning from constant values.
@@ -1118,7 +1116,7 @@ error:
     called for RANGE PARTITIONed tables.
 */
 
-bool partition_info::check_range_constants(THD *thd) {
+bool partition_info::check_range_constants(THD &thd) {
   partition_element *part_def;
   bool first = true;
   uint i;
@@ -1268,7 +1266,7 @@ bool partition_info::compare_column_values(
     called for LIST PARTITIONed tables.
 */
 
-bool partition_info::check_list_constants(THD *thd) {
+bool partition_info::check_list_constants(THD &thd) {
   uint size_entries, num_column_values;
   uint list_index = 0;
   part_elem_value *list_value;
@@ -1400,8 +1398,8 @@ end:
   @param thd  THD also containing sql_mode (looks from MODE_NO_DIR_IN_CREATE).
   @param part_elem partition_element to check.
 */
-static void warn_if_dir_in_part_elem(THD *thd, partition_element *part_elem) {
-  if (thd->variables.sql_mode & MODE_NO_DIR_IN_CREATE) {
+static void warn_if_dir_in_part_elem(THD &thd, partition_element *part_elem) {
+  if (thd.variables.sql_mode & MODE_NO_DIR_IN_CREATE) {
     if (part_elem->data_file_name)
       push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
                           ER_THD(thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
@@ -1435,7 +1433,7 @@ static void warn_if_dir_in_part_elem(THD *thd, partition_element *part_elem) {
 
 */
 
-bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
+bool partition_info::check_partition_info(THD &thd, handlerton **eng_type,
                                           handler *file, HA_CREATE_INFO *info,
                                           bool add_or_reorg_part) {
   handlerton *table_engine = default_engine_type;
@@ -1467,7 +1465,7 @@ bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
       my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
       goto end;
     }
-    if (thd->lex->sql_command == SQLCOM_CREATE_TABLE && fix_parser_data(thd))
+    if (thd.lex->sql_command == SQLCOM_CREATE_TABLE && fix_parser_data(thd))
       goto end;
   }
   if (unlikely(!is_sub_partitioned() &&
@@ -1511,7 +1509,7 @@ bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
                         ha_resolve_storage_engine_name(table_engine)));
   } else {
     table_engine_set = false;
-    if (thd->lex->sql_command != SQLCOM_CREATE_TABLE) {
+    if (thd.lex->sql_command != SQLCOM_CREATE_TABLE) {
       table_engine_set = true;
       DBUG_PRINT("info", ("No create, table_engine = %s",
                           ha_resolve_storage_engine_name(table_engine)));
@@ -1649,7 +1647,7 @@ end:
   RETURN VALUES
 */
 
-void partition_info::print_no_partition_found(THD *thd, TABLE *table_arg) {
+void partition_info::print_no_partition_found(THD &thd, TABLE *table_arg) {
   char buf[100];
   const char *buf_ptr = buf;
   Table_ref table_list;
@@ -2085,11 +2083,11 @@ void Parser_partition_info::init_col_val(part_column_list_val *col_val,
   @note Called from parser.
 */
 
-bool Parser_partition_info::add_column_list_value(THD *thd, Item *item) {
+bool Parser_partition_info::add_column_list_value(THD &thd, Item *item) {
   part_column_list_val *col_val;
-  Name_resolution_context *context = &thd->lex->current_query_block()->context;
+  Name_resolution_context *context = &thd.lex->current_query_block()->context;
   Table_ref *save_list = context->table_list;
-  const char *save_where = thd->where;
+  const char *save_where = thd.where;
   DBUG_TRACE;
 
   if (part_info->part_type == partition_type::LIST &&
@@ -2101,9 +2099,9 @@ bool Parser_partition_info::add_column_list_value(THD *thd, Item *item) {
 
   context->table_list = nullptr;
   if (part_info->column_list)
-    thd->where = "field list";
+    thd.where = "field list";
   else
-    thd->where = "partition function";
+    thd.where = "partition function";
 
   if (item->walk(&Item::check_partition_func_processor, enum_walk::POSTFIX,
                  nullptr)) {
@@ -2113,11 +2111,11 @@ bool Parser_partition_info::add_column_list_value(THD *thd, Item *item) {
   if (item->fix_fields(thd, (Item **)nullptr) ||
       ((context->table_list = save_list), false) || (!item->const_item())) {
     context->table_list = save_list;
-    thd->where = save_where;
+    thd.where = save_where;
     my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
     return true;
   }
-  thd->where = save_where;
+  thd.where = save_where;
 
   if (!(col_val = add_column_value())) {
     return true;
@@ -2321,7 +2319,7 @@ Item *partition_info::get_column_item(Item *item, Field *field) {
   @note Fix column VALUES and store in memory array adapted to the data type.
 */
 
-bool partition_info::fix_column_value_functions(THD *thd, part_elem_value *val,
+bool partition_info::fix_column_value_functions(THD &thd, part_elem_value *val,
                                                 uint part_id) {
   uint n_columns = part_field_list.elements;
   bool result = false;
@@ -2350,12 +2348,12 @@ bool partition_info::fix_column_value_functions(THD *thd, part_elem_value *val,
           result = true;
           goto end;
         }
-        save_sql_mode = thd->variables.sql_mode;
-        thd->variables.sql_mode = 0;
-        uint cond_count = thd->get_stmt_da()->cond_count();
+        save_sql_mode = thd.variables.sql_mode;
+        thd.variables.sql_mode = 0;
+        uint cond_count = thd.get_stmt_da()->cond_count();
         result = (column_item->save_in_field(field, true) ||
-                  (cond_count != thd->get_stmt_da()->cond_count()));
-        thd->variables.sql_mode = save_sql_mode;
+                  (cond_count != thd.get_stmt_da()->cond_count()));
+        thd.variables.sql_mode = save_sql_mode;
         if (result) {
           my_error(ER_WRONG_TYPE_COLUMN_VALUE_ERROR, MYF(0));
           goto end;
@@ -2418,7 +2416,7 @@ end:
     @retval false  Success
 */
 
-bool partition_info::fix_parser_data(THD *thd) {
+bool partition_info::fix_parser_data(THD &thd) {
   List_iterator<partition_element> it(partitions);
   partition_element *part_elem;
   uint num_elements;
@@ -2434,8 +2432,8 @@ bool partition_info::fix_parser_data(THD *thd) {
         return true;
       }
       /* If not set, use DEFAULT = 2 for CREATE and ALTER! */
-      if ((thd_sql_command(thd) == SQLCOM_CREATE_TABLE ||
-           thd_sql_command(thd) == SQLCOM_ALTER_TABLE) &&
+      if ((thd_sql_command(&thd) == SQLCOM_CREATE_TABLE ||
+           thd_sql_command(&thd) == SQLCOM_ALTER_TABLE) &&
           key_algorithm == enum_key_algorithm::KEY_ALGORITHM_NONE)
         key_algorithm = enum_key_algorithm::KEY_ALGORITHM_55;
     }
@@ -2448,8 +2446,8 @@ bool partition_info::fix_parser_data(THD *thd) {
       return true;
     }
     /* If not set, use DEFAULT = 2 for CREATE and ALTER! */
-    if ((thd_sql_command(thd) == SQLCOM_CREATE_TABLE ||
-         thd_sql_command(thd) == SQLCOM_ALTER_TABLE) &&
+    if ((thd_sql_command(&thd) == SQLCOM_CREATE_TABLE ||
+         thd_sql_command(&thd) == SQLCOM_ALTER_TABLE) &&
         key_algorithm == enum_key_algorithm::KEY_ALGORITHM_NONE)
       key_algorithm = enum_key_algorithm::KEY_ALGORITHM_55;
   }

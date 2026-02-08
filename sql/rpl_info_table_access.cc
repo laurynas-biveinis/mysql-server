@@ -50,7 +50,7 @@
 #include "sql/table.h"      // TABLE
 #include "sql_string.h"
 
-void Rpl_info_table_access::before_open(THD *thd) {
+void Rpl_info_table_access::before_open(THD &thd) {
   DBUG_TRACE;
 
   m_flags = (MYSQL_OPEN_IGNORE_GLOBAL_READ_LOCK |
@@ -65,11 +65,11 @@ void Rpl_info_table_access::before_open(THD *thd) {
     On the other hand non-atomic DDL behaves "natively" to reset.
   */
   if (!current_thd ||
-      (thd->slave_thread &&
-       ((!thd->rli_slave || !thd->rli_slave->current_event ||
-         thd->rli_slave->current_event->get_type_code() !=
+      (thd.slave_thread &&
+       ((!thd.rli_slave || !thd.rli_slave->current_event ||
+         thd.rli_slave->current_event->get_type_code() !=
              mysql::binlog::event::QUERY_EVENT) ||
-        !static_cast<Query_log_event *>(thd->rli_slave->current_event)
+        !static_cast<Query_log_event *>(thd.rli_slave->current_event)
              ->has_ddl_committed))) {
     lex_start(thd);
     mysql_reset_thd_for_next_command(thd);
@@ -97,20 +97,20 @@ void Rpl_info_table_access::before_open(THD *thd) {
   @retval false Success
   @retval true  Failure
 */
-bool Rpl_info_table_access::close_table(THD *thd, TABLE *table,
+bool Rpl_info_table_access::close_table(THD &thd, TABLE *table,
                                         Open_tables_backup *backup,
                                         bool error) {
   DBUG_TRACE;
-  bool res =
+  auto res =
       System_table_access::close_table(thd, table, backup, error, thd_created);
 
   DBUG_EXECUTE_IF("replica_crash_after_commit_no_atomic_ddl", {
-    if (thd->slave_thread && thd->rli_slave && thd->rli_slave->current_event &&
-        thd->rli_slave->current_event->get_type_code() ==
+    if (thd.slave_thread && thd.rli_slave && thd.rli_slave->current_event &&
+        thd.rli_slave->current_event->get_type_code() ==
             mysql::binlog::event::QUERY_EVENT &&
-        !static_cast<Query_log_event *>(thd->rli_slave->current_event)
+        !static_cast<Query_log_event *>(thd.rli_slave->current_event)
              ->has_ddl_committed) {
-      assert(thd->lex->sql_command == SQLCOM_END);
+      assert(thd.lex->sql_command == SQLCOM_END);
       DBUG_SUICIDE();
     }
   });
@@ -387,11 +387,11 @@ THD *Rpl_info_table_access::create_thd() {
 
   @param[in] thd Thread requesting to be destroyed
 */
-void Rpl_info_table_access::drop_thd(THD *thd) {
+void Rpl_info_table_access::drop_thd(THD &thd) {
   DBUG_TRACE;
 
   if (thd_created) {
-    thd->reset_skip_readonly_check();
+    thd.reset_skip_readonly_check();
     System_table_access::drop_thd(thd);
     thd_created = false;
   }

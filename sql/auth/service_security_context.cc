@@ -83,12 +83,12 @@ my_svc_bool thd_set_security_context(MYSQL_THD _thd,
   try {
     if (in_ctx) {
       thd->set_security_context(in_ctx);
-      in_ctx->set_thd(thd);
+      in_ctx->set_thd(*thd);
       // Turn ON the flag in THD iff the user is granted SYSTEM_USER privilege
-      set_system_user_flag(thd);
+      set_system_user_flag(*thd);
       // Update the flag in THD based on if the user is granted CONNECTION_ADMIN
       // privilege
-      set_connection_admin_flag(thd);
+      set_connection_admin_flag(*thd);
     }
     return MY_SVC_FALSE;
   } catch (...) {
@@ -184,21 +184,19 @@ my_svc_bool security_context_lookup(MYSQL_SECURITY_CONTEXT ctx,
     if (!tmp_thd) return true;
   }
 
-  retval = acl_getroot(tmp_thd ? tmp_thd : current_thd, ctx, user, host, ip, db)
+  retval = acl_getroot(*(tmp_thd ? tmp_thd : current_thd), ctx, user, host, ip, db)
                ? true
                : false;
   /*
     If it is not a new security context then update the
     system_user and connection_admin flags in its referenced THD.
   */
-  THD *sctx_thd = ctx->get_thd();
-  if (sctx_thd) {
-    set_system_user_flag(sctx_thd);
-    set_connection_admin_flag(sctx_thd);
-  }
+  THD &sctx_thd = ctx->get_thd();
+  set_system_user_flag(sctx_thd);
+  set_connection_admin_flag(sctx_thd);
 
   if (tmp_thd) {
-    destroy_internal_thd(tmp_thd);
+    destroy_internal_thd(*tmp_thd);
     tmp_thd = nullptr;
   }
   return retval;

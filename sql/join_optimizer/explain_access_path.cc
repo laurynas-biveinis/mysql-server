@@ -189,7 +189,7 @@ static bool AddTableInfoToObject(Json_object *obj, const TABLE *table) {
         continue;
 
       const char *field_description =
-          get_field_name_or_expression(table->in_use, *fld);
+          get_field_name_or_expression(*table->in_use, *fld);
       if (AddElementToArray<Json_string>(used_fields_list, field_description))
         return true;
     }
@@ -294,7 +294,7 @@ static bool SetIndexInfoInObject(string *str, const AccessPath *path,
   // KEY_PART_INFO.
   for (uint i = 0; i < n_key_columns && i < key.actual_key_parts; i++, kp++) {
     error |= AddElementToArray<Json_string>(
-        key_columns, get_field_name_or_expression(current_thd, kp->field));
+        key_columns, get_field_name_or_expression(*current_thd, kp->field));
     // When there is an index lookup the lookup condition consists of a set of
     // "key_column = value" conditions, where "value" can be any of a single
     // column reference, a constant value, or a function on one or more columns.
@@ -381,7 +381,7 @@ static bool AddSubqueryPaths(const Item *item_arg, const char *source_text,
 
     const Item_subselect *subquery = down_cast<const Item_subselect *>(item);
     Query_expression *qe = subquery->query_expr();
-    qe->finalize(current_thd);
+    qe->finalize(*current_thd);
     Query_block *query_block = qe->first_query_block();
     AccessPath *path;
 
@@ -1131,7 +1131,7 @@ class ColumnNameCollector {
     String column_name;
     const ulonglong save_bits = current_thd->variables.option_bits;
     current_thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
-    field_item->print(current_thd, &column_name, QT_ORDINARY);
+    field_item->print(*current_thd, &column_name, QT_ORDINARY);
     current_thd->variables.option_bits = save_bits;
     m_column_names.insert(to_string(column_name));
     return false;
@@ -2205,7 +2205,7 @@ static std::string GetQueryType(THD::Query_plan const *query_plan) {
   }
 }
 
-std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
+std::string PrintQueryPlan(THD &ethd, const THD &query_thd,
                            Query_expression *unit) {
   JOIN *join = nullptr;
   bool is_root_of_join = (unit != nullptr ? !unit->is_union() : false);
@@ -2218,7 +2218,7 @@ std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
 
   /* Create a Json object for the plan */
   unique_ptr<Json_object> query_plan_obj =
-      ExplainQueryPlan(path, &query_thd->query_plan, join, is_root_of_join);
+      ExplainQueryPlan(path, &query_thd.query_plan, join, is_root_of_join);
   if (query_plan_obj == nullptr) return "";
 
   unique_ptr<Json_object> obj = create_dom_ptr<Json_object>();
@@ -2227,7 +2227,7 @@ std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
 
   // Append the (rewritten) query string, if any.
   // Skip this if applicable. See print_query_for_explain() comments.
-  if (ethd == query_thd) {
+  if (&ethd == &query_thd) {
     StringBuffer<1024> str;
     print_query_for_explain(query_thd, unit, &str);
     if (!str.is_empty()) {
@@ -2236,7 +2236,7 @@ std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
     }
   }
 
-  string query_type = GetQueryType(&query_thd->query_plan);
+  string query_type = GetQueryType(&query_thd.query_plan);
   if (!query_type.empty()) {
     AddMemberToObject<Json_string>(obj, "query_type", query_type);
   }
@@ -2269,7 +2269,7 @@ std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
     Output should be either in json format, or a tree format, depending on
     the specified format
    */
-  return ethd->lex->explain_format->ExplainJsonToString(obj.get());
+  return ethd.lex->explain_format->ExplainJsonToString(obj.get());
 }
 
 /* PrintQueryPlan()

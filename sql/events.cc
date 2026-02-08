@@ -133,7 +133,7 @@ Event_queue *Events::event_queue;
 Event_scheduler *Events::scheduler;
 ulong Events::opt_event_scheduler = Events::EVENTS_OFF;
 
-static bool load_events_from_db(THD *thd, Event_queue *event_queue);
+static bool load_events_from_db(THD &thd, Event_queue *event_queue);
 
 /*
   Compares 2 LEX strings regarding case.
@@ -291,15 +291,15 @@ int Events::reconstruct_interval_expression(String *buf, interval_type interval,
              0           ok
              1           error
 */
-static int create_query_string(THD *thd, String *buf) {
+static int create_query_string(THD &thd, String *buf) {
   /* Append the "CREATE" part of the query */
   if (buf->append(STRING_WITH_LEN("CREATE "))) return 1;
   /* Append definer */
-  append_definer(thd, buf, thd->lex->definer->user, thd->lex->definer->host);
-  /* Append the left part of thd->query after "DEFINER" part */
+  append_definer(thd, buf, thd.lex->definer->user, thd.lex->definer->host);
+  /* Append the left part of thd.query after "DEFINER" part */
   if (buf->append(
-          thd->lex->stmt_definition_begin,
-          thd->lex->stmt_definition_end - thd->lex->stmt_definition_begin))
+          thd.lex->stmt_definition_begin,
+          thd.lex->stmt_definition_end - thd.lex->stmt_definition_begin))
     return 1;
 
   return 0;
@@ -309,9 +309,9 @@ static int create_query_string(THD *thd, String *buf) {
   Helper function for checking the state before execution. If the
   statement is not prepared it is resolved.
  */
-static bool check_for_execute(THD *thd, Event_parse_data *epd) {
+static bool check_for_execute(THD &thd, Event_parse_data *epd) {
   // If the statement is not prepared we need to resolve it.
-  if (!thd->lex->m_sql_cmd->is_prepared() && epd->resolve(thd)) {
+  if (!thd.lex->m_sql_cmd->is_prepared() && epd->resolve(thd)) {
     return true;
   }
 
@@ -347,14 +347,14 @@ static bool check_for_execute(THD *thd, Event_parse_data *epd) {
   @retval  true   Error (reported)
 */
 
-bool Events::create_event(THD *thd, Event_parse_data *parse_data,
+bool Events::create_event(THD &thd, Event_parse_data *parse_data,
                           bool if_not_exists) {
-  bool event_already_exists;
-  bool event_added_to_event_queue = false;
+  auto event_already_exists = false;
+  auto event_added_to_event_queue = false;
   std::unique_ptr<Event_queue_element> new_element(nullptr);
   DBUG_TRACE;
 
-  DBUG_EXECUTE_IF("thd_killed_injection", thd->killed = THD::KILL_QUERY;
+  DBUG_EXECUTE_IF("thd_killed_injection", thd.killed = THD::KILL_QUERY;
                   return false;);
 
   // Perform semantic checks outside of Event_db_repository.
@@ -383,7 +383,7 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
   */
   const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   if (Event_db_repository::create_event(thd, parse_data, if_not_exists,
                                         &event_already_exists)) {
     /* On error conditions my_error() is called so no need to handle here */
@@ -398,8 +398,9 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
       goto err_with_rollback;
     }
 
-    if (Event_db_repository::load_named_event(
-            thd, parse_data->dbname, parse_data->name, new_element.get()))
+    if (Event_db_repository::load_named_event(thd, parse_data->dbname,
+                                              parse_data->name,
+                                              new_element.get()))
       goto err_with_rollback;
 
     // Add new event queue element in the events queue.
@@ -415,13 +416,13 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
 
   // Binlog the create event.
   {
-    assert(thd->query().str && thd->query().length);
+    assert(thd.query().str && thd.query().length);
     String log_query;
     if (create_query_string(thd, &log_query)) {
       LogErr(ERROR_LEVEL, ER_EVENT_ERROR_CREATING_QUERY_TO_WRITE_TO_BINLOG);
       goto err_with_rollback;
     } else {
-      thd->add_to_binlog_accessed_dbs(parse_data->dbname.str);
+      thd.add_to_binlog_accessed_dbs(parse_data->dbname.str);
       /*
         If the definer is not set or set to CURRENT_USER, the value of
         CURRENT_USER will be written into the binary log as the definer for the
@@ -490,7 +491,7 @@ err_with_rollback:
   @retval  true   error (reported)
 */
 
-bool Events::update_event(THD *thd, Event_parse_data *parse_data,
+bool Events::update_event(THD &thd, Event_parse_data *parse_data,
                           const LEX_CSTRING *new_dbname,
                           const LEX_CSTRING *new_name) {
   std::unique_ptr<Event_queue_element> new_element(nullptr);
@@ -541,7 +542,7 @@ bool Events::update_event(THD *thd, Event_parse_data *parse_data,
   */
   const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   if (Event_db_repository::update_event(thd, parse_data, new_dbname,
                                         new_name)) {
     /* On error conditions my_error() is called so no need to handle here */
@@ -565,12 +566,12 @@ bool Events::update_event(THD *thd, Event_parse_data *parse_data,
 
   /* Binlog the alter event. */
   {
-    assert(thd->query().str && thd->query().length);
+    assert(thd.query().str && thd.query().length);
 
-    thd->add_to_binlog_accessed_dbs(parse_data->dbname.str);
-    if (new_dbname) thd->add_to_binlog_accessed_dbs(new_dbname->str);
+    thd.add_to_binlog_accessed_dbs(parse_data->dbname.str);
+    if (new_dbname) thd.add_to_binlog_accessed_dbs(new_dbname->str);
 
-    if (write_bin_log(thd, true, thd->query().str, thd->query().length, true))
+    if (write_bin_log(thd, true, thd.query().str, thd.query().length, true))
       goto err_with_rollback;
   }
 
@@ -650,7 +651,7 @@ err_with_rollback:
   @retval  true   Error (reported)
 */
 
-bool Events::drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
+bool Events::drop_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name,
                         bool if_exists) {
   DBUG_TRACE;
 
@@ -660,10 +661,10 @@ bool Events::drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
   // Acquire exclusive MDL lock.
   if (lock_object_name(thd, MDL_key::EVENT, dbname.str, name.str)) return true;
 
-  DEBUG_SYNC(thd, "after_acquiring_exclusive_lock_on_the_event");
+  DEBUG_SYNC(&thd, "after_acquiring_exclusive_lock_on_the_event");
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  bool event_exists;
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
+  auto event_exists = false;
   if (Event_db_repository::drop_event(thd, dbname, name, if_exists,
                                       &event_exists)) {
     /* On error conditions my_error() is called so no need to handle here */
@@ -672,10 +673,10 @@ bool Events::drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
 
   // Binlog the drop event.
   {
-    assert(thd->query().str && thd->query().length);
+    assert(thd.query().str && thd.query().length);
 
-    thd->add_to_binlog_accessed_dbs(dbname.str);
-    if (write_bin_log(thd, true, thd->query().str, thd->query().length,
+    thd.add_to_binlog_accessed_dbs(dbname.str);
+    if (write_bin_log(thd, true, thd.query().str, thd.query().length,
                       event_exists))
       goto err_with_rollback;
   }
@@ -717,19 +718,19 @@ err_with_rollback:
   @param   schema  Schema object.
 */
 
-bool Events::lock_schema_events(THD *thd, const dd::Schema &schema) {
+bool Events::lock_schema_events(THD &thd, const dd::Schema &schema) {
   DBUG_TRACE;
 
   std::vector<dd::String_type> event_names;
-  if (thd->dd_client()->fetch_schema_component_names<dd::Event>(&schema,
-                                                                &event_names))
+  if (thd.dd_client()->fetch_schema_component_names<dd::Event>(&schema,
+                                                               &event_names))
     return true;
 
   /*
     If lower_case_table_names == 2 then schema names should be lower cased for
     proper hash key comparisons.
   */
-  const char *schema_name = schema.name().c_str();
+  const auto *schema_name = schema.name().c_str();
   char schema_name_buf[NAME_LEN + 1];
   if (lower_case_table_names == 2) {
     my_stpcpy(schema_name_buf, schema_name);
@@ -751,14 +752,14 @@ bool Events::lock_schema_events(THD *thd, const dd::Schema &schema) {
     dd::Event::create_mdl_key(dd::String_type(schema_name), *name, &mdl_key);
 
     // Add MDL_request for routine to mdl_requests list.
-    MDL_request *mdl_request = new (&mdl_reqs_root) MDL_request;
+    auto *mdl_request = new (&mdl_reqs_root) MDL_request;
     MDL_REQUEST_INIT_BY_KEY(mdl_request, &mdl_key, MDL_EXCLUSIVE,
                             MDL_TRANSACTION);
     mdl_requests.push_front(mdl_request);
   }
 
-  return thd->mdl_context.acquire_locks(&mdl_requests,
-                                        thd->variables.lock_wait_timeout);
+  return thd.mdl_context.acquire_locks(&mdl_requests,
+                                       thd.variables.lock_wait_timeout);
 }
 
 /**
@@ -774,7 +775,7 @@ bool Events::lock_schema_events(THD *thd, const dd::Schema &schema) {
   @returns true   drop events from database failed.
   @returns false  drop events from database succeeded.
 */
-bool Events::drop_schema_events(THD *thd, const dd::Schema &schema) {
+bool Events::drop_schema_events(THD &thd, const dd::Schema &schema) {
   LEX_CSTRING db_lex = {schema.name().c_str(), schema.name().length()};
 
   if (event_queue) event_queue->drop_schema_events(db_lex);
@@ -789,11 +790,11 @@ bool Events::drop_schema_events(THD *thd, const dd::Schema &schema) {
   @param[in]    et       Pointer to Event_timed object.
   @param[in]    protocol Pointer to Protocol object.
 */
-static bool send_show_create_event(THD *thd, Event_timed *et,
+static bool send_show_create_event(THD &thd, Event_timed *et,
                                    Protocol *protocol) {
   char show_str_buf[10 * STRING_BUFFER_USUAL_SIZE];
   String show_str(show_str_buf, sizeof(show_str_buf), system_charset_info);
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   LEX_STRING sql_mode;
   const String *tz_name;
 
@@ -826,8 +827,8 @@ static bool send_show_create_event(THD *thd, Event_timed *et,
   field_list.push_back(
       new Item_empty_string("Database Collation", MY_CS_NAME_SIZE));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   protocol->start_row();
@@ -866,9 +867,8 @@ static bool send_show_create_event(THD *thd, Event_timed *et,
   @retval  true   error (reported)
 */
 
-bool Events::show_create_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name) {
+bool Events::show_create_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name) {
   Event_timed et;
-  bool ret;
 
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name: %s@%s", dbname.str, name.str));
@@ -888,11 +888,11 @@ bool Events::show_create_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name) {
   MDL_request event_mdl_request;
   MDL_REQUEST_INIT_BY_KEY(&event_mdl_request, &mdl_key, MDL_SHARED_HIGH_PRIO,
                           MDL_TRANSACTION);
-  if (thd->mdl_context.acquire_lock(&event_mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&event_mdl_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
 
-  DEBUG_SYNC(thd, "after_acquiring_shared_lock_on_the_event");
+  DEBUG_SYNC(&thd, "after_acquiring_shared_lock_on_the_event");
 
   /*
     We would like to allow SHOW CREATE EVENT under LOCK TABLES and
@@ -904,8 +904,8 @@ bool Events::show_create_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name) {
     deadlock can occur please refer to the description of 'system table'
     flag.
   */
-  ret = Event_db_repository::load_named_event(thd, dbname, name, &et);
-  if (!ret) ret = send_show_create_event(thd, &et, thd->get_protocol());
+  auto ret = Event_db_repository::load_named_event(thd, dbname, name, &et);
+  if (!ret) ret = send_show_create_event(thd, &et, thd.get_protocol());
 
   return ret;
 }
@@ -976,7 +976,7 @@ bool Events::init(bool opt_noacl_or_bootstrap) {
     goto end;
   }
 
-  if (event_queue->init_queue() || load_events_from_db(thd, event_queue) ||
+  if (event_queue->init_queue() || load_events_from_db(*thd, event_queue) ||
       (opt_event_scheduler == EVENTS_ON && scheduler->start(&err_no))) {
     LogErr(ERROR_LEVEL, ER_EVENT_SCHEDULER_ERROR_LOADING_FROM_DB);
     res = true; /* fatal error: request unireg_abort */
@@ -1160,15 +1160,15 @@ bool Events::stop() {
    @note Reports the error to the console
 */
 
-static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
+static bool load_events_from_db(THD &thd, Event_queue *event_queue) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: %p", thd));
+  DBUG_PRINT("enter", ("thd: %p", &thd));
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   // Fetch all Schemas
   std::vector<const dd::Schema *> schemas;
-  if (thd->dd_client()->fetch_global_components(&schemas)) return true;
+  if (thd.dd_client()->fetch_global_components(&schemas)) return true;
 
   std::vector<std::pair<const dd::Schema *, const dd::Event *>>
       drop_events_vector;
@@ -1176,7 +1176,7 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
   for (const dd::Schema *schema_obj : schemas) {
     // Fetch all events in a schema
     std::vector<const dd::Event *> events;
-    if (thd->dd_client()->fetch_schema_components(schema_obj, &events))
+    if (thd.dd_client()->fetch_schema_components(schema_obj, &events))
       return true;
 
     const char *converted_schema_name = schema_obj->name().c_str();
@@ -1200,7 +1200,7 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
         LogErr(ERROR_LEVEL, ER_EVENT_SCHEDULER_GOT_BAD_DATA_FROM_TABLE);
         return true;
       }
-      bool drop_event = et->m_dropped;  // create_event may free et.
+      const bool drop_event = et->m_dropped;  // create_event may free et.
       bool created = false;
       if (event_queue->create_event(thd, et.get(), &created)) {
         /* Out of memory */
@@ -1233,7 +1233,7 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
       continue;
     }
 
-    if (thd->dd_client()->drop(event_info.second)) {
+    if (thd.dd_client()->drop(event_info.second)) {
       error = true;
       LogErr(WARNING_LEVEL, ER_EVENT_UNABLE_TO_DROP_EVENT,
              event_info.second->name().c_str(),
@@ -1251,7 +1251,7 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
   // Note that locks are released here before the Auto_releaser
   // goes out of scope. This is safe since no cached objects were
   // acquired.
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
   return error;
 }
 

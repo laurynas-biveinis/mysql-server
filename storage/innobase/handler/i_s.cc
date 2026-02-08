@@ -312,7 +312,7 @@ time_t                  MYSQL_TYPE_DATETIME
  INFORMATION_SCHEMA.innodb_trx
  @return 0 on success */
 static int trx_i_s_common_fill_table(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *);           /*!< in: condition (not used) */
 
@@ -698,7 +698,7 @@ static int fill_innodb_trx_from_cache(
       fields[IDX_TRX_SCHEDULE_WEIGHT]->set_null();
     }
 
-    OK(schema_table_store_record(thd, table));
+    OK(schema_table_store_record(*thd, table));
   }
 
   return 0;
@@ -783,7 +783,7 @@ struct st_mysql_plugin i_s_innodb_trx = {
  INFORMATION_SCHEMA.innodb_trx
  @return 0 on success */
 static int trx_i_s_common_fill_table(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (not used) */
 {
@@ -823,7 +823,7 @@ static int trx_i_s_common_fill_table(
   trx_i_s_cache_start_read(cache);
 
   if (innobase_strcasecmp(table_name, "innodb_trx") == 0) {
-    if (fill_innodb_trx_from_cache(cache, thd, tables->table) != 0) {
+    if (fill_innodb_trx_from_cache(cache, &thd, tables->table) != 0) {
       ret = 1;
     }
 
@@ -908,7 +908,7 @@ static ST_FIELD_INFO i_s_cmp_fields_info[] = {
 /** Fill the dynamic table information_schema.innodb_cmp or
  innodb_cmp_reset.
  @return 0 on success, 1 on failure */
-static int i_s_cmp_fill_low(THD *thd,          /*!< in: thread */
+static int i_s_cmp_fill_low(THD &thd,          /*!< in: thread */
                             Table_ref *tables, /*!< in/out: tables to fill */
                             Item *,            /*!< in: condition (ignored) */
                             bool reset) /*!< in: true=reset cumulated counts */
@@ -961,7 +961,7 @@ static int i_s_cmp_fill_low(THD *thd,          /*!< in: thread */
 
 /** Fill the dynamic table information_schema.innodb_cmp.
  @return 0 on success, 1 on failure */
-static int i_s_cmp_fill(THD *thd,          /*!< in: thread */
+static int i_s_cmp_fill(THD &thd,          /*!< in: thread */
                         Table_ref *tables, /*!< in/out: tables to fill */
                         Item *cond)        /*!< in: condition (ignored) */
 {
@@ -970,7 +970,7 @@ static int i_s_cmp_fill(THD *thd,          /*!< in: thread */
 
 /** Fill the dynamic table information_schema.innodb_cmp_reset.
  @return 0 on success, 1 on failure */
-static int i_s_cmp_reset_fill(THD *thd,          /*!< in: thread */
+static int i_s_cmp_reset_fill(THD &thd,          /*!< in: thread */
                               Table_ref *tables, /*!< in/out: tables to fill */
                               Item *cond)        /*!< in: condition (ignored) */
 {
@@ -1219,7 +1219,7 @@ static void i_s_cmp_per_index_store(Field **fields,
 @param[in,out]  innodb_cmp_per_index_ref table to fill
 @param[in]      snap                     snapshot of (de)compression stats
 @return true on success, false on failure */
-static bool i_s_cmp_per_index_fill_low_slow(THD *thd,
+static bool i_s_cmp_per_index_fill_low_slow(THD &thd,
                                             Table_ref *innodb_cmp_per_index_ref,
                                             page_zip_stat_per_index_t &snap) {
   DBUG_TRACE;
@@ -1234,7 +1234,7 @@ static bool i_s_cmp_per_index_fill_low_slow(THD *thd,
   dict_table_t *dd_indexes;
   MDL_ticket *mdl = nullptr;
   btr_pcur_t pcur;
-  const rec_t *rec = dd_startscan_system(thd, &mdl, &pcur, &mtr,
+  const rec_t *rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr,
                                          dd_indexes_name.c_str(), &dd_indexes);
 
   /* Process each record in the table describing each index */
@@ -1275,14 +1275,14 @@ static bool i_s_cmp_per_index_fill_low_slow(THD *thd,
 
           if (convert_heap_table_to_ondisk(thd, table, error) != 0) {
             if (index_rec != nullptr) {
-              dd_table_close(index_rec->table, thd, &mdl_on_tab, false);
+              dd_table_close(index_rec->table, &thd, &mdl_on_tab, false);
 
               /* Close parent table */
               if (parent) {
-                dd_table_close(parent, thd, &mdl_on_parent, false);
+                dd_table_close(parent, &thd, &mdl_on_parent, false);
               }
             }
-            dd_table_close(dd_indexes, thd, &mdl, false);
+            dd_table_close(dd_indexes, &thd, &mdl, false);
             pcur.close();
             return false;
           }
@@ -1298,11 +1298,11 @@ static bool i_s_cmp_per_index_fill_low_slow(THD *thd,
     mem_heap_empty(heap);
 
     if (index_rec != nullptr) {
-      dd_table_close(index_rec->table, thd, &mdl_on_tab, true);
+      dd_table_close(index_rec->table, &thd, &mdl_on_tab, true);
 
       /* Close parent table */
       if (parent) {
-        dd_table_close(parent, thd, &mdl_on_parent, true);
+        dd_table_close(parent, &thd, &mdl_on_parent, true);
       }
     }
 
@@ -1313,7 +1313,7 @@ static bool i_s_cmp_per_index_fill_low_slow(THD *thd,
   }
 
   mtr_commit(&mtr);
-  dd_table_close(dd_indexes, thd, &mdl, true);
+  dd_table_close(dd_indexes, &thd, &mdl, true);
 
   return true;
 }
@@ -1323,7 +1323,7 @@ static bool i_s_cmp_per_index_fill_low_slow(THD *thd,
  information_schema.innodb_cmp_per_index_reset.
  @return 0 on success, 1 on failure */
 static int i_s_cmp_per_index_fill_low(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *,            /*!< in: condition (ignored) */
     bool reset)        /*!< in: true=reset cumulated counts */
@@ -1433,7 +1433,7 @@ err:
 /** Fill the dynamic table information_schema.innodb_cmp_per_index.
  @return 0 on success, 1 on failure */
 static int i_s_cmp_per_index_fill(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *cond)        /*!< in: condition (ignored) */
 {
@@ -1443,7 +1443,7 @@ static int i_s_cmp_per_index_fill(
 /** Fill the dynamic table information_schema.innodb_cmp_per_index_reset.
  @return 0 on success, 1 on failure */
 static int i_s_cmp_per_index_reset_fill(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *cond)        /*!< in: condition (ignored) */
 {
@@ -1643,7 +1643,7 @@ innodb_cmpmem_reset.
 @param[in,out]  tables  tables to fill
 @param[in]      reset   true=reset cumulated counts
 @return 0 on success, 1 on failure */
-static int i_s_cmpmem_fill_low(THD *thd, Table_ref *tables, bool reset) {
+static int i_s_cmpmem_fill_low(THD &thd, Table_ref *tables, bool reset) {
   int status = 0;
   TABLE *table = (TABLE *)tables->table;
 
@@ -1712,7 +1712,7 @@ static int i_s_cmpmem_fill_low(THD *thd, Table_ref *tables, bool reset) {
 
 /** Fill the dynamic table information_schema.innodb_cmpmem.
  @return 0 on success, 1 on failure */
-static int i_s_cmpmem_fill(THD *thd,          /*!< in: thread */
+static int i_s_cmpmem_fill(THD &thd,          /*!< in: thread */
                            Table_ref *tables, /*!< in/out: tables to fill */
                            Item *)            /*!< in: condition (ignored) */
 {
@@ -1722,7 +1722,7 @@ static int i_s_cmpmem_fill(THD *thd,          /*!< in: thread */
 /** Fill the dynamic table information_schema.innodb_cmpmem_reset.
  @return 0 on success, 1 on failure */
 static int i_s_cmpmem_reset_fill(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
@@ -2243,7 +2243,7 @@ static int i_s_metrics_fill(
       OK(field_store_string(fields[METRIC_TYPE], "counter"));
     }
 
-    OK(schema_table_store_record(thd, table_to_fill));
+    OK(schema_table_store_record(*thd, table_to_fill));
   }
 
   return 0;
@@ -2252,7 +2252,7 @@ static int i_s_metrics_fill(
 /** Function to fill information schema metrics tables.
  @return 0 on success */
 static int i_s_metrics_fill_table(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (not used) */
 {
@@ -2263,7 +2263,7 @@ static int i_s_metrics_fill_table(
     return 0;
   }
 
-  i_s_metrics_fill(thd, tables->table);
+  i_s_metrics_fill(&thd, tables->table);
 
   return 0;
 }
@@ -2353,7 +2353,7 @@ static ST_FIELD_INFO i_s_stopword_fields_info[] = {
 
 /** Fill the dynamic table information_schema.innodb_ft_default_stopword.
  @return 0 on success, 1 on failure */
-static int i_s_stopword_fill(THD *thd,          /*!< in: thread */
+static int i_s_stopword_fill(THD &thd,          /*!< in: thread */
                              Table_ref *tables, /*!< in/out: tables to fill */
                              Item *)            /*!< in: condition (not used) */
 {
@@ -2481,7 +2481,7 @@ static int i_s_fts_deleted_generic_fill(
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -2535,7 +2535,7 @@ static int i_s_fts_deleted_generic_fill(
 
     OK(fields[I_S_FTS_DOC_ID]->store(doc_id, true));
 
-    OK(schema_table_store_record(thd, table));
+    OK(schema_table_store_record(*thd, table));
   }
 
   trx_free_for_background(trx);
@@ -2552,13 +2552,13 @@ static int i_s_fts_deleted_generic_fill(
 /** Fill the dynamic table INFORMATION_SCHEMA.INNODB_FT_DELETED
  @return 0 on success, 1 on failure */
 static int i_s_fts_deleted_fill(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
   DBUG_TRACE;
 
-  return i_s_fts_deleted_generic_fill(thd, tables, false);
+  return i_s_fts_deleted_generic_fill(&thd, tables, false);
 }
 
 /** Bind the dynamic table INFORMATION_SCHEMA.INNODB_FT_DELETED
@@ -2633,13 +2633,13 @@ struct st_mysql_plugin i_s_innodb_ft_deleted = {
 /** Fill the dynamic table INFORMATION_SCHEMA.INNODB_FT_BEING_DELETED
  @return 0 on success, 1 on failure */
 static int i_s_fts_being_deleted_fill(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
   DBUG_TRACE;
 
-  return i_s_fts_deleted_generic_fill(thd, tables, true);
+  return i_s_fts_deleted_generic_fill(&thd, tables, true);
 }
 
 /** Bind the dynamic table INFORMATION_SCHEMA.INNODB_FT_BEING_DELETED
@@ -2839,7 +2839,7 @@ static int i_s_fts_index_cache_fill_one_index(
 
           OK(fields[I_S_FTS_ILIST_DOC_POS]->store(pos, true));
 
-          OK(schema_table_store_record(thd, table));
+          OK(schema_table_store_record(*thd, table));
         }
 
         ++ptr;
@@ -2854,7 +2854,7 @@ static int i_s_fts_index_cache_fill_one_index(
 /** Fill the dynamic table INFORMATION_SCHEMA.INNODB_FT_INDEX_CACHED
  @return 0 on success, 1 on failure */
 static int i_s_fts_index_cache_fill(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
@@ -2881,14 +2881,14 @@ static int i_s_fts_index_cache_fill(
   mysql_mutex_unlock(&LOCK_global_system_variables);
 
   user_table =
-      dd_table_open_on_name(thd, &mdl, local_name, false, DICT_ERR_IGNORE_NONE);
+      dd_table_open_on_name(&thd, &mdl, local_name, false, DICT_ERR_IGNORE_NONE);
 
   if (!user_table) {
     return 0;
   }
 
   if (user_table->fts == nullptr || user_table->fts->cache == nullptr) {
-    dd_table_close(user_table, thd, &mdl, false);
+    dd_table_close(user_table, &thd, &mdl, false);
 
     return 0;
   }
@@ -2909,10 +2909,10 @@ static int i_s_fts_index_cache_fill(
     index_cache =
         static_cast<fts_index_cache_t *>(ib_vector_get(cache->indexes, i));
 
-    i_s_fts_index_cache_fill_one_index(index_cache, thd, tables);
+    i_s_fts_index_cache_fill_one_index(index_cache, &thd, tables);
   }
 
-  dd_table_close(user_table, thd, &mdl, false);
+  dd_table_close(user_table, &thd, &mdl, false);
 
   return 0;
 }
@@ -3184,7 +3184,7 @@ static int i_s_fts_index_table_fill_one_fetch(
 
           OK(fields[I_S_FTS_ILIST_DOC_POS]->store(pos, true));
 
-          OK(schema_table_store_record(thd, table));
+          OK(schema_table_store_record(*thd, table));
         }
 
         ++ptr;
@@ -3281,7 +3281,7 @@ func_exit:
 /** Fill the dynamic table INFORMATION_SCHEMA.INNODB_FT_INDEX_TABLE
  @return 0 on success, 1 on failure */
 static int i_s_fts_index_table_fill(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
@@ -3310,7 +3310,7 @@ static int i_s_fts_index_table_fill(
   rw_lock_s_lock(dict_operation_lock, UT_LOCATION_HERE);
 
   user_table =
-      dd_table_open_on_name(thd, &mdl, local_name, false, DICT_ERR_IGNORE_NONE);
+      dd_table_open_on_name(&thd, &mdl, local_name, false, DICT_ERR_IGNORE_NONE);
 
   if (!user_table) {
     rw_lock_s_unlock(dict_operation_lock);
@@ -3320,11 +3320,11 @@ static int i_s_fts_index_table_fill(
 
   for (index = user_table->first_index(); index; index = index->next()) {
     if (index->type & DICT_FTS) {
-      i_s_fts_index_table_fill_one_index(index, thd, tables);
+      i_s_fts_index_table_fill_one_index(index, &thd, tables);
     }
   }
 
-  dd_table_close(user_table, thd, &mdl, false);
+  dd_table_close(user_table, &thd, &mdl, false);
 
   rw_lock_s_unlock(dict_operation_lock);
 
@@ -3425,7 +3425,7 @@ static const char *fts_config_key[] = {
 
 /** Fill the dynamic table INFORMATION_SCHEMA.INNODB_FT_CONFIG
  @return 0 on success, 1 on failure */
-static int i_s_fts_config_fill(THD *thd,          /*!< in: thread */
+static int i_s_fts_config_fill(THD &thd,          /*!< in: thread */
                                Table_ref *tables, /*!< in/out: tables to fill */
                                Item *) /*!< in: condition (ignored) */
 {
@@ -3468,14 +3468,14 @@ static int i_s_fts_config_fill(THD *thd,          /*!< in: thread */
   rw_lock_s_lock(dict_operation_lock, UT_LOCATION_HERE);
 
   user_table =
-      dd_table_open_on_name(thd, &mdl, local_name, false, DICT_ERR_IGNORE_NONE);
+      dd_table_open_on_name(&thd, &mdl, local_name, false, DICT_ERR_IGNORE_NONE);
 
   if (!user_table) {
     rw_lock_s_unlock(dict_operation_lock);
 
     return 0;
   } else if (!dict_table_has_fts_index(user_table)) {
-    dd_table_close(user_table, thd, &mdl, false);
+    dd_table_close(user_table, &thd, &mdl, false);
 
     rw_lock_s_unlock(dict_operation_lock);
 
@@ -3528,7 +3528,7 @@ static int i_s_fts_config_fill(THD *thd,          /*!< in: thread */
 
   trx_free_for_background(trx);
 
-  dd_table_close(user_table, thd, &mdl, false);
+  dd_table_close(user_table, &thd, &mdl, false);
 
   rw_lock_s_unlock(dict_operation_lock);
 
@@ -3674,7 +3674,7 @@ static int i_s_innodb_temp_table_info_fill(
 
   OK(fields[IDX_TEMP_TABLE_SPACE_ID]->store(info->m_space_id));
 
-  return schema_table_store_record(thd, table);
+  return schema_table_store_record(*thd, table);
 }
 
 /** Populate current table information to cache
@@ -3700,7 +3700,7 @@ static void innodb_temp_table_populate_cache(const dict_table_t *table,
  stats for temp-tables to INNODB_TEMP_TABLE_INFO.
  @return 0 on success, 1 on failure */
 static int i_s_innodb_temp_table_info_fill_table(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
@@ -3737,7 +3737,7 @@ static int i_s_innodb_temp_table_info_fill_table(
 
   /* Now populate the info to MySQL table */
   for (const auto &info : all_temp_info_cache) {
-    status = i_s_innodb_temp_table_info_fill(thd, tables, &info);
+    status = i_s_innodb_temp_table_info_fill(&thd, tables, &info);
     if (status) {
       break;
     }
@@ -4147,14 +4147,14 @@ static int i_s_innodb_stats_fill(
 
   OK(fields[IDX_BUF_STATS_UNZIP_CUR]->store(info->unzip_cur, true));
 
-  return schema_table_store_record(thd, table);
+  return schema_table_store_record(*thd, table);
 }
 
 /** This is the function that loops through each buffer pool and fetch buffer
  pool stats to information schema  table: I_S_INNODB_BUFFER_POOL_STATS
  @return 0 on success, 1 on failure */
 static int i_s_innodb_buffer_stats_fill_table(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
@@ -4180,7 +4180,7 @@ static int i_s_innodb_buffer_stats_fill_table(
     /* Fetch individual buffer pool info */
     buf_stats_get_pool_info(buf_pool, i, pool_info);
 
-    status = i_s_innodb_stats_fill(thd, tables, &pool_info[i]);
+    status = i_s_innodb_stats_fill(&thd, tables, &pool_info[i]);
 
     /* If something goes wrong, break and return */
     if (status) {
@@ -4532,7 +4532,7 @@ static int i_s_innodb_buffer_page_fill(
     OK(field_store_string(fields[IDX_BUFFER_PAGE_IS_STALE],
                           (page_info->is_stale) ? "YES" : "NO"));
 
-    if (schema_table_store_record(thd, table)) {
+    if (schema_table_store_record(*thd, table)) {
       return 1;
     }
   }
@@ -4776,7 +4776,7 @@ static int i_s_innodb_fill_buffer_pool(
  dynamic table INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
  @return 0 on success, 1 on failure */
 static int i_s_innodb_buffer_page_fill_table(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
@@ -4797,7 +4797,7 @@ static int i_s_innodb_buffer_page_fill_table(
 
     /* Fetch information from pages in this buffer pool,
     and fill the corresponding I_S table */
-    status = i_s_innodb_fill_buffer_pool(thd, tables, buf_pool, i);
+    status = i_s_innodb_fill_buffer_pool(&thd, tables, buf_pool, i);
 
     /* If something wrong, break and return */
     if (status) {
@@ -5130,7 +5130,7 @@ static int i_s_innodb_buf_page_lru_fill(
     OK(fields[IDX_BUF_LRU_PAGE_FREE_CLOCK]->store(page_info->freed_page_clock,
                                                   true));
 
-    if (schema_table_store_record(thd, table)) {
+    if (schema_table_store_record(*thd, table)) {
       mem_heap_free(heap);
       return 1;
     }
@@ -5212,7 +5212,7 @@ exit:
  dynamic table INFORMATION_SCHEMA.INNODB_BUFFER_PAGE_LRU
  @return 0 on success, 1 on failure */
 static int i_s_innodb_buf_page_lru_fill_table(
-    THD *thd,          /*!< in: thread */
+    THD &thd,          /*!< in: thread */
     Table_ref *tables, /*!< in/out: tables to fill */
     Item *)            /*!< in: condition (ignored) */
 {
@@ -5233,7 +5233,7 @@ static int i_s_innodb_buf_page_lru_fill_table(
 
     /* Fetch information from pages in this buffer pool's LRU list,
     and fill the corresponding I_S table */
-    status = i_s_innodb_fill_buffer_lru(thd, tables, buf_pool, i);
+    status = i_s_innodb_fill_buffer_lru(&thd, tables, buf_pool, i);
 
     /* If something wrong, break and return */
     if (status) {
@@ -5497,7 +5497,7 @@ static int i_s_dict_fill_innodb_tables(THD *thd, dict_table_t *table,
   OK(fields[INNODB_TABLES_TOTAL_COLUMN_COUNTS]->store(table->total_col_count));
 #endif
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -5507,7 +5507,7 @@ information_schema.innodb_tables table with related table information
 @param[in]      thd             thread
 @param[in,out]  tables          tables to fill
 @return 0 on success */
-static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
+static int i_s_innodb_tables_fill_table(THD &thd, Table_ref *tables, Item *) {
   btr_pcur_t pcur;
   const rec_t *rec;
   mem_heap_t *heap;
@@ -5526,7 +5526,7 @@ static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
   dict_sys_mutex_enter();
   mtr_start(&mtr);
 
-  rec = dd_startscan_system(thd, &mdl, &pcur, &mtr, dd_tables_name.c_str(),
+  rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr, dd_tables_name.c_str(),
                             &dd_tables);
 
   while (rec) {
@@ -5540,7 +5540,7 @@ static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
 
     dict_sys_mutex_exit();
     if (table_rec != nullptr) {
-      i_s_dict_fill_innodb_tables(thd, table_rec, tables->table);
+      i_s_dict_fill_innodb_tables(&thd, table_rec, tables->table);
     }
 
     mem_heap_empty(heap);
@@ -5549,7 +5549,7 @@ static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
     dict_sys_mutex_enter();
 
     if (table_rec != nullptr) {
-      dd_table_close(table_rec, thd, &mdl_on_tab, true);
+      dd_table_close(table_rec, &thd, &mdl_on_tab, true);
     }
 
     mtr_start(&mtr);
@@ -5557,13 +5557,13 @@ static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
   }
 
   mtr_commit(&mtr);
-  dd_table_close(dd_tables, thd, &mdl, true);
+  dd_table_close(dd_tables, &thd, &mdl, true);
 
   /* Scan mysql.partitions */
   mem_heap_empty(heap);
   mtr_start(&mtr);
 
-  rec = dd_startscan_system(thd, &mdl, &pcur, &mtr, dd_partitions_name.c_str(),
+  rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr, dd_partitions_name.c_str(),
                             &dd_tables);
 
   while (rec) {
@@ -5577,7 +5577,7 @@ static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
 
     dict_sys_mutex_exit();
     if (table_rec != nullptr) {
-      i_s_dict_fill_innodb_tables(thd, table_rec, tables->table);
+      i_s_dict_fill_innodb_tables(&thd, table_rec, tables->table);
     }
 
     mem_heap_empty(heap);
@@ -5586,7 +5586,7 @@ static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
     dict_sys_mutex_enter();
 
     if (table_rec != nullptr) {
-      dd_table_close(table_rec, thd, &mdl_on_tab, true);
+      dd_table_close(table_rec, &thd, &mdl_on_tab, true);
     }
 
     mtr_start(&mtr);
@@ -5594,7 +5594,7 @@ static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
   }
 
   mtr_commit(&mtr);
-  dd_table_close(dd_tables, thd, &mdl, true);
+  dd_table_close(dd_tables, &thd, &mdl, true);
   dict_sys_mutex_exit();
 
   mem_heap_free(heap);
@@ -5797,7 +5797,7 @@ static int i_s_dict_fill_innodb_tablestats(THD *thd, dict_table_t *table,
 
   OK(fields[INNODB_TABLESTATS_TABLE_REF_COUNT]->store(ref_count, true));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -5808,7 +5808,7 @@ related information
 @param[in]      thd             thread
 @param[in,out]  tables          tables to fill
 @return 0 on success */
-static int i_s_innodb_tables_fill_table_stats(THD *thd, Table_ref *tables,
+static int i_s_innodb_tables_fill_table_stats(THD &thd, Table_ref *tables,
                                               Item *) {
   btr_pcur_t pcur;
   const rec_t *rec;
@@ -5829,7 +5829,7 @@ static int i_s_innodb_tables_fill_table_stats(THD *thd, Table_ref *tables,
   /* Prevent DDL to drop tables. */
   dict_sys_mutex_enter();
   mtr_start(&mtr);
-  rec = dd_startscan_system(thd, &mdl, &pcur, &mtr, dd_tables_name.c_str(),
+  rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr, dd_tables_name.c_str(),
                             &dd_tables);
 
   while (rec) {
@@ -5848,7 +5848,7 @@ static int i_s_innodb_tables_fill_table_stats(THD *thd, Table_ref *tables,
     dict_sys_mutex_exit();
 
     if (table_rec != nullptr) {
-      i_s_dict_fill_innodb_tablestats(thd, table_rec, ref_count, tables->table);
+      i_s_dict_fill_innodb_tablestats(&thd, table_rec, ref_count, tables->table);
     }
 
     mem_heap_empty(heap);
@@ -5857,7 +5857,7 @@ static int i_s_innodb_tables_fill_table_stats(THD *thd, Table_ref *tables,
     dict_sys_mutex_enter();
 
     if (table_rec != nullptr) {
-      dd_table_close(table_rec, thd, &mdl_on_tab, true);
+      dd_table_close(table_rec, &thd, &mdl_on_tab, true);
     }
 
     mtr_start(&mtr);
@@ -5865,7 +5865,7 @@ static int i_s_innodb_tables_fill_table_stats(THD *thd, Table_ref *tables,
   }
 
   mtr_commit(&mtr);
-  dd_table_close(dd_tables, thd, &mdl, true);
+  dd_table_close(dd_tables, &thd, &mdl, true);
   dict_sys_mutex_exit();
   mem_heap_free(heap);
 
@@ -6042,7 +6042,7 @@ static int i_s_dict_fill_innodb_indexes(THD *thd, const dict_index_t *index,
 
   OK(fields[SYS_INDEX_MERGE_THRESHOLD]->store(index->merge_threshold));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -6052,7 +6052,7 @@ information_schema.innodb_indexes table with related index information
 @param[in]      thd             thread
 @param[in,out]  tables          tables to fill
 @return 0 on success */
-static int i_s_innodb_indexes_fill_table(THD *thd, Table_ref *tables, Item *) {
+static int i_s_innodb_indexes_fill_table(THD &thd, Table_ref *tables, Item *) {
   btr_pcur_t pcur;
   const rec_t *rec;
   mem_heap_t *heap;
@@ -6073,7 +6073,7 @@ static int i_s_innodb_indexes_fill_table(THD *thd, Table_ref *tables, Item *) {
   mtr_start(&mtr);
 
   /* Start scan the mysql.indexes */
-  rec = dd_startscan_system(thd, &mdl, &pcur, &mtr, dd_indexes_name.c_str(),
+  rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr, dd_indexes_name.c_str(),
                             &dd_indexes);
 
   /* Process each record in the table */
@@ -6091,7 +6091,7 @@ static int i_s_innodb_indexes_fill_table(THD *thd, Table_ref *tables, Item *) {
     dict_sys_mutex_exit();
 
     if (ret) {
-      i_s_dict_fill_innodb_indexes(thd, index_rec, tables->table);
+      i_s_dict_fill_innodb_indexes(&thd, index_rec, tables->table);
     }
 
     mem_heap_empty(heap);
@@ -6100,11 +6100,11 @@ static int i_s_innodb_indexes_fill_table(THD *thd, Table_ref *tables, Item *) {
     dict_sys_mutex_enter();
 
     if (index_rec != nullptr) {
-      dd_table_close(index_rec->table, thd, &mdl_on_tab, true);
+      dd_table_close(index_rec->table, &thd, &mdl_on_tab, true);
 
       /* Close parent table if it's a fts aux table. */
       if (index_rec->table->is_fts_aux() && parent) {
-        dd_table_close(parent, thd, &mdl_on_parent, true);
+        dd_table_close(parent, &thd, &mdl_on_parent, true);
       }
     }
 
@@ -6113,7 +6113,7 @@ static int i_s_innodb_indexes_fill_table(THD *thd, Table_ref *tables, Item *) {
   }
 
   mtr_commit(&mtr);
-  dd_table_close(dd_indexes, thd, &mdl, true);
+  dd_table_close(dd_indexes, &thd, &mdl, true);
   dict_sys_mutex_exit();
   mem_heap_free(heap);
 
@@ -6367,7 +6367,7 @@ static int i_s_dict_fill_innodb_columns(THD *thd, table_id_t table_id,
 
 #endif
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -6475,7 +6475,7 @@ collected by scanning INNODB_COLUMNS table.
 @param[in]      thd             thread
 @param[in,out]  tables          tables to fill
 @return 0 on success */
-static int i_s_innodb_columns_fill_table(THD *thd, Table_ref *tables, Item *) {
+static int i_s_innodb_columns_fill_table(THD &thd, Table_ref *tables, Item *) {
   btr_pcur_t pcur;
   const rec_t *rec;
   mem_heap_t *heap;
@@ -6495,24 +6495,24 @@ static int i_s_innodb_columns_fill_table(THD *thd, Table_ref *tables, Item *) {
 
   /* Scan mysql.tables table */
   mtr_start(&mtr);
-  rec = dd_startscan_system(thd, &mdl, &pcur, &mtr, dd_tables_name.c_str(),
+  rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr, dd_tables_name.c_str(),
                             &dd_tables);
 
-  process_rows(thd, tables, rec, dd_tables, pcur, mtr, heap, false);
+  process_rows(&thd, tables, rec, dd_tables, pcur, mtr, heap, false);
 
   mtr_commit(&mtr);
-  dd_table_close(dd_tables, thd, &mdl, true);
+  dd_table_close(dd_tables, &thd, &mdl, true);
 
   /* Scan mysql.partitions table */
   mem_heap_empty(heap);
   mtr_start(&mtr);
-  rec = dd_startscan_system(thd, &mdl, &pcur, &mtr, dd_partitions_name.c_str(),
+  rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr, dd_partitions_name.c_str(),
                             &dd_tables);
 
-  process_rows(thd, tables, rec, dd_tables, pcur, mtr, heap, true);
+  process_rows(&thd, tables, rec, dd_tables, pcur, mtr, heap, true);
 
   mtr_commit(&mtr);
-  dd_table_close(dd_tables, thd, &mdl, true);
+  dd_table_close(dd_tables, &thd, &mdl, true);
 
   dict_sys_mutex_exit();
   mem_heap_free(heap);
@@ -6644,7 +6644,7 @@ static int i_s_dict_fill_innodb_virtual(THD *thd, table_id_t table_id,
 
   OK(fields[INNODB_VIRTUAL_BASE_POS]->store(base_pos, true));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -6655,7 +6655,7 @@ param[in]       thd             thread
 param[in,out]   tables          tables to fill
 param[in]       item            condition (not used)
 @return 0 on success */
-static int i_s_innodb_virtual_fill_table(THD *thd, Table_ref *tables, Item *) {
+static int i_s_innodb_virtual_fill_table(THD &thd, Table_ref *tables, Item *) {
   btr_pcur_t pcur;
   const rec_t *rec;
   mem_heap_t *heap;
@@ -6676,7 +6676,7 @@ static int i_s_innodb_virtual_fill_table(THD *thd, Table_ref *tables, Item *) {
   mtr_start(&mtr);
 
   /* Start scan the mysql.columns */
-  rec = dd_startscan_system(thd, &mdl, &pcur, &mtr, dd_columns_name.c_str(),
+  rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr, dd_columns_name.c_str(),
                             &dd_columns);
 
   while (rec) {
@@ -6694,7 +6694,7 @@ static int i_s_innodb_virtual_fill_table(THD *thd, Table_ref *tables, Item *) {
 
     if (ret) {
       for (ulint i = 0; i < n_row; i++) {
-        i_s_dict_fill_innodb_virtual(thd, table_id, *(pos++), *(base_pos++),
+        i_s_dict_fill_innodb_virtual(&thd, table_id, *(pos++), *(base_pos++),
                                      tables->table);
       }
     }
@@ -6708,7 +6708,7 @@ static int i_s_innodb_virtual_fill_table(THD *thd, Table_ref *tables, Item *) {
   }
 
   mtr_commit(&mtr);
-  dd_table_close(dd_columns, thd, &mdl, true);
+  dd_table_close(dd_columns, &thd, &mdl, true);
   dict_sys_mutex_exit();
   mem_heap_free(heap);
 
@@ -7037,7 +7037,7 @@ static int i_s_dict_fill_innodb_tablespaces(
 
   OK(field_store_string(fields[INNODB_TABLESPACES_STATE], state));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -7048,7 +7048,7 @@ information and fill the INFORMATION_SCHEMA.INNODB_TABLESPACES table.
 @param[in]      thd             thread
 @param[in,out]  tables          tables to fill
 @return 0 on success */
-static int i_s_innodb_tablespaces_fill_table(THD *thd, Table_ref *tables,
+static int i_s_innodb_tablespaces_fill_table(THD &thd, Table_ref *tables,
                                              Item *) {
   btr_pcur_t pcur;
   const rec_t *rec;
@@ -7069,7 +7069,7 @@ static int i_s_innodb_tablespaces_fill_table(THD *thd, Table_ref *tables,
   dict_sys_mutex_enter();
   mtr_start(&mtr);
 
-  for (rec = dd_startscan_system(thd, &mdl, &pcur, &mtr,
+  for (rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr,
                                  dd_tablespaces_name.c_str(), &dd_spaces);
        rec != nullptr; rec = dd_getnext_system_rec(&pcur, &mtr)) {
     space_id_t space;
@@ -7092,7 +7092,7 @@ static int i_s_innodb_tablespaces_fill_table(THD *thd, Table_ref *tables,
 
     if (ret && space != 0) {
       i_s_dict_fill_innodb_tablespaces(
-          thd, space, name, flags, server_version, space_version, is_encrypted,
+          &thd, space, name, flags, server_version, space_version, is_encrypted,
           autoextend_size, state.c_str(), tables->table);
     }
 
@@ -7104,7 +7104,7 @@ static int i_s_innodb_tablespaces_fill_table(THD *thd, Table_ref *tables,
   }
 
   mtr_commit(&mtr);
-  dd_table_close(dd_spaces, thd, &mdl, true);
+  dd_table_close(dd_spaces, &thd, &mdl, true);
   dict_sys_mutex_exit();
   mem_heap_free(heap);
 
@@ -7238,7 +7238,7 @@ static int i_s_fill_innodb_cached_indexes_row(THD *thd, space_id_t space_id,
 
   OK(fields[CACHED_INDEXES_N_CACHED_PAGES]->store(n, true));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -7248,7 +7248,7 @@ INFORMATION_SCHEMA.INNODB_CACHED_INDEXES.
 @param[in]      thd     thread
 @param[in,out]  tables  tables to fill
 @return 0 on success */
-static int i_s_innodb_cached_indexes_fill_table(THD *thd, Table_ref *tables,
+static int i_s_innodb_cached_indexes_fill_table(THD &thd, Table_ref *tables,
                                                 Item * /* not used */) {
   MDL_ticket *mdl = nullptr;
   dict_table_t *dd_indexes;
@@ -7272,7 +7272,7 @@ static int i_s_innodb_cached_indexes_fill_table(THD *thd, Table_ref *tables,
 
   /* Start the scan of INNODB_INDEXES. */
   btr_pcur_t pcur;
-  const rec_t *rec = dd_startscan_system(thd, &mdl, &pcur, &mtr,
+  const rec_t *rec = dd_startscan_system(&thd, &mdl, &pcur, &mtr,
                                          dd_indexes_name.c_str(), &dd_indexes);
 
   /* Process each record in the table. */
@@ -7287,7 +7287,7 @@ static int i_s_innodb_cached_indexes_fill_table(THD *thd, Table_ref *tables,
     dict_sys_mutex_exit();
 
     if (ret) {
-      i_s_fill_innodb_cached_indexes_row(thd, space_id, index_id,
+      i_s_fill_innodb_cached_indexes_row(&thd, space_id, index_id,
                                          tables->table);
     }
 
@@ -7303,7 +7303,7 @@ static int i_s_innodb_cached_indexes_fill_table(THD *thd, Table_ref *tables,
 
   mtr_commit(&mtr);
 
-  dd_table_close(dd_indexes, thd, &mdl, true);
+  dd_table_close(dd_indexes, &thd, &mdl, true);
 
   dict_sys_mutex_exit();
 
@@ -7480,7 +7480,7 @@ static int i_s_innodb_session_temp_tablespaces_fill_one(
 
   OK(field_store_string(fields[INNODB_SESSION_TEMP_TABLESPACES_PURPOSE], p));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -7490,7 +7490,7 @@ table. Iterate over the in-memory structure and fill the table
 @param[in]      thd             thread
 @param[in,out]  tables          tables to fill
 @return 0 on success */
-static int i_s_innodb_session_temp_tablespaces_fill(THD *thd, Table_ref *tables,
+static int i_s_innodb_session_temp_tablespaces_fill(THD &thd, Table_ref *tables,
                                                     Item *) {
   DBUG_TRACE;
 
@@ -7504,11 +7504,11 @@ static int i_s_innodb_session_temp_tablespaces_fill(THD *thd, Table_ref *tables,
   This is because we have already acquired session pool mutex and iterating.
   After acquiring mutex, the I_S query tries to acquire session temp pool
   mutex again */
-  check_trx_exists(thd);
-  innodb_session_t *innodb_session = thd_to_innodb_session(thd);
+  check_trx_exists(&thd);
+  innodb_session_t *innodb_session = thd_to_innodb_session(&thd);
   innodb_session->get_instrinsic_temp_tblsp();
   auto print = [&](const ibt::Tablespace *ts) {
-    i_s_innodb_session_temp_tablespaces_fill_one(thd, ts, tables->table);
+    i_s_innodb_session_temp_tablespaces_fill_one(&thd, ts, tables->table);
   };
 
   ibt::tbsp_pool->iterate_tbsp(print);

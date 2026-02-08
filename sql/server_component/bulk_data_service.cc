@@ -581,8 +581,8 @@ int format_datetime_column(THD *thd, const Column_text &text_col,
                            const CHARSET_INFO *charset, const Field *field,
                            Column_mysql &sql_col,
                            Bulk_load_error_location_details &error_details) {
-  auto field_date = (const Field_temporal *)field;
-  auto flags = field_date->get_date_flags(thd);
+  auto *field_date = down_cast<const Field_temporal *>(field);
+  auto flags = field_date->get_date_flags(*thd);
 
   MYSQL_TIME ltime;
   MYSQL_TIME_STATUS status;
@@ -650,8 +650,8 @@ int format_date_column(THD *thd, const Column_text &text_col,
                        const CHARSET_INFO *charset, const Field *field,
                        Column_mysql &sql_col,
                        Bulk_load_error_location_details &error_details) {
-  auto field_date = (const Field_temporal *)field;
-  auto flags = field_date->get_date_flags(thd);
+  auto *field_date = down_cast<const Field_temporal *>(field);
+  auto flags = field_date->get_date_flags(*thd);
 
   MYSQL_TIME ltime;
   MYSQL_TIME_STATUS status;
@@ -850,11 +850,11 @@ bool Row_header::deserialize(const char *buffer, size_t length) {
 @param[out]  sql_col        converted column in MySQL storage format
 @param[out]  error_details  the error details
 @return error code. */
-static int format_time_column(THD *thd, const Column_text &text_col,
+static int format_time_column(THD &thd, const Column_text &text_col,
                               const CHARSET_INFO *charset, const Field *field,
                               Column_mysql &sql_col,
                               Bulk_load_error_location_details &error_details) {
-  auto field_date = (const Field_temporal *)field;
+  auto *field_date = down_cast<const Field_temporal *>(field);
   auto flags = field_date->get_date_flags(thd);
 
   MYSQL_TIME ltime;
@@ -885,7 +885,7 @@ static int format_time_column(THD *thd, const Column_text &text_col,
     tz_ltime = ltime;
     my_time = &tz_ltime;
 
-    const Time_zone *tz = thd->time_zone();
+    const Time_zone *tz = thd.time_zone();
 
     if (convert_time_zone_displacement(tz, &tz_ltime)) {
       error_details.column_type = "time";
@@ -929,8 +929,8 @@ static int format_timestamp_column(
     THD *thd, const Column_text &text_col, const CHARSET_INFO *charset,
     const Field *field, Column_mysql &sql_col,
     Bulk_load_error_location_details &error_details) {
-  auto field_date = (const Field_temporal *)field;
-  auto flags = field_date->get_date_flags(thd);
+  auto *field_date = down_cast<const Field_temporal *>(field);
+  auto flags = field_date->get_date_flags(*thd);
 
   MYSQL_TIME ltime;
   MYSQL_TIME_STATUS status;
@@ -1235,7 +1235,7 @@ static int format_set_column(const Column_text &text_col,
 @param[out]  completed       if all rows are processed
 @param[out]  error_details   the error details
 @return 0 on success or error code  */
-static int format_row(THD *thd, const TABLE_SHARE *table_share,
+static int format_row(THD &thd, const TABLE_SHARE *table_share,
                       const Rows_text &text_rows, size_t text_row_index,
                       char *&buffer, size_t &buffer_length,
                       const CHARSET_INFO *charset, const Row_meta &metadata,
@@ -1457,12 +1457,12 @@ static int format_row(THD *thd, const TABLE_SHARE *table_share,
         break;
       case MYSQL_TYPE_DATETIME:
         /* Column type DATETIME */
-        err = format_datetime_column(thd, text_col, charset, field, sql_col,
+        err = format_datetime_column(&thd, text_col, charset, field, sql_col,
                                      error_details);
         break;
       case MYSQL_TYPE_DATE:
         /* Column type DATE */
-        err = format_date_column(thd, text_col, charset, field, sql_col,
+        err = format_date_column(&thd, text_col, charset, field, sql_col,
                                  error_details);
         break;
       case MYSQL_TYPE_TIME:
@@ -1480,7 +1480,7 @@ static int format_row(THD *thd, const TABLE_SHARE *table_share,
         break;
       case MYSQL_TYPE_TIMESTAMP:
         /* Column type TIMESTAMP */
-        err = format_timestamp_column(thd, text_col, charset, field, sql_col,
+        err = format_timestamp_column(&thd, text_col, charset, field, sql_col,
                                       error_details);
         break;
       default: {
@@ -1916,14 +1916,14 @@ DEFINE_METHOD(int, mysql_format,
     bool completed = false;
     /* First attempt assuming all fixed length char fits in single byte limit.
      */
-    err = format_row(thd, share, text_rows, next_index, buffer, buffer_length,
+    err = format_row(*thd, share, text_rows, next_index, buffer, buffer_length,
                      charset, metadata, sql_rows, sql_index, true, completed,
                      error_details);
 
     if (err == ER_TOO_BIG_FIELDLENGTH) {
       /* Re-try with multi-byte allocation. All char columns are formatted as
       varchar for temp store. */
-      err = format_row(thd, share, text_rows, next_index, buffer, buffer_length,
+      err = format_row(*thd, share, text_rows, next_index, buffer, buffer_length,
                        charset, metadata, sql_rows, sql_index, false, completed,
                        error_details);
     }

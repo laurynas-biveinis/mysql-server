@@ -89,14 +89,14 @@ class CompanionSet final {
  public:
   CompanionSet() = default;
 
-  explicit CompanionSet(THD *thd) : m_equal_terms(thd->mem_root) {}
+  explicit CompanionSet(THD &thd) : m_equal_terms(thd.mem_root) {}
 
   ///  No copying.
   CompanionSet(const CompanionSet &) = delete;
   CompanionSet &operator=(const CompanionSet &) = delete;
 
   /// Add the set of equal fields specified by 'eq'.
-  void AddEquijoinCondition(THD *thd, const Item_eq_base &eq);
+  void AddEquijoinCondition(THD &thd, const Item_eq_base &eq);
 
   /**
      If 'field' is part of an equijoin predicate in this CompanionSet, return a
@@ -185,13 +185,13 @@ struct RelationalExpression {
     TABLE = 100
   } type;
 
-  explicit RelationalExpression(THD *thd)
-      : multi_children(thd->mem_root),
-        join_conditions(thd->mem_root),
-        equijoin_conditions(thd->mem_root),
-        properties_for_join_conditions(thd->mem_root),
-        properties_for_equijoin_conditions(thd->mem_root),
-        m_pushable_conditions(thd->mem_root) {}
+  explicit RelationalExpression(THD &thd)
+      : multi_children(thd.mem_root),
+        join_conditions(thd.mem_root),
+        equijoin_conditions(thd.mem_root),
+        properties_for_join_conditions(thd.mem_root),
+        properties_for_equijoin_conditions(thd.mem_root),
+        m_pushable_conditions(thd.mem_root) {}
 
   table_map tables_in_subtree;
 
@@ -320,7 +320,7 @@ void ForEachOperator(RelationalExpression *expr, Func &&func) {
 /// The collection of CompanionSet objects for a given JoinHypergraph.
 class CompanionSetCollection final {
  public:
-  CompanionSetCollection(THD *thd, struct RelationalExpression *root) {
+  CompanionSetCollection(THD &thd, struct RelationalExpression *root) {
     Compute(thd, root, nullptr);
   }
 
@@ -348,7 +348,7 @@ class CompanionSetCollection final {
       @param current_set The CompanionSet to which 'expr' will belong, or
      nullptr if 'expr' is the root of a new set.
   */
-  void Compute(THD *thd, RelationalExpression *expr, CompanionSet *current_set);
+  void Compute(THD &thd, RelationalExpression *expr, CompanionSet *current_set);
 
   /**
      For a given set of tables, find the CompanionSet they are part of

@@ -459,7 +459,7 @@ class Master_info : public Rpl_info {
 
     @param[in]         thd     the client thread carrying the command.
    */
-  void request_rotate(THD *thd);
+  void request_rotate(THD &thd);
   /**
     Clears the flag that indicates that a relay log rotation has been requested
     and notifies requester that the rotation has finished.
@@ -758,7 +758,7 @@ class Master_info : public Rpl_info {
 
     @param thd the THD object of current thread
   */
-  void wait_until_no_reference(THD *thd);
+  void wait_until_no_reference(THD &thd);
 
   /* Set true when the Master_info object was cleared by a RESET REPLICA */
   bool reset;

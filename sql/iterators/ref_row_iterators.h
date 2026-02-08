@@ -48,7 +48,7 @@ template <bool Reverse>
 class RefIterator final : public TableRowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  RefIterator(THD *thd, TABLE *table, Index_lookup *ref, bool use_order,
+  RefIterator(THD &thd, TABLE *table, Index_lookup *ref, bool use_order,
               double expected_rows, ha_rows *examined_rows)
       : TableRowIterator(thd, table),
         m_ref(ref),
@@ -76,7 +76,7 @@ class RefIterator final : public TableRowIterator {
 class RefOrNullIterator final : public TableRowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  RefOrNullIterator(THD *thd, TABLE *table, Index_lookup *ref, bool use_order,
+  RefOrNullIterator(THD &thd, TABLE *table, Index_lookup *ref, bool use_order,
                     double expected_rows, ha_rows *examined_rows);
   ~RefOrNullIterator() override;
 
@@ -101,7 +101,7 @@ class RefOrNullIterator final : public TableRowIterator {
 class EQRefIterator final : public TableRowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  EQRefIterator(THD *thd, TABLE *table, Index_lookup *ref,
+  EQRefIterator(THD &thd, TABLE *table, Index_lookup *ref,
                 ha_rows *examined_rows);
 
   void UnlockRow() override;
@@ -129,7 +129,7 @@ class EQRefIterator final : public TableRowIterator {
 class ConstIterator final : public TableRowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  ConstIterator(THD *thd, TABLE *table, Index_lookup *table_ref,
+  ConstIterator(THD &thd, TABLE *table, Index_lookup *table_ref,
                 ha_rows *examined_rows);
 
   /**
@@ -152,7 +152,7 @@ class ConstIterator final : public TableRowIterator {
 class FullTextSearchIterator final : public TableRowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  FullTextSearchIterator(THD *thd, TABLE *table, Index_lookup *ref,
+  FullTextSearchIterator(THD &thd, TABLE *table, Index_lookup *ref,
                          Item_func_match *ft_func, bool use_order,
                          bool use_limit, ha_rows *examined_rows);
   ~FullTextSearchIterator() override;
@@ -184,7 +184,7 @@ class FullTextSearchIterator final : public TableRowIterator {
 class DynamicRangeIterator final : public TableRowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  DynamicRangeIterator(THD *thd, TABLE *table, QEP_TAB *qep_tab,
+  DynamicRangeIterator(THD &thd, TABLE *table, QEP_TAB *qep_tab,
                        ha_rows *examined_rows);
   ~DynamicRangeIterator() override;
 
@@ -237,7 +237,7 @@ class DynamicRangeIterator final : public TableRowIterator {
 class PushedJoinRefIterator final : public TableRowIterator {
  public:
   // "examined_rows", if not nullptr, is incremented for each successful Read().
-  PushedJoinRefIterator(THD *thd, TABLE *table, Index_lookup *ref,
+  PushedJoinRefIterator(THD &thd, TABLE *table, Index_lookup *ref,
                         bool use_order, bool is_unique, ha_rows *examined_rows);
 
  private:
@@ -264,7 +264,7 @@ class AlternativeIterator final : public RowIterator {
  public:
   // Takes ownership of "source", and is responsible for
   // calling Init() on it, but does not hold the memory.
-  AlternativeIterator(THD *thd, TABLE *table,
+  AlternativeIterator(THD &thd, TABLE *table,
                       unique_ptr_destroy_only<RowIterator> source,
                       unique_ptr_destroy_only<RowIterator> table_scan_iterator,
                       Index_lookup *ref);

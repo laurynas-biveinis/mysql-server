@@ -374,7 +374,7 @@ class Commit_order_manager {
      @param[in] thd_wait_for The THD object of a session which is holding
                              a lock being acquired by current session.
   */
-  static void check_and_report_deadlock(THD *thd_self, THD *thd_wait_for);
+  static void check_and_report_deadlock(THD &thd_self, THD &thd_wait_for);
 
   /**
     Wait for its turn to commit or unregister.
@@ -385,7 +385,7 @@ class Commit_order_manager {
                    go ahead and commit.
     @retval true   The transaction is marked to rollback.
   */
-  static bool wait(THD *thd);
+  static bool wait(THD &thd);
 
   /**
     Wait for its turn to unregister and signal the next one to go ahead. In case
@@ -395,7 +395,7 @@ class Commit_order_manager {
     @param[in] thd    The THD object of current thread.
     @param[in] error  If true failure in transaction execution
   */
-  static void wait_and_finish(THD *thd, bool error);
+  static void wait_and_finish(THD &thd, bool error);
 
   /**
     Get transaction rollback status.
@@ -405,7 +405,7 @@ class Commit_order_manager {
     @retval true   Current transaction should rollback.
     @retval false  Current transaction shouldn't rollback.
   */
-  static bool get_rollback_status(THD *thd);
+  static bool get_rollback_status(THD &thd);
 
   /**
     Unregister the thread from the commit order queue and signal
@@ -413,7 +413,7 @@ class Commit_order_manager {
 
     @param[in] thd    The THD object of current thread.
   */
-  static void finish_one(THD *thd);
+  static void finish_one(THD &thd);
 
   /**
     Determines whether current thread needs to wait for its turn to commit and
@@ -428,7 +428,7 @@ class Commit_order_manager {
     @retval true   Allow thread to wait for it turn
     @retval false  Do not allow thread to wait for it turn
   */
-  static bool wait_for_its_turn_before_flush_stage(THD *thd);
+  static bool wait_for_its_turn_before_flush_stage(THD &thd);
 };
 
 /**
@@ -511,6 +511,6 @@ class Commit_order_lock_graph : public MDL_wait_for_subgraph {
   @retval false  Commit_order_manager object is not initialized
   @retval true   Commit_order_manager object is initialized
 */
-bool has_commit_order_manager(const THD *thd);
+bool has_commit_order_manager(const THD &thd);
 
 #endif /*RPL_REPLICA_COMMIT_ORDER_MANAGER*/

@@ -93,7 +93,7 @@ class Window;
  */
 class WindowIterator final : public RowIterator {
  public:
-  WindowIterator(THD *thd, unique_ptr_destroy_only<RowIterator> source,
+  WindowIterator(THD &thd, unique_ptr_destroy_only<RowIterator> source,
                  Temp_table_param *temp_table_param,  // Includes the window.
                  JOIN *join, int output_slice);
 
@@ -203,7 +203,7 @@ class WindowIterator final : public RowIterator {
 class BufferingWindowIterator final : public RowIterator {
  public:
   BufferingWindowIterator(
-      THD *thd, unique_ptr_destroy_only<RowIterator> source,
+      THD &thd, unique_ptr_destroy_only<RowIterator> source,
       Temp_table_param *temp_table_param,  // Includes the window.
       JOIN *join, int output_slice);
 

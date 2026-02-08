@@ -45,7 +45,7 @@ class FakeStringIterator final : public TableRowIterator {
  public:
   FakeStringIterator(THD *thd, TABLE *table, Field_varstring *field,
                      std::vector<std::optional<std::string>> dataset)
-      : TableRowIterator(thd, table),
+      : TableRowIterator(*thd, table),
         m_field(field),
         m_dataset(std::move(dataset)) {}
 

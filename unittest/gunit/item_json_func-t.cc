@@ -103,7 +103,7 @@ static void do_partial_update(Item_json_func *func, Field_json *field,
   const auto table = field->table;
 
   if (!func->fixed) {
-    EXPECT_FALSE(func->fix_fields(table->in_use, nullptr));
+    EXPECT_FALSE(func->fix_fields(*table->in_use, nullptr));
     EXPECT_TRUE(func->supports_partial_update(field));
     func->mark_for_partial_update(field);
   }
@@ -184,7 +184,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
 
   Item *itf1 = new Item_field(&m_field);
   auto json_set = new Item_func_json_set(
-      thd(), itf1, new_item_string("$[1]"), new_item_string("abc"),
+      *thd(), itf1, new_item_string("$[1]"), new_item_string("abc"),
       new_item_string("$[2]"), new Item_int(100));
 
   EXPECT_FALSE(m_table->mark_column_for_partial_update(&m_field));
@@ -231,7 +231,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   {
     SCOPED_TRACE("");
     auto wrap_set = new Item_func_json_set(
-        thd(), new Item_field(&m_field), new_item_string("$.x[2]"),
+        *thd(), new Item_field(&m_field), new_item_string("$.x[2]"),
         new Item_int(2), new_item_string("$.x[1]"), new Item_int(1));
     do_partial_update(wrap_set, &m_field, "{\"x\":123}", "{\"x\":[123,1]}",
                       false, true);
@@ -241,7 +241,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   {
     SCOPED_TRACE("");
     auto replace_root = new Item_func_json_replace(
-        thd(), new Item_field(&m_field), new_item_string("$"), new Item_int(1));
+        *thd(), new Item_field(&m_field), new_item_string("$"), new Item_int(1));
     do_partial_update(replace_root, &m_field, "{\"a\":[1,2,3]}", "1", false,
                       false);
   }
@@ -249,11 +249,11 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // A nested call.
   {
     auto inner_func =
-        new Item_func_json_set(thd(), new Item_field(&m_field),
+        new Item_func_json_set(*thd(), new Item_field(&m_field),
                                new_item_string("$.a[1]"), new Item_int(1));
 
     auto outer_func = new Item_func_json_replace(
-        thd(), inner_func, new_item_string("$.b"), new Item_int(2));
+        *thd(), inner_func, new_item_string("$.b"), new Item_int(2));
 
     {
       SCOPED_TRACE("");
@@ -279,10 +279,10 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // A nested call where the inner function causes a full update.
   {
     auto inner_func = new Item_func_json_set(
-        thd(), new Item_field(&m_field), new_item_string("$"),
-        new Item_func_json_array(thd(), new Item_int(1), new Item_int(2)));
+        *thd(), new Item_field(&m_field), new_item_string("$"),
+        new Item_func_json_array(*thd(), new Item_int(1), new Item_int(2)));
     auto outer_func = new Item_func_json_set(
-        thd(), inner_func, new_item_string("$[1]"), new Item_int(3));
+        *thd(), inner_func, new_item_string("$[1]"), new Item_int(3));
 
     SCOPED_TRACE("");
     do_partial_update(outer_func, &m_field, "[true,false]", "[1,3]", false,
@@ -292,7 +292,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // Returning NULL should cause full update.
   {
     SCOPED_TRACE("");
-    auto null_path = new Item_func_json_set(thd(), new Item_field(&m_field),
+    auto null_path = new Item_func_json_set(*thd(), new Item_field(&m_field),
                                             new Item_null(), new Item_int(1));
     do_partial_update(null_path, &m_field, "[1,2,3]", nullptr, false, false);
   }
@@ -301,7 +301,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   {
     SCOPED_TRACE("");
     auto null_doc =
-        new Item_func_json_set(thd(), new Item_field(&m_field),
+        new Item_func_json_set(*thd(), new Item_field(&m_field),
                                new_item_string("$.a.b.c"), new Item_int(1));
     do_partial_update(null_doc, &m_field, nullptr, nullptr, false, false);
   }
@@ -309,7 +309,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // Setting object member.
   {
     auto set_member =
-        new Item_func_json_set(thd(), new Item_field(&m_field),
+        new Item_func_json_set(*thd(), new Item_field(&m_field),
                                new_item_string("$.a"), new Item_int(1));
 
     // Existing member can be replaced with both binary and logical update.
@@ -341,7 +341,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // Replacing object member.
   {
     auto replace =
-        new Item_func_json_replace(thd(), new Item_field(&m_field),
+        new Item_func_json_replace(*thd(), new Item_field(&m_field),
                                    new_item_string("$.a"), new Item_int(1));
 
     // Existing member can be replaced with both binary and logical update.
@@ -373,7 +373,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // Setting array element.
   {
     auto set_element =
-        new Item_func_json_set(thd(), new Item_field(&m_field),
+        new Item_func_json_set(*thd(), new Item_field(&m_field),
                                new_item_string("$[1]"), new Item_int(1));
     {
       SCOPED_TRACE("");
@@ -404,7 +404,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   }
   {
     auto set_element =
-        new Item_func_json_set(thd(), new Item_field(&m_field),
+        new Item_func_json_set(*thd(), new Item_field(&m_field),
                                new_item_string("$.a[1]"), new Item_int(1));
     {
       SCOPED_TRACE("");
@@ -431,7 +431,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // Replacing array element.
   {
     auto replace =
-        new Item_func_json_replace(thd(), new Item_field(&m_field),
+        new Item_func_json_replace(*thd(), new Item_field(&m_field),
                                    new_item_string("$[1]"), new Item_int(1));
     {
       SCOPED_TRACE("");
@@ -461,7 +461,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   }
   {
     auto replace =
-        new Item_func_json_replace(thd(), new Item_field(&m_field),
+        new Item_func_json_replace(*thd(), new Item_field(&m_field),
                                    new_item_string("$.a[1]"), new Item_int(1));
     {
       SCOPED_TRACE("");
@@ -487,7 +487,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
 
   // Remove an element in an array.
   {
-    auto remove = new Item_func_json_remove(thd(), new Item_field(&m_field),
+    auto remove = new Item_func_json_remove(*thd(), new Item_field(&m_field),
                                             new_item_string("$[1]"));
     {
       SCOPED_TRACE("");
@@ -529,7 +529,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
 
   // Remove a member from an object.
   {
-    auto remove = new Item_func_json_remove(thd(), new Item_field(&m_field),
+    auto remove = new Item_func_json_remove(*thd(), new Item_field(&m_field),
                                             new_item_string("$.x"));
     {
       SCOPED_TRACE("");
@@ -567,7 +567,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   {
     Item *itf2 = new Item_field(&m_field);
     auto remove = new Item_func_json_remove(
-        thd(), itf2, new_item_string("$.a.b"), new_item_string("$.c[1]"));
+        *thd(), itf2, new_item_string("$.a.b"), new_item_string("$.c[1]"));
     {
       SCOPED_TRACE("");
       do_partial_update(remove, &m_field, "{}", "{}", true, true);
@@ -597,7 +597,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // JSON_REMOVE with NULL as path.
   {
     SCOPED_TRACE("");
-    auto remove = new Item_func_json_remove(thd(), new Item_field(&m_field),
+    auto remove = new Item_func_json_remove(*thd(), new Item_field(&m_field),
                                             new Item_null());
     do_partial_update(remove, &m_field, "[1,2]", nullptr, false, false);
   }
@@ -605,9 +605,9 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // Mixed JSON_REMOVE/JSON_SET.
   {
     Item *itf3 = new Item_field(&m_field);
-    auto set = new Item_func_json_set(thd(), itf3, new_item_string("$.a"),
+    auto set = new Item_func_json_set(*thd(), itf3, new_item_string("$.a"),
                                       new_item_string("abc"));
-    auto remove = new Item_func_json_remove(thd(), set, new_item_string("$.b"));
+    auto remove = new Item_func_json_remove(*thd(), set, new_item_string("$.b"));
 
     {
       SCOPED_TRACE("");
@@ -636,7 +636,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   // Remove with auto-wrap.
   {
     auto remove = new Item_func_json_remove(
-        thd(), new Item_field(&m_field), new_item_string("$[0][0].a[0][0].b"));
+        *thd(), new Item_field(&m_field), new_item_string("$[0][0].a[0][0].b"));
     {
       SCOPED_TRACE("");
       do_partial_update(remove, &m_field, "{}", "{}", true, true);
@@ -666,7 +666,7 @@ TEST_F(ItemJsonFuncTest, PartialUpdate) {
   {
     SCOPED_TRACE("");
     auto set = new Item_func_json_set(
-        thd(), new Item_field(&m_field), new_item_string("$[2]"),
+        *thd(), new Item_field(&m_field), new_item_string("$[2]"),
         new Item_int(88), new_item_string("$[last-2]"), new Item_int(99));
     do_partial_update(set, &m_field, "[]", "[99,88]", false, true);
     do_partial_update(set, &m_field, "[1]", "[99,1,88]", false, true);
@@ -722,8 +722,8 @@ static void BM_JsonSearch(size_t num_iterations) {
 
   Item *itf = new Item_field(&field);
   auto search = new Item_func_json_search(
-      table.in_use, itf, new_item_string("all"), new_item_string("Apple"));
-  EXPECT_FALSE(search->fix_fields(table.in_use, nullptr));
+      *table.in_use, itf, new_item_string("all"), new_item_string("Apple"));
+  EXPECT_FALSE(search->fix_fields(*table.in_use, nullptr));
 
   StartBenchmarkTiming();
 
@@ -771,8 +771,8 @@ static void BM_JsonSearch_Wildcard(size_t num_iterations) {
   args.push_back(new_item_string("$[*].key1"));
   args.push_back(new_item_string("$**.key4"));
 
-  auto search = new Item_func_json_search(table.in_use, &args);
-  EXPECT_FALSE(search->fix_fields(table.in_use, nullptr));
+  auto search = new Item_func_json_search(*table.in_use, &args);
+  EXPECT_FALSE(search->fix_fields(*table.in_use, nullptr));
 
   StartBenchmarkTiming();
 

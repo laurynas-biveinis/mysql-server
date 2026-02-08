@@ -209,13 +209,13 @@ struct PART_PRUNE_PARAM {
 };
 
 static bool create_partition_index_description(PART_PRUNE_PARAM *prune_par);
-static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions(THD &thd, PART_PRUNE_PARAM *ppar,
                                 SEL_ROOT *key_tree);
-static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions(THD &thd, PART_PRUNE_PARAM *ppar,
                                 SEL_ROOT::Type type, SEL_ARG *key_tree);
-static int find_used_partitions_imerge(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions_imerge(THD &thd, PART_PRUNE_PARAM *ppar,
                                        SEL_IMERGE *imerge);
-static int find_used_partitions_imerge_list(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions_imerge_list(THD &thd, PART_PRUNE_PARAM *ppar,
                                             List<SEL_IMERGE> &merges);
 static void mark_all_partitions_as_used(partition_info *part_info);
 
@@ -248,7 +248,7 @@ static void dbug_print_singlepoint_range(SEL_ARG **start, uint num);
     @retval false Success
 */
 
-bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
+bool prune_partitions(THD &thd, TABLE *table, Query_block *query_block,
                       Item *pprune_cond) {
   partition_info *part_info = table->part_info;
   DBUG_TRACE;
@@ -284,21 +284,21 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
 
   PART_PRUNE_PARAM prune_param;
   MEM_ROOT alloc(key_memory_partitions_prune_exec,
-                 thd->variables.range_alloc_block_size);
+                 thd.variables.range_alloc_block_size);
   RANGE_OPT_PARAM *range_par = &prune_param.range_param;
   my_bitmap_map *old_sets[2];
 
   prune_param.part_info = part_info;
-  alloc.set_max_capacity(thd->variables.range_optimizer_max_mem_size);
+  alloc.set_max_capacity(thd.variables.range_optimizer_max_mem_size);
   alloc.set_error_for_capacity_exceeded(true);
-  thd->push_internal_handler(&range_par->error_handler);
+  thd.push_internal_handler(&range_par->error_handler);
   range_par->return_mem_root =
       &alloc;  // We never use the generated AccessPaths, if any.
   range_par->temp_mem_root = &alloc;
 
   if (create_partition_index_description(&prune_param)) {
     mark_all_partitions_as_used(part_info);
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     return false;
   }
 
@@ -306,7 +306,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
   range_par->table = table;
   range_par->query_block = query_block;
   /* range_par->cond doesn't need initialization */
-  const bool const_only = !thd->lex->is_query_tables_locked();
+  const bool const_only = !thd.lex->is_query_tables_locked();
   const table_map prev_tables = const_only ? 0 : INNER_TABLE_BIT;
   const table_map read_tables = const_only ? 0 : INNER_TABLE_BIT;
   const table_map current_table = table->pos_in_table_list->map();
@@ -390,18 +390,18 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
     - evaluation is in execution phase.
   */
   if (pprune_cond->const_item() || !pprune_cond->const_for_execution() ||
-      thd->lex->is_query_tables_locked())
+      thd.lex->is_query_tables_locked())
     part_info->is_pruning_completed = true;
   goto end;
 
 all_used:
   mark_all_partitions_as_used(prune_param.part_info);
 end:
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   dbug_tmp_restore_column_maps(table->read_set, table->write_set, old_sets);
 
   /* If an error occurred we can return failure after freeing the memroot. */
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     return true;
   }
   /*
@@ -420,7 +420,7 @@ end:
     'UPDATE t SET part_key = const WHERE cond_is_prunable' so it adds
     a lock for part_key partition.
   */
-  if (!thd->lex->is_query_tables_locked() &&
+  if (!thd.lex->is_query_tables_locked() &&
       !partition_key_modified(table, table->write_set)) {
     bitmap_copy(&prune_param.part_info->lock_partitions,
                 &prune_param.part_info->read_partitions);
@@ -525,12 +525,12 @@ static void mark_full_partition_used_with_parts(partition_info *part_info,
     See find_used_partitions()
 */
 
-static int find_used_partitions_imerge_list(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions_imerge_list(THD &thd, PART_PRUNE_PARAM *ppar,
                                             List<SEL_IMERGE> &merges) {
   MY_BITMAP all_merges;
   uint bitmap_bytes;
   my_bitmap_map *bitmap_buf;
-  uint n_bits = ppar->part_info->read_partitions.n_bits;
+  const uint n_bits = ppar->part_info->read_partitions.n_bits;
   bitmap_bytes = bitmap_buffer_size(n_bits);
   if (!(bitmap_buf = (my_bitmap_map *)ppar->range_param.temp_mem_root->Alloc(
             bitmap_bytes))) {
@@ -546,7 +546,7 @@ static int find_used_partitions_imerge_list(THD *thd, PART_PRUNE_PARAM *ppar,
   List_iterator<SEL_IMERGE> it(merges);
   SEL_IMERGE *imerge;
   while ((imerge = it++)) {
-    int res = find_used_partitions_imerge(thd, ppar, imerge);
+    const int res = find_used_partitions_imerge(thd, ppar, imerge);
     if (!res) {
       /* no used partitions on one ANDed imerge => no used partitions at all */
       return 0;
@@ -580,7 +580,7 @@ static int find_used_partitions_imerge_list(THD *thd, PART_PRUNE_PARAM *ppar,
     See find_used_partitions().
 */
 
-static int find_used_partitions_imerge(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions_imerge(THD &thd, PART_PRUNE_PARAM *ppar,
                                        SEL_IMERGE *imerge) {
   int res = 0;
   for (SEL_TREE *ptree : imerge->trees) {
@@ -710,11 +710,11 @@ static int find_used_partitions_imerge(THD *thd, PART_PRUNE_PARAM *ppar,
         used) Marking partitions as used is the responsibility of the caller.
 */
 
-static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions(THD &thd, PART_PRUNE_PARAM *ppar,
                                 SEL_ROOT::Type key_tree_type,
                                 SEL_ARG *key_tree) {
   int res, left_res = 0, right_res = 0;
-  int key_tree_part = (int)key_tree->part;
+  const int key_tree_part = static_cast<int>(key_tree->part);
   bool set_full_part_if_bad_ret = false;
   bool ignore_part_fields = ppar->ignore_part_fields;
   bool did_set_ignore_part_fields = false;
@@ -881,7 +881,7 @@ static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
            The only case where we can get "no satisfying subpartitions"
            returned from the above call is when an error has occurred.
         */
-        assert(thd->is_error());
+        assert(thd.is_error());
         return 0;
       }
 
@@ -1030,7 +1030,7 @@ pop_and_go_right:
   return (left_res || right_res || res);
 }
 
-static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions(THD &thd, PART_PRUNE_PARAM *ppar,
                                 SEL_ROOT *key_tree) {
   return find_used_partitions(thd, ppar, key_tree->type, key_tree->root);
 }

@@ -172,19 +172,18 @@ std::set<uint> Bootstrap_error_handler::m_allowlist_errors;
  * Routine_event_context_guard implementation
  ***************************************************************************/
 
-Routine_event_context_guard::Routine_event_context_guard(THD *thd)
+Routine_event_context_guard::Routine_event_context_guard(THD &thd)
     : m_thd(thd) {
-  m_thd = thd;
-  m_sql_mode = m_thd->variables.sql_mode;
-  m_client_cs = m_thd->variables.character_set_client;
-  m_connection_cl = m_thd->variables.collation_connection;
-  m_saved_time_zone = m_thd->variables.time_zone;
+  m_sql_mode = m_thd.variables.sql_mode;
+  m_client_cs = m_thd.variables.character_set_client;
+  m_connection_cl = m_thd.variables.collation_connection;
+  m_saved_time_zone = m_thd.variables.time_zone;
 }
 Routine_event_context_guard::~Routine_event_context_guard() {
-  m_thd->variables.sql_mode = m_sql_mode;
-  m_thd->variables.character_set_client = m_client_cs;
-  m_thd->variables.collation_connection = m_connection_cl;
-  m_thd->variables.time_zone = m_saved_time_zone;
+  m_thd.variables.sql_mode = m_sql_mode;
+  m_thd.variables.character_set_client = m_client_cs;
+  m_thd.variables.collation_connection = m_connection_cl;
+  m_thd.variables.time_zone = m_saved_time_zone;
 }
 
 /***************************************************************************
@@ -197,7 +196,7 @@ dd::String_type Syntax_error_handler::reason = "";
 const uint Syntax_error_handler::MAX_SERVER_CHECK_FAILS = 50;
 
 bool Syntax_error_handler::handle_condition(
-    THD *, uint sql_errno, const char *,
+    THD &, uint sql_errno, const char *,
     Sql_condition::enum_severity_level *level, const char *msg) {
   if (sql_errno == ER_PARSE_ERROR && *level == Sql_condition::SL_ERROR) {
     parse_error_count++;
@@ -282,16 +281,16 @@ class MySQL_check {
   bool needs_repair = false;
   dd::String_type m_ddstrbuf;
 
-  bool get_schema_tables(THD *thd, const dd::String_type &schema_name,
+  bool get_schema_tables(THD &thd, const dd::String_type &schema_name,
                          dd::String_type &tables_list) {
     Schema_MDL_locker mdl_handler(thd);
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     const dd::Schema *sch = nullptr;
 
     std::vector<String_type> schema_table_names;
     if (mdl_handler.ensure_locked(schema_name.c_str()) ||
-        thd->dd_client()->acquire(schema_name, &sch) ||
-        thd->dd_client()->fetch_schema_base_table_names_not_hidden_by_se(
+        thd.dd_client()->acquire(schema_name, &sch) ||
+        thd.dd_client()->fetch_schema_base_table_names_not_hidden_by_se(
             sch, &schema_table_names)) {
       LogErr(ERROR_LEVEL, ER_DD_UPGRADE_FAILED_TO_FETCH_TABLES);
       return true;
@@ -360,7 +359,7 @@ class MySQL_check {
     Returns true if something went wrong while retrieving the table list or
     executing CHECK TABLE statements.
   */
-  bool check_tables(THD *thd, const dd::String_type &schema_name) {
+  bool check_tables(THD &thd, const dd::String_type &schema_name) {
     LogErr(INFORMATION_LEVEL, ER_SERVER_UPGRADE_CHECKING_DB,
            schema_name.c_str());
 
@@ -390,11 +389,11 @@ class MySQL_check {
     Delete the overload taking the schema name as a const char*, to avoid
     creating unintended temporary dd::String_type objects.
   */
-  bool check_tables(THD *thd, const char *schema_name) = delete;
+  bool check_tables(THD &thd, const char *schema_name) = delete;
 
-  bool check_all_schemas(THD *thd) {
+  bool check_all_schemas(THD &thd) {
     std::vector<dd::String_type> schema_names;
-    if (thd->dd_client()->fetch_global_component_names<dd::Schema>(
+    if (thd.dd_client()->fetch_global_component_names<dd::Schema>(
             &schema_names)) {
       return true;
     }
@@ -410,12 +409,12 @@ class MySQL_check {
     return false;
   }
 
-  bool check_system_schemas(THD *thd) {
+  bool check_system_schemas(THD &thd) {
     return check_tables(thd, MYSQL_SCHEMA_NAME) ||
            check_tables(thd, SYS_SCHEMA_NAME);
   }
 
-  bool repair_tables(THD *thd) {
+  bool repair_tables(THD &thd) {
     if (!needs_repair) {
       return false;
     }
@@ -448,11 +447,11 @@ class MySQL_check {
   }
 };
 
-bool ignore_error_and_execute(THD *thd, const char *query_ptr,
+bool ignore_error_and_execute(THD &thd, const char *query_ptr,
                               bool print_err = true) {
   Ed_connection con(thd);
   LEX_STRING str;
-  lex_string_strmake(thd->mem_root, &str, query_ptr, strlen(query_ptr));
+  lex_string_strmake(thd.mem_root, &str, query_ptr, strlen(query_ptr));
 
   // These are the same errors ignored in the mysql_upgrade client
   if (con.execute_direct(str) &&
@@ -476,7 +475,7 @@ bool ignore_error_and_execute(THD *thd, const char *query_ptr,
  * @retval           false              execution of query successful
  * @retval           true               execution of query failed
  */
-static bool reinstall_firewall_procedures(THD *thd, const char *drop_query,
+static bool reinstall_firewall_procedures(THD &thd, const char *drop_query,
                                           const char *fw_proc[]) {
   if (!ignore_error_and_execute(thd, drop_query, false))
     for (auto query = fw_proc; *query != nullptr; query++)
@@ -493,7 +492,7 @@ static bool reinstall_firewall_procedures(THD *thd, const char *drop_query,
  * @retval           false              execution of query successful
  * @retval           true               execution of query failed
  */
-static bool upgrade_firewall_procedures(THD *thd) {
+static bool upgrade_firewall_procedures(THD &thd) {
   struct firewall_installer {
     const char *drop_query;
     const char **fwproc;
@@ -532,11 +531,11 @@ static bool upgrade_firewall_procedures(THD *thd) {
  * @retval           false              execution of USE successful
  * @retval           true               execution of USE failed
  */
-static bool switch_to_firewall_schema(THD *thd, std::string &fw_schema) {
+static bool switch_to_firewall_schema(THD &thd, std::string &fw_schema) {
   LEX_STRING firewall_schema_name = {nullptr, 0};
   Ed_connection conn(thd);
 
-  lex_string_strmake(thd->mem_root, &firewall_schema_name,
+  lex_string_strmake(thd.mem_root, &firewall_schema_name,
                      STRING_WITH_LEN("SELECT @@mysql_firewall_database"));
 
   if (conn.execute_direct(firewall_schema_name)) return true;
@@ -558,7 +557,7 @@ static bool switch_to_firewall_schema(THD *thd, std::string &fw_schema) {
 }
 
 /** upgrades Firewall stored procedures */
-static bool upgrade_firewall(THD *thd) {
+static bool upgrade_firewall(THD &thd) {
   bool has_old_firewall_tables{false};
   bool has_new_firewall_tables{false};
   bool error{false};
@@ -574,17 +573,17 @@ static bool upgrade_firewall(THD *thd) {
 
     // check whether firewall tables exist
     error =
-        (thd->mdl_context.acquire_lock(&request1,
-                                       thd->variables.lock_wait_timeout) ||
-         thd->mdl_context.acquire_lock(&request2,
-                                       thd->variables.lock_wait_timeout) ||
-         dd::table_exists(thd->dd_client(), INFORMATION_SCHEMA_NAME.str,
+        (thd.mdl_context.acquire_lock(&request1,
+                                       thd.variables.lock_wait_timeout) ||
+         thd.mdl_context.acquire_lock(&request2,
+                                       thd.variables.lock_wait_timeout) ||
+         dd::table_exists(thd.dd_client(), INFORMATION_SCHEMA_NAME.str,
                           "MYSQL_FIREWALL_USERS", &has_old_firewall_tables) ||
-         dd::table_exists(thd->dd_client(), PERFORMANCE_SCHEMA_DB_NAME.str,
+         dd::table_exists(thd.dd_client(), PERFORMANCE_SCHEMA_DB_NAME.str,
                           "firewall_groups", &has_new_firewall_tables));
 
     // release locks, leave on error
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     if (error) return true;
   }
 
@@ -601,7 +600,7 @@ static bool upgrade_firewall(THD *thd) {
   return error;
 }
 
-bool fix_sys_schema(THD *thd) {
+bool fix_sys_schema(THD &thd) {
   /*
     Re-create SYS schema if:
 
@@ -615,10 +614,10 @@ bool fix_sys_schema(THD *thd) {
     SYS schema versioning and upgrade.
   */
   Schema_MDL_locker mdl_handler(thd);
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *sch = nullptr;
   if (mdl_handler.ensure_locked("sys") ||
-      thd->dd_client()->acquire("sys", &sch))
+      thd.dd_client()->acquire("sys", &sch))
     return true;
 
   if (sch != nullptr &&
@@ -641,11 +640,11 @@ bool fix_sys_schema(THD *thd) {
           "CREATE DEFINER = 'mysql.sys'@'localhost' EVENT sys_test_event ON "
           "SCHEDULE EVERY 1 MINUTE ENABLE DO SELECT 1");
       ignore_error_and_execute(thd, "DROP EVENT sys_test_event"););
-  thd->mem_root->Clear();
+  thd.mem_root->Clear();
   return false;
 }
 
-bool fix_mysql_tables(THD *thd) {
+bool fix_mysql_tables(THD &thd) {
   /* Keep system tables as is for LTS downgrade. */
   if (bootstrap::DD_bootstrap_ctx::instance().is_server_patch_downgrade())
     return false;
@@ -680,7 +679,7 @@ bool fix_mysql_tables(THD *thd) {
   return false;
 }
 
-bool upgrade_help_tables(THD *thd) {
+bool upgrade_help_tables(THD &thd) {
   // know if it's upgrade or downgrade
   bool is_downgrade =
       dd::bootstrap::DD_bootstrap_ctx::instance().is_server_patch_downgrade();
@@ -714,7 +713,7 @@ bool upgrade_help_tables(THD *thd) {
 }
 
 static bool get_shared_tablespace_names(
-    THD *thd, std::set<dd::String_type> *shared_spaces) {
+    THD &thd, std::set<dd::String_type> *shared_spaces) {
   assert(innodb_hton != nullptr && innodb_hton->get_tablespace_type);
   auto process_spaces = [&](std::unique_ptr<dd::Tablespace> &space) {
     if (my_strcasecmp(system_charset_info, space->engine().c_str(), "InnoDB"))
@@ -729,7 +728,7 @@ static bool get_shared_tablespace_names(
     return false;
   };
 
-  return thd->dd_client()->foreach<dd::Tablespace>(nullptr, process_spaces);
+  return thd.dd_client()->foreach<dd::Tablespace>(nullptr, process_spaces);
 }
 
 /*
@@ -751,7 +750,7 @@ class Sql_fun_error_handler : public Internal_error_handler {
       : m_error_count(error_count) {}
 
  public:
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *sl,
                         const char *msg) override {
     if (*sl == Sql_condition::SL_ERROR) {
@@ -785,7 +784,7 @@ class Sql_fun_error_handler : public Internal_error_handler {
   @param  error_count  Count of errors (total for all check functions).
   @return false        True if too many errors were detected, false otherwise.
 */
-static bool check_table_funs(THD *thd, std::unique_ptr<Schema> &schema,
+static bool check_table_funs(THD &thd, std::unique_ptr<Schema> &schema,
                              Upgrade_error_counter *error_count) {
   uint sql_fun_errors = 0;
 
@@ -841,22 +840,22 @@ static bool check_table_funs(THD *thd, std::unique_ptr<Schema> &schema,
 
   // Our error handler counts errors and downgrades them to warnings.
   Sql_fun_error_handler error_handler(&sql_fun_errors);
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
 
   std::unique_ptr<dd::Object_key> table_key(
       dd::Table::DD_table::create_key_by_schema_id(schema->id()));
 
   // Iterate over tables in this schema.
   bool res =
-      thd->dd_client()->foreach<dd::Table>(table_key.get(), process_cf_table);
+      thd.dd_client()->foreach<dd::Table>(table_key.get(), process_cf_table);
 
   // Clean up.
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   return res;
 }
 
-static bool check_tables(THD *thd, std::unique_ptr<Schema> &schema,
+static bool check_tables(THD &thd, std::unique_ptr<Schema> &schema,
                          const std::set<dd::String_type> *shared_spaces,
                          Upgrade_error_counter *error_count) {
   std::unique_ptr<Object_key> table_key(
@@ -907,10 +906,10 @@ static bool check_tables(THD *thd, std::unique_ptr<Schema> &schema,
     return error_count->has_too_many_errors();
   };
 
-  return thd->dd_client()->foreach<dd::Table>(table_key.get(), process_table);
+  return thd.dd_client()->foreach<dd::Table>(table_key.get(), process_table);
 }
 
-static bool check_events(THD *thd, std::unique_ptr<Schema> &schema,
+static bool check_events(THD &thd, std::unique_ptr<Schema> &schema,
                          Upgrade_error_counter *error_count) {
   std::unique_ptr<Object_key> event_key(
       dd::Event::DD_table::create_key_by_schema_id(schema->id()));
@@ -927,10 +926,10 @@ static bool check_events(THD *thd, std::unique_ptr<Schema> &schema,
     return error_count->has_too_many_errors();
   };
 
-  return thd->dd_client()->foreach<dd::Event>(event_key.get(), process_event);
+  return thd.dd_client()->foreach<dd::Event>(event_key.get(), process_event);
 }
 
-static bool check_routines(THD *thd, std::unique_ptr<Schema> &schema,
+static bool check_routines(THD &thd, std::unique_ptr<Schema> &schema,
                            Upgrade_error_counter *error_count) {
   std::unique_ptr<Object_key> routine_key(
       dd::Routine::DD_table::create_key_by_schema_id(schema->id()));
@@ -943,11 +942,11 @@ static bool check_routines(THD *thd, std::unique_ptr<Schema> &schema,
     return error_count->has_too_many_errors();
   };
 
-  return thd->dd_client()->foreach<dd::Routine>(routine_key.get(),
+  return thd.dd_client()->foreach<dd::Routine>(routine_key.get(),
                                                 process_routine);
 }
 
-static bool check_views(THD *thd, std::unique_ptr<Schema> &schema,
+static bool check_views(THD &thd, std::unique_ptr<Schema> &schema,
                         Upgrade_error_counter *error_count) {
   std::unique_ptr<Object_key> view_key(
       dd::View::DD_table::create_key_by_schema_id(schema->id()));
@@ -960,7 +959,7 @@ static bool check_views(THD *thd, std::unique_ptr<Schema> &schema,
     return error_count->has_too_many_errors();
   };
 
-  return thd->dd_client()->foreach<dd::View>(view_key.get(), process_view);
+  return thd.dd_client()->foreach<dd::View>(view_key.get(), process_view);
 }
 
 /* Make sure the old unsupported "mysql_upgrade_info" file is removed. */
@@ -1107,7 +1106,7 @@ void update_upgrade_history_file(bool initialize) {
   sure that the database is ready to be upgraded to a newer version. New checks
   can be added as required. Returns false if the database can be upgraded.
 */
-bool do_server_upgrade_checks(THD *thd) {
+bool do_server_upgrade_checks(THD &thd) {
   if (!dd::bootstrap::DD_bootstrap_ctx::instance().is_server_upgrade_from_after(
           bootstrap::SERVER_VERSION_50700))
     return false;
@@ -1118,7 +1117,7 @@ bool do_server_upgrade_checks(THD *thd) {
     first collect the shared tablespace names into a set, then this set is
     checked when analyzing tables below.
   */
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   std::set<dd::String_type> shared_spaces;
   if (dd::bootstrap::DD_bootstrap_ctx::instance().is_server_upgrade_from_before(
           bootstrap::SERVER_VERSION_80013) &&
@@ -1140,7 +1139,7 @@ bool do_server_upgrade_checks(THD *thd) {
   */
   Upgrade_error_counter error_count;
   Syntax_error_handler error_handler(&error_count);
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
 
   auto process_schema = [&](std::unique_ptr<Schema> &schema) {
     return check_tables(thd, schema, &shared_spaces, &error_count) ||
@@ -1150,9 +1149,9 @@ bool do_server_upgrade_checks(THD *thd) {
            check_table_funs(thd, schema, &error_count);
   };
 
-  if (thd->dd_client()->foreach<dd::Schema>(nullptr, process_schema) ||
+  if (thd.dd_client()->foreach<dd::Schema>(nullptr, process_schema) ||
       error_count.has_errors()) {
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     return dd::end_transaction(thd, true);
   }
   ulong non_std_key_cnt = deprecated_use_fk_on_non_standard_key_count;
@@ -1161,14 +1160,14 @@ bool do_server_upgrade_checks(THD *thd) {
            "foreign key referring to a non-unique or partial key",
            std::to_string(non_std_key_cnt).c_str(), "during upgrade");
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   return false;
 }
 
 /**
   Validate a dd::Routine object.
 */
-bool invalid_routine(THD *thd, const dd::Schema &schema,
+bool invalid_routine(THD &thd, const dd::Schema &schema,
                      const dd::Routine &routine) {
   Routine_event_context_guard guard(thd);
   sp_head *sp = nullptr;
@@ -1179,14 +1178,14 @@ bool invalid_routine(THD *thd, const dd::Schema &schema,
   prepare_return_type_string_from_dd_routine(thd, &routine, &return_type_str);
 
   // Create SP creation context to be used in db_load_routine()
-  Stored_program_creation_ctx *creation_ctx =
+  auto *creation_ctx =
       Stored_routine_creation_ctx::create_routine_creation_ctx(&routine);
 
-  thd->variables.character_set_client = creation_ctx->get_client_cs();
-  thd->variables.collation_connection = creation_ctx->get_connection_cl();
-  thd->update_charset();
+  thd.variables.character_set_client = creation_ctx->get_client_cs();
+  thd.variables.collation_connection = creation_ctx->get_connection_cl();
+  thd.update_charset();
 
-  enum_sp_return_code error = db_load_routine(
+  auto error = db_load_routine(
       thd,
       routine.type() == dd::Routine::RT_FUNCTION ? enum_sp_type::FUNCTION
                                                  : enum_sp_type::PROCEDURE,
@@ -1200,22 +1199,22 @@ bool invalid_routine(THD *thd, const dd::Schema &schema,
   if (sp != nullptr)  // To be safe
     sp_head::destroy(sp);
 
-  if (error) return (thd->get_stmt_da()->mysql_errno() == ER_PARSE_ERROR);
-  thd->clear_error();
+  if (error) return (thd.get_stmt_da()->mysql_errno() == ER_PARSE_ERROR);
+  thd.clear_error();
   return false;
 }
 
 /**
   Validate all the triggers of the given table.
 */
-bool invalid_triggers(THD *thd, const char *schema_name,
+bool invalid_triggers(THD &thd, const char *schema_name,
                       const dd::Table &table) {
   if (!table.has_trigger()) return false;
   List<::Trigger> triggers;
-  if (dd::load_triggers(thd, thd->mem_root, schema_name, table.name().c_str(),
+  if (dd::load_triggers(thd, thd.mem_root, schema_name, table.name().c_str(),
                         table, &triggers))
     return true;
-  for (::Trigger &t : triggers) {
+  for (auto &t : triggers) {
     if (t.parse(thd, false) || t.has_parse_error()) {
       LogEvent()
           .type(LOG_TYPE_ERROR)
@@ -1223,7 +1222,7 @@ bool invalid_triggers(THD *thd, const char *schema_name,
           .prio(ERROR_LEVEL)
           .errcode(ER_UPGRADE_PARSE_ERROR)
           .verbatim(t.get_parse_error_message());
-      thd->clear_error();
+      thd.clear_error();
     }
     sp_head::destroy(t.get_sp());
     if (Syntax_error_handler::has_too_many_errors()) return true;
@@ -1231,31 +1230,31 @@ bool invalid_triggers(THD *thd, const char *schema_name,
   return Syntax_error_handler::has_errors();
 }
 
-bool invalid_sql(THD *thd, const char *dbname, const dd::String_type &sql) {
+bool invalid_sql(THD &thd, const char *dbname, const dd::String_type &sql) {
   bool error = false;
-  Parser_state *old = thd->m_parser_state;
+  auto *old = thd.m_parser_state;
   Parser_state parser_state;
 
   if (parser_state.init(thd, sql.c_str(), sql.size())) return true;
 
-  LEX_CSTRING old_db = thd->db();
-  LEX lex, *lex_saved = thd->lex;
+  auto old_db = thd.db();
+  LEX lex, *lex_saved = thd.lex;
 
-  thd->reset_db(to_lex_cstring(dbname));
-  thd->lex = &lex;
+  thd.reset_db(to_lex_cstring(dbname));
+  thd.lex = &lex;
   lex_start(thd);
 
-  thd->m_parser_state = &parser_state;
+  thd.m_parser_state = &parser_state;
   parser_state.m_lip.m_digest = nullptr;
 
-  if (thd->sql_parser())
-    error = (thd->get_stmt_da()->mysql_errno() == ER_PARSE_ERROR);
+  if (thd.sql_parser())
+    error = (thd.get_stmt_da()->mysql_errno() == ER_PARSE_ERROR);
 
-  lex_end(thd->lex);
-  thd->lex = lex_saved;
-  thd->reset_db(old_db);
-  thd->m_parser_state = old;
-  thd->clear_error();
+  lex_end(thd.lex);
+  thd.lex = lex_saved;
+  thd.reset_db(old_db);
+  thd.m_parser_state = old;
+  thd.clear_error();
 
   return error;
 }
@@ -1263,7 +1262,7 @@ bool invalid_sql(THD *thd, const char *dbname, const dd::String_type &sql) {
 /**
   Helper function to create a stored procedure from an event body.
 */
-bool build_event_sp(const THD *thd, const char *name, size_t name_len,
+bool build_event_sp(const THD &thd, const char *name, size_t name_len,
                     const char *body, size_t body_len,
                     dd::String_type *sp_sql) {
   const uint STATIC_SQL_LENGTH = 44;
@@ -1281,8 +1280,8 @@ bool build_event_sp(const THD *thd, const char *name, size_t name_len,
   return false;
 }
 
-bool upgrade_system_schemas(THD *thd) {
-  Disable_autocommit_guard autocommit_guard(thd);
+bool upgrade_system_schemas(THD &thd) {
+  Disable_autocommit_guard autocommit_guard(&thd);
   Bootstrap_error_handler bootstrap_error_handler;
 
   Server_option_guard<bool> acl_guard(&opt_noacl, true);
@@ -1324,7 +1323,7 @@ bool upgrade_system_schemas(THD *thd) {
       Initialize structures necessary for federated server from mysql.servers
       table.
     */
-    servers_init(thd);
+    servers_init(&thd);
     err = (DBUG_EVALUATE_IF("force_fix_user_schemas", true,
                             dd::bootstrap::DD_bootstrap_ctx::instance()
                                 .is_server_upgrade_from_before(

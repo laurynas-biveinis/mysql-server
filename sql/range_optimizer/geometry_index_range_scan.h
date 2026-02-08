@@ -34,7 +34,7 @@ struct TABLE;
 
 class GeometryIndexRangeScanIterator final : public IndexRangeScanIterator {
  public:
-  GeometryIndexRangeScanIterator(THD *thd, TABLE *table, ha_rows *examined_rows,
+  GeometryIndexRangeScanIterator(THD &thd, TABLE *table, ha_rows *examined_rows,
                                  double expected_rows, uint index_arg,
                                  bool need_rows_in_rowid_order_arg,
                                  bool reuse_handler_arg,

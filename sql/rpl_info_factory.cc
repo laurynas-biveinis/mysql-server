@@ -821,7 +821,7 @@ bool Rpl_info_factory::load_channel_names_from_table(
   /*
      Opens and locks the rpl_info table before accessing it.
   */
-  if (info->access->open_table(thd, to_lex_cstring(info->str_schema),
+  if (info->access->open_table(*thd, to_lex_cstring(info->str_schema),
                                to_lex_cstring(info->str_table),
                                info->get_number_info(), TL_READ, &table,
                                &backup)) {
@@ -874,9 +874,9 @@ bool Rpl_info_factory::load_channel_names_from_table(
 err:
 
   table->file->ha_rnd_end();
-  info->access->close_table(thd, table, &backup, error);
+  info->access->close_table(*thd, table, &backup, error);
   thd->variables.sql_mode = saved_mode;
-  info->access->drop_thd(thd);
+  info->access->drop_thd(*thd);
   delete info;
   return error != HA_ERR_END_OF_FILE && error != 0;
 }

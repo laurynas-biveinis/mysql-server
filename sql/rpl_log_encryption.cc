@@ -402,7 +402,7 @@ std::pair<Rpl_encryption::Keyring_status, Key_string> Rpl_encryption::get_key(
   return pair;
 }
 
-bool Rpl_encryption::enable(THD *thd) {
+bool Rpl_encryption::enable(THD &thd) {
   DBUG_TRACE;
   assert(m_initialized);
 
@@ -434,7 +434,7 @@ bool Rpl_encryption::enable(THD *thd) {
   return res;
 }
 
-void Rpl_encryption::disable(THD *thd) {
+void Rpl_encryption::disable(THD &thd) {
   DBUG_TRACE;
   assert(m_initialized);
 
@@ -648,13 +648,13 @@ bool Rpl_encryption::rotate_master_key(Key_rotation_step step,
         */
         if (mysql_bin_log.is_open()) {
           if (DBUG_EVALUATE_IF("fail_to_rotate_binary_log", true, false) ||
-              mysql_bin_log.rotate_and_purge(current_thd, true)) {
+              mysql_bin_log.rotate_and_purge(*current_thd, true)) {
             goto err2;
           }
           if (mysql_bin_log.reencrypt_logs()) return true;
         }
         /* Rotate relay logs and re-encrypt previous existent relay logs. */
-        if (flush_relay_logs_cmd(current_thd)) goto err2;
+        if (flush_relay_logs_cmd(*current_thd)) goto err2;
         if (reencrypt_relay_logs()) return true;
       }
     }
@@ -687,7 +687,7 @@ warn1:
     We just report the warning for the command
     'ALTER INSTANCE ROTATE BINLOG MASTER KEY'.
   */
-  push_warning(current_thd,
+  push_warning(*current_thd,
                ER_BINLOG_MASTER_KEY_ROTATION_FAIL_TO_CLEANUP_UNUSED_KEYS);
 
   return false;
@@ -695,7 +695,7 @@ warn1:
 warn2:
   if (current_thd) {
     if (current_thd->is_error()) current_thd->clear_error();
-    push_warning(current_thd,
+    push_warning(*current_thd,
                  ER_BINLOG_MASTER_KEY_ROTATION_FAIL_TO_CLEANUP_AUX_KEY);
   } else {
     LogErr(WARNING_LEVEL,
@@ -729,7 +729,7 @@ err2:
   return true;
 }
 
-void Rpl_encryption::rotate_logs(THD *thd) {
+void Rpl_encryption::rotate_logs(THD &thd) {
   DBUG_TRACE;
   if ((mysql_bin_log.is_open() && mysql_bin_log.rotate_and_purge(thd, true)) ||
       flush_relay_logs_cmd(thd)) {

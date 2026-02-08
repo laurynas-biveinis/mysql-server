@@ -114,12 +114,12 @@ Table_trigger_dispatcher::~Table_trigger_dispatcher() {
   }
 }
 bool Table_trigger_dispatcher::create_trigger(
-    THD *thd, String *binlog_create_trigger_stmt, bool if_not_exists,
+    THD &thd, String *binlog_create_trigger_stmt, bool if_not_exists,
     bool &already_exists) {
   assert(m_subject_table);
   assert(!already_exists);
-  LEX *lex = thd->lex;
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  LEX *lex = thd.lex;
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   // If this table has broken triggers, CREATE TRIGGER is not allowed.
   if (check_for_broken_triggers()) return true;
@@ -133,13 +133,13 @@ bool Table_trigger_dispatcher::create_trigger(
 
   // Check if a trigger with the same name already exist in this schema.
   const dd::Schema *sch_obj = nullptr;
-  if (thd->dd_client()->acquire(lex->spname->m_db.str, &sch_obj)) return true;
+  if (thd.dd_client()->acquire(lex->spname->m_db.str, &sch_obj)) return true;
 
   // The table is already open, so the schema must exist.
   assert(sch_obj != nullptr);
 
   dd::String_type table_name;
-  if (thd->dd_client()->get_table_name_by_trigger_name(
+  if (thd.dd_client()->get_table_name_by_trigger_name(
           *sch_obj, lex->spname->m_name.str, &table_name))
     return true;
 
@@ -164,7 +164,7 @@ bool Table_trigger_dispatcher::create_trigger(
       copied into the base table mem-root to be used inside Trigger.
     */
 
-    if (!thd->slave_thread) {
+    if (!thd.slave_thread) {
       if (!(lex->definer = create_default_definer(thd))) return true;
     } else {
       my_error(ER_TRG_NO_DEFINER, MYF(0), m_subject_table->s->db.str,
@@ -206,7 +206,7 @@ bool Table_trigger_dispatcher::create_trigger(
 
   if (check_valid_definer(thd, lex->definer)) return true;
 
-  if (thd->get_stmt_da()->is_error()) return true;
+  if (thd.get_stmt_da()->is_error()) return true;
 
   /*
     Check if all references to fields in OLD/NEW-rows in this trigger are valid.
@@ -235,8 +235,8 @@ bool Table_trigger_dispatcher::create_trigger(
 
   // Create new trigger.
 
-  Trigger *t = Trigger::create_from_parser(thd, m_subject_table,
-                                           binlog_create_trigger_stmt);
+  auto *t = Trigger::create_from_parser(thd, m_subject_table,
+                                        binlog_create_trigger_stmt);
 
   if (!t) return true;
 
@@ -311,7 +311,7 @@ bool Table_trigger_dispatcher::prepare_record1_accessors() {
     @retval true  Failure
 */
 
-bool Table_trigger_dispatcher::finalize_load(THD *thd) {
+bool Table_trigger_dispatcher::finalize_load(THD &thd) {
   assert(m_subject_table);
 
   List<Trigger> triggers;
@@ -441,7 +441,7 @@ Trigger *Table_trigger_dispatcher::find_trigger(
   @param [in] triggers    List of triggers to parse
 */
 
-void Table_trigger_dispatcher::parse_triggers(THD *thd, List<Trigger> *triggers,
+void Table_trigger_dispatcher::parse_triggers(THD &thd, List<Trigger> *triggers,
                                               bool is_upgrade) {
   List_iterator<Trigger> it(*triggers);
 
@@ -527,7 +527,7 @@ void Table_trigger_dispatcher::parse_triggers(THD *thd, List<Trigger> *triggers,
 */
 
 bool Table_trigger_dispatcher::process_triggers(
-    THD *thd, enum_trigger_event_type event,
+    THD &thd, enum_trigger_event_type event,
     enum_trigger_action_time_type action_time, bool old_row_is_record1) {
   if (check_for_broken_triggers()) return true;
 
@@ -574,7 +574,7 @@ bool Table_trigger_dispatcher::process_triggers(
 */
 
 bool Table_trigger_dispatcher::add_tables_and_routines_for_triggers(
-    THD *thd, Query_tables_list *prelocking_ctx, Table_ref *table_list) {
+    THD &thd, Query_tables_list *prelocking_ctx, Table_ref *table_list) {
   assert(static_cast<int>(table_list->lock_descriptor().type) >=
          static_cast<int>(TL_WRITE_ALLOW_WRITE));
 
@@ -597,13 +597,13 @@ bool Table_trigger_dispatcher::add_tables_and_routines_for_triggers(
   @param thd Thread context.
 */
 
-void Table_trigger_dispatcher::enable_fields_temporary_nullability(THD *thd) {
+void Table_trigger_dispatcher::enable_fields_temporary_nullability(THD &thd) {
   assert(m_subject_table);
 
   for (Field **next_field = m_subject_table->field; *next_field; ++next_field) {
     (*next_field)->set_tmp_nullable();
     (*next_field)
-        ->set_check_for_truncated_fields(thd->check_for_truncated_fields);
+        ->set_check_for_truncated_fields(thd.check_for_truncated_fields);
 
     /*
       For statement LOAD INFILE we set field values during parsing of data file
@@ -617,7 +617,7 @@ void Table_trigger_dispatcher::enable_fields_temporary_nullability(THD *thd) {
       that is called from fill_record_n_invoke_before_triggers()
       after the method enable_fields_temporary_nullability has been executed.
     */
-    if (thd->lex->sql_command != SQLCOM_LOAD) (*next_field)->reset_tmp_null();
+    if (thd.lex->sql_command != SQLCOM_LOAD) (*next_field)->reset_tmp_null();
   }
 }
 
@@ -650,7 +650,7 @@ void Table_trigger_dispatcher::reset_field_nulls() {
   @param thd Thread context.
 */
 
-void Table_trigger_dispatcher::print_upgrade_warnings(THD *thd) {
+void Table_trigger_dispatcher::print_upgrade_warnings(THD &thd) {
   for (int i = 0; i < static_cast<int>(TRG_EVENT_MAX); ++i) {
     for (int j = 0; j < static_cast<int>(TRG_ACTION_MAX); ++j) {
       Trigger_chain *tc = get_triggers(i, j);

@@ -120,9 +120,9 @@ enum enum_used_fields {
     1           one of the fields was not found
 */
 
-static bool init_fields(THD *thd, Table_ref *tables,
+static bool init_fields(THD &thd, Table_ref *tables,
                         struct st_find_field *find_fields, uint count) {
-  Name_resolution_context *context = &thd->lex->query_block->context;
+  Name_resolution_context *context = &thd.lex->query_block->context;
   DBUG_TRACE;
   context->resolve_in_table_list_only(tables);
   for (; count--; find_fields++) {
@@ -135,7 +135,7 @@ static bool init_fields(THD *thd, Table_ref *tables,
       return true;
     assert(find_fields->field != nullptr);
     find_fields->field->table->pos_in_table_list->query_block =
-        thd->lex->query_block;
+        thd.lex->query_block;
     bitmap_set_bit(find_fields->field->table->read_set,
                    find_fields->field->field_index());
     /* To make life easier when setting values in keys */
@@ -169,19 +169,19 @@ static bool init_fields(THD *thd, Table_ref *tables,
     found exactly one topic.
 */
 
-static void memorize_variant_topic(THD *thd, int count,
+static void memorize_variant_topic(THD &thd, int count,
                                    struct st_find_field *find_fields,
                                    List<String> *names, String *name,
                                    String *description, String *example) {
   DBUG_TRACE;
-  MEM_ROOT *mem_root = thd->mem_root;
+  MEM_ROOT *mem_root = thd.mem_root;
   if (count == 0) {
     get_field(mem_root, find_fields[help_topic_name].field, name);
     get_field(mem_root, find_fields[help_topic_description].field, description);
     get_field(mem_root, find_fields[help_topic_example].field, example);
   } else {
     if (count == 1) names->push_back(name);
-    String *new_name = new (thd->mem_root) String;
+    String *new_name = new (thd.mem_root) String;
     get_field(mem_root, find_fields[help_topic_name].field, new_name);
     names->push_back(new_name);
   }
@@ -213,7 +213,7 @@ static void memorize_variant_topic(THD *thd, int count,
 
 */
 
-static int search_topics(THD *thd, RowIterator *iterator,
+static int search_topics(THD &thd, RowIterator *iterator,
                          struct st_find_field *find_fields, List<String> *names,
                          String *name, String *description, String *example) {
   int count = 0;
@@ -284,7 +284,7 @@ static int search_keyword(RowIterator *iterator,
     exactly one topic was found.
 */
 
-static int get_topics_for_keyword(THD *thd, TABLE *topics, TABLE *relations,
+static int get_topics_for_keyword(THD &thd, TABLE *topics, TABLE *relations,
                                   struct st_find_field *find_fields,
                                   int16 key_id, List<String> *names,
                                   String *name, String *description,
@@ -351,7 +351,7 @@ static int get_topics_for_keyword(THD *thd, TABLE *topics, TABLE *relations,
 
   @return             Number of categories found
  */
-static int search_categories(THD *thd, RowIterator *iterator,
+static int search_categories(THD &thd, RowIterator *iterator,
                              struct st_find_field *find_fields,
                              List<String> *names, int16 *res_id) {
   Field *pfname = find_fields[help_category_name].field;
@@ -361,8 +361,8 @@ static int search_categories(THD *thd, RowIterator *iterator,
   DBUG_TRACE;
 
   while (!iterator->Read()) {
-    String *lname = new (thd->mem_root) String;
-    get_field(thd->mem_root, pfname, lname);
+    String *lname = new (thd.mem_root) String;
+    get_field(thd.mem_root, pfname, lname);
     if (++count == 1 && res_id) *res_id = (int16)pcat_id->val_int();
     names->push_back(lname);
   }
@@ -381,13 +381,13 @@ static int search_categories(THD *thd, RowIterator *iterator,
     res     list of finded names
 */
 
-static void get_all_items_for_category(THD *thd, RowIterator *iterator,
+static void get_all_items_for_category(THD &thd, RowIterator *iterator,
                                        Field *pfname, List<String> *res) {
   DBUG_TRACE;
 
   while (!iterator->Read()) {
-    String *name = new (thd->mem_root) String();
-    get_field(thd->mem_root, pfname, name);
+    String *name = new (thd.mem_root) String();
+    get_field(thd.mem_root, pfname, name);
     res->push_back(name);
   }
 }
@@ -416,22 +416,22 @@ static void get_all_items_for_category(THD *thd, RowIterator *iterator,
     0		Successeful send
 */
 
-static int send_answer_1(THD *thd, String *s1, String *s2, String *s3) {
+static int send_answer_1(THD &thd, String *s1, String *s2, String *s3) {
   DBUG_TRACE;
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("name", 64));
   field_list.push_back(new Item_empty_string("description", 1000));
   field_list.push_back(new Item_empty_string("example", 1000));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return 1;
 
-  thd->get_protocol()->start_row();
-  thd->get_protocol()->store(s1);
-  thd->get_protocol()->store(s2);
-  thd->get_protocol()->store(s3);
-  if (thd->get_protocol()->end_row()) return -1;
+  thd.get_protocol()->start_row();
+  thd.get_protocol()->store(s1);
+  thd.get_protocol()->store(s2);
+  thd.get_protocol()->store(s3);
+  if (thd.get_protocol()->end_row()) return -1;
   return 0;
 }
 
@@ -456,14 +456,14 @@ static int send_answer_1(THD *thd, String *s1, String *s2, String *s3) {
     result of protocol->send_result_set_metadata
 */
 
-static int send_header_2(THD *thd, bool for_category) {
+static int send_header_2(THD &thd, bool for_category) {
   DBUG_TRACE;
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   if (for_category)
     field_list.push_back(new Item_empty_string("source_category_name", 64));
   field_list.push_back(new Item_empty_string("name", 64));
   field_list.push_back(new Item_empty_string("is_it_category", 1));
-  return thd->send_result_metadata(
+  return thd.send_result_metadata(
       field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF);
 }
 
@@ -537,18 +537,18 @@ static int send_variant_2_list(MEM_ROOT *mem_root, Protocol *protocol,
 */
 
 static unique_ptr_destroy_only<RowIterator> prepare_simple_query_block(
-    THD *thd, Item *cond, TABLE *table) {
+    THD &thd, Item *cond, TABLE *table) {
   if (!cond->fixed) cond->fix_fields(thd, &cond);  // can never fail
 
   unique_ptr_destroy_only<RowIterator> table_scan_iterator =
-      NewIterator<TableScanIterator>(thd, thd->mem_root, table,
+      NewIterator<TableScanIterator>(thd, thd.mem_root, table,
                                      /*expected_rows=*/100.0,
                                      /*examined_rows=*/nullptr);
   if (table_scan_iterator == nullptr) {
     return nullptr;
   }
   unique_ptr_destroy_only<RowIterator> filter_iterator =
-      NewIterator<FilterIterator>(thd, thd->mem_root,
+      NewIterator<FilterIterator>(thd, thd.mem_root,
                                   std::move(table_scan_iterator), cond);
   if (filter_iterator == nullptr || filter_iterator->Init()) {
     return nullptr;
@@ -570,11 +570,11 @@ static unique_ptr_destroy_only<RowIterator> prepare_simple_query_block(
 */
 
 static unique_ptr_destroy_only<RowIterator> prepare_select_for_name(
-    THD *thd, const char *mask, size_t mlen, TABLE *table, Field *pfname) {
+    THD &thd, const char *mask, size_t mlen, TABLE *table, Field *pfname) {
   Item *cond = new Item_func_like(
       new Item_field(pfname), new Item_string(mask, mlen, pfname->charset()),
       new Item_string("\\", 1, &my_charset_latin1));
-  if (thd->is_fatal_error()) return nullptr; /* purecov: inspected */
+  if (thd.is_fatal_error()) return nullptr; /* purecov: inspected */
   return prepare_simple_query_block(thd, cond, table);
 }
 
@@ -590,26 +590,26 @@ static unique_ptr_destroy_only<RowIterator> prepare_select_for_name(
     true  Error and send_error already committed
 */
 
-bool mysqld_help(THD *thd, const char *mask) {
-  Protocol *protocol = thd->get_protocol();
+bool mysqld_help(THD &thd, const char *mask) {
+  auto *protocol = thd.get_protocol();
   st_find_field used_fields[array_elements(init_used_fields)];
   List<String> topics_list, categories_list, subcategories_list;
   String name, description, example;
   int count_topics, count_categories;
   const size_t mlen = strlen(mask);
   size_t i;
-  MEM_ROOT *mem_root = thd->mem_root;
-  Query_block *const query_block = thd->lex->query_block;
+  auto *mem_root = thd.mem_root;
+  auto *const query_block = thd.lex->query_block;
   DBUG_TRACE;
 
   Table_ref *tables[4];
-  tables[0] = new (thd->mem_root) Table_ref("mysql", "help_topic", TL_READ);
+  tables[0] = new (thd.mem_root) Table_ref("mysql", "help_topic", TL_READ);
   if (tables[0] == nullptr) return true;
-  tables[1] = new (thd->mem_root) Table_ref("mysql", "help_category", TL_READ);
+  tables[1] = new (thd.mem_root) Table_ref("mysql", "help_category", TL_READ);
   if (tables[1] == nullptr) return true;
-  tables[2] = new (thd->mem_root) Table_ref("mysql", "help_relation", TL_READ);
+  tables[2] = new (thd.mem_root) Table_ref("mysql", "help_relation", TL_READ);
   if (tables[2] == nullptr) return true;
-  tables[3] = new (thd->mem_root) Table_ref("mysql", "help_keyword", TL_READ);
+  tables[3] = new (thd.mem_root) Table_ref("mysql", "help_keyword", TL_READ);
   if (tables[3] == nullptr) return true;
 
   tables[0]->next_global = tables[0]->next_local =
@@ -642,8 +642,9 @@ bool mysqld_help(THD *thd, const char *mask) {
         thd, mask, mlen, tables[0]->table, used_fields[help_topic_name].field);
     if (iterator == nullptr) goto error;
 
-    count_topics = search_topics(thd, iterator.get(), used_fields, &topics_list,
-                                 &name, &description, &example);
+    count_topics =
+        search_topics(thd, iterator.get(), used_fields, &topics_list, &name,
+                      &description, &example);
   }
 
   if (count_topics == 0) {
@@ -672,7 +673,7 @@ bool mysqld_help(THD *thd, const char *mask) {
                                   used_fields[help_category_name].field);
       if (iterator == nullptr) goto error;
 
-      DEBUG_SYNC(thd, "before_help_record_read");
+      DEBUG_SYNC(&thd, "before_help_record_read");
 
       count_categories = search_categories(thd, iterator.get(), used_fields,
                                            &categories_list, &category_id);
@@ -734,7 +735,7 @@ bool mysqld_help(THD *thd, const char *mask) {
       goto error;
   }
 
-  if (thd->killed) goto error;
+  if (thd.killed) goto error;
 
   my_eof(thd);
 

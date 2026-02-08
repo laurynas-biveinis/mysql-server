@@ -43,7 +43,7 @@ class THD;
 class partition_info;
 
 THD *create_internal_thd();
-void destroy_internal_thd(THD *thd);
+void destroy_internal_thd(THD &thd);
 
 /**
   Set up various THD data for a new connection.
@@ -52,7 +52,7 @@ void destroy_internal_thd(THD *thd);
   @param thd            THD object
   @param stack_start    Start of stack for connection
 */
-void thd_init(THD *thd, char *stack_start);
+void thd_init(THD &thd, char *stack_start);
 
 /**
   Set up various THD data for a new connection
@@ -63,7 +63,7 @@ void thd_init(THD *thd, char *stack_start);
   @param psi_key        Instrumentation key for the thread.
   @param psi_seqnum     Instrumentation sequence number for the thread.
 */
-void thd_init(THD *thd, char *stack_start, bool bound, PSI_thread_key psi_key,
+void thd_init(THD &thd, char *stack_start, bool bound, PSI_thread_key psi_key,
               unsigned int psi_seqnum);
 
 /**
@@ -92,7 +92,7 @@ THD *create_thd(bool enable_plugins, bool background_thread, bool bound,
   @param    thd               Pointer to THD object.
   @param    clear_pfs_instr   If true, then clear thread PFS instrumentations.
 */
-void destroy_thd(THD *thd, bool clear_pfs_instr);
+void destroy_thd(THD &thd, bool clear_pfs_instr);
 
 /**
   Cleanup the THD object, remove it from the global list of THDs
@@ -100,7 +100,7 @@ void destroy_thd(THD *thd, bool clear_pfs_instr);
 
   @param    thd   Pointer to THD object.
 */
-void destroy_thd(THD *thd);
+void destroy_thd(THD &thd);
 
 /**
   Set thread stack in THD object
@@ -108,7 +108,7 @@ void destroy_thd(THD *thd);
   @param thd              Thread object
   @param stack_start      Start of stack to set in THD object
 */
-void thd_set_thread_stack(THD *thd, const char *stack_start);
+void thd_set_thread_stack(THD &thd, const char *stack_start);
 
 /**
   Returns the partition_info working copy.
@@ -118,11 +118,11 @@ void thd_set_thread_stack(THD *thd, const char *stack_start);
 
   @return Pointer to the working copy of partition_info or NULL.
 */
-partition_info *thd_get_work_part_info(THD *thd);
+partition_info *thd_get_work_part_info(THD &thd);
 
-enum_tx_isolation thd_get_trx_isolation(const THD *thd);
+enum_tx_isolation thd_get_trx_isolation(const THD &thd);
 
-const CHARSET_INFO *thd_charset(THD *thd);
+const CHARSET_INFO *thd_charset(THD &thd);
 
 /**
   Get the current query string for the thread.
@@ -134,7 +134,7 @@ const CHARSET_INFO *thd_charset(THD *thd);
   @note This function is not thread safe and should only be called
         from the thread owning thd. @see thd_query_safe().
 */
-LEX_CSTRING thd_query_unsafe(THD *thd);
+LEX_CSTRING thd_query_unsafe(THD &thd);
 
 /**
   Get the current query string for the thread.
@@ -149,7 +149,7 @@ LEX_CSTRING thd_query_unsafe(THD *thd);
         accessed under mutex protection and the string is copied
         into the provided buffer. @see thd_query_unsafe().
 */
-size_t thd_query_safe(THD *thd, char *buf, size_t buflen);
+size_t thd_query_safe(THD &thd, char *buf, size_t buflen);
 
 /**
   Check if a user thread is a replication slave thread
@@ -157,7 +157,7 @@ size_t thd_query_safe(THD *thd, char *buf, size_t buflen);
   @retval 0 the user thread is not a replication slave thread
   @retval 1 the user thread is a replication slave thread
 */
-int thd_slave_thread(const THD *thd);
+int thd_slave_thread(const THD &thd);
 
 /**
   Check if a user thread is running a non-transactional update
@@ -165,28 +165,28 @@ int thd_slave_thread(const THD *thd);
   @retval 0 the user thread is not running a non-transactional update
   @retval 1 the user thread is running a non-transactional update
 */
-int thd_non_transactional_update(const THD *thd);
+int thd_non_transactional_update(const THD &thd);
 
 /**
   Get the user thread's binary logging format
   @param thd user thread
   @return Value to be used as index into the binlog_format_names array
 */
-int thd_binlog_format(const THD *thd);
+int thd_binlog_format(const THD &thd);
 
 /**
   Check if binary logging is filtered for thread's current db.
   @param thd Thread handle
   @retval 1 the query is not filtered, 0 otherwise.
 */
-bool thd_binlog_filter_ok(const THD *thd);
+bool thd_binlog_filter_ok(const THD &thd);
 
 /**
   Check if the query may generate row changes which may end up in the binary.
   @param thd Thread handle
   @retval 1 the query may generate row changes, 0 otherwise.
 */
-bool thd_sqlcom_can_generate_row_events(const THD *thd);
+bool thd_sqlcom_can_generate_row_events(const THD &thd);
 
 /**
   Gets information on the durability property requested by a thread.
@@ -201,14 +201,14 @@ durability_properties thd_get_durability_property(const THD *thd);
   @param off auto_increment_offset
   @param inc auto_increment_increment
 */
-void thd_get_autoinc(const THD *thd, ulong *off, ulong *inc);
+void thd_get_autoinc(const THD &thd, ulong *off, ulong *inc);
 
 /**
   Get the tmp_table_size threshold.
   @param thd Thread object
   @return Value of currently set tmp_table_size threshold.
 */
-size_t thd_get_tmp_table_size(const THD *thd);
+size_t thd_get_tmp_table_size(const THD &thd);
 
 /**
   Is strict sql_mode set.
@@ -218,7 +218,7 @@ size_t thd_get_tmp_table_size(const THD *thd);
     @retval true  sql_mode has strict mode (all or trans).
     @retval false sql_mode has not strict mode (all or trans).
 */
-bool thd_is_strict_mode(const THD *thd);
+bool thd_is_strict_mode(const THD &thd);
 
 /**
   Is an error set in the DA.
@@ -228,7 +228,7 @@ bool thd_is_strict_mode(const THD *thd);
     @retval true  An error has been raised.
     @retval false No error has been raised.
 */
-bool thd_is_error(const THD *thd);
+bool thd_is_error(const THD &thd);
 
 /**
   Test a file path whether it is same as mysql data directory path.
@@ -270,7 +270,7 @@ int mysql_tmpfile_path(const char *path, const char *prefix);
   @retval  false  The thread is not a bootstrap thread.
 */
 
-bool thd_is_bootstrap_thread(THD *thd);
+bool thd_is_bootstrap_thread(THD &thd);
 
 /**
   Is statement updating the data dictionary tables.
@@ -288,9 +288,9 @@ bool thd_is_bootstrap_thread(THD *thd);
   @retval true    Updates data dictionary tables.
   @retval false   Otherwise.
 */
-bool thd_is_dd_update_stmt(const THD *thd);
+bool thd_is_dd_update_stmt(const THD &thd);
 
-my_thread_id thd_thread_id(const THD *thd);
+my_thread_id thd_thread_id(const THD &thd);
 
 /**
   Check if SQL Layer FK handling is enabled.

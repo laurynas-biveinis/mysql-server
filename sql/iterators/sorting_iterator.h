@@ -66,7 +66,7 @@ class SortingIterator final : public RowIterator {
   // num_rows_estimate is used only for whether we intend to use the priority
   // queue optimization or not; if we estimate fewer rows than we can fit into
   // RAM, we never use the priority queue.
-  SortingIterator(THD *thd, Filesort *filesort,
+  SortingIterator(THD &thd, Filesort *filesort,
                   unique_ptr_destroy_only<RowIterator> source,
                   std::span<AccessPath *> single_row_index_lookups,
                   ha_rows num_rows_estimate, table_map tables_to_get_rowid_for,

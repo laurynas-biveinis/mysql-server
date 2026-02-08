@@ -237,7 +237,7 @@ class Acl_table_user_writer_status {
 
 class Acl_table_user_writer : public Acl_table {
  public:
-  Acl_table_user_writer(THD *thd, TABLE *table, LEX_USER *combo,
+  Acl_table_user_writer(THD &thd, TABLE *table, LEX_USER *combo,
                         Access_bitmask rights, bool revoke_grant,
                         bool can_create_user,
                         Pod_user_what_to_update what_to_update,
@@ -288,7 +288,7 @@ class Acl_table_user_writer : public Acl_table {
 
 class Acl_table_user_reader : public Acl_table {
  public:
-  Acl_table_user_reader(THD *thd, TABLE *table);
+  Acl_table_user_reader(THD &thd, TABLE *table);
   ~Acl_table_user_reader() override;
   bool driver();
   bool setup_table(bool &is_old_db_layout);

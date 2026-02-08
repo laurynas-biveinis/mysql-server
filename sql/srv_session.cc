@@ -864,7 +864,7 @@ bool Srv_session::open() {
     No store_globals() here as the session is always created in a detached
     state. Attachment with store_globals() will happen on demand.
   */
-  if (thd_init_client_charset(m_thd, my_charset_utf8mb3_general_ci.number)) {
+  if (thd_init_client_charset(*m_thd, my_charset_utf8mb3_general_ci.number)) {
     connection_errors_internal++;
     if (m_err_protocol_ctx.handler)
       m_err_protocol_ctx.handler(m_err_protocol_ctx.handler_context,
@@ -889,10 +889,10 @@ bool Srv_session::open() {
     separation between open() and attach() so it is likely that
     a conceptually better solution is required long-term.
   */
-  thd_set_thread_stack(m_thd, &stack_start);
+  thd_set_thread_stack(*m_thd, &stack_start);
   m_thd->store_globals();
 
-  Global_THD_manager::get_instance()->add_thd(m_thd);
+  Global_THD_manager::get_instance()->add_thd(*m_thd);
 
   const st_plugin_int *plugin = THR_srv_session_thread;
   m_thd->set_plugin(plugin);
@@ -972,7 +972,7 @@ bool Srv_session::attach() {
     PSI_THREAD_CALL(notify_session_connect)(m_thd->get_psi());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
-    query_logger.general_log_print(m_thd, COM_CONNECT, NullS);
+    query_logger.general_log_print(*m_thd, COM_CONNECT, NullS);
   }
 
   return false;
@@ -1058,7 +1058,7 @@ bool Srv_session::close() {
     Log to general log must happen before release_resources() as
     current_thd will be different then.
   */
-  query_logger.general_log_print(m_thd, COM_QUIT, NullS);
+  query_logger.general_log_print(*m_thd, COM_QUIT, NullS);
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
   PSI_THREAD_CALL(notify_session_disconnect)(m_thd->get_psi());
@@ -1066,7 +1066,7 @@ bool Srv_session::close() {
 
   m_thd->security_context()->logout();
   m_thd->m_view_ctx_list.clear();
-  close_mysql_tables(m_thd);
+  close_mysql_tables(*m_thd);
 
   m_thd->set_plugin(nullptr);
   m_thd->pop_diagnostics_area();
@@ -1088,7 +1088,7 @@ bool Srv_session::close() {
 
   m_thd->release_resources();
 
-  Global_THD_manager::get_instance()->remove_thd(m_thd);
+  Global_THD_manager::get_instance()->remove_thd(*m_thd);
 
   mysql_mutex_lock(&m_thd->LOCK_thd_protocol);
   m_thd->pop_protocol();
@@ -1106,7 +1106,7 @@ bool Srv_session::close() {
 */
 void Srv_session::set_attached(const char *stack) {
   m_state = SRV_SESSION_ATTACHED;
-  thd_set_thread_stack(m_thd, stack);
+  thd_set_thread_stack(*m_thd, stack);
 }
 
 /**
@@ -1114,7 +1114,7 @@ void Srv_session::set_attached(const char *stack) {
 */
 void Srv_session::set_detached() {
   m_state = SRV_SESSION_DETACHED;
-  thd_set_thread_stack(m_thd, nullptr);
+  thd_set_thread_stack(*m_thd, nullptr);
 }
 
 int Srv_session::execute_command(enum enum_server_command command,
@@ -1149,7 +1149,7 @@ int Srv_session::execute_command(enum enum_server_command command,
   if (backup.attach_error) return 1;
 
   if (client_cs && m_thd->variables.character_set_results != client_cs &&
-      thd_init_client_charset(m_thd, client_cs->number))
+      thd_init_client_charset(*m_thd, client_cs->number))
     return 1;
 
   /* Switch to different callbacks */
@@ -1180,7 +1180,7 @@ int Srv_session::execute_command(enum enum_server_command command,
         &m_thd->m_statement_state, stmt_info_new_packet.m_key, m_thd->db().str,
         m_thd->db().length, m_thd->charset(), nullptr);
   }
-  int ret = dispatch_command(m_thd, data, command);
+  int ret = dispatch_command(*m_thd, data, command);
 
   DEBUG_SYNC(m_thd, "wait_before_popping_protocol");
   m_thd->pop_protocol();
@@ -1222,7 +1222,7 @@ bool Srv_session::is_associated() const {
 bool Srv_session::associate() {
   if (!is_associate()) return true;
   const char *stack_start = m_thd->thread_stack ? m_thd->thread_stack : nullptr;
-  thd_set_thread_stack(m_thd, stack_start);
+  thd_set_thread_stack(*m_thd, stack_start);
   // This will install our new THD object as current_thd
   m_thd->store_globals();
   thd_clear_errors(m_thd);
@@ -1249,8 +1249,8 @@ bool Srv_session::disassociate() {
 /**
   Callback for inspecting a THD object and modifying the peer_port member
 */
-static void set_client_port_in_thd(THD *thd, uint16_t *input) {
-  thd->peer_port = *input;
+static void set_client_port_in_thd(THD &thd, uint16_t *input) {
+  thd.peer_port = *input;
 }
 
 /**
@@ -1265,7 +1265,7 @@ void Srv_session::set_client_port(uint16_t port) {
   Find_thd_with_id find_thd_with_id(m_thd->thread_id());
   THD_ptr thd_ptr =
       Global_THD_manager::get_instance()->find_thd(&find_thd_with_id);
-  if (thd_ptr) set_client_port_in_thd(thd_ptr.get(), &port);
+  if (thd_ptr) set_client_port_in_thd(*thd_ptr, &port);
 }
 
 /**

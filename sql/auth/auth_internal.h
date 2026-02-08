@@ -116,8 +116,8 @@ const ACL_internal_table_access *get_cached_table_access(
 
 /* sql_auth_cache */
 ulong get_sort(uint count, ...);
-bool assert_acl_cache_read_lock(THD *thd);
-bool assert_acl_cache_write_lock(THD *thd);
+bool assert_acl_cache_read_lock(THD &thd);
+bool assert_acl_cache_write_lock(THD &thd);
 
 /*sql_authentication */
 bool sha256_rsa_auth_status();
@@ -150,8 +150,8 @@ void acl_users_add_one(const char *user, const char *host,
                        const LEX_ALTER &password_life, bool add_role_vertex,
                        Restrictions &restrictions, uint failed_login_attempts,
                        int password_lock_time, const I_multi_factor_auth *mfa,
-                       THD *thd [[maybe_unused]]);
-void acl_insert_user(THD *thd, const char *user, const char *host,
+                       THD &thd [[maybe_unused]]);
+void acl_insert_user(THD &thd, const char *user, const char *host,
                      enum SSL_type ssl_type, const char *ssl_cipher,
                      const char *x509_issuer, const char *x509_subject,
                      USER_RESOURCES *mqh, Access_bitmask privileges,
@@ -172,57 +172,57 @@ bool do_update_sctx(Security_context *sctx, LEX_USER *from_user);
 void update_sctx(Security_context *sctx, LEX_USER *to_user);
 
 void clear_and_init_db_cache();
-bool acl_reload(THD *thd, bool mdl_locked,
+bool acl_reload(THD &thd, bool mdl_locked,
                 bool preserve_temporary_account_locking,
                 Lock_state_list *modified_user_lock_state_list);
-bool grant_reload(THD *thd, bool mdl_locked);
+bool grant_reload(THD &thd, bool mdl_locked);
 void clean_user_cache();
 bool set_user_salt(ACL_USER *acl_user);
-void append_auth_id(const THD *thd, ACL_USER *acl_user, String *str);
+void append_auth_id(const THD &thd, ACL_USER *acl_user, String *str);
 
 /* sql_user_table */
 Access_bitmask get_access(TABLE *form, uint fieldnr, uint *next_field);
-int replace_db_table(THD *thd, TABLE *table, const char *db,
+int replace_db_table(THD &thd, TABLE *table, const char *db,
                      const LEX_USER &combo, Access_bitmask rights,
                      bool revoke_grant, bool all_current_privileges);
-int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
+int replace_proxies_priv_table(THD &thd, TABLE *table, const LEX_USER *user,
                                const LEX_USER *proxied_user,
                                bool with_grant_arg, bool revoke_grant);
-int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
+int replace_column_table(THD &thd, GRANT_TABLE *g_t, TABLE *table,
                          const LEX_USER &combo, List<LEX_COLUMN> &columns,
                          const char *db, const char *table_name,
                          Access_bitmask rights, bool revoke_grant);
-int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
+int replace_table_table(THD &thd, GRANT_TABLE *grant_table,
                         std::unique_ptr<GRANT_TABLE, Destroy_only<GRANT_TABLE>>
                             *deleted_grant_table,
                         TABLE *table, const LEX_USER &combo, const char *db,
                         const char *table_name, Access_bitmask rights,
                         Access_bitmask col_rights, bool revoke_grant,
                         bool all_current_privileges);
-int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
+int replace_routine_table(THD &thd, GRANT_NAME *grant_name, TABLE *table,
                           const LEX_USER &combo, const char *db,
                           const char *routine_name, Acl_type routine_acl_type,
                           Access_bitmask rights, bool revoke_grant,
                           bool all_current_privileges);
-int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables);
+int open_grant_tables(THD &thd, Table_ref *tables, bool *transactional_tables);
 void acl_tables_setup_for_read(Table_ref *tables);
 
 void acl_print_ha_error(int handler_error);
 bool check_engine_type_for_acl_table(Table_ref *tables, bool report_error);
 bool log_and_commit_acl_ddl(
-    THD *thd, bool transactional_tables,
+    THD &thd, bool transactional_tables,
     std::set<LEX_USER *> *extra_users = nullptr,
     Rewrite_params *rewrite_params = nullptr, bool extra_error = false,
     bool log_to_binlog = true,
     Lock_state_list *modified_user_lock_state_list = nullptr);
-void acl_notify_htons(THD *thd, enum_sql_command operation,
+void acl_notify_htons(THD &thd, enum_sql_command operation,
                       const List<LEX_USER> *users,
                       std::set<LEX_USER *> *rewrite_users = nullptr,
                       const List<LEX_CSTRING> *dynamic_privs = nullptr);
 
 /* sql_authorization */
-bool is_privileged_user_for_credential_change(THD *thd);
-void rebuild_vertex_index(THD *thd);
+bool is_privileged_user_for_credential_change(THD &thd);
+void rebuild_vertex_index(THD &thd);
 void default_roles_init(void);
 void default_roles_delete(void);
 void roles_graph_init(void);
@@ -286,29 +286,29 @@ void get_privilege_access_maps(
     SP_access_map *lib_map, List_of_granted_roles *granted_roles,
     Grant_acl_set *with_admin_acl, Dynamic_privileges *dynamic_acl,
     Restrictions &restrictions);
-bool clear_default_roles(THD *thd, TABLE *table,
+bool clear_default_roles(THD &thd, TABLE *table,
                          const Auth_id_ref &user_auth_id,
                          std::vector<Role_id> *default_roles);
 void get_granted_roles(LEX_USER *user, List_of_granted_roles *granted_roles);
-bool drop_default_role_policy(THD *thd, TABLE *table,
+bool drop_default_role_policy(THD &thd, TABLE *table,
                               const Auth_id_ref &default_role_policy,
                               const Auth_id_ref &user);
-void revoke_role(THD *thd, ACL_USER *role, ACL_USER *user);
-bool revoke_all_roles_from_user(THD *thd, TABLE *edge_table,
+void revoke_role(THD &thd, ACL_USER *role, ACL_USER *user);
+bool revoke_all_roles_from_user(THD &thd, TABLE *edge_table,
                                 TABLE *defaults_table, LEX_USER *user);
-bool drop_role(THD *thd, TABLE *edge_table, TABLE *defaults_table,
+bool drop_role(THD &thd, TABLE *edge_table, TABLE *defaults_table,
                const Auth_id_ref &authid_user);
-bool modify_role_edges_in_table(THD *thd, TABLE *table,
+bool modify_role_edges_in_table(THD &thd, TABLE *table,
                                 const Auth_id_ref &from_user,
                                 const Auth_id_ref &to_user,
                                 bool with_admin_option, bool delete_option);
 Auth_id_ref create_authid_from(const Role_id &user);
 Auth_id_ref create_authid_from(const LEX_CSTRING &user,
                                const LEX_CSTRING &host);
-bool roles_rename_authid(THD *thd, TABLE *edge_table, TABLE *defaults_table,
+bool roles_rename_authid(THD &thd, TABLE *edge_table, TABLE *defaults_table,
                          LEX_USER *user_from, LEX_USER *user_to);
 bool set_and_validate_user_attributes(
-    THD *thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
+    THD &thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
     bool is_privileged_user, bool is_role, Table_ref *history_table,
     bool *history_check_done, const char *cmd, Userhostpassword_list &,
     I_multi_factor_auth **mfa = nullptr, bool if_not_exists = false);
@@ -318,7 +318,7 @@ typedef std::unordered_multimap<Role_id, Grant_privilege, role_id_hash>
 User_to_dynamic_privileges_map *get_dynamic_privileges_map();
 User_to_dynamic_privileges_map *swap_dynamic_privileges_map(
     User_to_dynamic_privileges_map *map);
-bool populate_roles_caches(THD *thd, Table_ref *tablelst);
+bool populate_roles_caches(THD &thd, Table_ref *tablelst);
 void grant_role(ACL_USER *role, const ACL_USER *user, bool with_admin_opt);
 void get_mandatory_roles(std::vector<Role_id> *mandatory_roles);
 extern std::vector<Role_id> *g_mandatory_roles;
@@ -329,10 +329,10 @@ void activate_all_granted_and_mandatory_roles(const ACL_USER *acl_user,
                                               Security_context *sctx);
 extern void activate_all_mandatory_roles(Security_context *sctx);
 
-bool alter_user_set_default_roles(THD *thd, TABLE *table, LEX_USER *user,
+bool alter_user_set_default_roles(THD &thd, TABLE *table, LEX_USER *user,
                                   const List_of_auth_id_refs &new_auth_ids);
 
-bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
+bool alter_user_set_default_roles_all(THD &thd, TABLE *def_role_table,
                                       LEX_USER *user);
 /*
   Checks if any of the users has SYSTEM_USER privilege then current user
@@ -340,15 +340,15 @@ bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
   It is a wrapper over the  Privilege_checker class that does
   privilege checks for one user at a time.
 */
-bool check_system_user_privilege(THD *thd, List<LEX_USER> list);
+bool check_system_user_privilege(THD &thd, List<LEX_USER> list);
 
 bool read_user_application_user_metadata_from_table(LEX_CSTRING user,
                                                     LEX_CSTRING host,
                                                     String *metadata_str,
                                                     TABLE *table,
                                                     bool mode_no_backslash);
-bool is_expected_or_transient_error(THD *thd);
-bool report_missing_user_grant_message(THD *thd, bool user_exists,
+bool is_expected_or_transient_error(THD &thd);
+bool report_missing_user_grant_message(THD &thd, bool user_exists,
                                        const char *user, const char *host,
                                        const char *object_name, int err_code);
 #endif /* AUTH_INTERNAL_INCLUDED */

@@ -106,13 +106,13 @@ class Item_rollup_group_item;
 class Item_rollup_sum_switcher;
 class Opt_trace_context;
 
-bool Query_result_union::prepare(THD *, const mem_root_deque<Item *> &,
+bool Query_result_union::prepare(THD &, const mem_root_deque<Item *> &,
                                  Query_expression *u) {
   unit = u;
   return false;
 }
 
-bool Query_result_union::send_data(THD *thd,
+bool Query_result_union::send_data(THD &thd,
                                    const mem_root_deque<Item *> &values) {
   if (fill_record(thd, table, table->visible_field_ptr(), values, nullptr,
                   nullptr, false))
@@ -136,7 +136,7 @@ bool Query_result_union::send_data(THD *thd,
   return false;
 }
 
-bool Query_result_union::send_eof(THD *) { return false; }
+bool Query_result_union::send_eof(THD &) { return false; }
 
 bool Query_result_union::flush() { return false; }
 
@@ -166,17 +166,17 @@ bool Query_result_union::flush() { return false; }
 */
 
 bool Query_result_union::create_result_table(
-    THD *thd_arg, const mem_root_deque<Item *> &column_types,
+    THD &thd_arg, const mem_root_deque<Item *> &column_types,
     bool is_union_distinct, ulonglong options, const char *table_alias,
     bool create_table, Query_term_set_op *op) {
-  mem_root_deque<Item *> visible_fields(thd_arg->mem_root);
+  mem_root_deque<Item *> visible_fields(thd_arg.mem_root);
   for (Item *item : VisibleFields(column_types)) {
     visible_fields.push_back(item);
   }
 
   assert(table == nullptr);
   tmp_table_param = Temp_table_param();
-  count_field_types(thd_arg->lex->current_query_block(), &tmp_table_param,
+  count_field_types(thd_arg.lex->current_query_block(), &tmp_table_param,
                     visible_fields, false, true);
   tmp_table_param.skip_create_table = !create_table;
   if (unit != nullptr && op == nullptr) {
@@ -221,7 +221,7 @@ bool Query_result_union::create_result_table(
   const bool use_setop_hashing =
       op != nullptr &&
       (op->term_type() == QT_EXCEPT || op->term_type() == QT_INTERSECT) &&
-      thd_arg->optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS);
+      thd_arg.optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS);
 
   if (!(table = create_tmp_table(thd_arg, &tmp_table_param, visible_fields,
                                  nullptr, is_union_distinct, true, options,
@@ -276,29 +276,29 @@ class Query_result_union_direct final : public Query_result_union {
         execution_started(false) {
     unit = last_query_block->master_query_expression();
   }
-  bool change_query_result(THD *thd, Query_result *new_result) override;
+  bool change_query_result(THD &thd, Query_result *new_result) override;
   uint field_count(const mem_root_deque<Item *> &) const override {
     // Only called for top-level Query_results, usually Query_result_send
     assert(false); /* purecov: inspected */
     return 0;      /* purecov: inspected */
   }
-  bool postponed_prepare(THD *thd,
+  bool postponed_prepare(THD &thd,
                          const mem_root_deque<Item *> &types) override;
-  bool send_result_set_metadata(THD *, const mem_root_deque<Item *> &,
+  bool send_result_set_metadata(THD &, const mem_root_deque<Item *> &,
                                 uint) override {
     // Should never be called.
     my_abort();
   }
-  bool send_data(THD *, const mem_root_deque<Item *> &) override {
+  bool send_data(THD &, const mem_root_deque<Item *> &) override {
     // Should never be called.
     my_abort();
   }
-  bool start_execution(THD *thd) override {
+  bool start_execution(THD &thd) override {
     if (execution_started) return false;
     execution_started = true;
     return result->start_execution(thd);
   }
-  bool send_eof(THD *) override {
+  bool send_eof(THD &) override {
     // Should never be called.
     my_abort();
   }
@@ -308,7 +308,7 @@ class Query_result_union_direct final : public Query_result_union {
     assert(false); /* purecov: inspected */
     return false;  /* purecov: inspected */
   }
-  void abort_result_set(THD *thd) override {
+  void abort_result_set(THD &thd) override {
     result->abort_result_set(thd); /* purecov: inspected */
   }
   void cleanup() override {}
@@ -322,14 +322,14 @@ class Query_result_union_direct final : public Query_result_union {
 
   @returns false if success, true if error
 */
-bool Query_result_union_direct::change_query_result(THD *thd,
+bool Query_result_union_direct::change_query_result(THD &thd,
                                                     Query_result *new_result) {
   result = new_result;
   return result->prepare(thd, *unit->get_unit_column_types(), unit);
 }
 
 bool Query_result_union_direct::postponed_prepare(
-    THD *thd, const mem_root_deque<Item *> &types) {
+    THD &thd, const mem_root_deque<Item *> &types) {
   if (result == nullptr) return false;
 
   return result->prepare(thd, types, unit);
@@ -360,7 +360,7 @@ bool Query_expression::can_materialize_directly_into_result() const {
   @returns false if success, true if error
  */
 
-bool Query_expression::prepare(THD *thd, Query_result *sel_result,
+bool Query_expression::prepare(THD &thd, Query_result *sel_result,
                                mem_root_deque<Item *> *insert_field_list,
                                ulonglong added_options,
                                ulonglong removed_options) {
@@ -371,7 +371,7 @@ bool Query_expression::prepare(THD *thd, Query_result *sel_result,
 
   set_query_result(sel_result);
 
-  thd->lex->set_current_query_block(first_query_block());
+  thd.lex->set_current_query_block(first_query_block());
 
   if (is_simple()) {
     // Only one query block. No extra result needed:
@@ -381,9 +381,9 @@ bool Query_expression::prepare(THD *thd, Query_result *sel_result,
         query_term()->term_type() != QT_UNION ||
         set_operation()->last_distinct() > 0 ||
         global_parameters()->order_list.elements > 0 ||
-        ((thd->lex->sql_command == SQLCOM_INSERT_SELECT ||
-          thd->lex->sql_command == SQLCOM_REPLACE_SELECT) &&
-         thd->lex->unit == this));
+        ((thd.lex->sql_command == SQLCOM_INSERT_SELECT ||
+          thd.lex->sql_command == SQLCOM_REPLACE_SELECT) &&
+         thd.lex->unit == this));
     /*
       There exists a query block that consolidates the result, so
       no need to buffer bottom level query block's result.
@@ -408,7 +408,7 @@ bool Query_expression::prepare(THD *thd, Query_result *sel_result,
       return true; /* purecov: inspected */
   }
 
-  if (thd->lex->is_explain()) {
+  if (thd.lex->is_explain()) {
     WalkQueryExpression(this,
                         enum_walk::SUBQUERY_POSTFIX,  // Use SUBQUERY_POSTFIX to
                                                       // traverse subqueries
@@ -434,12 +434,12 @@ bool Query_expression::prepare(THD *thd, Query_result *sel_result,
 /// or not that scan is sorted. When the iterators have been created, we know
 /// that the final decision has been made, so we do it right after the iterators
 /// have been created.
-static bool finalize_full_text_functions(THD *thd,
+static bool finalize_full_text_functions(THD &thd,
                                          Query_expression *query_expression) {
-  assert(thd->lex->using_hypergraph_optimizer());
-  for (Query_expression *qe = query_expression; qe != nullptr;
+  assert(thd.lex->using_hypergraph_optimizer());
+  for (auto *qe = query_expression; qe != nullptr;
        qe = qe->next_query_expression()) {
-    for (Query_block *qb = qe->first_query_block(); qb != nullptr;
+    for (auto *qb = qe->first_query_block(); qb != nullptr;
          qb = qb->next_query_block()) {
       if (qb->has_ft_funcs()) {
         if (init_ftfuncs(thd, qb)) {
@@ -501,7 +501,7 @@ static bool use_iterator(TABLE *materialize_destination,
   return false;
 }
 
-bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
+bool Query_expression::optimize(THD &thd, TABLE *materialize_destination,
                                 bool finalize_access_paths) {
   DBUG_TRACE;
   assert(is_prepared() && !is_optimized());
@@ -515,7 +515,7 @@ bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
 
   for (Query_block *query_block = first_query_block(); query_block != nullptr;
        query_block = query_block->next_query_block()) {
-    thd->lex->set_current_query_block(query_block);
+    thd.lex->set_current_query_block(query_block);
 
     // LIMIT is required for optimization
     if (set_limit(thd, query_block)) return true; /* purecov: inspected */
@@ -576,8 +576,8 @@ bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
   // If the caller has asked for materialization directly into a table of its
   // own, and we can do so, do an unfinished materialization (see the comment
   // on this function for more details).
-  if (thd->lex->m_sql_cmd != nullptr &&
-      thd->lex->m_sql_cmd->using_secondary_storage_engine()) {
+  if (thd.lex->m_sql_cmd != nullptr &&
+      thd.lex->m_sql_cmd->using_secondary_storage_engine()) {
     // Not supported when using secondary storage engine.
     create_access_paths(thd);
   } else if (estimated_rowcount <= 1 ||
@@ -625,11 +625,11 @@ bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
   // effect, estimate the total number of row accesses in the query, and error
   // out if it exceeds max_join_size.
   if (outer_query_block() == nullptr &&
-      !Overlaps(thd->variables.option_bits, OPTION_BIG_SELECTS) &&
-      !thd->lex->is_explain() &&
+      !Overlaps(thd.variables.option_bits, OPTION_BIG_SELECTS) &&
+      !thd.lex->is_explain() &&
       EstimateRowAccesses(m_root_access_path, /*num_evaluations=*/1.0,
                           std::numeric_limits<double>::infinity()) >
-          static_cast<double>(thd->variables.max_join_size)) {
+          static_cast<double>(thd.variables.max_join_size)) {
     my_error(ER_TOO_BIG_SELECT, MYF(0));
     return true;
   }
@@ -637,7 +637,7 @@ bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
   return false;
 }
 
-bool Query_expression::finalize(THD *thd) {
+bool Query_expression::finalize(THD &thd) {
   for (Query_block *query_block = first_query_block(); query_block != nullptr;
        query_block = query_block->next_query_block()) {
     if (query_block->join != nullptr && query_block->join->needs_finalize) {
@@ -649,7 +649,7 @@ bool Query_expression::finalize(THD *thd) {
   return false;
 }
 
-bool Query_expression::force_create_iterators(THD *thd) {
+bool Query_expression::force_create_iterators(THD &thd) {
   assert(IteratorsAreNeeded(thd, m_root_access_path));
   if (m_root_iterator == nullptr) {
     return create_iterators(thd);
@@ -657,7 +657,7 @@ bool Query_expression::force_create_iterators(THD *thd) {
   return false;
 }
 
-bool Query_expression::create_iterators(THD *thd) {
+bool Query_expression::create_iterators(THD &thd) {
   assert(m_root_iterator == nullptr);
 
   if (!IteratorsAreNeeded(thd, m_root_access_path)) {
@@ -671,7 +671,7 @@ bool Query_expression::create_iterators(THD *thd) {
 
   if (m_root_iterator == nullptr) return true;
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     if (finalize_full_text_functions(thd, this)) {
       return true;
     }
@@ -681,9 +681,9 @@ bool Query_expression::create_iterators(THD *thd) {
 }
 
 #ifndef NDEBUG
-void Query_expression::DebugPrintQueryPlan(THD *thd,
+void Query_expression::DebugPrintQueryPlan(THD &thd,
                                            const char *keyword) const {
-  DBUG_PRINT(keyword, ("\n%s", thd->query().str));
+  DBUG_PRINT(keyword, ("\n%s", thd.query().str));
   if (m_query_term != nullptr) {
     std::ostringstream buf;
     m_query_term->debugPrint(0, buf);
@@ -738,10 +738,10 @@ MaterializePathParameters::Operand Query_block::setup_materialize_query_block(
    @returns array of materialization parameters
 */
 Mem_root_array<MaterializePathParameters::Operand>
-Query_term_set_op::setup_materialize_set_op(THD *thd, TABLE *dst_table,
+Query_term_set_op::setup_materialize_set_op(THD &thd, TABLE *dst_table,
                                             bool union_distinct_only,
                                             bool calc_found_rows) {
-  Mem_root_array<MaterializePathParameters::Operand> operands(thd->mem_root);
+  Mem_root_array<MaterializePathParameters::Operand> operands(thd.mem_root);
 
   int64 idx = -1;
   for (Query_term *term : m_children) {
@@ -774,7 +774,7 @@ Query_term_set_op::setup_materialize_set_op(THD *thd, TABLE *dst_table,
   return operands;
 }
 
-void Query_expression::create_access_paths(THD *thd) {
+void Query_expression::create_access_paths(THD &thd) {
   if (is_simple()) {
     JOIN *join = first_query_block()->join;
     assert(join && join->is_optimized());
@@ -798,9 +798,9 @@ void Query_expression::create_access_paths(THD *thd) {
     // would want to refer to rows in the table after the sort (sort by row ID).
     // We could probably be more intelligent here now.
     streaming_allowed = false;
-  } else if ((thd->lex->sql_command == SQLCOM_INSERT_SELECT ||
-              thd->lex->sql_command == SQLCOM_REPLACE_SELECT) &&
-             thd->lex->unit == this) {
+  } else if ((thd.lex->sql_command == SQLCOM_INSERT_SELECT ||
+              thd.lex->sql_command == SQLCOM_REPLACE_SELECT) &&
+             thd.lex->unit == this) {
     // If we're doing an INSERT or REPLACE, and we're not outputting to
     // a temporary table already (ie., we are the topmost unit), then we
     // don't want to insert any records before we're done scanning. Otherwise,
@@ -822,7 +822,7 @@ void Query_expression::create_access_paths(THD *thd) {
       (first_query_block()->active_options() & OPTION_FOUND_ROWS);
 
   Mem_root_array<AppendPathParameters> *union_all_sub_paths =
-      new (thd->mem_root) Mem_root_array<AppendPathParameters>(thd->mem_root);
+      new (thd.mem_root) Mem_root_array<AppendPathParameters>(thd.mem_root);
 
   // If streaming is allowed, we can do all the parts that are UNION ALL by
   // streaming; the rest have to go to the table.
@@ -858,10 +858,10 @@ void Query_expression::create_access_paths(THD *thd) {
   }
 }
 
-bool Query_expression::explain_query_term(THD *explain_thd,
-                                          const THD *query_thd,
+bool Query_expression::explain_query_term(THD &explain_thd,
+                                          const THD &query_thd,
                                           Query_term *qt) {
-  Explain_format *fmt = explain_thd->lex->explain_format;
+  Explain_format *fmt = explain_thd.lex->explain_format;
   switch (qt->term_type()) {
     case QT_QUERY_BLOCK:
       if (fmt->begin_context(CTX_QUERY_SPEC)) return true;
@@ -930,13 +930,13 @@ bool Query_expression::explain_query_term(THD *explain_thd,
   @return false if success, true if error
 */
 
-bool Query_expression::explain(THD *explain_thd, const THD *query_thd) {
+bool Query_expression::explain(THD &explain_thd, const THD &query_thd) {
   DBUG_TRACE;
 
 #ifndef NDEBUG
-  Query_block *lex_select_save = query_thd->lex->current_query_block();
+  Query_block *lex_select_save = query_thd.lex->current_query_block();
 #endif
-  const bool other = (query_thd != explain_thd);
+  const bool other = (&query_thd != &explain_thd);
 
   assert(other || is_optimized() || outer_query_block()->is_empty_query() ||
          // @todo why is this necessary?
@@ -1033,11 +1033,11 @@ bool Query_expression::ClearForExecution() {
   return false;
 }
 
-bool Query_expression::ExecuteIteratorQuery(THD *thd) {
-  THD_STAGE_INFO(thd, stage_executing);
-  DEBUG_SYNC(thd, "before_join_exec");
+bool Query_expression::ExecuteIteratorQuery(THD &thd) {
+  THD_STAGE_INFO(&thd, stage_executing);
+  DEBUG_SYNC(&thd, "before_join_exec");
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_exec(trace, "join_execution");
   if (is_simple()) {
@@ -1064,13 +1064,13 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
 
   // Hand over the query to the secondary engine if needed.
   if (first_query_block()->join->override_executor_func != nullptr) {
-    thd->current_found_rows = 0;
+    thd.current_found_rows = 0;
     for (Query_block *select = first_query_block(); select != nullptr;
          select = select->next_query_block()) {
       if (select->join->override_executor_func(select->join, query_result)) {
         return true;
       }
-      thd->current_found_rows += select->join->send_records;
+      thd.current_found_rows += select->join->send_records;
     }
     const bool calc_found_rows =
         (first_query_block()->active_options() & OPTION_FOUND_ROWS);
@@ -1078,8 +1078,8 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
       // This is for backwards compatibility reasons only;
       // we have documented that without SQL_CALC_FOUND_ROWS,
       // we return the actual number of rows returned.
-      thd->current_found_rows =
-          std::min(thd->current_found_rows, select_limit_cnt);
+      thd.current_found_rows =
+          std::min(thd.current_found_rows, select_limit_cnt);
     }
     return query_result->send_eof(thd);
   }
@@ -1113,18 +1113,18 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
   }
   *send_records_ptr = 0;
 
-  thd->get_stmt_da()->reset_current_row_for_condition();
+  thd.get_stmt_da()->reset_current_row_for_condition();
 
   {
-    auto join_cleanup = create_scope_guard([this, thd] {
+    auto join_cleanup = create_scope_guard([this, &thd] {
       for (Query_block *sl = first_query_block(); sl;
            sl = sl->next_query_block()) {
         JOIN *join = sl->join;
         join->join_free();
-        thd->inc_examined_row_count(join->examined_rows);
+        thd.inc_examined_row_count(join->examined_rows);
       }
       if (!is_simple() && set_operation()->is_materialized())
-        thd->inc_examined_row_count(
+        thd.inc_examined_row_count(
             query_term()->query_block()->join->examined_rows);
     });
 
@@ -1136,15 +1136,15 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
 
     for (;;) {
       int error = m_root_iterator->Read();
-      DBUG_EXECUTE_IF("bug13822652_1", thd->killed = THD::KILL_QUERY;);
+      DBUG_EXECUTE_IF("bug13822652_1", thd.killed = THD::KILL_QUERY;);
 
-      if (error > 0 || thd->is_error())  // Fatal error
+      if (error > 0 || thd.is_error())  // Fatal error
         return true;
       else if (error < 0)
         break;
-      else if (thd->killed)  // Aborted by user
+      else if (thd.killed)  // Aborted by user
       {
-        thd->send_kill_message();
+        thd.send_kill_message();
         return true;
       }
 
@@ -1153,7 +1153,7 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
       if (query_result->send_data(thd, *fields)) {
         return true;
       }
-      thd->get_stmt_da()->inc_current_row_for_condition();
+      thd.get_stmt_da()->inc_current_row_for_condition();
 
       DBUG_EXECUTE_IF("simulate_partial_result_set_scenario",
                       my_error(ER_UNKNOWN_ERROR, MYF(0)););
@@ -1163,7 +1163,7 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
     // row counts right.
   }
 
-  thd->current_found_rows = *send_records_ptr;
+  thd.current_found_rows = *send_records_ptr;
 
   return query_result->send_eof(thd);
 }
@@ -1176,7 +1176,7 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Query_expression::execute(THD *thd) {
+bool Query_expression::execute(THD &thd) {
   DBUG_TRACE;
   assert(is_optimized());
 
@@ -1299,7 +1299,7 @@ void Query_expression::assert_not_fully_clean() {
 */
 
 bool Query_expression::change_query_result(
-    THD *thd, Query_result_interceptor *new_result,
+    THD &thd, Query_result_interceptor *new_result,
     Query_result_interceptor *old_result) {
   for (Query_block *sl = first_query_block(); sl; sl = sl->next_query_block()) {
     if (sl->query_result() &&
@@ -1366,7 +1366,7 @@ bool Query_expression::walk(Item_processor processor, enum_walk walk,
   return false;
 }
 
-void Query_expression::change_to_access_path_without_in2exists(THD *thd) {
+void Query_expression::change_to_access_path_without_in2exists(THD &thd) {
   for (Query_block *select = first_query_block(); select != nullptr;
        select = select->next_query_block()) {
     select->join->change_to_access_path_without_in2exists();

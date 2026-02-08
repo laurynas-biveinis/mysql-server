@@ -134,7 +134,7 @@ DEFINE_METHOD(void, mysql_clone_finish_statement, (THD * thd)) {
 
   my_thread_end();
   thd->set_psi(nullptr);
-  destroy_thd(thd);
+  destroy_thd(*thd);
 }
 
 template <typename T>
@@ -144,7 +144,7 @@ using Releaser = dd::cache::Dictionary_client::Auto_releaser;
 
 DEFINE_METHOD(int, mysql_clone_get_charsets,
               (THD * thd, Mysql_Clone_Values &char_sets)) {
-  auto dc = dd::get_dd_client(thd);
+  auto *dc = dd::get_dd_client(*thd);
   const Releaser releaser(dc);
 
   /* Character set with collation */
@@ -192,9 +192,9 @@ DEFINE_METHOD(int, mysql_clone_validate_charsets,
   @param[out]  utf8_val     parameter value in utf8 string
   @return error code.
 */
-static int get_utf8_config(THD *thd, std::string config_name,
+static int get_utf8_config(THD &thd, std::string config_name,
                            String &utf8_val) {
-  auto f = [thd, &utf8_val](const System_variable_tracker &, sys_var *var) {
+  auto f = [&thd, &utf8_val](const System_variable_tracker &, sys_var *var) {
     char val_buf[1024];
     SHOW_VAR show;
     show.type = SHOW_SYS;
@@ -217,7 +217,7 @@ static int get_utf8_config(THD *thd, std::string config_name,
 
   const System_variable_tracker sv =
       System_variable_tracker::make_tracker(config_name);
-  if (sv.access_system_variable(thd, f, Suppress_not_found_error::YES)) {
+  if (sv.access_system_variable(&thd, f, Suppress_not_found_error::YES)) {
     my_error(ER_INTERNAL_ERROR, MYF(0),
              "Clone failed to get system configuration parameter.");
     return (ER_INTERNAL_ERROR);
@@ -233,7 +233,7 @@ DEFINE_METHOD(int, mysql_clone_get_configs,
   for (auto &key_val : configs) {
     String utf8_str;
     auto &config_name = key_val.first;
-    err = get_utf8_config(thd, config_name, utf8_str);
+    err = get_utf8_config(*thd, config_name, utf8_str);
 
     if (err != 0) {
       break;
@@ -297,7 +297,7 @@ DEFINE_METHOD(int, mysql_clone_validate_configs,
   for (auto &key_val : configs) {
     String utf8_str;
     auto &config_name = key_val.first;
-    auto config_err = get_utf8_config(thd, config_name, utf8_str);
+    auto config_err = get_utf8_config(*thd, config_name, utf8_str);
     if (config_err != 0) {
       last_error = config_err;
       /* Continue and check for all other errors. */
@@ -361,7 +361,7 @@ DEFINE_METHOD(MYSQL *, mysql_clone_connect,
   /* Clean any previous Error and Warnings in THD */
   if (thd != nullptr) {
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
 
     net_read_timeout = thd->variables.net_read_timeout;
     net_write_timeout = thd->variables.net_write_timeout;
@@ -499,7 +499,7 @@ DEFINE_METHOD(int, mysql_clone_send_command,
   /* Check if query is interrupted */
   if (set_active && thd->killed != THD::NOT_KILLED) {
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
     my_error(ER_QUERY_INTERRUPTED, MYF(0));
     err = ER_QUERY_INTERRUPTED;
   }
@@ -573,7 +573,7 @@ DEFINE_METHOD(int, mysql_clone_get_response,
   /* Check if query is interrupted */
   if (set_active && thd->killed != THD::NOT_KILLED) {
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
     my_error(ER_QUERY_INTERRUPTED, MYF(0));
     err = ER_QUERY_INTERRUPTED;
   }
@@ -584,7 +584,7 @@ DEFINE_METHOD(int, mysql_clone_get_response,
   if (err == ER_CLIENT_INTERACTION_TIMEOUT) {
     /* purecov: begin inspected */
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
     net->last_errno = ER_NET_READ_ERROR;
     err = ER_NET_READ_ERROR;
     my_error(ER_NET_READ_ERROR, MYF(0));
@@ -637,7 +637,7 @@ DEFINE_METHOD(void, mysql_clone_disconnect,
     /* clear any session error, if requested */
     if (clear_error) {
       thd->clear_error();
-      thd->get_stmt_da()->reset_condition_info(thd);
+      thd->get_stmt_da()->reset_condition_info(*thd);
     }
   }
 }
@@ -794,7 +794,7 @@ DEFINE_METHOD(int, mysql_clone_send_error,
 
   /* Clean error in THD */
   thd->clear_error();
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd->get_stmt_da()->reset_condition_info(*thd);
   net_clear(net, true);
 
   if (my_net_write(net, &err_packet[0], packet_length) || net_flush(net)) {

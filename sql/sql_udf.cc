@@ -248,7 +248,7 @@ void udf_read_functions_table() {
 
   Table_ref tables(db, "func", TL_READ, MDL_SHARED_READ_ONLY);
 
-  if (open_trans_system_tables_for_read(new_thd, &tables)) {
+  if (open_trans_system_tables_for_read(*new_thd, &tables)) {
     DBUG_PRINT("error", ("Can't open udf table"));
     LogErr(ERROR_LEVEL, ER_UDF_CANT_OPEN_FUNCTION_TABLE);
     goto end;
@@ -256,7 +256,7 @@ void udf_read_functions_table() {
 
   table = tables.table;
   iterator =
-      init_table_iterator(new_thd, table, /*ignore_not_found_rows=*/false,
+      init_table_iterator(*new_thd, table, /*ignore_not_found_rows=*/false,
                           /*count_examined_rows=*/false);
   if (iterator == nullptr) goto end;
   while (!(error = iterator->Read())) {
@@ -340,7 +340,7 @@ void udf_read_functions_table() {
 
 end:
   if (new_thd->is_attachable_ro_transaction_active())
-    close_trans_system_tables(new_thd);
+    close_trans_system_tables(*new_thd);
   delete new_thd;
 }
 
@@ -527,10 +527,10 @@ static udf_func *add_udf(LEX_STRING *name, Item_result ret, char *dl,
    @retval True  - Error.
 */
 
-static bool udf_end_transaction(THD *thd, bool rollback, udf_func *udf,
+static bool udf_end_transaction(THD &thd, bool rollback, udf_func *udf,
                                 bool insert_udf) {
   bool result;
-  bool rollback_transaction = thd->transaction_rollback_request || rollback;
+  bool rollback_transaction = thd.transaction_rollback_request || rollback;
   udf_func *u_f = nullptr;
 
   assert(stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END));
@@ -556,7 +556,7 @@ static bool udf_end_transaction(THD *thd, bool rollback, udf_func *udf,
     CREATE/DROP UDF operations must acquire IX Backup Lock in order
     to be mutually exclusive with LOCK INSTANCE FOR BACKUP.
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::BACKUP_LOCK, "", "", MDL_INTENTION_EXCLUSIVE));
 
   /*
@@ -582,7 +582,7 @@ static bool udf_end_transaction(THD *thd, bool rollback, udf_func *udf,
     udf_hash_delete(udf);
 
   close_thread_tables(thd);
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
 
   return result || rollback || (insert_udf && u_f == nullptr);
 }
@@ -609,7 +609,7 @@ static bool udf_end_transaction(THD *thd, bool rollback, udf_func *udf,
   end of dispatch_command().
 */
 
-bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
+bool mysql_create_function(THD &thd, udf_func *udf, bool if_not_exists) {
   bool error = true;
   void *dl = nullptr;
   int new_dl = 0;
@@ -688,7 +688,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
     if (if_not_exists) {
       push_warning_printf(thd, Sql_condition::SL_NOTE, ER_UDF_EXISTS,
                           ER_THD(thd, ER_UDF_EXISTS), udf->name.str);
-      error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
+      error = (write_bin_log(thd, true, thd.query().str, thd.query().length,
                              false) != 0);
       if (error) error = udf_end_transaction(thd, error, nullptr, false);
 
@@ -740,7 +740,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
 
   // Binlog the create function.
   if (!error)
-    error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
+    error = (write_bin_log(thd, true, thd.query().str, thd.query().length,
                            true) != 0);
 
   error = udf_end_transaction(thd, error, udf, true);
@@ -771,7 +771,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
   @param udf_name            Name of the UDF function.
 */
 
-bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
+bool mysql_drop_function(THD &thd, const LEX_STRING *udf_name) {
   TABLE *table;
   udf_func *udf;
   bool error = true;
@@ -848,7 +848,7 @@ bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
     while binlogging, to avoid binlog inconsistency.
   */
   if (!error)
-    error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
+    error = (write_bin_log(thd, true, thd.query().str, thd.query().length,
                            true) != 0);
 
   error = udf_end_transaction(thd, error, udf, false);

@@ -153,7 +153,7 @@ type_conversion_status set_field_to_null(Field *field) {
 
 type_conversion_status set_field_to_null_with_conversions(Field *field,
                                                           bool no_conversions) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (field->is_nullable()) {
     field->set_null();
@@ -176,7 +176,7 @@ type_conversion_status set_field_to_null_with_conversions(Field *field,
     no special value.
   */
   if (field->type() == MYSQL_TYPE_TIMESTAMP &&
-      !thd->variables.explicit_defaults_for_timestamp) {
+      !thd.variables.explicit_defaults_for_timestamp) {
     /*
       With explicit_defaults_for_timestamp disabled, if a NULL value is inserted
       into a timestamp column with NOT NULL attribute, would attempt to convert
@@ -212,7 +212,7 @@ type_conversion_status set_field_to_null_with_conversions(Field *field,
     return TYPE_ERR_NULL_CONSTRAINT_VIOLATION;
   }
 
-  switch (thd->check_for_truncated_fields) {
+  switch (thd.check_for_truncated_fields) {
     case CHECK_FIELD_WARN:
       field->set_warning(Sql_condition::SL_WARNING, ER_BAD_NULL_ERROR, 1);
       [[fallthrough]];
@@ -480,7 +480,7 @@ static void copy_field_varstring(Field_varstring *const to,
 
   size_t bytes_to_copy;
   const CHARSET_INFO *const from_cs = from->charset();
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   if (from->row_pack_length() <= to->row_pack_length()) {
     /*
       There's room for everything in the destination buffer;
@@ -495,14 +495,14 @@ static void copy_field_varstring(Field_varstring *const to,
         from_cs, from_beg, from_beg + from->data_length(), to_char_length,
         &well_formed_error);
     if (bytes_to_copy < from->data_length()) {
-      if (thd->check_for_truncated_fields)
+      if (thd.check_for_truncated_fields)
         to->set_warning(Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED, 1);
     }
   } else {
     bytes_to_copy = from->data_length();
     if (bytes_to_copy > to->row_pack_length()) {
       bytes_to_copy = to->row_pack_length();
-      if (thd->check_for_truncated_fields)
+      if (thd.check_for_truncated_fields)
         to->set_warning(Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED, 1);
     }
   }
@@ -565,7 +565,7 @@ void Copy_field::set(Field *to, Field *from) {
 }
 
 Copy_field::Copy_func *Copy_field::get_copy_func() {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   if (m_to_field->is_array() && m_from_field->is_array()) return do_copy_blob;
 
   const bool compatible_db_low_byte_first =
@@ -650,7 +650,7 @@ Copy_field::Copy_func *Copy_field::get_copy_func() {
           m_to_field->decimals() !=
               m_from_field->decimals() /* e.g. TIME vs TIME(6) */
           || !compatible_db_low_byte_first ||
-          (((thd->variables.sql_mode &
+          (((thd.variables.sql_mode &
              (MODE_NO_ZERO_IN_DATE | MODE_NO_ZERO_DATE | MODE_INVALID_DATES)) &&
             m_to_field->type() == MYSQL_TYPE_DATE) ||
            m_to_field->type() == MYSQL_TYPE_DATETIME)) {
@@ -721,7 +721,7 @@ bool fields_are_memcpyable(const Field *to, const Field *from) {
   const enum_field_types from_real_type = from->real_type();
   const enum_field_types to_real_type = to->real_type();
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (to_real_type != from_real_type) {
     return false;
@@ -762,12 +762,12 @@ bool fields_are_memcpyable(const Field *to, const Field *from) {
       return false;
     }
   }
-  if (thd->variables.sql_mode &
+  if (thd.variables.sql_mode &
       (MODE_NO_ZERO_IN_DATE | MODE_NO_ZERO_DATE | MODE_INVALID_DATES)) {
     if (to_type == MYSQL_TYPE_DATE || to_type == MYSQL_TYPE_DATETIME) {
       return false;
     }
-    if (thd->variables.explicit_defaults_for_timestamp &&
+    if (thd.variables.explicit_defaults_for_timestamp &&
         to_type == MYSQL_TYPE_TIMESTAMP) {
       return false;
     }
@@ -828,7 +828,7 @@ type_conversion_status field_conv_slow(Field *to, const Field *from) {
       if (current_thd->is_fsp_truncate_mode())
         nr = TIME_to_ulonglong_datetime(date);
       else {
-        nr = propagate_datetime_overflow(current_thd, [&](int *w) {
+        nr = propagate_datetime_overflow(*current_thd, [&](int *w) {
           return TIME_to_ulonglong_datetime_round(date, w);
         });
       }

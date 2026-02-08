@@ -27,6 +27,6 @@
 class THD;
 class Table_ref;
 
-bool mysql_rename_tables(THD *thd, Table_ref *table_list);
+bool mysql_rename_tables(THD &thd, Table_ref *table_list);
 
 #endif /* SQL_RENAME_INCLUDED */

@@ -237,18 +237,18 @@ Item *flatten_associative_operator(MEM_ROOT *mem_root, const POS &pos,
   }
 }
 
-Item_splocal *create_item_for_sp_var(THD *thd, LEX_CSTRING name,
+Item_splocal *create_item_for_sp_var(THD &thd, LEX_CSTRING name,
                                      class sp_variable *spv,
                                      const char *query_start_ptr,
                                      const char *start, const char *end);
 
-LEX_CSTRING make_string(THD *thd, const char *start_ptr, const char *end_ptr);
-void sp_create_assignment_lex(THD *thd, const char *option_ptr);
-bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr);
-bool resolve_engine(THD *thd, const LEX_CSTRING &name, bool is_temp_table,
+LEX_CSTRING make_string(THD &thd, const char *start_ptr, const char *end_ptr);
+void sp_create_assignment_lex(THD &thd, const char *option_ptr);
+bool sp_create_assignment_instr(THD &thd, const char *expr_end_ptr);
+bool resolve_engine(THD &thd, const LEX_CSTRING &name, bool is_temp_table,
                     bool strict, handlerton **ret);
 bool apply_privileges(
-    THD *thd, const Mem_root_array<class PT_role_or_privilege *> &privs);
+    THD &thd, const Mem_root_array<class PT_role_or_privilege *> &privs);
 
 inline bool is_identifier(const char *str, const char *ident) {
   return !my_strcasecmp(system_charset_info, str, ident);
@@ -259,7 +259,7 @@ inline bool is_identifier(const LEX_STRING &str, const char *ident) {
 }
 
 bool validate_vcpu_range(const resourcegroups::Range &range);
-bool validate_resource_group_priority(THD *thd, int *priority,
+bool validate_resource_group_priority(THD &thd, int *priority,
                                       const LEX_CSTRING &name,
                                       const resourcegroups::Type &type);
 bool check_resource_group_support();

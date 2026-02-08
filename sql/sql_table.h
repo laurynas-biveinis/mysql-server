@@ -90,7 +90,7 @@ static const uint NO_FK_RENAME = 1 << 4;
 /** Don't change generated check constraint names while renaming table. */
 static const uint NO_CC_RENAME = 1 << 5;
 
-handlerton *get_viable_handlerton_for_create(THD *thd, const char *table_name,
+handlerton *get_viable_handlerton_for_create(THD &thd, const char *table_name,
                                              const HA_CREATE_INFO &ci);
 
 size_t filename_to_tablename(const char *from, char *to, size_t to_length,
@@ -108,16 +108,16 @@ size_t inline build_table_filename(char *buff, size_t bufflen, const char *db,
   return build_table_filename(buff, bufflen, db, table, ext, flags,
                               &truncated_not_used);
 }
-size_t build_tmptable_filename(THD *thd, char *buff, size_t bufflen);
-bool mysql_create_table(THD *thd, Table_ref *create_table,
+size_t build_tmptable_filename(THD &thd, char *buff, size_t bufflen);
+bool mysql_create_table(THD &thd, Table_ref *create_table,
                         HA_CREATE_INFO *create_info, Alter_info *alter_info);
-bool mysql_create_table_no_lock(THD *thd, const char *db,
+bool mysql_create_table_no_lock(THD &thd, const char *db,
                                 const char *table_name,
                                 HA_CREATE_INFO *create_info,
                                 Alter_info *alter_info, uint select_field_count,
                                 bool find_parent_keys, bool *is_trans,
                                 handlerton **post_ddl_ht);
-bool mysql_discard_or_import_tablespace(THD *thd, Table_ref *table_list);
+bool mysql_discard_or_import_tablespace(THD &thd, Table_ref *table_list);
 
 /**
   Helper class for keeping track for which tables we need to invalidate
@@ -145,11 +145,11 @@ class Foreign_key_parents_invalidator {
   // are added that we subsequently discover should only be invalidated and
   // not closed by the invalidate member function as they will be closed
   // elsewhere.
-  // See bool Query_result_create::send_eof(THD *thd) for an example.
+  // See bool Query_result_create::send_eof(THD &thd) for an example.
   // The mark_for_reopen_if_added member function updates the
   // corresponding Parent_map entry if necessary in this situation.
   void mark_for_reopen_if_added(const char *db_name, const char *table_name);
-  void invalidate(THD *thd);
+  void invalidate(THD &thd);
   const Parent_map &parents() const { return m_parent_map; }
   bool is_empty() const { return m_parent_map.empty(); }
   void clear() { m_parent_map.clear(); }
@@ -164,7 +164,7 @@ class Foreign_key_parents_invalidator {
 class Table_ddl_hton_notification_guard {
  public:
   Table_ddl_hton_notification_guard(
-      THD *thd, const MDL_key *key, ha_ddl_type ddl_type,
+      THD &thd, const MDL_key *key, ha_ddl_type ddl_type,
       const char *old_db_name = nullptr, const char *old_table_name = nullptr,
       const char *new_db_name = nullptr,
       const char *new_table_name = nullptr) noexcept
@@ -197,7 +197,7 @@ class Table_ddl_hton_notification_guard {
 
  private:
   bool m_hton_notified;
-  THD *m_thd;
+  THD &m_thd;
   const MDL_key m_key;
   const ha_ddl_type m_ddl_type;
   const char *m_old_db_name;
@@ -222,7 +222,7 @@ class Table_ddl_hton_notification_guard {
 
   @retval operation outcome, false if no error.
 */
-bool adjust_fk_parents(THD *thd, const char *db, const char *name,
+bool adjust_fk_parents(THD &thd, const char *db, const char *name,
                        bool reload_self,
                        const Foreign_key_parents_invalidator *fk_invalidator);
 
@@ -248,7 +248,7 @@ bool adjust_fk_parents(THD *thd, const char *db, const char *name,
   @retval operation outcome, false if no error.
 */
 [[nodiscard]] bool adjust_fk_children_after_parent_def_change(
-    THD *thd, bool check_charsets, const char *parent_table_db,
+    THD &thd, bool check_charsets, const char *parent_table_db,
     const char *parent_table_name, handlerton *hton,
     const dd::Table *parent_table_def, Alter_info *parent_alter_info,
     bool invalidate_tdc);
@@ -260,7 +260,7 @@ bool adjust_fk_parents(THD *thd, const char *db, const char *name,
   set checks and TDC invalidation.
 */
 inline bool adjust_fk_children_after_parent_def_change(
-    THD *thd, const char *parent_table_db, const char *parent_table_name,
+    THD &thd, const char *parent_table_db, const char *parent_table_name,
     handlerton *hton, const dd::Table *parent_table_def,
     Alter_info *parent_alter_info) {
   return adjust_fk_children_after_parent_def_change(
@@ -281,7 +281,7 @@ inline bool adjust_fk_children_after_parent_def_change(
 
   @retval operation outcome, false if no error.
 */
-[[nodiscard]] bool collect_fk_children(THD *thd, const char *schema,
+[[nodiscard]] bool collect_fk_children(THD &thd, const char *schema,
                                        const char *table_name, handlerton *hton,
                                        enum_mdl_type lock_type,
                                        MDL_request_list *mdl_requests);
@@ -306,7 +306,7 @@ inline bool adjust_fk_children_after_parent_def_change(
   @retval operation outcome, false if no error.
 */
 [[nodiscard]] bool collect_fk_parents_for_new_fks(
-    THD *thd, const char *db_name, const char *table_name,
+    THD &thd, const char *db_name, const char *table_name,
     const Alter_info *alter_info, enum_mdl_type lock_type, handlerton *hton,
     MDL_request_list *mdl_requests,
     Foreign_key_parents_invalidator *fk_invalidator);
@@ -329,7 +329,7 @@ inline bool adjust_fk_children_after_parent_def_change(
 
   @retval operation outcome, false if no error.
 */
-bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
+bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
                                   const char *table_name,
                                   const Alter_info *alter_info,
                                   handlerton *hton,
@@ -357,7 +357,7 @@ bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
   @retval operation outcome, false if no error.
 */
 [[nodiscard]] bool collect_and_lock_fk_tables_for_rename_table(
-    THD *thd, const char *db, const char *table_name,
+    THD &thd, const char *db, const char *table_name,
     const dd::Table *table_def, const char *new_db, const char *new_table_name,
     handlerton *hton, Foreign_key_parents_invalidator *fk_invalidator);
 
@@ -377,7 +377,7 @@ bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
   @retval operation outcome, false if no error.
 */
 [[nodiscard]] bool adjust_adopted_self_ref_fk_for_simple_rename_table(
-    THD *thd, const char *db, const char *table_name, const char *new_db,
+    THD &thd, const char *db, const char *table_name, const char *new_db,
     const char *new_table_name, handlerton *hton);
 
 /**
@@ -393,7 +393,7 @@ bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
 
   @retval operation outcome, false if no error.
 */
-[[nodiscard]] bool adjust_fks_for_rename_table(THD *thd, const char *db,
+[[nodiscard]] bool adjust_fks_for_rename_table(THD &thd, const char *db,
                                                const char *table_name,
                                                const char *new_db,
                                                const char *new_table_name,
@@ -427,7 +427,7 @@ bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
 
   @retval Operation result. False if success.
 */
-[[nodiscard]] bool prepare_fk_parent_key(THD *thd, handlerton *hton,
+[[nodiscard]] bool prepare_fk_parent_key(THD &thd, handlerton *hton,
                                          const dd::Table *parent_table_def,
                                          const dd::Table *old_parent_table_def,
                                          const dd::Table *old_child_table_def,
@@ -460,36 +460,36 @@ bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
   @retval false  success
 
 */
-bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
+bool prepare_fields_and_keys(THD &thd, const dd::Table *src_table, TABLE *table,
                              HA_CREATE_INFO *create_info,
                              Alter_info *alter_info, Alter_table_ctx *alter_ctx,
                              const uint &used_fields);
 
-bool mysql_prepare_alter_table(THD *thd, const dd::Table *src_table,
+bool mysql_prepare_alter_table(THD &thd, const dd::Table *src_table,
                                TABLE *table, HA_CREATE_INFO *create_info,
                                Alter_info *alter_info,
                                Alter_table_ctx *alter_ctx);
-bool mysql_trans_prepare_alter_copy_data(THD *thd);
-bool mysql_trans_commit_alter_copy_data(THD *thd);
-bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
+bool mysql_trans_prepare_alter_copy_data(THD &thd);
+bool mysql_trans_commit_alter_copy_data(THD &thd);
+bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
                        HA_CREATE_INFO *create_info, Table_ref *table_list,
                        Alter_info *alter_info);
-bool mysql_compare_tables(THD *thd, TABLE *table, Alter_info *alter_info,
+bool mysql_compare_tables(THD &thd, TABLE *table, Alter_info *alter_info,
                           HA_CREATE_INFO *create_info, bool *metadata_equal);
-bool mysql_recreate_table(THD *thd, Table_ref *table_list, bool table_copy);
-bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
+bool mysql_recreate_table(THD &thd, Table_ref *table_list, bool table_copy);
+bool mysql_create_like_table(THD &thd, Table_ref *table, Table_ref *src_table,
                              HA_CREATE_INFO *create_info, uint open_flags = 0,
                              bool skip_post_ddl_operations = false);
-bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
+bool mysql_rename_table(THD &thd, handlerton *base, const char *old_db,
                         const char *old_name, const char *old_fk_db,
                         const char *old_fk_name, const dd::Schema &new_schema,
                         const char *new_db, const char *new_name, uint flags);
 
-bool mysql_checksum_table(THD *thd, Table_ref *table_list,
+bool mysql_checksum_table(THD &thd, Table_ref *table_list,
                           HA_CHECK_OPT *check_opt);
-bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
+bool mysql_rm_table(THD &thd, Table_ref *tables, bool if_exists,
                     bool drop_temporary);
-bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
+bool mysql_rm_table_no_locks(THD &thd, Table_ref *tables, bool if_exists,
                              bool drop_temporary, bool drop_database,
                              const char *database_name,
                              const bool should_drop_schema_ddl_log,
@@ -509,21 +509,21 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
   @retval False - Success.
   @retval True  - Failure.
 */
-[[nodiscard]] bool rm_table_do_discovery_and_lock_fk_tables(THD *thd,
+[[nodiscard]] bool rm_table_do_discovery_and_lock_fk_tables(THD &thd,
                                                             Table_ref *tables);
 
-bool quick_rm_table(THD *thd, handlerton *base, const char *db,
+bool quick_rm_table(THD &thd, handlerton *base, const char *db,
                     const char *table_name, uint flags);
-bool prepare_sp_create_field(THD *thd, Create_field *field_def);
-bool prepare_pack_create_field(THD *thd, Create_field *sql_field,
+bool prepare_sp_create_field(THD &thd, Create_field *field_def);
+bool prepare_pack_create_field(THD &thd, Create_field *sql_field,
                                longlong table_flags);
 
 const CHARSET_INFO *get_sql_field_charset(const Create_field *sql_field,
                                           const HA_CREATE_INFO *create_info);
-bool validate_comment_length(THD *thd, const char *comment_str,
+bool validate_comment_length(THD &thd, const char *comment_str,
                              size_t *comment_len, uint max_len, uint err_code,
                              const char *comment_name);
-int write_bin_log(THD *thd, bool clear_error, const char *query,
+int write_bin_log(THD &thd, bool clear_error, const char *query,
                   size_t query_length, bool is_trans = false);
 void promote_first_timestamp_column(List<Create_field> *column_definitions);
 
@@ -546,7 +546,7 @@ void promote_first_timestamp_column(List<Create_field> *column_definitions);
   @retval true    error
 */
 
-bool prepare_create_field(THD *thd, const char *error_schema_name,
+bool prepare_create_field(THD &thd, const char *error_schema_name,
                           const char *error_table_name,
                           HA_CREATE_INFO *create_info,
                           List<Create_field> *create_list,
@@ -589,7 +589,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
 */
 
 bool mysql_prepare_create_table(
-    THD *thd, const char *error_schema_name, const char *error_table_name,
+    THD &thd, const char *error_schema_name, const char *error_table_name,
     HA_CREATE_INFO *create_info, Alter_info *alter_info, handler *file,
     bool is_partitioned, KEY **key_info_buffer, uint *key_count,
     FOREIGN_KEY **fk_key_info_buffer, uint *fk_key_count,
@@ -597,7 +597,9 @@ bool mysql_prepare_create_table(
     const dd::Table *existing_fks_table, uint fk_max_generated_name_number,
     int select_field_count, bool find_parent_keys);
 
-size_t explain_filename(THD *thd, const char *from, char *to, size_t to_length,
+size_t explain_filename(THD &thd, const char *from, char *to, size_t to_length,
+                        enum_explain_filename_mode explain_mode);
+size_t explain_filename(const char *from, char *to, size_t to_length,
                         enum_explain_filename_mode explain_mode);
 
 extern MYSQL_PLUGIN_IMPORT const char *primary_key_name;
@@ -613,7 +615,7 @@ extern MYSQL_PLUGIN_IMPORT const char *primary_key_name;
     @retval true  Failure
 */
 
-bool lock_trigger_names(THD *thd, Table_ref *tables);
+bool lock_trigger_names(THD &thd, Table_ref *tables);
 struct TYPELIB;
 TYPELIB *create_typelib(MEM_ROOT *mem_root, Create_field *field_def);
 
@@ -627,7 +629,7 @@ TYPELIB *create_typelib(MEM_ROOT *mem_root, Create_field *field_def);
   @retval       false   Success.
   @retval       true    Failure.
 */
-bool lock_check_constraint_names(THD *thd, Table_ref *tables);
+bool lock_check_constraint_names(THD &thd, Table_ref *tables);
 
 /**
   Method to lock check constraint names for rename table operation.
@@ -644,7 +646,7 @@ bool lock_check_constraint_names(THD *thd, Table_ref *tables);
   @retval       false               Success.
   @retval       true                Failure.
 */
-bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
+bool lock_check_constraint_names_for_rename(THD &thd, const char *db,
                                             const char *table_name,
                                             const dd::Table *table_def,
                                             const char *target_db,
@@ -664,7 +666,7 @@ bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
   @retval           false                    Success.
   @retval           true                     Failure.
 */
-bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
+bool prepare_check_constraints_for_create(THD &thd, const char *db_name,
                                           const char *table_name,
                                           Alter_info *alter_info);
 
@@ -675,14 +677,14 @@ extern std::atomic_ullong deprecated_use_fk_on_non_standard_key_last_timestamp;
   Unloads the materialized view from a secondary engine, where it might be
   materialized.
  */
-bool secondary_engine_unload_materialized_view(THD *thd, const Table_ref *view,
+bool secondary_engine_unload_materialized_view(THD &thd, const Table_ref *view,
                                                const dd::View *view_def);
 
 /**
   Resolves the secondary engine handled via its name and calls the unload
   table function
 */
-bool secondary_engine_unload_table_inner(THD *thd, const char *db_name,
+bool secondary_engine_unload_table_inner(THD &thd, const char *db_name,
                                          const char *table_name,
                                          LEX_CSTRING secondary_engine,
                                          bool is_partitioned,
@@ -694,7 +696,7 @@ bool secondary_engine_unload_table_inner(THD *thd, const char *db_name,
   2. Set the lex state indicating that the query can execute only
   on the secondary engine.
 */
-bool validate_secondary_engine_temporary_table(THD *thd,
+bool validate_secondary_engine_temporary_table(THD &thd,
                                                HA_CREATE_INFO *create_info);
 
 #endif /* SQL_TABLE_INCLUDED */

@@ -106,7 +106,7 @@ class TCLogMMapTest : public ::testing::Test {
   void testCommit(ulonglong xid, THD *thd_val) {
     XID_STATE *xid_state = thd_val->get_transaction()->xid_state();
     xid_state->set_query_id(xid);
-    EXPECT_EQ(TC_LOG_MMAP::RESULT_SUCCESS, tc_log_mmap->commit(thd_val, true));
+    EXPECT_EQ(TC_LOG_MMAP::RESULT_SUCCESS, tc_log_mmap->commit(*thd_val, true));
     thd_val->get_transaction()->cleanup();
   }
 

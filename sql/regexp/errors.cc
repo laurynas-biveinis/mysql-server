@@ -94,7 +94,7 @@ bool check_icu_status(UErrorCode status, const UParseError *parse_error) {
   // don't generate any NOTE for those.
   if (U_SUCCESS(status)) {
     if (error_code != 0) {
-      push_warning(current_thd, Sql_condition::SL_NOTE, error_code, nullptr);
+      push_warning(*current_thd, Sql_condition::SL_NOTE, error_code, nullptr);
     }
     return false;
   }

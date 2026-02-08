@@ -127,17 +127,17 @@ bool sets_var_optimizer_trace(enum enum_sql_command sql_command,
   return false;
 }
 
-void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl);
+void opt_trace_disable_if_no_tables_access(THD &thd, Table_ref *tbl);
 
 }  // namespace
 
-Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
+Opt_trace_start::Opt_trace_start(THD &thd, Table_ref *tbl,
                                  enum enum_sql_command sql_command,
                                  List<set_var_base> *set_vars,
                                  const char *query, size_t query_length,
                                  sp_printable *instr,
                                  const CHARSET_INFO *query_charset)
-    : ctx(&thd->opt_trace) {
+    : ctx(&thd.opt_trace) {
   DBUG_TRACE;
 
   /*
@@ -146,7 +146,7 @@ Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
     - if we are using --debug (because the trace serves as a relay for it, for
     optimizer debug printouts).
   */
-  const ulonglong var = thd->variables.optimizer_trace;
+  const ulonglong var = thd.variables.optimizer_trace;
   bool support_I_S = false, support_dbug_or_missing_priv = false;
 
   /* This will be triggered if --debug or --debug=d:opt_trace is used */
@@ -157,7 +157,7 @@ Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
     if (sql_command_can_be_traced(sql_command) &&            // (1)
         !sets_var_optimizer_trace(sql_command, set_vars) &&  // (2)
         !list_has_optimizer_trace_table(tbl) &&              // (3)
-        !thd->system_thread)                                 // (4)
+        !thd.system_thread)                                  // (4)
     {
       /*
         (1) This command is interesting Optimizer-wise.
@@ -215,12 +215,12 @@ Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
   }
 
   error = ctx->start(support_I_S, support_dbug_or_missing_priv,
-                     thd->variables.end_markers_in_json,
+                     thd.variables.end_markers_in_json,
                      (var & Opt_trace_context::FLAG_ONE_LINE),
-                     thd->variables.optimizer_trace_offset,
-                     thd->variables.optimizer_trace_limit,
-                     thd->variables.optimizer_trace_max_mem_size,
-                     thd->variables.optimizer_trace_features);
+                     thd.variables.optimizer_trace_offset,
+                     thd.variables.optimizer_trace_limit,
+                     thd.variables.optimizer_trace_max_mem_size,
+                     thd.variables.optimizer_trace_features);
 
   if (likely(!error)) {
     if (unlikely(support_I_S) && ctx->is_started()) {
@@ -241,11 +241,11 @@ Opt_trace_start::~Opt_trace_start() {
   if (likely(!error)) ctx->end();
 }
 
-void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
+void opt_trace_print_expanded_query(const THD &thd, Query_block *query_block,
                                     Opt_trace_object *trace_object)
 
 {
-  const Opt_trace_context *const trace = &thd->opt_trace;
+  const Opt_trace_context *const trace = &thd.opt_trace;
   /**
      It's hard to prove that Query_block::print() doesn't modify any of its
      Item-s in a dangerous way. Item_int::print(), for example, modifies its
@@ -272,11 +272,11 @@ void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
   trace_object->add_utf8("expanded_query", str.ptr(), str.length());
 }
 
-void opt_trace_disable_if_no_security_context_access(THD *thd) {
+void opt_trace_disable_if_no_security_context_access(THD &thd) {
   DBUG_TRACE;
-  if (likely(!(thd->variables.optimizer_trace &
+  if (likely(!(thd.variables.optimizer_trace &
                Opt_trace_context::FLAG_ENABLED)) ||  // (1)
-      thd->system_thread)                            // (2)
+      thd.system_thread)                             // (2)
   {
     /*
       (1) We know that the routine's execution starts with "enabled=off".
@@ -287,12 +287,12 @@ void opt_trace_disable_if_no_security_context_access(THD *thd) {
       traces, thus it is still correct to skip the security check.
 
       (2) Threads of the Events Scheduler have an unusual security context
-      (thd->m_main_security_ctx.priv_user==NULL, see comment in
+      (thd.m_main_security_ctx.priv_user==NULL, see comment in
       Security_context::change_security_context()).
     */
     return;
   }
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (!trace->is_started()) {
     /*
       @@optimizer_trace has "enabled=on" but trace is not started.
@@ -328,65 +328,65 @@ void opt_trace_disable_if_no_security_context_access(THD *thd) {
     return;
   }
   /*
-    Note that thd->m_main_security_ctx.master_access is probably invariant
+    Note that thd.m_main_security_ctx.master_access is probably invariant
     across the life of THD: GRANT/REVOKE don't affect global privileges of an
     existing connection, per the manual.
   */
-  if (!(thd->m_main_security_ctx.check_access(GLOBAL_ACLS & ~GRANT_ACL)) &&
-      (0 != strcmp(thd->m_main_security_ctx.priv_user().str,
-                   thd->security_context()->priv_user().str) ||
+  if (!(thd.m_main_security_ctx.check_access(GLOBAL_ACLS & ~GRANT_ACL)) &&
+      (0 != strcmp(thd.m_main_security_ctx.priv_user().str,
+                   thd.security_context()->priv_user().str) ||
        0 != my_strcasecmp(system_charset_info,
-                          thd->m_main_security_ctx.priv_host().str,
-                          thd->security_context()->priv_host().str)))
+                          thd.m_main_security_ctx.priv_host().str,
+                          thd.security_context()->priv_host().str)))
     trace->missing_privilege();
 }
 
-void opt_trace_disable_if_no_stored_proc_func_access(THD *thd, sp_head *sp) {
+void opt_trace_disable_if_no_stored_proc_func_access(THD &thd, sp_head *sp) {
   DBUG_TRACE;
-  if (likely(!(thd->variables.optimizer_trace &
+  if (likely(!(thd.variables.optimizer_trace &
                Opt_trace_context::FLAG_ENABLED)) ||
-      thd->system_thread)
+      thd.system_thread)
     return;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (!trace->is_started()) {
     assert(false);
     trace->disable_I_S_for_this_and_children();
     return;
   }
   bool full_access;
-  Security_context *const backup_thd_sctx = thd->security_context();
+  auto *const backup_thd_sctx = thd.security_context();
   DBUG_PRINT("opt", ("routine: '%s'", sp->m_name.str));
-  thd->set_security_context(&thd->m_main_security_ctx);
-  const bool rc = sp->check_show_access(thd, &full_access) || !full_access;
-  thd->set_security_context(backup_thd_sctx);
+  thd.set_security_context(&thd.m_main_security_ctx);
+  const auto rc = sp->check_show_access(thd, &full_access) || !full_access;
+  thd.set_security_context(backup_thd_sctx);
   if (rc) trace->missing_privilege();
 }
 
-void opt_trace_disable_if_no_view_access(THD *thd, Table_ref *view,
+void opt_trace_disable_if_no_view_access(THD &thd, Table_ref *view,
                                          Table_ref *underlying_tables) {
   DBUG_TRACE;
-  if (likely(!(thd->variables.optimizer_trace &
+  if (likely(!(thd.variables.optimizer_trace &
                Opt_trace_context::FLAG_ENABLED)) ||
-      thd->system_thread)
+      thd.system_thread)
     return;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (!trace->is_started()) {
     assert(false);
     trace->disable_I_S_for_this_and_children();
     return;
   }
   DBUG_PRINT("opt", ("view: '%s'", view->table_name));
-  Security_context *const backup_table_sctx = view->security_ctx;
-  Security_context *const backup_thd_sctx = thd->security_context();
+  auto *const backup_table_sctx = view->security_ctx;
+  auto *const backup_thd_sctx = thd.security_context();
   const GRANT_INFO backup_grant_info = view->grant;
 
   view->security_ctx = nullptr;  // no SUID context for view
   // no SUID context for THD
-  thd->set_security_context(&thd->m_main_security_ctx);
-  const int rc = check_table_access(thd, SHOW_VIEW_ACL, view, false, 1, true);
+  thd.set_security_context(&thd.m_main_security_ctx);
+  const auto rc = check_table_access(thd, SHOW_VIEW_ACL, view, false, 1, true);
 
   view->security_ctx = backup_table_sctx;
-  thd->set_security_context(backup_thd_sctx);
+  thd.set_security_context(backup_thd_sctx);
   view->grant = backup_grant_info;
 
   if (rc) {
@@ -419,21 +419,21 @@ namespace {
    @param thd thread context
    @param tbl list of tables to check
 */
-void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
+void opt_trace_disable_if_no_tables_access(THD &thd, Table_ref *tbl) {
   DBUG_TRACE;
-  if (likely(!(thd->variables.optimizer_trace &
+  if (likely(!(thd.variables.optimizer_trace &
                Opt_trace_context::FLAG_ENABLED)) ||
-      thd->system_thread)
+      thd.system_thread)
     return;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (!trace->is_started()) {
     assert(false);
     trace->disable_I_S_for_this_and_children();
     return;
   }
-  Security_context *const backup_thd_sctx = thd->security_context();
-  thd->set_security_context(&thd->m_main_security_ctx);
-  const Table_ref *const first_not_own_table = thd->lex->first_not_own_table();
+  auto *const backup_thd_sctx = thd.security_context();
+  thd.set_security_context(&thd.m_main_security_ctx);
+  const auto *const first_not_own_table = thd.lex->first_not_own_table();
   for (Table_ref *t = tbl; t != nullptr && t != first_not_own_table;
        t = t->next_global) {
     DBUG_PRINT("opt", ("table: '%s'", t->table_name));
@@ -454,7 +454,7 @@ void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
 
       bool rc =
           check_table_access(thd, SELECT_ACL, t, false, 1, true) ||  // (1)
-          ((t->grant.privilege & SELECT_ACL) == 0);                  // (2)
+          ((t->grant.privilege & SELECT_ACL) == 0);                   // (2)
       if (t->is_view()) {
         /*
           It's a view which has already been opened: we are executing a
@@ -472,12 +472,12 @@ void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
       }
     }
   }
-  thd->set_security_context(backup_thd_sctx);
+  thd.set_security_context(backup_thd_sctx);
 }
 
 }  // namespace
 
-int fill_optimizer_trace_info(THD *thd, Table_ref *tables, Item *) {
+int fill_optimizer_trace_info(THD &thd, Table_ref *tables, Item *) {
   TABLE *table = tables->table;
   Opt_trace_info info;
 
@@ -498,19 +498,19 @@ int fill_optimizer_trace_info(THD *thd, Table_ref *tables, Item *) {
     without optimizer trace, a highly privileged user must always inspect the
     body of such object before invoking it.
   */
-  if (!(thd->security_context()->check_access((GLOBAL_ACLS & ~GRANT_ACL),
+  if (!(thd.security_context()->check_access((GLOBAL_ACLS & ~GRANT_ACL),
                                               tables->get_db_name())) &&
-      (0 != strcmp(thd->m_main_security_ctx.priv_user().str,
-                   thd->security_context()->priv_user().str) ||
+      (0 != strcmp(thd.m_main_security_ctx.priv_user().str,
+                   thd.security_context()->priv_user().str) ||
        0 != my_strcasecmp(system_charset_info,
-                          thd->m_main_security_ctx.priv_host().str,
-                          thd->security_context()->priv_host().str)))
+                          thd.m_main_security_ctx.priv_host().str,
+                          thd.security_context()->priv_host().str)))
     return 0;
   /*
     The list must not change during the iterator's life time. This is ok as
     the life time is only the present block which cannot change the list.
   */
-  for (Opt_trace_iterator it(&thd->opt_trace); !it.at_end(); it.next()) {
+  for (Opt_trace_iterator it(&thd.opt_trace); !it.at_end(); it.next()) {
     it.get_value(&info);
     restore_record(table, s->default_values);
     /*

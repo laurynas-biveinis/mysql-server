@@ -180,12 +180,12 @@ static bool fill_in_dd_trigger_object(const ::Trigger *new_trigger,
   return false;
 }
 
-bool create_trigger(THD *thd, const ::Trigger *new_trigger,
+bool create_trigger(THD &thd, const ::Trigger *new_trigger,
                     enum_trigger_order_type ordering_clause,
                     const LEX_CSTRING &referenced_trigger_name) {
   DBUG_TRACE;
 
-  cache::Dictionary_client *dd_client = thd->dd_client();
+  auto *dd_client = thd.dd_client();
   cache::Dictionary_client::Auto_releaser releaser(dd_client);
 
   Table *new_table = nullptr;
@@ -283,7 +283,7 @@ static enum_trigger_action_time_type convert_action_time_from_dd(
   return TRG_ACTION_MAX;
 }
 
-bool load_triggers(THD *thd, MEM_ROOT *mem_root, const char *schema_name,
+bool load_triggers(THD &thd, MEM_ROOT *mem_root, const char *schema_name,
                    const char *table_name, const dd::Table &table,
                    List<::Trigger> *triggers) {
   DBUG_TRACE;
@@ -317,16 +317,16 @@ bool load_triggers(THD *thd, MEM_ROOT *mem_root, const char *schema_name,
 
     const CHARSET_INFO *client_cs =
         dd_get_mysql_charset(trigger->client_collation_id());
-    if (client_cs == nullptr) client_cs = thd->variables.character_set_client;
+    if (client_cs == nullptr) client_cs = thd.variables.character_set_client;
 
     const CHARSET_INFO *connection_cs =
         dd_get_mysql_charset(trigger->connection_collation_id());
     if (connection_cs == nullptr)
-      connection_cs = thd->variables.collation_connection;
+      connection_cs = thd.variables.collation_connection;
 
     const CHARSET_INFO *schema_cs =
         dd_get_mysql_charset(trigger->schema_collation_id());
-    if (schema_cs == nullptr) schema_cs = thd->variables.collation_database;
+    if (schema_cs == nullptr) schema_cs = thd.variables.collation_database;
 
     LEX_CSTRING client_cs_name, connection_cl_name, db_cl_name, trigger_name;
     const char *csname = client_cs->csname;
@@ -360,15 +360,15 @@ bool load_triggers(THD *thd, MEM_ROOT *mem_root, const char *schema_name,
 }
 
 // Only used by NDB
-bool table_has_triggers(THD *thd, const char *schema_name,
+bool table_has_triggers(THD &thd, const char *schema_name,
                         const char *table_name, bool *table_has_trigger) {
   DBUG_TRACE;
 
-  cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   const Table *table = nullptr;
 
-  if (thd->dd_client()->acquire(schema_name, table_name, &table)) {
+  if (thd.dd_client()->acquire(schema_name, table_name, &table)) {
     // Error is reported by the dictionary subsystem.
     return true;
   }

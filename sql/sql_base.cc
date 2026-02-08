@@ -184,7 +184,7 @@ class Repair_mrg_table_error_handler : public Internal_error_handler {
   Repair_mrg_table_error_handler()
       : m_handled_errors(false), m_unhandled_errors(false) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_NO_SUCH_TABLE || sql_errno == ER_WRONG_MRG_TABLE) {
@@ -329,15 +329,15 @@ Table_definition_cache *table_def_cache;
 static TABLE_SHARE *oldest_unused_share, end_of_unused_share;
 static bool table_def_shutdown_in_progress = false;
 
-static bool check_and_update_table_version(THD *thd, Table_ref *tables,
+static bool check_and_update_table_version(THD &thd, Table_ref *tables,
                                            TABLE_SHARE *table_share);
-static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry);
-static bool auto_repair_table(THD *thd, Table_ref *table_list);
-static TABLE *find_temporary_table(THD *thd, const char *table_key,
+static bool open_table_entry_fini(THD &thd, TABLE_SHARE *share, TABLE *entry);
+static bool auto_repair_table(THD &thd, Table_ref *table_list);
+static TABLE *find_temporary_table(THD &thd, const char *table_key,
                                    size_t table_key_length);
-static bool tdc_open_view(THD *thd, Table_ref *table_list,
+static bool tdc_open_view(THD &thd, Table_ref *table_list,
                           const char *cache_key, size_t cache_key_length);
-static bool add_view_place_holder(THD *thd, Table_ref *table_list);
+static bool add_view_place_holder(THD &thd, Table_ref *table_list);
 
 size_t create_table_def_key(const char *db_name, const char *table_name,
                             char *key) {
@@ -367,11 +367,11 @@ size_t create_table_def_key(const char *db_name, const char *table_name,
                           size MAX_DBKEY_LENGTH)
   @return the length of the key
 */
-static size_t create_table_def_key_tmp(const THD *thd, const char *db_name,
+static size_t create_table_def_key_tmp(const THD &thd, const char *db_name,
                                        const char *table_name, char *key) {
   const size_t key_length = create_table_def_key(db_name, table_name, key);
-  int4store(key + key_length, thd->server_id);
-  int4store(key + key_length + 4, thd->variables.pseudo_thread_id);
+  int4store(key + key_length, thd.server_id);
+  int4store(key + key_length + 4, thd.variables.pseudo_thread_id);
   return key_length + TMP_TABLE_KEY_EXTRA;
 }
 
@@ -503,14 +503,14 @@ void table_def_free(void) {
 
 uint cached_table_definitions(void) { return table_def_cache->size(); }
 
-static TABLE_SHARE *process_found_table_share(THD *thd [[maybe_unused]],
+static TABLE_SHARE *process_found_table_share(THD &thd [[maybe_unused]],
                                               TABLE_SHARE *share,
                                               bool open_view) {
   DBUG_TRACE;
   mysql_mutex_assert_owner(&LOCK_open);
 #if defined(ENABLED_DEBUG_SYNC)
-  if (!thd->is_attachable_ro_transaction_active())
-    DEBUG_SYNC(thd, "get_share_found_share");
+  if (!thd.is_attachable_ro_transaction_active())
+    DEBUG_SYNC(&thd, "get_share_found_share");
 #endif
   /*
      We found an existing table definition. Return it if we didn't get
@@ -613,7 +613,7 @@ class Release_histogram_locks : public MDL_release_locks_visitor {
   @retval true on error
   @retval false on success
 */
-static bool read_histograms(THD *thd, TABLE_SHARE *share,
+static bool read_histograms(THD &thd, TABLE_SHARE *share,
                             const dd::Schema *schema,
                             const dd::Abstract_table *table_def) {
   assert(share->m_histograms != nullptr);
@@ -631,30 +631,30 @@ static bool read_histograms(THD *thd, TABLE_SHARE *share,
     dd::Column_statistics::create_mdl_key(schema->name(), table_def->name(),
                                           column->name(), &mdl_key);
 
-    MDL_request *request = new (thd->mem_root) MDL_request;
+    MDL_request *request = new (thd.mem_root) MDL_request;
     MDL_REQUEST_INIT_BY_KEY(request, &mdl_key, MDL_SHARED_READ, MDL_EXPLICIT);
     mdl_requests.push_front(request);
   }
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true; /* purecov: deadcode */
 
   auto mdl_guard = create_scope_guard([&]() {
     Release_histogram_locks histogram_mdl_releaser;
-    thd->mdl_context.release_locks(&histogram_mdl_releaser);
+    thd.mdl_context.release_locks(&histogram_mdl_releaser);
   });
 
   // Define this AFTER the scope guard releasing locks so that locks are held
   // until the Auto_releaser has run.
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   for (const auto column : table_def->columns()) {
     if (column->is_se_hidden()) continue;
 
     const histograms::Histogram *histogram = nullptr;
     if (histograms::find_histogram(thd, schema->name().c_str(),
-                                   table_def->name().c_str(),
-                                   column->name().c_str(), &histogram)) {
+                                    table_def->name().c_str(),
+                                    column->name().c_str(), &histogram)) {
       // Any error is reported by the dictionary subsystem.
       return true; /* purecov: deadcode */
     }
@@ -720,7 +720,7 @@ static void update_schema_options(const dd::Schema *sch_obj,
   @return Pointer to the new TABLE_SHARE, or NULL if there was an error
 */
 
-TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
+TABLE_SHARE *get_table_share(THD &thd, const char *db, const char *table_name,
                              const char *key, size_t key_length, bool open_view,
                              bool open_secondary) {
   TABLE_SHARE *share;
@@ -734,8 +734,8 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
     To be able perform any operation on table we should own
     some kind of metadata lock on it.
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::TABLE, db,
-                                                      table_name, MDL_SHARED));
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::TABLE, db,
+                                                     table_name, MDL_SHARED));
 
   /*
     Read table definition from the cache. If the share is being opened,
@@ -746,7 +746,7 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
   for (;;) {
     auto it = table_def_cache->find(string(key, key_length));
     if (it == table_def_cache->end()) {
-      if (thd->mdl_context.owns_equal_or_stronger_lock(
+      if (thd.mdl_context.owns_equal_or_stronger_lock(
               MDL_key::SCHEMA, db, "", MDL_INTENTION_EXCLUSIVE)) {
         break;
       }
@@ -766,7 +766,7 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
     if (!share->m_open_in_progress)
       return process_found_table_share(thd, share, open_view);
 
-    DEBUG_SYNC(thd, "get_share_before_COND_open_wait");
+    DEBUG_SYNC(&thd, "get_share_before_COND_open_wait");
     mysql_cond_wait(&COND_open, &LOCK_open);
   }
 
@@ -806,7 +806,7 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
   */
   share->increment_ref_count();      // Mark in use
   share->m_open_in_progress = true;  // Mark being opened
-  DEBUG_SYNC(thd, "table_share_open_in_progress");
+  DEBUG_SYNC(&thd, "table_share_open_in_progress");
 
   /*
     Temporarily release LOCK_open before opening the table definition,
@@ -815,20 +815,20 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
   mysql_mutex_unlock(&LOCK_open);
 
 #if defined(ENABLED_DEBUG_SYNC)
-  if (!thd->is_attachable_ro_transaction_active())
-    DEBUG_SYNC(thd, "get_share_before_open");
+  if (!thd.is_attachable_ro_transaction_active())
+    DEBUG_SYNC(&thd, "get_share_before_open");
 #endif
 
   {
     // We must make sure the schema is released and unlocked in the right order.
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
     const dd::Schema *sch = nullptr;
     const dd::Abstract_table *abstract_table = nullptr;
     open_table_err = true;  // Assume error to simplify code below.
-    if (thd->dd_client()->acquire(share->db.str, &sch) ||
-        thd->dd_client()->acquire(share->db.str, share->table_name.str,
-                                  &abstract_table)) {
+    if (thd.dd_client()->acquire(share->db.str, &sch) ||
+        thd.dd_client()->acquire(share->db.str, share->table_name.str,
+                                 &abstract_table)) {
     } else if (sch == nullptr)
       my_error(ER_BAD_DB_ERROR, MYF(0), share->db.str);
     else if (abstract_table == nullptr)
@@ -898,8 +898,8 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
     share->decrement_ref_count();
     table_def_cache->erase(to_string(share->table_cache_key));
 #if defined(ENABLED_DEBUG_SYNC)
-    if (!thd->is_attachable_ro_transaction_active())
-      DEBUG_SYNC(thd, "get_share_after_destroy");
+    if (!thd.is_attachable_ro_transaction_active())
+      DEBUG_SYNC(&thd, "get_share_after_destroy");
 #endif
     return nullptr;
   }
@@ -935,7 +935,7 @@ static TABLE_SHARE *get_table_share_with_discover(
   bool exists;
   DBUG_TRACE;
 
-  share = get_table_share(thd, table_list->db, table_list->table_name, key,
+  share = get_table_share(*thd, table_list->db, table_list->table_name, key,
                           key_length, true, open_secondary);
   /*
     If share is not NULL, we found an existing share.
@@ -969,10 +969,10 @@ static TABLE_SHARE *get_table_share_with_discover(
   *error = 0;
 
   /* Table didn't exist. Check if some engine can provide it */
-  if (ha_check_if_table_exists(thd, table_list->db, table_list->table_name,
+  if (ha_check_if_table_exists(*thd, table_list->db, table_list->table_name,
                                &exists)) {
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
     /* Conventionally, the storage engine API does not report errors. */
     my_error(ER_OUT_OF_RESOURCES, MYF(0));
   } else if (!exists) {
@@ -986,19 +986,19 @@ static TABLE_SHARE *get_table_share_with_discover(
     if (thd->is_error()) {
       if (table_list->parent_l) {
         thd->clear_error();
-        thd->get_stmt_da()->reset_condition_info(thd);
+        thd->get_stmt_da()->reset_condition_info(*thd);
         my_error(ER_WRONG_MRG_TABLE, MYF(0));
       } else if (table_list->belong_to_view) {
         // Mention the top view in message, to not reveal underlying views.
         Table_ref *view = table_list->belong_to_view;
         thd->clear_error();
-        thd->get_stmt_da()->reset_condition_info(thd);
+        thd->get_stmt_da()->reset_condition_info(*thd);
         my_error(ER_VIEW_INVALID, MYF(0), view->db, view->table_name);
       }
     }
   } else {
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
     *error = 7; /* Run auto-discover. */
   }
   return nullptr;
@@ -1075,7 +1075,7 @@ TABLE_SHARE *get_cached_table_share(const char *db, const char *table_name) {
     #		Pointer to list of names of open tables.
 */
 
-OPEN_TABLE_LIST *list_open_tables(THD *thd, const char *db, const char *wild) {
+OPEN_TABLE_LIST *list_open_tables(THD &thd, const char *db, const char *wild) {
   OPEN_TABLE_LIST **start_list, *open_list, *start, *prev;
   Table_ref table_list;
   DBUG_TRACE;
@@ -1239,7 +1239,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
           tdc_remove_table() also sets TABLE_SHARE::version to 0. Note that
           it will work correctly even if m_open_in_progress flag is true.
         */
-        tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table->db,
+        tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table->db,
                          table->table_name, true);
         share_found = true;
       }
@@ -1264,22 +1264,22 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
         (tables ? tables : thd->locked_tables_list.locked_tables());
 
     /* Close open HANLER instances to avoid self-deadlock. */
-    mysql_ha_flush_tables(thd, tables_to_reopen);
+    mysql_ha_flush_tables(*thd, tables_to_reopen);
 
     for (Table_ref *table_list = tables_to_reopen; table_list;
          table_list = table_list->next_global) {
       /* A check that the table was locked for write is done by the caller. */
-      TABLE *table = find_table_for_mdl_upgrade(thd, table_list->db,
+      auto *table = find_table_for_mdl_upgrade(*thd, table_list->db,
                                                 table_list->table_name, true);
 
       /* May return NULL if this table has already been closed via an alias. */
       if (!table) continue;
 
-      if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN)) {
+      if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN)) {
         result = true;
         goto err_with_reopen;
       }
-      close_all_tables_for_name(thd, table->s, false, nullptr);
+      close_all_tables_for_name(*thd, table->s, false, nullptr);
     }
   }
 
@@ -1293,7 +1293,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
       To a self-deadlock or deadlocks with other FLUSH threads
       waiting on our open HANDLERs, we have to flush them.
     */
-    mysql_ha_flush(thd);
+    mysql_ha_flush(*thd);
     DEBUG_SYNC(thd, "after_flush_unlock");
 
     mysql_mutex_lock(&LOCK_open);
@@ -1323,7 +1323,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
         shares with m_open_in_progress flag set.
       */
       if (share->wait_for_old_version(
-              thd, &abstime, MDL_wait_for_subgraph::DEADLOCK_WEIGHT_DDL)) {
+              *thd, &abstime, MDL_wait_for_subgraph::DEADLOCK_WEIGHT_DDL)) {
         mysql_mutex_unlock(&LOCK_open);
         result = true;
         goto err_with_reopen;
@@ -1340,7 +1340,7 @@ err_with_reopen:
       old locks. This should succeed unless any dictionary operations fail
       (e.g. when opening a dictionary table on cache miss).
     */
-    result |= thd->locked_tables_list.reopen_tables(thd);
+    result |= thd->locked_tables_list.reopen_tables(*thd);
     /*
       Since downgrade_lock() won't do anything with shared
       metadata lock it is much simpler to go through all open tables rather
@@ -1362,9 +1362,9 @@ err_with_reopen:
           is not reset until the HANDLER is closed.
 */
 
-static void mark_temp_tables_as_free_for_reuse(THD *thd) {
-  for (TABLE *table = thd->temporary_tables; table; table = table->next) {
-    if ((table->query_id == thd->query_id) && !table->open_by_handler) {
+static void mark_temp_tables_as_free_for_reuse(THD &thd) {
+  for (TABLE *table = thd.temporary_tables; table; table = table->next) {
+    if ((table->query_id == thd.query_id) && !table->open_by_handler) {
       mark_tmp_table_for_reuse(table);
       table->cleanup_value_generator_items();
       table->cleanup_partial_update();
@@ -1436,11 +1436,11 @@ void mark_tmp_table_for_reuse(TABLE *table) {
     set to query_id of original query.
 */
 
-static void mark_used_tables_as_free_for_reuse(THD *thd, TABLE *table) {
+static void mark_used_tables_as_free_for_reuse(THD &thd, TABLE *table) {
   for (; table; table = table->next) {
     assert(table->pos_in_locked_tables == nullptr ||
            table->pos_in_locked_tables->table == table);
-    if (table->query_id == thd->query_id) {
+    if (table->query_id == thd.query_id) {
       table->query_id = 0;
       table->file->ha_reset();
     }
@@ -1455,12 +1455,12 @@ static void mark_used_tables_as_free_for_reuse(THD *thd, TABLE *table) {
   @remark It should not ordinarily be called directly.
 */
 
-static void close_open_tables(THD *thd) {
+static void close_open_tables(THD &thd) {
   mysql_mutex_assert_not_owner(&LOCK_open);
 
-  DBUG_PRINT("info", ("thd->open_tables: %p", thd->open_tables));
+  DBUG_PRINT("info", ("thd.open_tables: %p", thd.open_tables));
 
-  while (thd->open_tables) close_thread_table(thd, &thd->open_tables);
+  while (thd.open_tables) close_thread_table(thd, &thd.open_tables);
 }
 
 /**
@@ -1482,26 +1482,26 @@ static void close_open_tables(THD *thd) {
 
   @pre Must be called with an X MDL lock on the table.
 */
-static void close_all_tables_for_name(THD *thd, const char *key,
+static void close_all_tables_for_name(THD &thd, const char *key,
                                       size_t key_length, const char *db,
                                       const char *table_name,
                                       bool remove_from_locked_tables,
                                       TABLE *skip_table) {
   mysql_mutex_assert_not_owner(&LOCK_open);
-  for (TABLE **prev = &thd->open_tables; *prev;) {
+  for (TABLE **prev = &thd.open_tables; *prev;) {
     TABLE *table = *prev;
 
     if (table->s->table_cache_key.length == key_length &&
         !memcmp(table->s->table_cache_key.str, key, key_length) &&
         table != skip_table) {
-      thd->locked_tables_list.unlink_from_list(thd, table->pos_in_locked_tables,
-                                               remove_from_locked_tables);
+      thd.locked_tables_list.unlink_from_list(thd, table->pos_in_locked_tables,
+                                              remove_from_locked_tables);
       /*
         Does nothing if the table is not locked.
         This allows one to use this function after a table
         has been unlocked, e.g. in partition management.
       */
-      mysql_lock_remove(thd, thd->lock, table);
+      mysql_lock_remove(thd, thd.lock, table);
 
       /* Inform handler that table will be dropped after close */
       if (table->db_stat && /* Not true for partitioned tables. */
@@ -1519,7 +1519,7 @@ static void close_all_tables_for_name(THD *thd, const char *key,
   }
 }
 
-void close_all_tables_for_name(THD *thd, TABLE_SHARE *share,
+void close_all_tables_for_name(THD &thd, TABLE_SHARE *share,
                                bool remove_from_locked_tables,
                                TABLE *skip_table) {
   char key[MAX_DBKEY_LENGTH];
@@ -1533,7 +1533,7 @@ void close_all_tables_for_name(THD *thd, TABLE_SHARE *share,
                             remove_from_locked_tables, skip_table);
 }
 
-void close_all_tables_for_name(THD *thd, const char *db, const char *table_name,
+void close_all_tables_for_name(THD &thd, const char *db, const char *table_name,
                                bool remove_from_locked_tables) {
   char key[MAX_DBKEY_LENGTH];
   const size_t key_length = create_table_def_key(db, table_name, key);
@@ -1543,9 +1543,9 @@ void close_all_tables_for_name(THD *thd, const char *db, const char *table_name,
 }
 
 // Check if we are under LOCK TABLE mode, and not prelocking.
-static inline bool in_LTM(THD *thd) {
-  return (thd->locked_tables_mode == LTM_LOCK_TABLES ||
-          thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES);
+static inline bool in_LTM(THD &thd) {
+  return (thd.locked_tables_mode == LTM_LOCK_TABLES ||
+          thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES);
 }
 
 /**
@@ -1588,19 +1588,19 @@ static bool belongs_to_dd_table(const Table_ref *tl) {
     leave prelocked mode if needed.
 */
 
-void close_thread_tables(THD *thd) {
+void close_thread_tables(THD &thd) {
   DBUG_TRACE;
 
 #ifdef EXTRA_DEBUG
   DBUG_PRINT("tcache", ("open tables:"));
-  for (TABLE *table = thd->open_tables; table; table = table->next)
+  for (auto *table = thd.open_tables; table; table = table->next)
     DBUG_PRINT("tcache", ("table: '%s'.'%s' %p", table->s->db.str,
                           table->s->table_name.str, table));
 #endif
 
 #if defined(ENABLED_DEBUG_SYNC)
   /* debug_sync may not be initialized for some slave threads */
-  if (thd->debug_sync_control) DEBUG_SYNC(thd, "before_close_thread_tables");
+  if (thd.debug_sync_control) DEBUG_SYNC(&thd, "before_close_thread_tables");
 #endif
 
   // TODO: dd::Transaction_impl::end() does merge DD transaction into
@@ -1615,17 +1615,17 @@ void close_thread_tables(THD *thd) {
   // Alik and myself plan to comment this assert for now temporarily
   // and address this TODO asap.
   //
-  // assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) ||
-  //            thd->in_sub_stmt ||
-  //            (thd->state_flags & Open_tables_state::BACKUPS_AVAIL));
+  // assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT) ||
+  //            thd.in_sub_stmt ||
+  //            (thd.state_flags & Open_tables_state::BACKUPS_AVAIL));
 
   /* Detach MERGE children after every statement. Even under LOCK TABLES. */
-  for (TABLE *table = thd->open_tables; table; table = table->next) {
+  for (auto *table = thd.open_tables; table; table = table->next) {
     /* Table might be in use by some outer statement. */
     DBUG_PRINT("tcache", ("table: '%s'  query_id: %lu",
                           table->s->table_name.str, (ulong)table->query_id));
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES ||
-        table->query_id == thd->query_id) {
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES ||
+        table->query_id == thd.query_id) {
       assert(table->file);
       if (table->db_stat) table->file->ha_extra(HA_EXTRA_DETACH_CHILDREN);
       table->cleanup_value_generator_items();
@@ -1638,7 +1638,7 @@ void close_thread_tables(THD *thd) {
   */
   mark_temp_tables_as_free_for_reuse(thd);
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     /*
       If we have
       1) Implicitly opened some DD tables that belong to IS system
@@ -1646,8 +1646,8 @@ void close_thread_tables(THD *thd) {
       2) Close P_S tables opened implicitly under LOCK TABLE mode.
     */
     if (in_LTM(thd)) {
-      for (TABLE **prev = &thd->open_tables; *prev;) {
-        TABLE *table = *prev;
+      for (auto **prev = &thd.open_tables; *prev;) {
+        auto *table = *prev;
 
         /* Ignore tables locked explicitly by LOCK TABLE. */
         if (!table->pos_in_locked_tables) {
@@ -1660,9 +1660,9 @@ void close_thread_tables(THD *thd) {
             OR
             - Close P_S tables unless the query is inside of a SP/trigger.
           */
-          Table_ref *tbl_list = table->pos_in_table_list;
-          if (!thd->in_sub_stmt && (belongs_to_dd_table(tbl_list) ||
-                                    belongs_to_p_s(table->pos_in_table_list))) {
+          auto *tbl_list = table->pos_in_table_list;
+          if (!thd.in_sub_stmt && (belongs_to_dd_table(tbl_list) ||
+                                   belongs_to_p_s(table->pos_in_table_list))) {
             if (!table->s->tmp_table) {
               table->file->ha_index_or_rnd_end();
               table->set_keyread(false);
@@ -1674,7 +1674,7 @@ void close_thread_tables(THD *thd) {
                 if we have really requested lock and then unlock.
                */
               if (table->file->get_lock_type() != F_UNLCK)
-                table->file->ha_external_lock(thd, F_UNLCK);
+                table->file->ha_external_lock(&thd, F_UNLCK);
               close_thread_table(thd, prev);
               continue;
             }
@@ -1685,7 +1685,7 @@ void close_thread_tables(THD *thd) {
     }
 
     /* Ensure we are calling ha_reset() for all used tables */
-    mark_used_tables_as_free_for_reuse(thd, thd->open_tables);
+    mark_used_tables_as_free_for_reuse(thd, thd.open_tables);
 
     /*
       Mark this statement as one that has "unlocked" its tables.
@@ -1693,7 +1693,7 @@ void close_thread_tables(THD *thd) {
       any statement which passed through close_thread_tables() as
       such.
     */
-    thd->lex->lock_tables_state = Query_tables_list::LTS_NOT_LOCKED;
+    thd.lex->lock_tables_state = Query_tables_list::LTS_NOT_LOCKED;
 
     /*
       We are under simple LOCK TABLES or we're inside a sub-statement
@@ -1704,24 +1704,24 @@ void close_thread_tables(THD *thd) {
       failing to "open" all tables required for statement execution)
       we will exit this function a few lines below.
     */
-    if (!thd->lex->requires_prelocking()) return;
+    if (!thd.lex->requires_prelocking()) return;
 
     /*
       We are in the top-level statement of a prelocked statement,
       so we have to leave the prelocked mode now with doing implicit
       UNLOCK TABLES if needed.
     */
-    if (thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)
-      thd->locked_tables_mode = LTM_LOCK_TABLES;
+    if (thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)
+      thd.locked_tables_mode = LTM_LOCK_TABLES;
 
-    if (thd->locked_tables_mode == LTM_LOCK_TABLES) return;
+    if (thd.locked_tables_mode == LTM_LOCK_TABLES) return;
 
-    thd->leave_locked_tables_mode();
+    thd.leave_locked_tables_mode();
 
     /* Fallthrough */
   }
 
-  if (thd->lock) {
+  if (thd.lock) {
     /*
       For RBR we flush the pending event just before we unlock all the
       tables.  This means that we are at the end of a topmost
@@ -1731,26 +1731,26 @@ void close_thread_tables(THD *thd) {
       handled either before writing a query log event (inside
       binlog_query()) or when preparing a pending event.
      */
-    (void)thd->binlog_flush_pending_rows_event(true);
-    mysql_unlock_tables(thd, thd->lock);
-    thd->lock = nullptr;
+    (void)thd.binlog_flush_pending_rows_event(true);
+    mysql_unlock_tables(thd, thd.lock);
+    thd.lock = nullptr;
   }
 
-  thd->lex->lock_tables_state = Query_tables_list::LTS_NOT_LOCKED;
+  thd.lex->lock_tables_state = Query_tables_list::LTS_NOT_LOCKED;
 
   /*
     Closing a MERGE child before the parent would be fatal if the
     other thread tries to abort the MERGE lock in between.
   */
-  if (thd->open_tables) close_open_tables(thd);
+  if (thd.open_tables) close_open_tables(thd);
 }
 
 /**
   Helper function which returns TABLE to Table Cache or closes if
   table is marked as needing re-open.
 */
-static void release_or_close_table(THD *thd, TABLE *table) {
-  Table_cache *tc = table_cache_manager.get_cache(thd);
+static void release_or_close_table(THD &thd, TABLE *table) {
+  auto *tc = table_cache_manager.get_cache(thd);
 
   tc->lock();
 
@@ -1768,8 +1768,8 @@ static void release_or_close_table(THD *thd, TABLE *table) {
 
 /* move one table to free list */
 
-void close_thread_table(THD *thd, TABLE **table_ptr) {
-  TABLE *table = *table_ptr;
+void close_thread_table(THD &thd, TABLE **table_ptr) {
+  auto *table = *table_ptr;
   DBUG_TRACE;
   assert(table->key_read == 0);
   assert(!table->file || table->file->inited == handler::NONE);
@@ -1778,15 +1778,15 @@ void close_thread_table(THD *thd, TABLE **table_ptr) {
     The metadata lock must be released after giving back
     the table to the table cache.
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->s->db.str, table->s->table_name.str, MDL_SHARED));
   table->mdl_ticket = nullptr;
   table->pos_in_table_list = nullptr;
   table->open_for_fk_name = nullptr;
 
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
   *table_ptr = table->next;
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   /*
     It is not safe to call the below code for TABLE objects for which
@@ -1829,20 +1829,20 @@ static inline uint tmpkeyval(TABLE *table) {
         and zero replica_open_temp_tables already.
 */
 
-bool close_temporary_tables(THD *thd) {
+bool close_temporary_tables(THD &thd) {
   DBUG_TRACE;
   TABLE *table;
   TABLE *next = nullptr;
   TABLE *prev_table;
-  /* Assume thd->variables.option_bits has OPTION_QUOTE_SHOW_CREATE */
+  /* Assume thd.variables.option_bits has OPTION_QUOTE_SHOW_CREATE */
   bool was_quote_show = true;
   bool error = false;
   int slave_closed_temp_tables = 0;
 
-  if (!thd->temporary_tables) return false;
+  if (!thd.temporary_tables) return false;
 
-  assert(!thd->slave_thread ||
-         thd->system_thread != SYSTEM_THREAD_SLAVE_WORKER);
+  assert(!thd.slave_thread ||
+         thd.system_thread != SYSTEM_THREAD_SLAVE_WORKER);
 
   /*
     Ensure we don't have open HANDLERs for tables we are about to close.
@@ -1852,23 +1852,23 @@ bool close_temporary_tables(THD *thd) {
   mysql_ha_rm_temporary_tables(thd);
   if (!mysql_bin_log.is_open()) {
     TABLE *tmp_next;
-    for (TABLE *t = thd->temporary_tables; t; t = tmp_next) {
+    for (auto *t = thd.temporary_tables; t; t = tmp_next) {
       tmp_next = t->next;
-      mysql_lock_remove(thd, thd->lock, t);
+      mysql_lock_remove(thd, thd.lock, t);
       /*
         We should not meet temporary tables created by ALTER TABLE here.
         It is responsibility of ALTER statement to close them. Otherwise
         it might be necessary to remove them from DD as well.
       */
       assert(t->s->tmp_table_def);
-      close_temporary(thd, t, true, true);
+      close_temporary(&thd, t, true, true);
       slave_closed_temp_tables++;
     }
 
-    thd->temporary_tables = nullptr;
-    if (thd->slave_thread) {
+    thd.temporary_tables = nullptr;
+    if (thd.slave_thread) {
       atomic_replica_open_temp_tables -= slave_closed_temp_tables;
-      thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables -=
+      thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables -=
           slave_closed_temp_tables;
     }
 
@@ -1884,7 +1884,7 @@ bool close_temporary_tables(THD *thd) {
     AUTOMATIC_GTID.
   */
   gtid_state->update_on_rollback(thd);
-  thd->variables.gtid_next.set_automatic();
+  thd.variables.gtid_next.set_automatic();
 
   /*
     We must separate transactional temp tables and
@@ -1912,7 +1912,7 @@ bool close_temporary_tables(THD *thd) {
     of sublists of equal pseudo_thread_id
   */
 
-  for (prev_table = thd->temporary_tables, table = prev_table->next; table;
+  for (prev_table = thd.temporary_tables, table = prev_table->next; table;
        prev_table = table, table = table->next) {
     TABLE *prev_sorted /* same as for prev_table */, *sorted;
     /*
@@ -1923,7 +1923,7 @@ bool close_temporary_tables(THD *thd) {
     assert(table->s->tmp_table_def);
     if (is_user_table(table)) {
       if (!found_user_tables) found_user_tables = true;
-      for (prev_sorted = nullptr, sorted = thd->temporary_tables;
+      for (prev_sorted = nullptr, sorted = thd.temporary_tables;
            sorted != table; prev_sorted = sorted, sorted = sorted->next) {
         if (!is_user_table(sorted) || tmpkeyval(sorted) > tmpkeyval(table)) {
           /* move into the sorted part of the list from the unsorted */
@@ -1932,7 +1932,7 @@ bool close_temporary_tables(THD *thd) {
           if (prev_sorted) {
             prev_sorted->next = table;
           } else {
-            thd->temporary_tables = table;
+            thd.temporary_tables = table;
           }
           table = prev_table;
           break;
@@ -1942,29 +1942,29 @@ bool close_temporary_tables(THD *thd) {
   }
 
   /* We always quote db,table names though it is slight overkill */
-  if (found_user_tables && !(was_quote_show = (thd->variables.option_bits &
+  if (found_user_tables && !(was_quote_show = (thd.variables.option_bits &
                                                OPTION_QUOTE_SHOW_CREATE))) {
-    thd->variables.option_bits |= OPTION_QUOTE_SHOW_CREATE;
+    thd.variables.option_bits |= OPTION_QUOTE_SHOW_CREATE;
   }
 
   /*
     Make LEX consistent with DROP TEMPORARY TABLES statement which we
     are going to log. This is important for the binary logging code.
   */
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   const enum_sql_command sav_sql_command = lex->sql_command;
   const bool sav_drop_temp = lex->drop_temporary;
   lex->sql_command = SQLCOM_DROP_TABLE;
   lex->drop_temporary = true;
 
   /* scan sorted tmps to generate sequence of DROP */
-  for (table = thd->temporary_tables; table; table = next) {
+  for (table = thd.temporary_tables; table; table = next) {
     if (is_user_table(table) && table->should_binlog_drop_if_temp()) {
-      const bool save_thread_specific_used = thd->thread_specific_used;
+      const bool save_thread_specific_used = thd.thread_specific_used;
       const my_thread_id save_pseudo_thread_id =
-          thd->variables.pseudo_thread_id;
+          thd.variables.pseudo_thread_id;
       /* Set pseudo_thread_id to be that of the processed table */
-      thd->variables.pseudo_thread_id = tmpkeyval(table);
+      thd.variables.pseudo_thread_id = tmpkeyval(table);
       String db;
       db.append(table->s->db.str);
       /* Loop forward through all tables that belong to a common database
@@ -1974,7 +1974,7 @@ bool close_temporary_tables(THD *thd) {
       for (s_query_trans.length(stub_len), s_query_non_trans.length(stub_len),
            found_trans_table = false, found_non_trans_table = false;
            table && is_user_table(table) &&
-           tmpkeyval(table) == thd->variables.pseudo_thread_id &&
+           tmpkeyval(table) == thd.variables.pseudo_thread_id &&
            table->s->db.length == db.length() &&
            strcmp(table->s->db.str, db.ptr()) == 0;
            table = next) {
@@ -2003,24 +2003,24 @@ bool close_temporary_tables(THD *thd) {
         }
 
         next = table->next;
-        mysql_lock_remove(thd, thd->lock, table);
-        close_temporary(thd, table, true, true);
+        mysql_lock_remove(thd, thd.lock, table);
+        close_temporary(&thd, table, true, true);
         slave_closed_temp_tables++;
       }
-      thd->clear_error();
-      const CHARSET_INFO *cs_save = thd->variables.character_set_client;
-      thd->variables.character_set_client = system_charset_info;
-      thd->thread_specific_used = true;
+      thd.clear_error();
+      const CHARSET_INFO *cs_save = thd.variables.character_set_client;
+      thd.variables.character_set_client = system_charset_info;
+      thd.thread_specific_used = true;
 
       if (found_trans_table) {
-        Query_log_event qinfo(thd, s_query_trans.ptr(),
+        Query_log_event qinfo(&thd, s_query_trans.ptr(),
                               s_query_trans.length() - 1, false, true, false,
                               0);
         qinfo.db = db.ptr();
         qinfo.db_len = db.length();
-        thd->variables.character_set_client = cs_save;
+        thd.variables.character_set_client = cs_save;
 
-        thd->get_stmt_da()->set_overwrite_status(true);
+        thd.get_stmt_da()->set_overwrite_status(true);
         if ((error = (mysql_bin_log.write_event(&qinfo) ||
                       mysql_bin_log.commit(thd, true) || error))) {
           /*
@@ -2037,18 +2037,18 @@ bool close_temporary_tables(THD *thd) {
           */
           LogErr(ERROR_LEVEL, ER_BINLOG_FAILED_TO_WRITE_DROP_FOR_TEMP_TABLES);
         }
-        thd->get_stmt_da()->set_overwrite_status(false);
+        thd.get_stmt_da()->set_overwrite_status(false);
       }
 
       if (found_non_trans_table) {
-        Query_log_event qinfo(thd, s_query_non_trans.ptr(),
+        Query_log_event qinfo(&thd, s_query_non_trans.ptr(),
                               s_query_non_trans.length() - 1, false, true,
                               false, 0);
         qinfo.db = db.ptr();
         qinfo.db_len = db.length();
-        thd->variables.character_set_client = cs_save;
+        thd.variables.character_set_client = cs_save;
 
-        thd->get_stmt_da()->set_overwrite_status(true);
+        thd.get_stmt_da()->set_overwrite_status(true);
         if ((error = (mysql_bin_log.write_event(&qinfo) ||
                       mysql_bin_log.commit(thd, true) || error))) {
           /*
@@ -2065,11 +2065,11 @@ bool close_temporary_tables(THD *thd) {
           */
           LogErr(ERROR_LEVEL, ER_BINLOG_FAILED_TO_WRITE_DROP_FOR_TEMP_TABLES);
         }
-        thd->get_stmt_da()->set_overwrite_status(false);
+        thd.get_stmt_da()->set_overwrite_status(false);
       }
 
-      thd->variables.pseudo_thread_id = save_pseudo_thread_id;
-      thd->thread_specific_used = save_thread_specific_used;
+      thd.variables.pseudo_thread_id = save_pseudo_thread_id;
+      thd.thread_specific_used = save_thread_specific_used;
     } else {
       if (table->s->has_secondary_engine()) {
         error = secondary_engine_unload_table_inner(
@@ -2081,8 +2081,8 @@ bool close_temporary_tables(THD *thd) {
         This is for those cases when we have acquired lock but drop temporary
         table will not be logged.
       */
-      mysql_lock_remove(thd, thd->lock, table);
-      close_temporary(thd, table, true, true);
+      mysql_lock_remove(thd, thd.lock, table);
+      close_temporary(&thd, table, true, true);
       slave_closed_temp_tables++;
     }
   }
@@ -2090,13 +2090,13 @@ bool close_temporary_tables(THD *thd) {
   lex->sql_command = sav_sql_command;
 
   if (!was_quote_show)
-    thd->variables.option_bits &=
+    thd.variables.option_bits &=
         ~OPTION_QUOTE_SHOW_CREATE; /* restore option */
 
-  thd->temporary_tables = nullptr;
-  if (thd->slave_thread) {
+  thd.temporary_tables = nullptr;
+  if (thd.slave_thread) {
     atomic_replica_open_temp_tables -= slave_closed_temp_tables;
-    thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables -=
+    thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables -=
         slave_closed_temp_tables;
   }
 
@@ -2315,7 +2315,7 @@ void update_non_unique_table_error(Table_ref *update, const char *operation,
   @return TABLE instance if a temporary table has been found; NULL otherwise.
 */
 
-TABLE *find_temporary_table(THD *thd, const char *db, const char *table_name) {
+TABLE *find_temporary_table(THD &thd, const char *db, const char *table_name) {
   char key[MAX_DBKEY_LENGTH];
   const size_t key_length = create_table_def_key_tmp(thd, db, table_name, key);
   return find_temporary_table(thd, key, key_length);
@@ -2328,7 +2328,7 @@ TABLE *find_temporary_table(THD *thd, const char *db, const char *table_name) {
   @return TABLE instance if a temporary table has been found; NULL otherwise.
 */
 
-TABLE *find_temporary_table(THD *thd, const Table_ref *tl) {
+TABLE *find_temporary_table(THD &thd, const Table_ref *tl) {
   const char *key;
   size_t key_length;
   char key_suffix[TMP_TABLE_KEY_EXTRA];
@@ -2336,10 +2336,10 @@ TABLE *find_temporary_table(THD *thd, const Table_ref *tl) {
 
   key_length = get_table_def_key(tl, &key);
 
-  int4store(key_suffix, thd->server_id);
-  int4store(key_suffix + 4, thd->variables.pseudo_thread_id);
+  int4store(key_suffix, thd.server_id);
+  int4store(key_suffix + 4, thd.variables.pseudo_thread_id);
 
-  for (table = thd->temporary_tables; table; table = table->next) {
+  for (table = thd.temporary_tables; table; table = table->next) {
     if ((table->s->table_cache_key.length ==
          key_length + TMP_TABLE_KEY_EXTRA) &&
         !memcmp(table->s->table_cache_key.str, key, key_length) &&
@@ -2356,9 +2356,9 @@ TABLE *find_temporary_table(THD *thd, const Table_ref *tl) {
   @return TABLE instance if a temporary table has been found; NULL otherwise.
 */
 
-static TABLE *find_temporary_table(THD *thd, const char *table_key,
+static TABLE *find_temporary_table(THD &thd, const char *table_key,
                                    size_t table_key_length) {
-  for (TABLE *table = thd->temporary_tables; table; table = table->next) {
+  for (TABLE *table = thd.temporary_tables; table; table = table->next) {
     if (table->s->table_cache_key.length == table_key_length &&
         !memcmp(table->s->table_cache_key.str, table_key, table_key_length)) {
       return table;
@@ -2379,22 +2379,22 @@ static TABLE *find_temporary_table(THD *thd, const char *table_key,
   - Remove the table from the list of temporary tables.
 */
 
-void drop_temporary_table(THD *thd, Table_ref *table_list) {
+void drop_temporary_table(THD &thd, Table_ref *table_list) {
   DBUG_TRACE;
   DBUG_PRINT("tmptable", ("closing table: '%s'.'%s'", table_list->db,
                           table_list->table_name));
 
   assert(is_temporary_table(table_list));
 
-  TABLE *table = table_list->table;
+  auto *table = table_list->table;
 
-  assert(!table->query_id || table->query_id == thd->query_id);
+  assert(!table->query_id || table->query_id == thd.query_id);
 
   /*
     If LOCK TABLES list is not empty and contains this table,
     unlock the table and remove the table from this list.
   */
-  mysql_lock_remove(thd, thd->lock, table);
+  mysql_lock_remove(thd, thd.lock, table);
   close_temporary_table(thd, table, true, true);
   table_list->table = nullptr;
 }
@@ -2403,7 +2403,7 @@ void drop_temporary_table(THD *thd, Table_ref *table_list) {
   unlink from thd->temporary tables and close temporary table
 */
 
-void close_temporary_table(THD *thd, TABLE *table, bool free_share,
+void close_temporary_table(THD &thd, TABLE *table, bool free_share,
                            bool delete_table) {
   DBUG_TRACE;
   DBUG_PRINT("tmptable",
@@ -2415,23 +2415,23 @@ void close_temporary_table(THD *thd, TABLE *table, bool free_share,
     if (table->prev->next) table->next->prev = table->prev;
   } else {
     /* removing the item from the list */
-    assert(table == thd->temporary_tables);
+    assert(table == thd.temporary_tables);
     /*
       slave must reset its temporary list pointer to zero to exclude
       passing non-zero value to end_slave via rli->save_temporary_tables
       when no temp tables opened, see an invariant below.
     */
-    thd->temporary_tables = table->next;
-    if (thd->temporary_tables) table->next->prev = nullptr;
+    thd.temporary_tables = table->next;
+    if (thd.temporary_tables) table->next->prev = nullptr;
   }
-  if (thd->slave_thread) {
+  if (thd.slave_thread) {
     /* natural invariant of temporary_tables */
-    assert(thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables ||
-           !thd->temporary_tables);
+    assert(thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables ||
+           !thd.temporary_tables);
     --atomic_replica_open_temp_tables;
-    --thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables;
+    --thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables;
   }
-  close_temporary(thd, table, free_share, delete_table);
+  close_temporary(&thd, table, free_share, delete_table);
 }
 
 /*
@@ -2444,7 +2444,7 @@ void close_temporary_table(THD *thd, TABLE *table, bool free_share,
 
 void close_temporary(THD *thd, TABLE *table, bool free_share,
                      bool delete_table) {
-  handlerton *table_type = table->s->db_type();
+  auto *table_type = table->s->db_type();
   DBUG_TRACE;
   DBUG_PRINT("tmptable", ("closing table: '%s'.'%s'", table->s->db.str,
                           table->s->table_name.str));
@@ -2453,7 +2453,7 @@ void close_temporary(THD *thd, TABLE *table, bool free_share,
   closefrm(table, false);
   if (delete_table) {
     assert(thd);
-    rm_temporary_table(thd, table_type, table->s->path.str,
+    rm_temporary_table(*thd, table_type, table->s->path.str,
                        table->s->tmp_table_def);
   }
 
@@ -2472,11 +2472,11 @@ void close_temporary(THD *thd, TABLE *table, bool free_share,
   thd->slave_proxy_id, separated by '\0'.
 */
 
-bool rename_temporary_table(THD *thd, TABLE *table, const char *db,
+bool rename_temporary_table(THD &thd, TABLE *table, const char *db,
                             const char *table_name) {
   char *key;
   size_t key_length;
-  TABLE_SHARE *share = table->s;
+  auto *share = table->s;
   DBUG_TRACE;
 
   if (!(key = (char *)share->mem_root.Alloc(MAX_DBKEY_LENGTH)))
@@ -2506,15 +2506,15 @@ bool rename_temporary_table(THD *thd, TABLE *table, const char *db,
    @retval true  Failure (e.g. because thread was killed).
 */
 
-bool wait_while_table_is_used(THD *thd, TABLE *table,
+bool wait_while_table_is_used(THD &thd, TABLE *table,
                               enum ha_extra_function function) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: '%s'  share: %p  db_stat: %u  version: %lu",
                        table->s->table_name.str, table->s, table->db_stat,
                        table->s->version()));
 
-  if (thd->mdl_context.upgrade_shared_lock(table->mdl_ticket, MDL_EXCLUSIVE,
-                                           thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.upgrade_shared_lock(table->mdl_ticket, MDL_EXCLUSIVE,
+                                          thd.variables.lock_wait_timeout))
     return true;
 
   tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, table->s->db.str,
@@ -2541,15 +2541,15 @@ bool wait_while_table_is_used(THD *thd, TABLE *table,
     @retval  false  No error. 'exists' out parameter set accordingly.
 */
 
-static bool check_if_table_exists(THD *thd, Table_ref *table, bool *exists) {
+static bool check_if_table_exists(THD &thd, Table_ref *table, bool *exists) {
   DBUG_TRACE;
 
   *exists = true;
 
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->db, table->table_name, MDL_SHARED));
 
-  if (dd::table_exists(thd->dd_client(), table->db, table->table_name, exists))
+  if (dd::table_exists(thd.dd_client(), table->db, table->table_name, exists))
     return true;  // Error is already reported.
 
   if (*exists) goto end;
@@ -2577,7 +2577,7 @@ class MDL_deadlock_handler : public Internal_error_handler {
   MDL_deadlock_handler(Open_table_context *ot_ctx_arg)
       : m_ot_ctx(ot_ctx_arg), m_is_active(false) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (!m_is_active && sql_errno == ER_LOCK_DEADLOCK) {
@@ -2639,7 +2639,7 @@ class MDL_deadlock_handler : public Internal_error_handler {
   @retval false No error, but perhaps a lock conflict, check mdl_ticket.
 */
 
-static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
+static bool open_table_get_mdl_lock(THD &thd, Open_table_context *ot_ctx,
                                     Table_ref *table_list, uint flags,
                                     MDL_ticket **mdl_ticket) {
   MDL_request *mdl_request = &table_list->mdl_request;
@@ -2675,7 +2675,7 @@ static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
                                 : MDL_SHARED_HIGH_PRIO,
                             MDL_TRANSACTION);
     mdl_request = &new_mdl_request;
-  } else if (thd->variables.low_priority_updates &&
+  } else if (thd.variables.low_priority_updates &&
              mdl_request->type == MDL_SHARED_WRITE &&
              (table_list->lock_descriptor().type == TL_WRITE_DEFAULT ||
               table_list->lock_descriptor().type ==
@@ -2705,7 +2705,7 @@ static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
       To avoid such situation we skip the trouble-making table if
       there is a conflicting lock.
     */
-    if (thd->mdl_context.try_acquire_lock(mdl_request)) return true;
+    if (thd.mdl_context.try_acquire_lock(mdl_request)) return true;
     if (mdl_request->ticket == nullptr) {
       my_error(ER_WARN_I_S_SKIPPED_TABLE, MYF(0), mdl_request->key.db_name(),
                mdl_request->key.name());
@@ -2750,14 +2750,14 @@ static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
     */
     MDL_deadlock_handler mdl_deadlock_handler(ot_ctx);
 
-    thd->push_internal_handler(&mdl_deadlock_handler);
-    thd->mdl_context.set_force_dml_deadlock_weight(ot_ctx->can_back_off());
+    thd.push_internal_handler(&mdl_deadlock_handler);
+    thd.mdl_context.set_force_dml_deadlock_weight(ot_ctx->can_back_off());
 
     bool result =
-        thd->mdl_context.acquire_lock(mdl_request, ot_ctx->get_timeout());
+        thd.mdl_context.acquire_lock(mdl_request, ot_ctx->get_timeout());
 
-    thd->mdl_context.set_force_dml_deadlock_weight(false);
-    thd->pop_internal_handler();
+    thd.mdl_context.set_force_dml_deadlock_weight(false);
+    thd.pop_internal_handler();
 
     if (result && !ot_ctx->can_recover_from_failed_open()) return true;
   }
@@ -2780,7 +2780,7 @@ static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
                   in a deadlock or timeout). Reported.
 */
 
-static bool tdc_wait_for_old_version(THD *thd, const char *db,
+static bool tdc_wait_for_old_version(THD &thd, const char *db,
                                      const char *table_name, ulong wait_timeout,
                                      uint deadlock_weight) {
   TABLE_SHARE *share;
@@ -2807,14 +2807,14 @@ static bool tdc_wait_for_old_version(THD *thd, const char *db,
   @retval  false  view place holder successfully added
 */
 
-bool add_view_place_holder(THD *thd, Table_ref *table_list) {
+static bool add_view_place_holder(THD &thd, Table_ref *table_list) {
   const Prepared_stmt_arena_holder ps_arena_holder(thd);
-  LEX *lex_obj = new (thd->mem_root) st_lex_local;
+  auto *lex_obj = new (thd.mem_root) st_lex_local;
   if (lex_obj == nullptr) return true;
   table_list->set_view_query(lex_obj);
   // Create empty list of view_tables.
   table_list->view_tables =
-      new (thd->mem_root) mem_root_deque<Table_ref *>(thd->mem_root);
+      new (thd.mem_root) mem_root_deque<Table_ref *>(thd.mem_root);
   if (table_list->view_tables == nullptr) return true;
   return false;
 }
@@ -2849,7 +2849,7 @@ bool add_view_place_holder(THD *thd, Table_ref *table_list) {
                 Table_ref::view is set for views).
 */
 
-bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
+bool open_table(THD &thd, Table_ref *table_list, Open_table_context *ot_ctx) {
   TABLE *table = nullptr;
   TABLE_SHARE *share = nullptr;
   const char *key;
@@ -2892,10 +2892,10 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
       on opening the second table in the list.
     */
     if (!strcmp("time_zone", table_list->table_name))
-      thd->killed = THD::KILL_QUERY;
+      thd.killed = THD::KILL_QUERY;
   });
 
-  if (!(flags & MYSQL_OPEN_IGNORE_KILLED) && thd->killed) return true;
+  if (!(flags & MYSQL_OPEN_IGNORE_KILLED) && thd.killed) return true;
 
   /*
     Check if we're trying to take a write lock in a read only transaction.
@@ -2904,7 +2904,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
     to general/slow log would be disabled in read only transactions.
   */
   if (table_list->mdl_request.is_write_lock_request() &&
-      (thd->tx_read_only && !thd->is_cmd_skip_transaction_read_only()) &&
+      (thd.tx_read_only && !thd.is_cmd_skip_transaction_read_only()) &&
       !(flags & (MYSQL_LOCK_LOG_TABLE | MYSQL_OPEN_HAS_MDL_LOCK))) {
     my_error(ER_CANT_EXECUTE_IN_READ_ONLY_TRANSACTION, MYF(0));
     return true;
@@ -2955,18 +2955,18 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
 
     TODO: move this block into a separate function.
   */
-  if (thd->locked_tables_mode && !(flags & MYSQL_OPEN_GET_NEW_TABLE) &&
+  if (thd.locked_tables_mode && !(flags & MYSQL_OPEN_GET_NEW_TABLE) &&
       !(in_LTM(thd) &&
         (table_list->is_system_view || belongs_to_dd_table(table_list) ||
          belongs_to_p_s(table_list)))) {  // Using table locks
     TABLE *best_table = nullptr;
     int best_distance = INT_MIN;
-    for (table = thd->open_tables; table; table = table->next) {
+    for (table = thd.open_tables; table; table = table->next) {
       if (table->s->table_cache_key.length == key_length &&
           !memcmp(table->s->table_cache_key.str, key, key_length)) {
         if (!my_strcasecmp(system_charset_info, table->alias, alias) &&
-            table->query_id != thd->query_id && /* skip tables already used */
-            (thd->locked_tables_mode == LTM_LOCK_TABLES ||
+            table->query_id != thd.query_id && /* skip tables already used */
+            (thd.locked_tables_mode == LTM_LOCK_TABLES ||
              table->query_id == 0)) {
           const int distance = ((int)table->reginfo.lock_type -
                                 (int)table_list->lock_descriptor().type);
@@ -3002,7 +3002,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
     }
     if (best_table) {
       table = best_table;
-      table->query_id = thd->query_id;
+      table->query_id = thd.query_id;
       DBUG_PRINT("info", ("Using locked table"));
       goto reset;
     }
@@ -3015,7 +3015,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
       TABLES breaks metadata locking protocol (potentially can lead
       to deadlocks) it should be disallowed.
     */
-    if (thd->mdl_context.owns_equal_or_stronger_lock(
+    if (thd.mdl_context.owns_equal_or_stronger_lock(
             MDL_key::TABLE, table_list->db, table_list->table_name,
             MDL_SHARED)) {
       /*
@@ -3026,10 +3026,10 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
         should hold shared metadata lock on it).
       */
       const dd::cache::Dictionary_client::Auto_releaser releaser(
-          thd->dd_client());
+          thd.dd_client());
       const dd::View *view = nullptr;
-      if (!thd->dd_client()->acquire(table_list->db, table_list->table_name,
-                                     &view) &&
+      if (!thd.dd_client()->acquire(table_list->db, table_list->table_name,
+                                    &view) &&
           view != nullptr) {
         /*
           If parent_l of the table_list is non null then a merge table
@@ -3061,7 +3061,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
       so we may only end up here if the table did not exist when
       locked tables list was created.
     */
-    if (thd->locked_tables_mode == LTM_PRELOCKED)
+    if (thd.locked_tables_mode == LTM_PRELOCKED)
       my_error(ER_NO_SUCH_TABLE, MYF(0), table_list->db, table_list->alias);
     else
       my_error(ER_TABLE_NOT_LOCKED, MYF(0), alias);
@@ -3103,7 +3103,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
       MDL_request protection_request;
       MDL_deadlock_handler mdl_deadlock_handler(ot_ctx);
 
-      if (thd->global_read_lock.can_acquire_protection()) return true;
+      if (thd.global_read_lock.can_acquire_protection()) return true;
 
       MDL_REQUEST_INIT(&protection_request, MDL_key::GLOBAL, "", "",
                        MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
@@ -3115,11 +3115,11 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
         Prefer this context as a victim in a deadlock when such a deadlock
         can be easily handled by back-off and retry.
       */
-      thd->push_internal_handler(&mdl_deadlock_handler);
-      thd->mdl_context.set_force_dml_deadlock_weight(ot_ctx->can_back_off());
+      thd.push_internal_handler(&mdl_deadlock_handler);
+      thd.mdl_context.set_force_dml_deadlock_weight(ot_ctx->can_back_off());
 
-      bool result = thd->mdl_context.acquire_lock(&protection_request,
-                                                  ot_ctx->get_timeout());
+      bool result = thd.mdl_context.acquire_lock(&protection_request,
+                                                 ot_ctx->get_timeout());
 
       /*
         Unlike in other places where we acquire protection against global read
@@ -3127,8 +3127,8 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
         later in mysql_lock_tables()
       */
 
-      thd->mdl_context.set_force_dml_deadlock_weight(false);
-      thd->pop_internal_handler();
+      thd.mdl_context.set_force_dml_deadlock_weight(false);
+      thd.pop_internal_handler();
 
       if (result) return true;
 
@@ -3137,10 +3137,10 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
 
     if (open_table_get_mdl_lock(thd, ot_ctx, table_list, flags, &mdl_ticket) ||
         mdl_ticket == nullptr) {
-      DEBUG_SYNC(thd, "before_open_table_wait_refresh");
+      DEBUG_SYNC(&thd, "before_open_table_wait_refresh");
       return true;
     }
-    DEBUG_SYNC(thd, "after_open_table_mdl_shared");
+    DEBUG_SYNC(&thd, "after_open_table_mdl_shared");
   } else {
     /*
       Grab reference to the MDL lock ticket that was acquired
@@ -3165,15 +3165,15 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
                      MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL))) {
         MDL_deadlock_handler mdl_deadlock_handler(ot_ctx);
 
-        thd->push_internal_handler(&mdl_deadlock_handler);
+        thd.push_internal_handler(&mdl_deadlock_handler);
 
-        DEBUG_SYNC(thd, "before_upgrading_lock_from_S_to_X_for_create_table");
-        bool wait_result = thd->mdl_context.upgrade_shared_lock(
+        DEBUG_SYNC(&thd, "before_upgrading_lock_from_S_to_X_for_create_table");
+        bool wait_result = thd.mdl_context.upgrade_shared_lock(
             table_list->mdl_request.ticket, MDL_EXCLUSIVE,
-            thd->variables.lock_wait_timeout);
+            thd.variables.lock_wait_timeout);
 
-        thd->pop_internal_handler();
-        DEBUG_SYNC(thd, "after_upgrading_lock_from_S_to_X_for_create_table");
+        thd.pop_internal_handler();
+        DEBUG_SYNC(&thd, "after_upgrading_lock_from_S_to_X_for_create_table");
 
         /* Deadlock or timeout occurred while upgrading the lock. */
         if (wait_result) return true;
@@ -3187,7 +3187,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
     return false;
 
 retry_share : {
-  Table_cache *tc = table_cache_manager.get_cache(thd);
+  auto *tc = table_cache_manager.get_cache(thd);
 
   tc->lock();
 
@@ -3229,8 +3229,8 @@ retry_share : {
         concurrent table flush). So we need to compare version of opened
         tables with version of TABLE object we just have got.
       */
-      if (thd->open_tables &&
-          thd->open_tables->s->version() != share->version()) {
+      if (thd.open_tables &&
+          thd.open_tables->s->version() != share->version()) {
         tc->release_table(thd, table);
         tc->unlock();
         (void)ot_ctx->request_backoff_action(
@@ -3245,8 +3245,8 @@ retry_share : {
     table->file->rebind_psi();
     table->file->ha_extra(HA_EXTRA_RESET_STATE);
 
-    thd->status_var.table_open_cache_hits++;
-    global_aggregated_stats.get_shard(thd->thread_id()).table_open_cache_hits++;
+    thd.status_var.table_open_cache_hits++;
+    global_aggregated_stats.get_shard(thd.thread_id()).table_open_cache_hits++;
     goto table_found;
   } else if (share) {
     /*
@@ -3273,17 +3273,17 @@ retry_share : {
 
   mysql_mutex_lock(&LOCK_open);
 
-  share = get_table_share_with_discover(thd, table_list, key, key_length,
+  share = get_table_share_with_discover(&thd, table_list, key, key_length,
                                         open_secondary_engine, &error);
   if (share == nullptr) {
     mysql_mutex_unlock(&LOCK_open);
     /*
-      If thd->is_error() is not set, we either need discover
+      If thd.is_error() is not set, we either need discover
       (error == 7), or the error was silenced by the prelocking
       handler (error == 0), in which case we should skip this
       table.
     */
-    if (error == 7 && !thd->is_error()) {
+    if (error == 7 && !thd.is_error()) {
       (void)ot_ctx->request_backoff_action(Open_table_context::OT_DISCOVER,
                                            table_list);
     }
@@ -3370,7 +3370,7 @@ share_found:
       MDL_deadlock_handler mdl_deadlock_handler(ot_ctx);
       bool wait_result;
 
-      thd->push_internal_handler(&mdl_deadlock_handler);
+      thd.push_internal_handler(&mdl_deadlock_handler);
 
       /*
         In case of deadlock we would like this thread to be preferred as
@@ -3389,16 +3389,16 @@ share_found:
           tdc_wait_for_old_version(thd, table_list->db, table_list->table_name,
                                    ot_ctx->get_timeout(), deadlock_weight);
 
-      thd->pop_internal_handler();
+      thd.pop_internal_handler();
 
       if (wait_result) return true;
 
-      DEBUG_SYNC(thd, "open_table_before_retry");
+      DEBUG_SYNC(&thd, "open_table_before_retry");
       goto retry_share;
     }
 
-    if (thd->open_tables &&
-        thd->open_tables->s->version() != share->version()) {
+    if (thd.open_tables &&
+        thd.open_tables->s->version() != share->version()) {
       /*
         If the version changes while we're opening the tables,
         we have to back off, close all the tables opened-so-far,
@@ -3415,15 +3415,15 @@ share_found:
 
   mysql_mutex_unlock(&LOCK_open);
 
-  DEBUG_SYNC(thd, "open_table_found_share");
+  DEBUG_SYNC(&thd, "open_table_found_share");
 
   {
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
     const dd::Table *table_def = nullptr;
     if (!(flags & MYSQL_OPEN_NO_NEW_TABLE_IN_SE) &&
-        thd->dd_client()->acquire(share->db.str, share->table_name.str,
-                                  &table_def)) {
+        thd.dd_client()->acquire(share->db.str, share->table_name.str,
+                                 &table_def)) {
       // Error is reported by the dictionary subsystem.
       goto err_lock;
     }
@@ -3445,7 +3445,7 @@ share_found:
              ? 0
              : ((uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE | HA_GET_INDEX |
                        HA_TRY_READ_ONLY))),
-        EXTRA_RECORD, thd->open_options, table, false, table_def);
+        EXTRA_RECORD, thd.open_options, table, false, table_def);
 
     if (error) {
       ::destroy_at(table);
@@ -3462,7 +3462,7 @@ share_found:
                                              table_list);
       goto err_lock;
     } else if (share->crashed) {
-      switch (thd->lex->sql_command) {
+      switch (thd.lex->sql_command) {
         case SQLCOM_ALTER_TABLE:
         case SQLCOM_REPAIR:
         case SQLCOM_CHECK:
@@ -3486,7 +3486,7 @@ share_found:
   }
   {
     /* Add new TABLE object to table cache for this connection. */
-    Table_cache *tc = table_cache_manager.get_cache(thd);
+    auto *tc = table_cache_manager.get_cache(thd);
 
     tc->lock();
 
@@ -3496,8 +3496,8 @@ share_found:
     }
     tc->unlock();
   }
-  thd->status_var.table_open_cache_misses++;
-  global_aggregated_stats.get_shard(thd->thread_id()).table_open_cache_misses++;
+  thd.status_var.table_open_cache_misses++;
+  global_aggregated_stats.get_shard(thd.thread_id()).table_open_cache_misses++;
 
 table_found:
   if (table_list->mdl_request.is_write_lock_request() && table->triggers) {
@@ -3508,25 +3508,25 @@ table_found:
     */
     if (table->triggers->has_load_been_finalized()) {
       // Common case: We've got a TABLE instance with fully ready triggers.
-      thd->status_var.table_open_cache_triggers_hits++;
+      thd.status_var.table_open_cache_triggers_hits++;
       DBUG_PRINT("info", ("table_open_cache_triggers_hits: %llu",
-                          thd->status_var.table_open_cache_triggers_hits));
+                          thd.status_var.table_open_cache_triggers_hits));
     } else {
       /*
         Rare case: We've got either a new TABLE object or a TABLE object
         which was used only by read-only statements so far.
       */
-      thd->status_var.table_open_cache_triggers_misses++;
+      thd.status_var.table_open_cache_triggers_misses++;
       DBUG_PRINT("info", ("table_open_cache_triggers_misses: %llu",
-                          thd->status_var.table_open_cache_triggers_misses));
+                          thd.status_var.table_open_cache_triggers_misses));
       if (table->triggers->finalize_load(thd)) return true;
     }
   }
 
   table->mdl_ticket = mdl_ticket;
 
-  table->next = thd->open_tables; /* Link into simple list */
-  thd->set_open_tables(table);
+  table->next = thd.open_tables; /* Link into simple list */
+  thd.set_open_tables(table);
 
   table->reginfo.lock_type = TL_READ; /* Assume read */
   table->open_for_fk_name = table_list->open_for_fk_name;
@@ -3571,7 +3571,7 @@ reset:
   /* Request a read lock for implicitly opened P_S tables. */
   if (in_LTM(thd) && table_list->table->file->get_lock_type() == F_UNLCK &&
       belongs_to_p_s(table_list)) {
-    table_list->table->file->ha_external_lock(thd, F_RDLCK);
+    table_list->table->file->ha_external_lock(&thd, F_RDLCK);
   }
 
   return false;
@@ -3627,9 +3627,9 @@ TABLE *find_locked_table(TABLE *list, const char *db, const char *table_name) {
            MDL_EXCLUSIVE metadata lock, NULL otherwise.
 */
 
-TABLE *find_table_for_mdl_upgrade(THD *thd, const char *db,
+TABLE *find_table_for_mdl_upgrade(THD &thd, const char *db,
                                   const char *table_name, bool no_error) {
-  TABLE *tab = find_locked_table(thd->open_tables, db, table_name);
+  auto *tab = find_locked_table(thd.open_tables, db, table_name);
 
   if (!tab) {
     if (!no_error) my_error(ER_TABLE_NOT_LOCKED, MYF(0), table_name);
@@ -3642,8 +3642,8 @@ TABLE *find_table_for_mdl_upgrade(THD *thd, const char *db,
     cases don't take a global IX lock in order to be compatible with
     global read lock.
   */
-  if (!thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::GLOBAL, "", "",
-                                                    MDL_INTENTION_EXCLUSIVE)) {
+  if (!thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::GLOBAL, "", "",
+                                                   MDL_INTENTION_EXCLUSIVE)) {
     if (!no_error) my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0), table_name);
     return nullptr;
   }
@@ -3738,7 +3738,7 @@ void assign_new_table_id(TABLE_SHARE *share) {
   @retval  false success, version in Table_ref has been updated
 */
 
-static bool check_and_update_table_version(THD *thd, Table_ref *tables,
+static bool check_and_update_table_version(THD &thd, Table_ref *tables,
                                            TABLE_SHARE *table_share) {
   if (!tables->is_table_ref_id_equal(table_share)) {
     /*
@@ -3779,7 +3779,7 @@ static bool check_and_update_table_version(THD *thd, Table_ref *tables,
   @retval  false success, version in Sroutine_hash_entry has been updated
 */
 
-static bool check_and_update_routine_version(THD *thd, Sroutine_hash_entry *rt,
+static bool check_and_update_routine_version(THD &thd, Sroutine_hash_entry *rt,
                                              sp_head *sp) {
   const int64 spc_version = sp_cache_version();
   /* sp is NULL if there is no such routine. */
@@ -3818,7 +3818,7 @@ static bool check_and_update_routine_version(THD *thd, Sroutine_hash_entry *rt,
    @return false if success, true - otherwise.
 */
 
-static bool tdc_open_view(THD *thd, Table_ref *table_list,
+static bool tdc_open_view(THD &thd, Table_ref *table_list,
                           const char *cache_key, size_t cache_key_length) {
   TABLE_SHARE *share;
 
@@ -3868,7 +3868,7 @@ static bool tdc_open_view(THD *thd, Table_ref *table_list,
    HEAP table's content was emptied implicitly.
 */
 
-static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry) {
+static bool open_table_entry_fini(THD &thd, TABLE_SHARE *share, TABLE *entry) {
   /*
     If we are here, there was no fatal error (but error may be still
     uninitialized).
@@ -3880,7 +3880,7 @@ static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry) {
     is not expected to be invoked when fetching I_S table statistics.
   */
   if (unlikely(entry->file->implicit_emptied) &&
-      (!thd->lex || !thd->lex->m_IS_table_stats.is_reading_stats_by_open())) {
+      (!thd.lex || !thd.lex->m_IS_table_stats.is_reading_stats_by_open())) {
     entry->file->implicit_emptied = false;
     if (mysql_bin_log.is_open()) {
       bool result = false;
@@ -3912,16 +3912,16 @@ static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry) {
       new_thd.thread_stack = (char *)&thd;
       new_thd.set_new_thread_id();
       new_thd.store_globals();
-      new_thd.set_db(thd->db());
+      new_thd.set_db(thd.db());
       new_thd.variables.gtid_next.set_automatic();
-      Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
-      thd_manager->add_thd(&new_thd);
+      auto *thd_manager = Global_THD_manager::get_instance();
+      thd_manager->add_thd(new_thd);
       result = mysql_bin_log.write_stmt_directly(
-          &new_thd, temp_buf.c_ptr_safe(), temp_buf.length(), SQLCOM_TRUNCATE);
+          new_thd, temp_buf.c_ptr_safe(), temp_buf.length(), SQLCOM_TRUNCATE);
       new_thd.restore_globals();
-      thd->store_globals();
+      thd.store_globals();
       new_thd.release_resources();
-      thd_manager->remove_thd(&new_thd);
+      thd_manager->remove_thd(new_thd);
       return result;
     }
   }
@@ -3932,7 +3932,7 @@ static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry) {
    Auxiliary routine which is used for performing automatic table repair.
 */
 
-static bool auto_repair_table(THD *thd, Table_ref *table_list) {
+static bool auto_repair_table(THD &thd, Table_ref *table_list) {
   const char *cache_key;
   size_t cache_key_length;
   TABLE_SHARE *share;
@@ -3941,7 +3941,7 @@ static bool auto_repair_table(THD *thd, Table_ref *table_list) {
 
   cache_key_length = get_table_def_key(table_list, &cache_key);
 
-  thd->clear_error();
+  thd.clear_error();
 
   mysql_mutex_lock(&LOCK_open);
 
@@ -3967,15 +3967,15 @@ static bool auto_repair_table(THD *thd, Table_ref *table_list) {
                             EXTRA_RECORD, ha_open_options | HA_OPEN_FOR_REPAIR,
                             entry, false, nullptr) ||
       !entry->file ||
-      (entry->file->is_crashed() && entry->file->ha_check_and_repair(thd))) {
+      (entry->file->is_crashed() && entry->file->ha_check_and_repair(&thd))) {
     /* Give right error message */
-    thd->clear_error();
+    thd.clear_error();
     my_error(ER_NOT_KEYFILE, MYF(0), share->table_name.str);
     LogErr(ERROR_LEVEL, ER_FAILED_TO_REPAIR_TABLE, share->db.str,
            share->table_name.str);
     if (entry->file) closefrm(entry, false);
   } else {
-    thd->clear_error();  // Clear error message
+    thd.clear_error();  // Clear error message
     closefrm(entry, false);
     result = false;
   }
@@ -4008,7 +4008,7 @@ end_unlock:
 
 class Fix_row_type_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     return sql_errno == ER_GET_ERRNO && my_errno() == HA_ERR_ROW_FORMAT_CHANGED;
@@ -4019,11 +4019,11 @@ class Fix_row_type_error_handler : public Internal_error_handler {
   Auxiliary routine for automatically updating row format for the table.
 */
 
-static bool fix_row_type(THD *thd, Table_ref *table_list) {
+static bool fix_row_type(THD &thd, Table_ref *table_list) {
   const char *cache_key;
   const size_t cache_key_length = get_table_def_key(table_list, &cache_key);
 
-  thd->clear_error();
+  thd.clear_error();
 
   TABLE_SHARE *share;
 
@@ -4035,12 +4035,12 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
     MUTEX_LOCK(lock_open_guard, &LOCK_open);
 
     No_such_table_error_handler no_such_table_handler;
-    thd->push_internal_handler(&no_such_table_handler);
+    thd.push_internal_handler(&no_such_table_handler);
 
     share = get_table_share(thd, table_list->db, table_list->table_name,
                             cache_key, cache_key_length, true);
 
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
 
     if (!share) {
       /*
@@ -4069,9 +4069,9 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
   }
 
   int error = 0;
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire_for_modification(
+  if (thd.dd_client()->acquire_for_modification(
           share->db.str, share->table_name.str, &table_def))
     error = 1;
 
@@ -4081,7 +4081,7 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
     Silence expected HA_ERR_ROW_FORMAT_CHANGED errors.
   */
   Fix_row_type_error_handler err_handler;
-  thd->push_internal_handler(&err_handler);
+  thd.push_internal_handler(&err_handler);
 
   TABLE tmp_table;
   if (error == 0)
@@ -4091,16 +4091,16 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
                                   EXTRA_RECORD, ha_open_options, &tmp_table,
                                   false, table_def);
 
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   if (error == 8) {
-    const Disable_autocommit_guard autocommit_guard(thd);
+    const Disable_autocommit_guard autocommit_guard(&thd);
     HA_CREATE_INFO create_info;
     create_info.row_type = share->row_type;
     create_info.table_options = share->db_options_in_use;
 
     handler *file = get_new_handler(share, share->m_part_info != nullptr,
-                                    thd->mem_root, share->db_type());
+                                    thd.mem_root, share->db_type());
     if (file != nullptr) {
       const row_type correct_row_type = file->get_real_row_type(&create_info);
       bool result = dd::fix_row_type(thd, table_def, correct_row_type);
@@ -4131,16 +4131,16 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
 
 /** Open_table_context */
 
-Open_table_context::Open_table_context(THD *thd, uint flags)
+Open_table_context::Open_table_context(THD &thd, uint flags)
     : m_thd(thd),
       m_failed_table(nullptr),
-      m_start_of_statement_svp(thd->mdl_context.mdl_savepoint()),
+      m_start_of_statement_svp(thd.mdl_context.mdl_savepoint()),
       m_timeout(flags & MYSQL_LOCK_IGNORE_TIMEOUT
                     ? LONG_TIMEOUT
-                    : thd->variables.lock_wait_timeout),
+                    : thd.variables.lock_wait_timeout),
       m_flags(flags),
       m_action(OT_NO_ACTION),
-      m_has_locks(thd->mdl_context.has_locks()),
+      m_has_locks(thd.mdl_context.has_locks()),
       m_has_protection_against_grl(false) {}
 
 /**
@@ -4215,7 +4215,7 @@ bool Open_table_context::request_backoff_action(
   if ((action_arg == OT_BACKOFF_AND_RETRY || action_arg == OT_FIX_ROW_TYPE) &&
       (has_commit_order_manager(m_thd) || m_has_locks)) {
     my_error(ER_LOCK_DEADLOCK, MYF(0));
-    m_thd->mark_transaction_to_rollback(true);
+    m_thd.mark_transaction_to_rollback(true);
     return true;
   }
   /*
@@ -4225,7 +4225,7 @@ bool Open_table_context::request_backoff_action(
   if (table) {
     assert(action_arg == OT_DISCOVER || action_arg == OT_REPAIR ||
            action_arg == OT_FIX_ROW_TYPE);
-    m_failed_table = new (m_thd->mem_root)
+    m_failed_table = new (m_thd.mem_root)
         Table_ref(table->db, table->db_length, table->table_name,
                   table->table_name_length, table->alias, TL_WRITE);
     if (m_failed_table == nullptr) return true;
@@ -4241,11 +4241,11 @@ bool Open_table_context::request_backoff_action(
 */
 class MDL_deadlock_discovery_repair_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *thd, uint sql_errno, const char *,
+  bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_LOCK_DEADLOCK) {
-      thd->mark_transaction_to_rollback(true);
+      thd.mark_transaction_to_rollback(true);
     }
     /*
       We have marked this transaction to rollback. Return false to allow
@@ -4267,7 +4267,7 @@ class MDL_deadlock_discovery_repair_handler : public Internal_error_handler {
 
 bool Open_table_context::recover_from_failed_open() {
   if (m_action == OT_REPAIR) {
-    DEBUG_SYNC(m_thd, "recover_ot_repair");
+    DEBUG_SYNC(&m_thd, "recover_ot_repair");
   }
 
   /*
@@ -4290,7 +4290,7 @@ bool Open_table_context::recover_from_failed_open() {
   /*
     Install error handler to mark transaction to rollback on DEADLOCK error.
   */
-  m_thd->push_internal_handler(&handler);
+  m_thd.push_internal_handler(&handler);
 
   /* Execute the action. */
   switch (m_action) {
@@ -4311,14 +4311,14 @@ bool Open_table_context::recover_from_failed_open() {
         break;
       }
 
-      m_thd->get_stmt_da()->reset_condition_info(m_thd);
-      m_thd->clear_error();  // Clear error message
+      m_thd.get_stmt_da()->reset_condition_info(m_thd);
+      m_thd.clear_error();  // Clear error message
       /*
         Rollback to start of the current statement to release exclusive lock
         on table which was discovered but preserve locks from previous
         statements in current transaction.
       */
-      m_thd->mdl_context.rollback_to_savepoint(start_of_statement_svp());
+      m_thd.mdl_context.rollback_to_savepoint(start_of_statement_svp());
       break;
     }
     case OT_REPAIR: {
@@ -4335,7 +4335,7 @@ bool Open_table_context::recover_from_failed_open() {
         on table which was discovered but preserve locks from previous
         statements in current transaction.
       */
-      m_thd->mdl_context.rollback_to_savepoint(start_of_statement_svp());
+      m_thd.mdl_context.rollback_to_savepoint(start_of_statement_svp());
       break;
     }
     case OT_FIX_ROW_TYPE: {
@@ -4349,9 +4349,9 @@ bool Open_table_context::recover_from_failed_open() {
         is START TRANSACTION WITH CONSISTENT SNAPSHOT). Hence explicit check
         for active transaction.
       */
-      assert(!m_thd->mdl_context.has_locks());
+      assert(!m_thd.mdl_context.has_locks());
 
-      if (m_thd->in_active_multi_stmt_transaction()) {
+      if (m_thd.in_active_multi_stmt_transaction()) {
         my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
         result = true;
         break;
@@ -4363,13 +4363,13 @@ bool Open_table_context::recover_from_failed_open() {
 
       result = fix_row_type(m_thd, m_failed_table);
 
-      m_thd->mdl_context.release_transactional_locks();
+      m_thd.mdl_context.release_transactional_locks();
       break;
     }
     default:
       assert(0);
   }
-  m_thd->pop_internal_handler();
+  m_thd.pop_internal_handler();
   /*
     Reset the pointers to conflicting MDL request and the
     Table_ref element, set when we need auto-discovery or repair,
@@ -4427,7 +4427,7 @@ bool Open_table_context::recover_from_failed_open() {
           when reading data from the table.
 */
 
-thr_lock_type read_lock_type_for_table(THD *thd,
+thr_lock_type read_lock_type_for_table(THD &thd,
                                        Query_tables_list *prelocking_ctx,
                                        Table_ref *table_list,
                                        bool routine_modifies_data) {
@@ -4438,13 +4438,13 @@ thr_lock_type read_lock_type_for_table(THD *thd,
     be cleared before executing sub-statement. So instead we have to look
     at THD::variables::sql_log_bin member.
   */
-  const bool log_on = mysql_bin_log.is_open() && thd->variables.sql_log_bin;
+  const bool log_on = mysql_bin_log.is_open() && thd.variables.sql_log_bin;
 
   /*
     When we do not write to binlog or when we use row based replication,
     it is safe to use a weaker lock.
   */
-  if (log_on == false || thd->variables.binlog_format == BINLOG_FORMAT_ROW)
+  if (log_on == false || thd.variables.binlog_format == BINLOG_FORMAT_ROW)
     return TL_READ;
 
   if ((table_list->table->s->table_category == TABLE_CATEGORY_LOG) ||
@@ -4462,15 +4462,15 @@ thr_lock_type read_lock_type_for_table(THD *thd,
     table_list objects when routine_modifies_data is false.
   */
   if (table_list->prelocking_placeholder &&
-      (routine_modifies_data || thd->in_lock_tables))
+      (routine_modifies_data || thd.in_lock_tables))
     return TL_READ_NO_INSERT;
 
-  if (thd->locked_tables_mode > LTM_LOCK_TABLES) return TL_READ_NO_INSERT;
+  if (thd.locked_tables_mode > LTM_LOCK_TABLES) return TL_READ_NO_INSERT;
 
   return TL_READ;
 }
 
-bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
+bool add_fk_tables_to_table_list(THD &thd, Table_ref ***query_tables_last_ptr,
                                  const char *db_name, size_t db_length,
                                  const char *table_name, size_t table_length,
                                  const char *fk_name, bool cascade,
@@ -4479,8 +4479,8 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
   if (!is_sql_fk_checks_enabled(thd)) return false;
 
   const Prepared_stmt_arena_holder ps_holder(thd);
-  char *db_str = strmake_root(thd->mem_root, db_name, db_length);
-  char *tbl_str = strmake_root(thd->mem_root, table_name, table_length);
+  auto *db_str = strmake_root(thd.mem_root, db_name, db_length);
+  auto *tbl_str = strmake_root(thd.mem_root, table_name, table_length);
   if (nullptr == db_str || nullptr == tbl_str) return true;  // OOM
 
   if (lower_case_table_names == 2) {
@@ -4495,15 +4495,15 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
                 db_str, tbl_str, fk_name));
 
     // Tables locked under lock table mode need not be added again.
-    if (thd->locked_tables_mode == LTM_LOCK_TABLES) {
+    if (thd.locked_tables_mode == LTM_LOCK_TABLES) {
       if (!cascade) {
-        if (!thd->mdl_context.owns_equal_or_stronger_lock(
+        if (!thd.mdl_context.owns_equal_or_stronger_lock(
                 MDL_key::TABLE, db_str, tbl_str, MDL_SHARED_READ_ONLY)) {
           my_error(ER_TABLE_NOT_LOCKED, MYF(0), tbl_str);
           return true;
         }
       } else {
-        if (!thd->mdl_context.owns_equal_or_stronger_lock(
+        if (!thd.mdl_context.owns_equal_or_stronger_lock(
                 MDL_key::TABLE, db_str, tbl_str, MDL_SHARED_NO_READ_WRITE)) {
           my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0), tbl_str);
           return true;
@@ -4516,8 +4516,8 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
   DBUG_PRINT("fk", ("add_fk_tables_to_table_list:Table %s.%s for foreign key "
                     "%s not found. lock:%d",
                     db_name, table_name, fk_name, lock_type));
-  Table_ref *table =
-      new (thd->mem_root) Table_ref(db_str, tbl_str, lock_type, mdl_type);
+  auto *table =
+      new (thd.mem_root) Table_ref(db_str, tbl_str, lock_type, mdl_type);
   if (nullptr == table) return true;  // OOM
 
   table->is_system_view = false;
@@ -4557,7 +4557,7 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
                                 required, not changed otherwise.
   @return  false on success, true on error.
 */
-static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
+static bool process_table_fks(THD &thd, Query_tables_list *prelocking_ctx,
                               TABLE_SHARE *share, bool is_insert,
                               bool is_update, bool is_delete,
                               Table_ref *belong_to_view,
@@ -4581,24 +4581,25 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
     Therefore we need to normalize/lowercase these names while prelocking
     set key is constructing from them.
   */
-  const bool normalize_db_names = (lower_case_table_names == 2);
-  const Sp_name_normalize_type name_normalize_type =
+  const auto normalize_db_names = (lower_case_table_names == 2);
+  const auto name_normalize_type =
       (lower_case_table_names == 2) ? Sp_name_normalize_type::LOWERCASE_NAME
                                     : Sp_name_normalize_type::LEAVE_AS_IS;
-  bool is_lock_table_cmd = (prelocking_ctx->sql_command == SQLCOM_LOCK_TABLES);
+  const auto is_lock_table_cmd =
+      (prelocking_ctx->sql_command == SQLCOM_LOCK_TABLES);
 
   if (is_insert || (is_update_on_child && is_update)) {
-    for (TABLE_SHARE_FOREIGN_KEY_INFO *fk = share->foreign_key;
+    for (auto *fk = share->foreign_key;
          fk < share->foreign_key + share->foreign_keys; ++fk) {
       if (!is_sql_fk_checks_enabled(thd)) {
         (void)sp_add_used_routine(
-            prelocking_ctx, thd->stmt_arena,
+            prelocking_ctx, thd.stmt_arena,
             Sroutine_hash_entry::FK_TABLE_ROLE_PARENT_CHECK,
             fk->referenced_table_db.str, fk->referenced_table_db.length,
             fk->referenced_table_name.str, fk->referenced_table_name.length,
             normalize_db_names, name_normalize_type, false, belong_to_view);
       } else {
-        bool is_self_ref_key =
+        const auto is_self_ref_key =
             my_strcasecmp(table_alias_charset, share->db.str,
                           fk->referenced_table_db.str) == 0 &&
             my_strcasecmp(table_alias_charset, share->table_name.str,
@@ -4607,7 +4608,7 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
           // In case of self-referencing key, another table handle
           // for the same table will be opened during check_all_XXX_fk_ref()
           // during multi level delete cascade.
-          enum_mdl_type mdl_type = MDL_SHARED_READ;
+          auto mdl_type = MDL_SHARED_READ;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_READ_ONLY;
           ret = add_fk_tables_to_table_list(
               thd, &prelocking_ctx->query_tables_last,
@@ -4622,10 +4623,10 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
   if (ret) return ret;
 
   if (is_update || is_delete) {
-    for (TABLE_SHARE_FOREIGN_KEY_PARENT_INFO *fk_p = share->foreign_key_parent;
+    for (auto *fk_p = share->foreign_key_parent;
          fk_p < share->foreign_key_parent + share->foreign_key_parents;
          ++fk_p) {
-      bool is_self_ref_key =
+      const auto is_self_ref_key =
           my_strcasecmp(table_alias_charset, share->db.str,
                         fk_p->referencing_table_db.str) == 0 &&
           my_strcasecmp(table_alias_charset, share->table_name.str,
@@ -4638,14 +4639,14 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
             fk_p->delete_rule == dd::Foreign_key::RULE_RESTRICT))) {
         if (!is_sql_fk_checks_enabled(thd)) {
           (void)sp_add_used_routine(
-              prelocking_ctx, thd->stmt_arena,
+              prelocking_ctx, thd.stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_CHECK,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, normalize_db_names,
               name_normalize_type, false, belong_to_view);
         } else if (!is_self_ref_key) {
-          enum_mdl_type mdl_type = MDL_SHARED_READ;
+          auto mdl_type = MDL_SHARED_READ;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_READ_ONLY;
           ret = add_fk_tables_to_table_list(
               thd, &prelocking_ctx->query_tables_last,
@@ -4666,16 +4667,16 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
             fk_p->delete_rule == dd::Foreign_key::RULE_SET_DEFAULT))) {
         if (!is_sql_fk_checks_enabled(thd)) {
           (void)sp_add_used_routine(
-              prelocking_ctx, thd->stmt_arena,
+              prelocking_ctx, thd.stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_UPDATE,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, normalize_db_names,
               name_normalize_type, false, belong_to_view);
         } else if (!is_self_ref_key) {
-          enum_mdl_type mdl_type = MDL_SHARED_WRITE;
+          auto mdl_type = MDL_SHARED_WRITE;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_NO_READ_WRITE;
-          uint8 dml_action =
+          const auto dml_action =
               static_cast<uint8>(1 << static_cast<int>(TRG_EVENT_UPDATE));
           ret = add_fk_tables_to_table_list(
               thd, &prelocking_ctx->query_tables_last,
@@ -4690,16 +4691,16 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
       if (is_delete && fk_p->delete_rule == dd::Foreign_key::RULE_CASCADE) {
         if (!is_sql_fk_checks_enabled(thd)) {
           (void)sp_add_used_routine(
-              prelocking_ctx, thd->stmt_arena,
+              prelocking_ctx, thd.stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_DELETE,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, normalize_db_names,
               name_normalize_type, false, belong_to_view);
         } else if (!is_self_ref_key) {
-          enum_mdl_type mdl_type = MDL_SHARED_WRITE;
+          auto mdl_type = MDL_SHARED_WRITE;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_NO_READ_WRITE;
-          uint8 dml_action =
+          const auto dml_action =
               static_cast<uint8>(1 << static_cast<int>(TRG_EVENT_DELETE));
           ret = add_fk_tables_to_table_list(
               thd, &prelocking_ctx->query_tables_last,
@@ -4712,7 +4713,7 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
       }
     }
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   return ret;
 }
 
@@ -4794,17 +4795,17 @@ static bool open_and_process_routine(
         DEBUG_SYNC(thd, "after_shared_lock_pname");
 
         /* Ensures the routine is up-to-date and cached, if exists. */
-        if (sp_cache_routine(thd, rt, has_prelocking_list, &sp)) return true;
+        if (sp_cache_routine(*thd, rt, has_prelocking_list, &sp)) return true;
 
         /* Remember the version of the routine in the parse tree. */
-        if (check_and_update_routine_version(thd, rt, sp)) return true;
+        if (check_and_update_routine_version(*thd, rt, sp)) return true;
 
         /* 'sp' is NULL when there is no such routine. */
         if (sp) {
           *routine_modifies_data = sp->modifies_data();
 
           if (!has_prelocking_list)
-            prelocking_strategy->handle_routine(thd, prelocking_ctx, rt, sp,
+            prelocking_strategy->handle_routine(*thd, prelocking_ctx, rt, sp,
                                                 need_prelocking);
         }
       } else {
@@ -4814,7 +4815,7 @@ static bool open_and_process_routine(
           Validating routine version is unnecessary, since CALL
           does not affect the prepared statement prelocked list.
         */
-        if (sp_cache_routine(thd, rt, false, &sp)) return true;
+        if (sp_cache_routine(*thd, rt, false, &sp)) return true;
       }
     } break;
     case Sroutine_hash_entry::TRIGGER:
@@ -4963,8 +4964,7 @@ static bool open_and_process_routine(
           TODO: Perhaps we should give it a try as it can be more
                 scalability friendly.
         */
-        Table_cache *tc = table_cache_manager.get_cache(thd);
-        TABLE *table;
+        auto *tc = table_cache_manager.get_cache(*thd);
         TABLE_SHARE *share;
 
         tc->lock();
@@ -4974,8 +4974,8 @@ static bool open_and_process_routine(
           since we won't use it for an update operation, but only
           to get the TABLE_SHARE.
         */
-        table = tc->get_table(thd, rt->part_mdl_key(),
-                              rt->part_mdl_key_length(), false, &share);
+        auto *table = tc->get_table(*thd, rt->part_mdl_key(),
+                                    rt->part_mdl_key_length(), false, &share);
 
         if (table) {
           assert(table->s == share);
@@ -5017,7 +5017,7 @@ static bool open_and_process_routine(
           thd->push_internal_handler(&no_such_table_handler);
 
           mysql_mutex_lock(&LOCK_open);
-          share = get_table_share(thd, rt->db(), rt->name(), rt->part_mdl_key(),
+          share = get_table_share(*thd, rt->db(), rt->name(), rt->part_mdl_key(),
                                   rt->part_mdl_key_length(), true);
           mysql_mutex_unlock(&LOCK_open);
 
@@ -5045,14 +5045,14 @@ static bool open_and_process_routine(
             release_table_share(share);
             mysql_mutex_unlock(&LOCK_open);
 
-            if (ask_to_reprepare(thd)) return true;
+            if (ask_to_reprepare(*thd)) return true;
 
             break;  // Jump out switch without error.
           }
         }
 
         auto release_table_lambda = [thd](TABLE *tab) {
-          release_or_close_table(thd, tab);
+          release_or_close_table(*thd, tab);
         };
         std::unique_ptr<TABLE, decltype(release_table_lambda)>
             release_table_guard(table, release_table_lambda);
@@ -5085,7 +5085,7 @@ static bool open_and_process_routine(
             previous execution of the prepared statement, and it is
             unacceptable for this SQLCOM.
           */
-          if (ask_to_reprepare(thd)) return true;
+          if (ask_to_reprepare(*thd)) return true;
           /* Always maintain the latest cache version. */
           rt->m_cache_version = share_version;
         }
@@ -5094,7 +5094,7 @@ static bool open_and_process_routine(
           If the child may be affected by update/delete and is in a read only
           schema, we must reject the statement.
         */
-        if (check_schema_readonly(thd, rt->db())) {
+        if (check_schema_readonly(*thd, rt->db())) {
           my_error(ER_SCHEMA_READ_ONLY, MYF(0), rt->db());
           return true;
         }
@@ -5107,7 +5107,7 @@ static bool open_and_process_routine(
 
           DBUG_PRINT("fk",
                      ("process_table_fks called:%s", share->table_name.str));
-          if (process_table_fks(thd, prelocking_ctx, share, false, is_update,
+          if (process_table_fks(*thd, prelocking_ctx, share, false, is_update,
                                 is_delete, rt->belong_to_view, false,
                                 need_prelocking))
             return true;
@@ -5142,7 +5142,7 @@ static bool open_and_process_routine(
   @retval  true   Error, reported unless there is a chance to recover from it.
 */
 
-static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
+static bool open_and_process_table(THD &thd, LEX *lex, Table_ref *const tables,
                                    uint *counter,
                                    Prelocking_strategy *prelocking_strategy,
                                    bool has_prelocking_list,
@@ -5150,7 +5150,7 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
   bool error = false;
   bool safe_to_ignore_table = false;
   DBUG_TRACE;
-  DEBUG_SYNC(thd, "open_and_process_table");
+  DEBUG_SYNC(&thd, "open_and_process_table");
 
   /*
     Ignore placeholders for unnamed derived tables, as they are fully resolved
@@ -5225,7 +5225,7 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
       that table.
     */
     No_such_table_error_handler no_such_table_handler;
-    thd->push_internal_handler(&no_such_table_handler);
+    thd.push_internal_handler(&no_such_table_handler);
 
     /*
       We're opening a table from the prelocking list.
@@ -5254,9 +5254,9 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
 
     if (!error && !tables->table) error = open_table(thd, tables, ot_ctx);
 
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     safe_to_ignore_table = no_such_table_handler.safely_trapped_errors();
-  } else if (tables->parent_l && (thd->open_options & HA_OPEN_FOR_REPAIR)) {
+  } else if (tables->parent_l && (thd.open_options & HA_OPEN_FOR_REPAIR)) {
     /*
       Also fail silently for underlying tables of a MERGE table if this
       table is opened for CHECK/REPAIR TABLE statement. This is needed
@@ -5264,12 +5264,12 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
       CHECK/REPAIR TABLE output.
     */
     Repair_mrg_table_error_handler repair_mrg_table_handler;
-    thd->push_internal_handler(&repair_mrg_table_handler);
+    thd.push_internal_handler(&repair_mrg_table_handler);
 
     error = open_temporary_table(thd, tables);
     if (!error && !tables->table) error = open_table(thd, tables, ot_ctx);
 
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     safe_to_ignore_table = repair_mrg_table_handler.safely_trapped_errors();
   } else {
     if (tables->parent_l) {
@@ -5335,10 +5335,10 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
     tables which are only read, we do below checks only if table is going
     to be changed.
   */
-  if (thd->locked_tables_mode <= LTM_LOCK_TABLES && !has_prelocking_list &&
+  if (thd.locked_tables_mode <= LTM_LOCK_TABLES && !has_prelocking_list &&
       tables->lock_descriptor().type >= TL_WRITE_ALLOW_WRITE) {
     bool need_prelocking = false;
-    Table_ref **save_query_tables_last = lex->query_tables_last;
+    auto **save_query_tables_last = lex->query_tables_last;
     /*
       Extend statement's table list and the prelocking set with
       tables and routines according to the current prelocking
@@ -5383,10 +5383,10 @@ process_view_routines:
     Again we may need cache all routines used by this view and add
     tables used by them to table list.
   */
-  if (tables->is_view() && thd->locked_tables_mode <= LTM_LOCK_TABLES &&
+  if (tables->is_view() && thd.locked_tables_mode <= LTM_LOCK_TABLES &&
       !has_prelocking_list) {
     bool need_prelocking = false;
-    Table_ref **save_query_tables_last = lex->query_tables_last;
+    auto **save_query_tables_last = lex->query_tables_last;
 
     error =
         prelocking_strategy->handle_view(thd, lex, tables, &need_prelocking);
@@ -5431,10 +5431,10 @@ struct schema_key_equal {
     @retval 0    Everything is fine
     @retval !=0  Error in the outcome of the hook.
  */
-int run_before_dml_hook(THD *thd) {
+int run_before_dml_hook(THD &thd) {
   int out_value = 0;
 
-  TX_TRACKER_GET(tst);
+  TX_TRACKER_GET(thd, tst);
 
   /*
     Track this as DML only if it hasn't already been identified as DDL.
@@ -5457,7 +5457,7 @@ int run_before_dml_hook(THD *thd) {
   else
     tst = nullptr;
 
-  (void)RUN_HOOK(transaction, before_dml, (thd, out_value));
+  (void)RUN_HOOK(transaction, before_dml, (&thd, out_value));
 
   if (out_value) {
     if (tst != nullptr) tst->clear_trx_state(thd, TX_STMT_DML);
@@ -5504,7 +5504,7 @@ static inline bool is_temporary_table_being_opened(const Table_ref *table) {
   @retval true   Failure (e.g. connection was killed)
   @retval false  Success.
 */
-bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
+bool get_and_lock_tablespace_names(THD &thd, Table_ref *tables_start,
                                    Table_ref *tables_end,
                                    ulong lock_wait_timeout, uint flags) {
   // If this is a DISCARD or IMPORT TABLESPACE command (indicated by
@@ -5513,14 +5513,14 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
   // do not lock.  We also skip this phase if we are within the
   // context of a FLUSH TABLE WITH READ LOCK or FLUSH TABLE FOR EXPORT
   // statement, indicated by the MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK flag.
-  if (flags & MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK || thd_tablespace_op(thd))
+  if (flags & MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK || thd_tablespace_op(&thd))
     return false;
 
   // Add tablespace names used under partition/subpartition definitions.
   Tablespace_hash_set tablespace_set(PSI_INSTRUMENT_ME);
-  if ((thd->lex->sql_command == SQLCOM_CREATE_TABLE ||
-       thd->lex->sql_command == SQLCOM_ALTER_TABLE) &&
-      fill_partition_tablespace_names(thd->work_part_info, &tablespace_set))
+  if ((thd.lex->sql_command == SQLCOM_CREATE_TABLE ||
+       thd.lex->sql_command == SQLCOM_ALTER_TABLE) &&
+      fill_partition_tablespace_names(thd.work_part_info, &tablespace_set))
     return true;
 
   // The first step is to loop over the tables, make sure we have
@@ -5567,7 +5567,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
       if (table->open_strategy != Table_ref::OPEN_FOR_CREATE) {
         // Assert that we have an MDL lock on the table name. Needed to read
         // the dictionary safely.
-        assert(thd->mdl_context.owns_equal_or_stronger_lock(
+        assert(thd.mdl_context.owns_equal_or_stronger_lock(
             MDL_key::TABLE, table->db, table->table_name, MDL_SHARED));
 
         /*
@@ -5587,7 +5587,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
     over the names and acquire IX locks on each of them.
   */
 
-  if (thd->lex->sql_command == SQLCOM_DROP_DB) {
+  if (thd.lex->sql_command == SQLCOM_DROP_DB) {
     /*
       In case of DROP DATABASE we might have to lock many thousands of
       tablespaces in extreme cases. Ensure that we don't hold memory used
@@ -5601,7 +5601,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
       return true;
   } else {
     if (lock_tablespace_names(thd, &tablespace_set, lock_wait_timeout,
-                              thd->mem_root))
+                              thd.mem_root))
       return true;
   }
 
@@ -5633,7 +5633,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
   @retval false  Success.
   @retval true   Failure (e.g. connection was killed)
 */
-bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
+bool lock_table_names(THD &thd, Table_ref *tables_start, Table_ref *tables_end,
                       ulong lock_wait_timeout, uint flags,
                       Prealloced_array<MDL_request *, 1> *schema_reqs) {
   MDL_request_list mdl_requests;
@@ -5655,8 +5655,8 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
     exclusive locks on target table names, after checking that tables
     renamed are properly locked.
   */
-  assert(!thd->locked_tables_mode ||
-         thd->lex->sql_command == SQLCOM_RENAME_TABLE);
+  assert(!thd.locked_tables_mode ||
+         thd.lex->sql_command == SQLCOM_RENAME_TABLE);
 
   // Phase 1: Iterate over tables, collect set of unique schema names, and
   //          construct a list of requests for table MDL locks.
@@ -5680,7 +5680,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
         with requested MDL_SHARED_READ_ONLY lock. For example, such use case
         takes place when FLUSH PRIVILEGES executed.
       */
-      if (thd->lex->sql_command != SQLCOM_LOCK_TABLES &&
+      if (thd.lex->sql_command != SQLCOM_LOCK_TABLES &&
           table->mdl_request.type != MDL_SHARED_READ_ONLY)
         acquire_backup_lock = true;
     }
@@ -5688,7 +5688,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
     if (table->mdl_request.type != MDL_SHARED_READ_ONLY) {
       /* Write lock on normal tables is not allowed in a read only transaction.
        */
-      if (thd->tx_read_only) {
+      if (thd.tx_read_only) {
         my_error(ER_CANT_EXECUTE_IN_READ_ONLY_TRANSACTION, MYF(0));
         return true;
       }
@@ -5710,7 +5710,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
       schemas.
     */
     for (const Table_ref *table_l : schema_set) {
-      MDL_request *schema_request = new (thd->mem_root) MDL_request;
+      MDL_request *schema_request = new (thd.mem_root) MDL_request;
       if (schema_request == nullptr) return true;
       MDL_REQUEST_INIT(schema_request, MDL_key::SCHEMA, table_l->db, "",
                        MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
@@ -5724,7 +5724,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
         by acquiring global intention exclusive lock with statement
         duration.
       */
-      if (thd->global_read_lock.can_acquire_protection()) return true;
+      if (thd.global_read_lock.can_acquire_protection()) return true;
       MDL_REQUEST_INIT(&global_request, MDL_key::GLOBAL, "", "",
                        MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
       mdl_requests.push_front(&global_request);
@@ -5738,7 +5738,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
   }
 
   // Phase 3: Acquire the locks which have been requested so far.
-  if (thd->mdl_context.acquire_locks(&mdl_requests, lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests, lock_wait_timeout))
     return true;
 
   /*
@@ -5754,7 +5754,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
     return true;
 
   // Check schema read only for all schemas.
-  for (const Table_ref *table_l : schema_set)
+  for (const auto *table_l : schema_set)
     if (check_schema_readonly(thd, table_l->db)) return true;
 
   /*
@@ -5781,13 +5781,11 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
   @retval true   Failure (e.g. connection was killed)
 */
 
-static bool open_tables_check_upgradable_mdl(THD *thd, Table_ref *tables_start,
+static bool open_tables_check_upgradable_mdl(THD &thd, Table_ref *tables_start,
                                              Table_ref *tables_end) {
-  Table_ref *table;
+  assert(thd.locked_tables_mode);
 
-  assert(thd->locked_tables_mode);
-
-  for (table = tables_start; table && table != tables_end;
+  for (auto *table = tables_start; table && table != tables_end;
        table = table->next_global) {
     if (!table->mdl_request.is_ddl_or_lock_tables_lock_request() ||
         is_temporary_table_being_opened(table)) {
@@ -5795,7 +5793,7 @@ static bool open_tables_check_upgradable_mdl(THD *thd, Table_ref *tables_start,
     }
 
     if (table->mdl_request.type == MDL_SHARED_READ_ONLY) {
-      if (!thd->mdl_context.owns_equal_or_stronger_lock(
+      if (!thd.mdl_context.owns_equal_or_stronger_lock(
               MDL_key::TABLE, table->db, table->table_name,
               MDL_SHARED_READ_ONLY)) {
         my_error(ER_TABLE_NOT_LOCKED, MYF(0), table->table_name);
@@ -5840,19 +5838,18 @@ static bool open_tables_check_upgradable_mdl(THD *thd, Table_ref *tables_start,
   @return  false on success, true on error.
 */
 
-static bool acquire_backup_lock_in_lock_tables_mode(THD *thd,
+static bool acquire_backup_lock_in_lock_tables_mode(THD &thd,
                                                     Table_ref *tables_start,
                                                     Table_ref *tables_end) {
-  Table_ref *table;
-  assert(thd->locked_tables_mode);
+  assert(thd.locked_tables_mode);
 
-  for (table = tables_start; table && table != tables_end;
+  for (auto *table = tables_start; table && table != tables_end;
        table = table->next_global) {
     if (is_temporary_table_being_opened(table)) continue;
 
     if (table->mdl_request.is_ddl_or_lock_tables_lock_request() &&
         table->mdl_request.type != MDL_SHARED_READ_ONLY)
-      return acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout);
+      return acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout);
   }
 
   return false;
@@ -5868,8 +5865,8 @@ static bool acquire_backup_lock_in_lock_tables_mode(THD *thd,
   @return  false on success, true on error.
 */
 
-static bool set_non_locking_read_for_IS_view(THD *thd, Table_ref *tl) {
-  TABLE *tbl = tl->table;
+static bool set_non_locking_read_for_IS_view(THD &thd, Table_ref *tl) {
+  auto *tbl = tl->table;
 
   // Not a system view.
   if (!(tbl && tbl->file && tl->referencing_view &&
@@ -5877,7 +5874,7 @@ static bool set_non_locking_read_for_IS_view(THD *thd, Table_ref *tl) {
     return false;
 
   // Allow I_S system views to be locked by LOCK TABLE command.
-  if (thd->lex->sql_command != SQLCOM_LOCK_TABLES &&
+  if (thd.lex->sql_command != SQLCOM_LOCK_TABLES &&
       tl->lock_descriptor().type >= TL_READ_NO_INSERT) {
     my_error(ER_IS_QUERY_INVALID_CLAUSE, MYF(0), "FOR UPDATE");
     return true;
@@ -5930,9 +5927,9 @@ bool is_acl_table_in_non_LTM(const Table_ref *tl,
   @return  false on success, true on error.
 */
 
-static bool set_non_locking_read_for_ACL_table(THD *thd, Table_ref *tl,
+static bool set_non_locking_read_for_ACL_table(THD &thd, Table_ref *tl,
                                                const bool &issue_warning) {
-  TABLE *tbl = tl->table;
+  auto *tbl = tl->table;
 
   /*
     Request InnoDB to skip SE row locks if:
@@ -5949,7 +5946,7 @@ static bool set_non_locking_read_for_ACL_table(THD *thd, Table_ref *tl,
     filter out all special non-SELECT cases which require locking like
     ALTER TABLE, ACL DDL and so on
    */
-  if (is_acl_table_in_non_LTM(tl, thd->locked_tables_mode) &&
+  if (is_acl_table_in_non_LTM(tl, thd.locked_tables_mode) &&
       (tl->lock_descriptor().type == TL_READ_DEFAULT ||
        tl->lock_descriptor().type == TL_READ_HIGH_PRIORITY)) {
     if (tbl->file->ha_extra(HA_EXTRA_NO_READ_LOCKING)) {
@@ -5969,7 +5966,7 @@ static bool set_non_locking_read_for_ACL_table(THD *thd, Table_ref *tl,
       isolation mode.
       - When ACL table is not used under I_S system view.
      */
-    if ((thd->tx_isolation == ISO_SERIALIZABLE || issue_warning) &&
+    if ((thd.tx_isolation == ISO_SERIALIZABLE || issue_warning) &&
         !(tl->referencing_view && tl->referencing_view->is_system_view))
       push_warning(thd, Sql_condition::SL_WARNING,
                    WARN_UNSUPPORTED_ACL_TABLES_READ,
@@ -6008,7 +6005,7 @@ static bool set_non_locking_read_for_ACL_table(THD *thd, Table_ref *tl,
   @retval  true   Error, reported.
 */
 
-bool open_tables(THD *thd, Table_ref **start, uint *counter, uint flags,
+bool open_tables(THD &thd, Table_ref **start, uint *counter, uint flags,
                  Prelocking_strategy *prelocking_strategy) {
   /*
     We use pointers to "next_global" member in the last processed
@@ -6029,7 +6026,7 @@ bool open_tables(THD *thd, Table_ref **start, uint *counter, uint flags,
   bool audit_notified = false;
 
   // Property of having external tables is always set in this function:
-  thd->lex->reset_has_external_tables();
+  thd.lex->reset_has_external_tables();
 
 restart:
   /*
@@ -6040,16 +6037,16 @@ restart:
     the current session (i.e. to avoid having a DDL blocked by HANDLERs
     opened for a long time).
   */
-  if (!thd->handler_tables_hash.empty()) mysql_ha_flush(thd);
+  if (!thd.handler_tables_hash.empty()) mysql_ha_flush(thd);
 
-  has_prelocking_list = thd->lex->requires_prelocking();
+  has_prelocking_list = thd.lex->requires_prelocking();
   table_to_open = start;
   old_table = *table_to_open ? (*table_to_open)->table : nullptr;
-  sroutine_to_open = &thd->lex->sroutines_list.first;
+  sroutine_to_open = &thd.lex->sroutines_list.first;
   *counter = 0;
 
-  if (!(thd->state_flags & Open_tables_state::SYSTEM_TABLES))
-    THD_STAGE_INFO(thd, stage_opening_tables);
+  if (!(thd.state_flags & Open_tables_state::SYSTEM_TABLES))
+    THD_STAGE_INFO(&thd, stage_opening_tables);
 
   /*
     If we are executing LOCK TABLES statement or a DDL statement
@@ -6067,12 +6064,12 @@ restart:
   */
   if (!(flags & (MYSQL_OPEN_HAS_MDL_LOCK | MYSQL_OPEN_FORCE_SHARED_MDL |
                  MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL))) {
-    if (thd->locked_tables_mode) {
+    if (thd.locked_tables_mode) {
       /*
         Under LOCK TABLES, we can't acquire new locks, so we instead
         need to check if appropriate locks were pre-acquired.
       */
-      Table_ref *end_table = thd->lex->first_not_own_table();
+      auto *end_table = thd.lex->first_not_own_table();
       if (open_tables_check_upgradable_mdl(thd, *start, end_table) ||
           acquire_backup_lock_in_lock_tables_mode(thd, *start, end_table)) {
         error = true;
@@ -6080,12 +6077,12 @@ restart:
       }
     } else {
       Table_ref *table;
-      if (lock_table_names(thd, *start, thd->lex->first_not_own_table(),
+      if (lock_table_names(thd, *start, thd.lex->first_not_own_table(),
                            ot_ctx.get_timeout(), flags)) {
         error = true;
         goto err;
       }
-      for (table = *start; table && table != thd->lex->first_not_own_table();
+      for (table = *start; table && table != thd.lex->first_not_own_table();
            table = table->next_global) {
         if (table->mdl_request.is_ddl_or_lock_tables_lock_request() ||
             table->open_strategy == Table_ref::OPEN_FOR_CREATE)
@@ -6099,7 +6096,7 @@ restart:
     elements in prelocking list/set.
   */
   while (*table_to_open ||
-         (thd->locked_tables_mode <= LTM_LOCK_TABLES && *sroutine_to_open)) {
+         (thd.locked_tables_mode <= LTM_LOCK_TABLES && *sroutine_to_open)) {
     /*
       For every table in the list of tables to open, try to find or open
       a table.
@@ -6107,7 +6104,7 @@ restart:
     for (tables = *table_to_open; tables;
          table_to_open = &tables->next_global, tables = tables->next_global) {
       old_table = (*table_to_open)->table;
-      error = open_and_process_table(thd, thd->lex, tables, counter,
+      error = open_and_process_table(thd, thd.lex, tables, counter,
                                      prelocking_strategy, has_prelocking_list,
                                      &ot_ctx);
 
@@ -6146,14 +6143,14 @@ restart:
         goto err;
       }
 
-      DEBUG_SYNC(thd, "open_tables_after_open_and_process_table");
+      DEBUG_SYNC(&thd, "open_tables_after_open_and_process_table");
     }
 
     /*
       Iterate through set of tables and generate table access audit events.
     */
     if (!audit_notified &&
-        mysql_event_tracking_table_access_notify(thd, *start)) {
+        mysql_event_tracking_table_access_notify(&thd, *start)) {
       error = true;
       goto err;
     }
@@ -6174,7 +6171,7 @@ restart:
       list, we still need to call open_and_process_routine() to take
       MDL locks on the routines.
     */
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES) {
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES) {
       bool routine_modifies_data;
       /*
         Process elements of the prelocking set which are present there
@@ -6188,16 +6185,16 @@ restart:
       for (Sroutine_hash_entry *rt = *sroutine_to_open; rt;
            sroutine_to_open = &rt->next, rt = rt->next) {
         bool need_prelocking = false;
-        Table_ref **save_query_tables_last = thd->lex->query_tables_last;
+        Table_ref **save_query_tables_last = thd.lex->query_tables_last;
 
         error = open_and_process_routine(
-            thd, thd->lex, rt, prelocking_strategy, has_prelocking_list,
+            &thd, thd.lex, rt, prelocking_strategy, has_prelocking_list,
             &ot_ctx, &need_prelocking, &routine_modifies_data);
 
-        if (need_prelocking && !thd->lex->requires_prelocking())
-          thd->lex->mark_as_requiring_prelocking(save_query_tables_last);
+        if (need_prelocking && !thd.lex->requires_prelocking())
+          thd.lex->mark_as_requiring_prelocking(save_query_tables_last);
 
-        if (need_prelocking && !*start) *start = thd->lex->query_tables;
+        if (need_prelocking && !*start) *start = thd.lex->query_tables;
 
         if (error) {
           if (ot_ctx.can_recover_from_failed_open()) {
@@ -6227,15 +6224,15 @@ restart:
 
   /* Accessing data in XA_IDLE or XA_PREPARED is not allowed. */
   if (*start &&
-      (thd->get_transaction()->xid_state()->check_xa_idle_or_prepared(true) ||
-       thd->get_transaction()->xid_state()->xa_trans_rolled_back()))
+      (thd.get_transaction()->xid_state()->check_xa_idle_or_prepared(true) ||
+       thd.get_transaction()->xid_state()->xa_trans_rolled_back()))
     return true;
 
   /*
    If some routine is modifying the table then the statement is not read only.
    If timer is enabled then resetting the timer in this case.
   */
-  if (thd->timer && some_routine_modifies_data) {
+  if (thd.timer && some_routine_modifies_data) {
     reset_statement_timer(thd);
     push_warning(thd, Sql_condition::SL_NOTE, ER_NON_RO_SELECT_DISABLE_TIMER,
                  ER_THD(thd, ER_NON_RO_SELECT_DISABLE_TIMER));
@@ -6247,9 +6244,9 @@ restart:
     /*
       This is to block below scenario where a normal view references a JDV.
     */
-    if (thd->lex->create_view_type == enum_view_type::SQL_VIEW ||
+    if (thd.lex->create_view_type == enum_view_type::SQL_VIEW ||
         tables->top_table() != tables) {
-      if (thd->lex->sql_command == enum_sql_command::SQLCOM_SHOW_CREATE) {
+      if (thd.lex->sql_command == enum_sql_command::SQLCOM_SHOW_CREATE) {
         push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_JDV_CANNOT_BE_USED_WITH,
                             tables->get_table_name(), "a normal SQL view.");
@@ -6296,12 +6293,12 @@ restart:
     if (tbl != nullptr && tbl->s->has_secondary_engine() &&
         ha_check_storage_engine_flag(tbl->s->db_type(),
                                      HTON_SUPPORTS_EXTERNAL_SOURCE)) {
-      thd->lex->set_has_external_tables();
+      thd.lex->set_has_external_tables();
     }
 
     if (tbl != nullptr && tbl->s->has_secondary_engine() &&
         is_temporary_table(tables)) {
-      thd->lex->set_execute_only_in_secondary_engine(true,
+      thd.lex->set_execute_only_in_secondary_engine(true,
                                                      TEMPORARY_TABLE_USAGE);
     }
 
@@ -6323,21 +6320,21 @@ restart:
     if (tables->lock_descriptor().type == TL_READ_WITH_SHARED_LOCKS &&
         tables->open_for_fk_name == nullptr &&
         !(flags & MYSQL_OPEN_FORCE_SHARED_MDL) &&
-        is_acl_table_in_non_LTM(tables, thd->locked_tables_mode)) {
+        is_acl_table_in_non_LTM(tables, thd.locked_tables_mode)) {
       tables->set_lock({TL_READ_DEFAULT, THR_DEFAULT});
       issue_warning_on_skipping_row_lock = true;
     }
 
     /* Set appropriate TABLE::lock_type. */
     if (tbl && tables->lock_descriptor().type != TL_UNLOCK &&
-        !thd->locked_tables_mode) {
+        !thd.locked_tables_mode) {
       if (tables->lock_descriptor().type == TL_WRITE_DEFAULT)
-        tbl->reginfo.lock_type = thd->update_lock_default;
+        tbl->reginfo.lock_type = thd.update_lock_default;
       else if (tables->lock_descriptor().type == TL_WRITE_CONCURRENT_DEFAULT)
-        tables->table->reginfo.lock_type = thd->insert_lock_default;
+        tables->table->reginfo.lock_type = thd.insert_lock_default;
       else if (tables->lock_descriptor().type == TL_READ_DEFAULT)
         tbl->reginfo.lock_type = read_lock_type_for_table(
-            thd, thd->lex, tables, some_routine_modifies_data);
+            thd, thd.lex, tables, some_routine_modifies_data);
       else
         tbl->reginfo.lock_type = tables->lock_descriptor().type;
     }
@@ -6410,7 +6407,7 @@ err:
   @retval true   Failure (OOM).
 */
 
-bool DML_prelocking_strategy::handle_routine(THD *thd,
+bool DML_prelocking_strategy::handle_routine(THD &thd,
                                              Query_tables_list *prelocking_ctx,
                                              Sroutine_hash_entry *rt,
                                              sp_head *sp,
@@ -6459,7 +6456,7 @@ bool DML_prelocking_strategy::handle_routine(THD *thd,
   @retval true   Failure (OOM).
 */
 
-bool DML_prelocking_strategy::handle_table(THD *thd,
+bool DML_prelocking_strategy::handle_table(THD &thd,
                                            Query_tables_list *prelocking_ctx,
                                            Table_ref *table_list,
                                            bool *need_prelocking) {
@@ -6488,7 +6485,7 @@ bool DML_prelocking_strategy::handle_table(THD *thd,
       prelocking set will be used while in LTM mode, and F_K_C may be turned
       on later, after the set has been established.
     */
-    if ((!(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) ||
+    if ((!(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) ||
          prelocking_ctx->sql_command == SQLCOM_LOCK_TABLES ||
          table_list->prelocking_placeholder) &&
         !(table_list->table->s->tmp_table)) {
@@ -6527,7 +6524,7 @@ bool DML_prelocking_strategy::handle_table(THD *thd,
   @retval true   Failure (OOM).
 */
 
-bool DML_prelocking_strategy::handle_view(THD *thd,
+bool DML_prelocking_strategy::handle_view(THD &thd,
                                           Query_tables_list *prelocking_ctx,
                                           Table_ref *table_list,
                                           bool *need_prelocking) {
@@ -6565,7 +6562,7 @@ bool DML_prelocking_strategy::handle_view(THD *thd,
 */
 
 bool Lock_tables_prelocking_strategy::handle_table(
-    THD *thd, Query_tables_list *prelocking_ctx, Table_ref *table_list,
+    THD &thd, Query_tables_list *prelocking_ctx, Table_ref *table_list,
     bool *need_prelocking) {
   if (DML_prelocking_strategy::handle_table(thd, prelocking_ctx, table_list,
                                             need_prelocking))
@@ -6586,7 +6583,7 @@ bool Lock_tables_prelocking_strategy::handle_table(
   a simple view, but one that uses stored routines.
 */
 
-bool Alter_table_prelocking_strategy::handle_routine(THD *, Query_tables_list *,
+bool Alter_table_prelocking_strategy::handle_routine(THD &, Query_tables_list *,
                                                      Sroutine_hash_entry *,
                                                      sp_head *, bool *) {
   return false;
@@ -6599,7 +6596,7 @@ bool Alter_table_prelocking_strategy::handle_routine(THD *, Query_tables_list *,
   Unlike in DML, we do not process triggers here.
 */
 
-bool Alter_table_prelocking_strategy::handle_table(THD *, Query_tables_list *,
+bool Alter_table_prelocking_strategy::handle_table(THD &, Query_tables_list *,
                                                    Table_ref *, bool *) {
   return false;
 }
@@ -6611,7 +6608,7 @@ bool Alter_table_prelocking_strategy::handle_table(THD *, Query_tables_list *,
   to be materialized.
 */
 
-bool Alter_table_prelocking_strategy::handle_view(THD *, Query_tables_list *,
+bool Alter_table_prelocking_strategy::handle_view(THD &, Query_tables_list *,
                                                   Table_ref *, bool *) {
   return false;
 }
@@ -6627,7 +6624,7 @@ bool Alter_table_prelocking_strategy::handle_view(THD *, Query_tables_list *,
   @retval true  - Error.
 */
 
-static bool check_lock_and_start_stmt(THD *thd,
+static bool check_lock_and_start_stmt(THD &thd,
                                       Query_tables_list *prelocking_ctx,
                                       Table_ref *table_list) {
   int error;
@@ -6653,9 +6650,9 @@ static bool check_lock_and_start_stmt(THD *thd,
     is ignored, as prelocking placeholder will never be set here.
   */
   if (table_list->lock_descriptor().type == TL_WRITE_DEFAULT)
-    lock_type = thd->update_lock_default;
+    lock_type = thd.update_lock_default;
   else if (table_list->lock_descriptor().type == TL_WRITE_CONCURRENT_DEFAULT)
-    lock_type = thd->insert_lock_default;
+    lock_type = thd.insert_lock_default;
   else if (table_list->lock_descriptor().type == TL_READ_DEFAULT)
     lock_type = read_lock_type_for_table(thd, prelocking_ctx, table_list, true);
   else
@@ -6666,7 +6663,7 @@ static bool check_lock_and_start_stmt(THD *thd,
     my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0), table_list->alias);
     return true;
   }
-  if ((error = table_list->table->file->start_stmt(thd, lock_type))) {
+  if ((error = table_list->table->file->start_stmt(&thd, lock_type))) {
     table_list->table->file->print_error(error, MYF(0));
     return true;
   }
@@ -6674,12 +6671,11 @@ static bool check_lock_and_start_stmt(THD *thd,
   /*
     Record in transaction state tracking
   */
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(tst);
-    enum enum_tx_state s;
-
-    s = tst->calc_trx_state(lock_type,
-                            table_list->table->file->has_transactions());
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+    auto *tst = static_cast<Transaction_state_tracker *>(
+        thd.session_tracker.get_tracker(TRANSACTION_INFO_TRACKER));
+    const auto s = tst->calc_trx_state(
+        lock_type, table_list->table->file->has_transactions());
     tst->add_trx_state(thd, s);
   }
 
@@ -6720,7 +6716,7 @@ static bool check_lock_and_start_stmt(THD *thd,
     and locking issues because it does not call lock_tables().
 */
 
-TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
+TABLE *open_n_lock_single_table(THD &thd, Table_ref *table_l,
                                 thr_lock_type lock_type, uint flags,
                                 Prelocking_strategy *prelocking_strategy) {
   Table_ref *save_next_global;
@@ -6770,7 +6766,7 @@ TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
       table_list->table		table
 */
 
-TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
+TABLE *open_ltable(THD &thd, Table_ref *table_list, thr_lock_type lock_type,
                    uint lock_flags) {
   TABLE *table;
   Open_table_context ot_ctx(thd, lock_flags);
@@ -6778,10 +6774,10 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
   DBUG_TRACE;
 
   /* should not be used in a prelocked_mode context, see NOTE above */
-  assert(thd->locked_tables_mode < LTM_PRELOCKED);
+  assert(thd.locked_tables_mode < LTM_PRELOCKED);
 
-  if (!(thd->state_flags & Open_tables_state::SYSTEM_TABLES))
-    THD_STAGE_INFO(thd, stage_opening_tables);
+  if (!(thd.state_flags & Open_tables_state::SYSTEM_TABLES))
+    THD_STAGE_INFO(&thd, stage_opening_tables);
 
   /* open_ltable can be used only for BASIC TABLEs */
   table_list->required_type = dd::enum_table_type::BASE_TABLE;
@@ -6796,7 +6792,7 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
       call release_transactional_locks() to release metadata locks which
       might have been acquired successfully.
     */
-    thd->mdl_context.rollback_to_savepoint(ot_ctx.start_of_statement_svp());
+    thd.mdl_context.rollback_to_savepoint(ot_ctx.start_of_statement_svp());
     table_list->mdl_request.ticket = nullptr;
     if (ot_ctx.recover_from_failed_open()) break;
   }
@@ -6819,12 +6815,12 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
     }
 
     table_list->set_lock({lock_type, THR_DEFAULT});
-    if (thd->locked_tables_mode) {
-      if (check_lock_and_start_stmt(thd, thd->lex, table_list)) table = nullptr;
+    if (thd.locked_tables_mode) {
+      if (check_lock_and_start_stmt(thd, thd.lex, table_list)) table = nullptr;
     } else {
-      assert(thd->lock == nullptr);  // You must lock everything at once
+      assert(thd.lock == nullptr);  // You must lock everything at once
       if ((table->reginfo.lock_type = lock_type) != TL_UNLOCK)
-        if (!(thd->lock =
+        if (!(thd.lock =
                   mysql_lock_tables(thd, &table_list->table, 1, lock_flags))) {
           table = nullptr;
         }
@@ -6834,7 +6830,7 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
 
 end:
   if (table == nullptr) {
-    if (!thd->in_sub_stmt) trans_rollback_stmt(thd);
+    if (!thd.in_sub_stmt) trans_rollback_stmt(thd);
     close_thread_tables(thd);
   }
   return table;
@@ -6863,10 +6859,10 @@ end:
   @retval true   Error
 */
 
-bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
+bool open_and_lock_tables(THD &thd, Table_ref *tables, uint flags,
                           Prelocking_strategy *prelocking_strategy) {
   uint counter;
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
   DBUG_TRACE;
 
   /*
@@ -6878,17 +6874,17 @@ bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
     the global transaction state is inflicted when the attachable one
     will commit.
   */
-  assert(!thd->is_attachable_ro_transaction_active() &&
-         (!thd->is_attachable_rw_transaction_active() ||
+  assert(!thd.is_attachable_ro_transaction_active() &&
+         (!thd.is_attachable_rw_transaction_active() ||
           !strcmp(tables->table_name, "gtid_executed")));
 
   if (open_tables(thd, &tables, &counter, flags, prelocking_strategy)) goto err;
 
   DBUG_EXECUTE_IF("sleep_open_and_lock_after_open", {
-    const char *old_proc_info = thd->proc_info();
-    thd->set_proc_info("DBUG sleep");
+    const char *old_proc_info = thd.proc_info();
+    thd.set_proc_info("DBUG sleep");
     my_sleep(6000000);
-    thd->set_proc_info(old_proc_info);
+    thd.set_proc_info(old_proc_info);
   });
 
   if (lock_tables(thd, tables, counter, flags)) goto err;
@@ -6896,10 +6892,10 @@ bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
   return false;
 err:
   // Rollback the statement execution done so far
-  if (!thd->in_sub_stmt) trans_rollback_stmt(thd);
+  if (!thd.in_sub_stmt) trans_rollback_stmt(thd);
   close_thread_tables(thd);
   /* Don't keep locks for a failed statement. */
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
   return true;
 }
 
@@ -6925,19 +6921,19 @@ err:
 
   @return true if an error is raised, false otherwise
 */
-static bool open_secondary_engine_tables(THD *thd, uint flags) {
-  LEX *const lex = thd->lex;
+static bool open_secondary_engine_tables(THD &thd, uint flags) {
+  auto *const lex = thd.lex;
   Sql_cmd *const sql_cmd = lex->m_sql_cmd;
 
   // The previous execution context should have been destroyed.
   assert(lex->secondary_engine_execution_context() == nullptr);
 
   // Save value of forced secondary engine, as it is not sufficiently persistent
-  thd->set_secondary_engine_forced(thd->variables.use_secondary_engine ==
-                                   SECONDARY_ENGINE_FORCED);
+  thd.set_secondary_engine_forced(thd.variables.use_secondary_engine ==
+                                  SECONDARY_ENGINE_FORCED);
 
   // If use of primary engine is requested, set state accordingly
-  if (thd->variables.use_secondary_engine == SECONDARY_ENGINE_OFF) {
+  if (thd.variables.use_secondary_engine == SECONDARY_ENGINE_OFF) {
     // Check if properties of query conflicts with engine mode:
     if (lex->can_execute_only_in_secondary_engine()) {
       my_error(ER_CANNOT_EXECUTE_IN_PRIMARY, MYF(0),
@@ -6945,13 +6941,13 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
       return true;
     }
 
-    thd->set_secondary_engine_optimization(
+    thd.set_secondary_engine_optimization(
         Secondary_engine_optimization::PRIMARY_ONLY);
     return false;
   }
   // Statements without Sql_cmd representations are for primary engine only:
   if (sql_cmd == nullptr) {
-    thd->set_secondary_engine_optimization(
+    thd.set_secondary_engine_optimization(
         Secondary_engine_optimization::PRIMARY_ONLY);
     return false;
   }
@@ -6991,7 +6987,7 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
     a forced secondary execution.
   */
   if (lex->can_execute_only_in_secondary_engine()) {
-    thd->set_secondary_engine_forced(true);
+    thd.set_secondary_engine_forced(true);
   }
   /*
     If use of a secondary storage engine is requested for this statement,
@@ -7001,14 +6997,14 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
     secondary engine, vs those that are forced to secondary engine:
     the latter ones execute in primary engine if they are table-less.
   */
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
-      thd->is_secondary_engine_forced()) {
+      thd.is_secondary_engine_forced()) {
     if (offload_possible) {
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::SECONDARY);
       mysql_thread_set_secondary_engine(true);
-      mysql_statement_set_secondary_engine(thd->m_statement_psi, true);
+      mysql_statement_set_secondary_engine(thd.m_statement_psi, true);
     } else {
       // Table-less queries cannot be executed in secondary engine
       if (lex->can_execute_only_in_secondary_engine()) {
@@ -7016,25 +7012,25 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
                  lex->get_not_supported_in_primary_reason_str());
         return true;
       }
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::PRIMARY_ONLY);
     }
   }
   // Cannot reach here with secondary execution mode if offload is impossible:
-  assert(thd->secondary_engine_optimization() !=
+  assert(thd.secondary_engine_optimization() !=
              Secondary_engine_optimization::SECONDARY ||
          offload_possible);
 
   // Only open secondary engine tables if use of a secondary engine
   // has been requested, and access has not been disabled previously.
   if (sql_cmd->secondary_storage_engine_disabled() ||
-      thd->secondary_engine_optimization() !=
+      thd.secondary_engine_optimization() !=
           Secondary_engine_optimization::SECONDARY) {
     // If offload is not possible, set execution to primary only:
-    if (thd->secondary_engine_optimization() ==
+    if (thd.secondary_engine_optimization() ==
             Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
         !offload_possible)
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::PRIMARY_ONLY);
     return false;
   }
@@ -7043,12 +7039,12 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
   // secondary tables. Also disable use of secondary engines for
   // future executions of the statement, since these properties will
   // not change between executions.
-  const LEX_CSTRING *secondary_engine =
+  const auto *const secondary_engine =
       sql_cmd->eligible_secondary_storage_engine(thd);
-  const plugin_ref secondary_engine_plugin =
+  const auto secondary_engine_plugin =
       secondary_engine == nullptr
           ? nullptr
-          : ha_resolve_by_name(thd, secondary_engine, false);
+          : ha_resolve_by_name(&thd, secondary_engine, false);
 
   if ((secondary_engine_plugin == nullptr) ||
       !plugin_is_ready(*secondary_engine, MYSQL_STORAGE_ENGINE_PLUGIN)) {
@@ -7062,7 +7058,7 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
   // secondary tables. However, do not disable use of secondary
   // storage engines for future executions of the statement, since the
   // environment may change before the next execution.
-  if (!thd->is_secondary_storage_engine_eligible()) return false;
+  if (!thd.is_secondary_storage_engine_eligible()) return false;
 
   auto hton = plugin_data<const handlerton *>(secondary_engine_plugin);
   sql_cmd->use_secondary_storage_engine(hton);
@@ -7070,7 +7066,7 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
   mv_warning_scope.release();
 
   if (hton->prepare_secondary_engine != nullptr &&
-      hton->prepare_secondary_engine(thd, lex)) {
+      hton->prepare_secondary_engine(&thd, lex)) {
     return true;
   }
 
@@ -7107,10 +7103,10 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
           equal_engines(*secondary_engine, mv_engine) &&
           hton->notify_materialized_view_usage != nullptr &&
           hton->notify_materialized_view_usage(
-              thd, tr->get_db_name(), tr->get_table_name(),
+              &thd, tr->get_db_name(), tr->get_table_name(),
               {tr->select_stmt.str, tr->select_stmt.length});
       if (!found_materialized_view) {
-        thd->clear_error();
+        thd.clear_error();
         push_warning_printf(
             thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
             "Materialized view `%s`.`%s` could not be used. It is "
@@ -7121,11 +7117,11 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
     if (!found_materialized_view && tr->is_placeholder()) {
       continue;
     }
-    TABLE *primary_table = tr->table;
+    auto *const primary_table = tr->table;
     tr->table = nullptr;
     if (open_table(thd, tr,
                    found_materialized_view ? &ot_ctx_no_new_table : &ot_ctx)) {
-      if (!thd->is_error()) {
+      if (!thd.is_error()) {
         /*
           open_table() has not registered any error, implying that we can
           retry the failed open; but it is complicated to do so reliably, so we
@@ -7169,34 +7165,34 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
     Updates Query_tables_list::table_count as side-effect.
 */
 
-bool open_tables_for_query(THD *thd, Table_ref *tables, uint flags) {
+bool open_tables_for_query(THD &thd, Table_ref *tables, uint flags) {
   DML_prelocking_strategy prelocking_strategy;
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
   DBUG_TRACE;
 
-  assert(tables == thd->lex->query_tables);
+  assert(tables == thd.lex->query_tables);
 
-  if (open_tables(thd, &tables, &thd->lex->table_count, flags,
+  if (open_tables(thd, &tables, &thd.lex->table_count, flags,
                   &prelocking_strategy))
     goto end;
 
   if (open_secondary_engine_tables(thd, flags)) goto end;
 
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
-      thd->lex->has_external_tables()) {
+      thd.lex->has_external_tables()) {
     /* Avoid materializing parts of result in primary engine
      * during the PRIMARY_TENTATIVELY optimization phase
      * if there are external tables since this can
      * take a long time compared to the execution of the query
      * in the secondary engine and it's wasted work if we end up
      * executing the query in the secondary engine. */
-    thd->lex->add_statement_options(OPTION_NO_CONST_TABLES |
-                                    OPTION_NO_SUBQUERY_DURING_OPTIMIZATION);
+    thd.lex->add_statement_options(OPTION_NO_CONST_TABLES |
+                                   OPTION_NO_SUBQUERY_DURING_OPTIMIZATION);
   }
 
-  thd->lex->set_using_secondary_engine(
-      thd->secondary_engine_optimization() ==
+  thd.lex->set_using_secondary_engine(
+      thd.secondary_engine_optimization() ==
       Secondary_engine_optimization::SECONDARY);
 
   return false;
@@ -7207,12 +7203,12 @@ end:
     table on the fly, and thus mustn't manipulate with the
     transaction of the enclosing statement.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) ||
-         (thd->state_flags & Open_tables_state::BACKUPS_AVAIL) ||
-         thd->in_sub_stmt);
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT) ||
+         (thd.state_flags & Open_tables_state::BACKUPS_AVAIL) ||
+         thd.in_sub_stmt);
   close_thread_tables(thd);
   /* Don't keep locks for a failed statement. */
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
 
   return true; /* purecov: inspected */
 }
@@ -7268,7 +7264,7 @@ static void mark_real_tables_as_free_for_reuse(Table_ref *table_list) {
   @retval true          A lock wait timeout, deadlock or out of memory.
 */
 
-bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
+bool lock_tables(THD &thd, Table_ref *tables, uint count, uint flags) {
   Table_ref *table;
 
   DBUG_TRACE;
@@ -7276,42 +7272,42 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
     We can't meet statement requiring prelocking if we already
     in prelocked mode.
   */
-  assert(thd->locked_tables_mode <= LTM_LOCK_TABLES ||
-         !thd->lex->requires_prelocking());
+  assert(thd.locked_tables_mode <= LTM_LOCK_TABLES ||
+         !thd.lex->requires_prelocking());
 
   /*
     lock_tables() should not be called if this statement has
     already locked its tables.
   */
-  assert(thd->lex->lock_tables_state == Query_tables_list::LTS_NOT_LOCKED);
+  assert(thd.lex->lock_tables_state == Query_tables_list::LTS_NOT_LOCKED);
 
-  if (!tables && !thd->lex->requires_prelocking()) {
+  if (!tables && !thd.lex->requires_prelocking()) {
     /*
       Even though we are not really locking any tables mark this
       statement as one that has locked its tables, so we won't
       call this function second time for the same execution of
       the same statement.
     */
-    thd->lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
-    const int ret = thd->decide_logging_format(tables);
+    thd.lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
+    const int ret = thd.decide_logging_format(tables);
     return ret;
   }
 
   /*
-    Check for thd->locked_tables_mode to avoid a redundant
+    Check for thd.locked_tables_mode to avoid a redundant
     and harmful attempt to lock the already locked tables again.
-    Checking for thd->lock is not enough in some situations. For example,
+    Checking for thd.lock is not enough in some situations. For example,
     if a stored function contains
     "drop table t3; create temporary t3 ..; insert into t3 ...;"
-    thd->lock may be 0 after drop tables, whereas locked_tables_mode
+    thd.lock may be 0 after drop tables, whereas locked_tables_mode
     is still on. In this situation an attempt to lock temporary
     table t3 will lead to a memory leak.
   */
-  if (!thd->locked_tables_mode) {
-    assert(thd->lock == nullptr);  // You must lock everything at once
+  if (!thd.locked_tables_mode) {
+    assert(thd.lock == nullptr);  // You must lock everything at once
     TABLE **start, **ptr;
 
-    if (!(ptr = start = (TABLE **)thd->alloc(sizeof(TABLE *) * count)))
+    if (!(ptr = start = (TABLE **)thd.alloc(sizeof(TABLE *) * count)))
       return true;
     for (table = tables; table; table = table->next_global) {
       if (!table->is_placeholder() &&
@@ -7354,17 +7350,17 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
       }
     }
 
-    DEBUG_SYNC(thd, "before_lock_tables_takes_lock");
+    DEBUG_SYNC(&thd, "before_lock_tables_takes_lock");
 
-    if (!(thd->lock =
+    if (!(thd.lock =
               mysql_lock_tables(thd, start, (uint)(ptr - start), flags)))
       return true;
 
-    DEBUG_SYNC(thd, "after_lock_tables_takes_lock");
+    DEBUG_SYNC(&thd, "after_lock_tables_takes_lock");
 
-    if (thd->lex->requires_prelocking() &&
-        thd->lex->sql_command != SQLCOM_LOCK_TABLES) {
-      Table_ref *first_not_own = thd->lex->first_not_own_table();
+    if (thd.lex->requires_prelocking() &&
+        thd.lex->sql_command != SQLCOM_LOCK_TABLES) {
+      auto *first_not_own = thd.lex->first_not_own_table();
       /*
         We just have done implicit LOCK TABLES, and now we have
         to emulate first open_and_lock_tables() after it.
@@ -7379,10 +7375,10 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
       for (table = tables; table && table != first_not_own;
            table = table->next_global) {
         if (!table->is_placeholder()) {
-          table->table->query_id = thd->query_id;
-          if (check_lock_and_start_stmt(thd, thd->lex, table)) {
-            mysql_unlock_tables(thd, thd->lock);
-            thd->lock = nullptr;
+          table->table->query_id = thd.query_id;
+          if (check_lock_and_start_stmt(thd, thd.lex, table)) {
+            mysql_unlock_tables(thd, thd.lock);
+            thd.lock = nullptr;
             return true;
           }
         }
@@ -7393,7 +7389,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
       */
       mark_real_tables_as_free_for_reuse(first_not_own);
       DBUG_PRINT("info", ("locked_tables_mode= LTM_PRELOCKED"));
-      thd->enter_locked_tables_mode(LTM_PRELOCKED);
+      thd.enter_locked_tables_mode(LTM_PRELOCKED);
     }
   } else {
     /*
@@ -7413,16 +7409,16 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
     */
     if (in_LTM(thd)) {
       for (table = tables; table; table = table->next_global) {
-        TABLE *tbl = table->table;
+        auto *tbl = table->table;
         if (tbl && belongs_to_dd_table(table)) {
           assert(tbl->file->get_lock_type() == F_UNLCK);
           tbl->file->init_table_handle_for_HANDLER();
-          tbl->file->ha_external_lock(thd, F_RDLCK);
+          tbl->file->ha_external_lock(&thd, F_RDLCK);
         }
       }
     }
 
-    Table_ref *first_not_own = thd->lex->first_not_own_table();
+    auto *first_not_own = thd.lex->first_not_own_table();
     /*
       When open_and_lock_tables() is called for a single table out of
       a table list, the 'next_global' chain is temporarily broken. We
@@ -7439,9 +7435,9 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
         In a stored function or trigger we should ensure that we won't change
         a table that is already used by the calling statement.
       */
-      if (thd->locked_tables_mode >= LTM_PRELOCKED &&
+      if (thd.locked_tables_mode >= LTM_PRELOCKED &&
           table->lock_descriptor().type >= TL_WRITE_ALLOW_WRITE) {
-        for (TABLE *opentab = thd->open_tables; opentab;
+        for (TABLE *opentab = thd.open_tables; opentab;
              opentab = opentab->next) {
           if (table->table->s == opentab->s && opentab->query_id &&
               table->table->query_id != opentab->query_id) {
@@ -7452,7 +7448,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
         }
       }
 
-      if (check_lock_and_start_stmt(thd, thd->lex, table)) {
+      if (check_lock_and_start_stmt(thd, thd.lex, table)) {
         return true;
       }
     }
@@ -7461,11 +7457,11 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
       prelocking, we should mark all "additional" tables as free for use
       and enter prelocked mode.
     */
-    if (thd->lex->requires_prelocking()) {
+    if (thd.lex->requires_prelocking()) {
       mark_real_tables_as_free_for_reuse(first_not_own);
       DBUG_PRINT("info",
-                 ("thd->locked_tables_mode= LTM_PRELOCKED_UNDER_LOCK_TABLES"));
-      thd->locked_tables_mode = LTM_PRELOCKED_UNDER_LOCK_TABLES;
+                 ("thd.locked_tables_mode= LTM_PRELOCKED_UNDER_LOCK_TABLES"));
+      thd.locked_tables_mode = LTM_PRELOCKED_UNDER_LOCK_TABLES;
     }
   }
 
@@ -7474,9 +7470,9 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
     of Query_tables_list::lock_tables_state we treat any
     statement which passes through lock_tables() as such.
   */
-  thd->lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
+  thd.lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
 
-  const int ret = thd->decide_logging_format(tables);
+  const int ret = thd.decide_logging_format(tables);
   return ret;
 }
 
@@ -7491,7 +7487,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
         during DDL statement execution without hogging memory.
 */
 
-bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
+bool lock_dictionary_tables(THD &thd, Table_ref *tables, uint count,
                             uint flags) {
   DBUG_TRACE;
 
@@ -7501,10 +7497,10 @@ bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
     This function is supposed to be called after backing up and resetting
     to clean state Open_tables_state and Query_table_lists contexts.
   */
-  assert(thd->locked_tables_mode == LTM_NONE);
-  assert(!thd->lex->requires_prelocking());
-  assert(thd->lex->lock_tables_state == Query_tables_list::LTS_NOT_LOCKED);
-  assert(thd->lock == nullptr);
+  assert(thd.locked_tables_mode == LTM_NONE);
+  assert(!thd.lex->requires_prelocking());
+  assert(thd.lex->lock_tables_state == Query_tables_list::LTS_NOT_LOCKED);
+  assert(thd.lock == nullptr);
 
   TABLE **start, **ptr;
   if (!(ptr = start = (TABLE **)my_alloca(sizeof(TABLE *) * count)))
@@ -7519,12 +7515,12 @@ bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
     *(ptr++) = table->table;
   }
 
-  DEBUG_SYNC(thd, "before_lock_dictionary_tables_takes_lock");
+  DEBUG_SYNC(&thd, "before_lock_dictionary_tables_takes_lock");
 
-  if (!(thd->lock = mysql_lock_tables(thd, start, (uint)(ptr - start), flags)))
+  if (!(thd.lock = mysql_lock_tables(thd, start, (uint)(ptr - start), flags)))
     return true;
 
-  thd->lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
+  thd.lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
 
   return false;
 }
@@ -7545,17 +7541,17 @@ bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
                          released.
 */
 
-void close_tables_for_reopen(THD *thd, Table_ref **tables,
+void close_tables_for_reopen(THD &thd, Table_ref **tables,
                              const MDL_savepoint &start_of_statement_svp) {
-  Table_ref *first_not_own_table = thd->lex->first_not_own_table();
+  Table_ref *first_not_own_table = thd.lex->first_not_own_table();
 
   /*
     If table list consists only from tables from prelocking set, table list
     for new attempt should be empty, so we have to update list's root pointer.
   */
   if (first_not_own_table == *tables) *tables = nullptr;
-  thd->lex->chop_off_not_own_tables();
-  sp_remove_not_own_routines(thd->lex);
+  thd.lex->chop_off_not_own_tables();
+  sp_remove_not_own_routines(thd.lex);
   for (Table_ref *tr = *tables; tr != nullptr; tr = tr->next_global) {
     if (tr->is_derived() || tr->is_table_function() ||
         tr->is_recursive_reference())
@@ -7569,10 +7565,10 @@ void close_tables_for_reopen(THD *thd, Table_ref **tables,
     table on the fly, and thus mustn't manipulate with the
     transaction of the enclosing statement.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) ||
-         (thd->state_flags & Open_tables_state::BACKUPS_AVAIL));
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT) ||
+         (thd.state_flags & Open_tables_state::BACKUPS_AVAIL));
   close_thread_tables(thd);
-  thd->mdl_context.rollback_to_savepoint(start_of_statement_svp);
+  thd.mdl_context.rollback_to_savepoint(start_of_statement_svp);
 }
 
 /**
@@ -7601,7 +7597,7 @@ void close_tables_for_reopen(THD *thd, Table_ref **tables,
   @retval NULL on error.
 */
 
-TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
+TABLE *open_table_uncached(THD &thd, const char *path, const char *db,
                            const char *table_name,
                            bool add_to_temporary_tables_list,
                            bool open_in_engine, const dd::Table &table_def) {
@@ -7612,8 +7608,8 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: '%s'.'%s'  path: '%s'  server_id: %u  "
                        "pseudo_thread_id: %lu",
-                       db, table_name, path, (uint)thd->server_id,
-                       (ulong)thd->variables.pseudo_thread_id));
+                       db, table_name, path, (uint)thd.server_id,
+                       (ulong)thd.variables.pseudo_thread_id));
 
   /* Create the cache_key for temporary tables */
   key_length = create_table_def_key_tmp(thd, db, table_name, cache_key);
@@ -7705,16 +7701,16 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
 
   if (add_to_temporary_tables_list) {
     tmp_table->set_binlog_drop_if_temp(
-        !thd->is_current_stmt_binlog_disabled() &&
-        !thd->is_current_stmt_binlog_format_row());
+        !thd.is_current_stmt_binlog_disabled() &&
+        !thd.is_current_stmt_binlog_format_row());
     /* growing temp list at the head */
-    tmp_table->next = thd->temporary_tables;
+    tmp_table->next = thd.temporary_tables;
     if (tmp_table->next) tmp_table->next->prev = tmp_table;
-    thd->temporary_tables = tmp_table;
-    thd->temporary_tables->prev = nullptr;
-    if (thd->slave_thread) {
+    thd.temporary_tables = tmp_table;
+    thd.temporary_tables->prev = nullptr;
+    if (thd.slave_thread) {
       ++atomic_replica_open_temp_tables;
-      ++thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables;
+      ++thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables;
     }
   }
   tmp_table->pos_in_table_list = nullptr;
@@ -7740,15 +7736,14 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
   @retval true  - failure.
 */
 
-bool rm_temporary_table(THD *thd, handlerton *base, const char *path,
+bool rm_temporary_table(THD &thd, handlerton *base, const char *path,
                         const dd::Table *table_def) {
   bool error = false;
-  handler *file;
   DBUG_TRACE;
 
-  file = get_new_handler((TABLE_SHARE *)nullptr,
-                         table_def->partition_type() != dd::Table::PT_NONE,
-                         thd->mem_root, base);
+  auto *file = get_new_handler((TABLE_SHARE *)nullptr,
+                               table_def->partition_type() != dd::Table::PT_NONE,
+                               thd.mem_root, base);
   if (file && file->ha_delete_table(path, table_def)) {
     error = true;
     LogErr(WARNING_LEVEL, ER_FAILED_TO_REMOVE_TEMP_TABLE, path, my_errno());
@@ -7796,7 +7791,7 @@ bool rm_temporary_table(THD *thd, handlerton *base, const char *path,
     @retval true  On error. my_error() has been called.
 */
 
-bool open_temporary_table(THD *thd, Table_ref *tl) {
+bool open_temporary_table(THD &thd, Table_ref *tl) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: '%s'.'%s'", tl->db, tl->table_name));
 
@@ -7826,7 +7821,7 @@ bool open_temporary_table(THD *thd, Table_ref *tl) {
   if ((tl->open_type == OT_TEMPORARY_ONLY ||
        (table && table->s->tmp_table != NO_TMP_TABLE)) &&
       is_xa_tran_detached_on_prepare(thd) &&
-      thd->get_transaction()->xid_state()->check_in_xa(false)) {
+      thd.get_transaction()->xid_state()->check_in_xa(false)) {
     my_error(ER_XA_TEMP_TABLE, MYF(0));
     return true;
   }
@@ -7856,14 +7851,14 @@ bool open_temporary_table(THD *thd, Table_ref *tl) {
     */
 
     DBUG_PRINT("error", ("query_id: %lu  server_id: %u  pseudo_thread_id: %lu",
-                         (ulong)table->query_id, (uint)thd->server_id,
-                         (ulong)thd->variables.pseudo_thread_id));
+                         (ulong)table->query_id, (uint)thd.server_id,
+                         (ulong)thd.variables.pseudo_thread_id));
     my_error(ER_CANT_REOPEN_TABLE, MYF(0), table->alias);
     return true;
   }
 
-  table->query_id = thd->query_id;
-  thd->thread_specific_used = true;
+  table->query_id = thd.query_id;
+  thd.thread_specific_used = true;
 
   if (table->s->has_secondary_engine()) {
     tl->set_readonly();
@@ -7892,8 +7887,8 @@ bool open_temporary_table(THD *thd, Table_ref *tl) {
     @retval true  On error. my_error() has been called.
 */
 
-bool open_temporary_tables(THD *thd, Table_ref *tl_list) {
-  Table_ref *first_not_own = thd->lex->first_not_own_table();
+bool open_temporary_tables(THD &thd, Table_ref *tl_list) {
+  Table_ref *first_not_own = thd.lex->first_not_own_table();
   DBUG_TRACE;
 
   for (Table_ref *tl = tl_list; tl && tl != first_not_own;
@@ -7923,7 +7918,7 @@ bool open_temporary_tables(THD *thd, Table_ref *tl_list) {
            In case of success, check returned ref to see if field was found.
 */
 
-static bool find_field_in_view(THD *thd, Table_ref *tr, const char *field_name,
+static bool find_field_in_view(THD &thd, Table_ref *tr, const char *field_name,
                                const char *alias, Item_ident **ref_field) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("view: '%s', field name: '%s', ref %p", tr->alias,
@@ -7941,7 +7936,7 @@ static bool find_field_in_view(THD *thd, Table_ref *tr, const char *field_name,
       create_item() may, or may not create a new Item, depending on
       the column reference. See create_view_field() for details.
     */
-    Item_ident *item = field_it.create_item(thd);
+    auto *item = field_it.create_item(thd);
     if (item == nullptr) return true;
     /*
       item contains the substitution reference item for the field.
@@ -7991,7 +7986,7 @@ static bool find_field_in_view(THD *thd, Table_ref *tr, const char *field_name,
     But it is unclear when, so caller generally has to do the same.
 */
 
-static bool find_field_in_natural_join(THD *thd, Table_ref *tr,
+static bool find_field_in_natural_join(THD &thd, Table_ref *tr,
                                        const char *name, const char *alias,
                                        Find_field_result *result,
                                        Field **base_field,
@@ -8010,7 +8005,7 @@ static bool find_field_in_natural_join(THD *thd, Table_ref *tr,
        curr_nj_col = field_it++) {
     if (!my_strcasecmp(system_charset_info, curr_nj_col->name(), name)) {
       if (nj_col != nullptr) {
-        my_error(ER_NON_UNIQ_ERROR, MYF(0), name, thd->where);
+        my_error(ER_NON_UNIQ_ERROR, MYF(0), name, thd.where);
         return true;
       }
       nj_col = curr_nj_col;
@@ -8151,7 +8146,7 @@ Field *find_field_in_table(TABLE *table, const char *field_name,
     write set according to THD::mark_used_columns.
 */
 
-bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
+bool find_field_in_table_ref(THD &thd, Table_ref *tr, const char *field_name,
                              size_t length, const char *alias,
                              const char *db_name, const char *table_name,
                              Access_bitmask want_privilege, bool allow_rowid,
@@ -8256,17 +8251,17 @@ bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
                                         want_privilege)) {
       return true;
     }
-    (*base_field)->table->mark_column_used(*base_field, thd->mark_used_columns);
+    (*base_field)->table->mark_column_used(*base_field, thd.mark_used_columns);
   } else if (*result == VIEW_FIELD_FOUND) {
     assert((*ref_field)->fixed);
     const Column_privilege_tracker tracker(thd, want_privilege);
     if (want_privilege != 0 &&
         (*ref_field)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd))) {
+                   pointer_cast<uchar *>(&thd))) {
       return true;
     }
-    Mark_field mf(thd->mark_used_columns);
+    Mark_field mf(thd.mark_used_columns);
     (*ref_field)
         ->walk(&Item::mark_field_in_map, enum_walk::SUBQUERY_POSTFIX,
                pointer_cast<uchar *>(&mf));
@@ -8328,7 +8323,7 @@ Field *find_field_in_table_sef(TABLE *table, const char *field_name) {
    If an error is ignored, 'result' will return that no field is found.
 */
 
-bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
+bool find_field_in_tables(THD &thd, Item_ident *item, Table_ref *first_table,
                           Table_ref *last_table, int report_error,
                           Access_bitmask want_privilege,
                           Find_field_result *result, Field **base_field,
@@ -8391,11 +8386,11 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
                                 &found_in_table, base_field, ref_field)) {
       /*
         find_field_in_table_ref() calls check_column_grant_in_table_ref()
-        which may return true without thd->is_error() set, when
+        which may return true without thd.is_error() set, when
         View_error_handler is installed.
         Trap this condition and return "field not found".
       */
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       found_in_table = FIELD_NOT_FOUND;
       *base_field = nullptr;
       *ref_field = nullptr;
@@ -8412,7 +8407,7 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
         if (report_error & REPORT_NON_UNIQUE) {
           my_error(ER_NON_UNIQ_ERROR, MYF(0),
                    table_name != nullptr ? item->full_name() : field_name,
-                   thd->where);
+                   thd.where);
           return true;
         }
         *result = FIELD_NOT_FOUND;
@@ -8435,7 +8430,7 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
   */
   if (table_name != nullptr && tr == first_table &&
       (report_error & REPORT_UNKNOWN_TABLE)) {
-    my_error(ER_UNKNOWN_TABLE, MYF(0), table_name, thd->where);
+    my_error(ER_UNKNOWN_TABLE, MYF(0), table_name, thd.where);
     return true;
   } else if (report_error & REPORT_BAD_FIELD) {
     /*
@@ -8449,7 +8444,7 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
     if (first_table == nullptr || want_privilege == 0 ||
         !check_column_grant_in_table_ref(thd, first_table, field_name, length,
                                          want_privilege)) {
-      my_error(ER_BAD_FIELD_ERROR, MYF(0), item->full_name(), thd->where);
+      my_error(ER_BAD_FIELD_ERROR, MYF(0), item->full_name(), thd.where);
       return true;
     }
   }
@@ -8477,7 +8472,7 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
 
   @returns true if error, false if success
 */
-bool find_item_in_list(THD *thd, Item *find, mem_root_deque<Item *> *items,
+bool find_item_in_list(THD &thd, Item *find, mem_root_deque<Item *> *items,
                        Item ***found, uint *counter,
                        enum_resolution_type *resolution) {
   *found = nullptr;
@@ -8547,7 +8542,7 @@ bool find_item_in_list(THD *thd, Item *find, mem_root_deque<Item *> *items,
               We already can bail out because we are searching through
               unaliased names only and will have duplicate error anyway.
             */
-            my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd->where);
+            my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd.where);
             return true;
           }
           found_unaliased = &*it;
@@ -8569,7 +8564,7 @@ bool find_item_in_list(THD *thd, Item *find, mem_root_deque<Item *> *items,
           */
           if (*found != nullptr) {
             if ((**found)->eq(item)) continue;  // Same field twice
-            my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd->where);
+            my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd.where);
             return true;
           }
           *found = &*it;
@@ -8641,7 +8636,7 @@ bool find_item_in_list(THD *thd, Item *find, mem_root_deque<Item *> *items,
   }
   if (*found == nullptr) {
     if (found_unaliased_non_uniq) {
-      my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd->where);
+      my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd.where);
       return true;
     }
     if (found_unaliased) {
@@ -8700,10 +8695,10 @@ static bool test_if_string_in_list(const char *find, List<String> *str_list) {
     true   otherwise
 */
 
-static bool set_new_item_local_context(THD *thd, Item_ident *item,
+static bool set_new_item_local_context(THD &thd, Item_ident *item,
                                        Table_ref *table_ref) {
   Name_resolution_context *context =
-      new (thd->mem_root) Name_resolution_context;
+      new (thd.mem_root) Name_resolution_context;
   if (context == nullptr) {
     /* purecov: inspected */
     return true;
@@ -8748,7 +8743,7 @@ static bool set_new_item_local_context(THD *thd, Item_ident *item,
     false  OK
 */
 
-static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
+static bool mark_common_columns(THD &thd, Table_ref *table_ref_1,
                                 Table_ref *table_ref_2,
                                 List<String> *using_fields,
                                 uint *found_using_fields) {
@@ -8841,7 +8836,7 @@ static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
         DBUG_PRINT("info", ("match c1.is_common=%d", nj_col_1->is_common));
         if (cur_nj_col_2->is_common ||
             (found && (!using_fields || is_using_column_1))) {
-          my_error(ER_NON_UNIQ_ERROR, MYF(0), field_name_1, thd->where);
+          my_error(ER_NON_UNIQ_ERROR, MYF(0), field_name_1, thd.where);
           return true;
         }
         nj_col_2 = cur_nj_col_2;
@@ -8971,7 +8966,7 @@ static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
     false   OK
 */
 
-static bool store_natural_using_join_columns(THD *thd,
+static bool store_natural_using_join_columns(THD &thd,
                                              Table_ref *natural_using_join,
                                              Table_ref *table_ref_1,
                                              Table_ref *table_ref_2,
@@ -8986,9 +8981,9 @@ static bool store_natural_using_join_columns(THD *thd,
 
   const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
-  if (!(non_join_columns = new (thd->mem_root) List<Natural_join_column>) ||
+  if (!(non_join_columns = new (thd.mem_root) List<Natural_join_column>) ||
       !(natural_using_join->join_columns =
-            new (thd->mem_root) List<Natural_join_column>))
+            new (thd.mem_root) List<Natural_join_column>))
     return true;
 
   /* Append the columns of the first join operand. */
@@ -9020,7 +9015,7 @@ static bool store_natural_using_join_columns(THD *thd,
         /* If reached the end of fields, and none was found, report error. */
         if (!(common_field = it++)) {
           my_error(ER_BAD_FIELD_ERROR, MYF(0), using_field_name_ptr,
-                   thd->where);
+                   thd.where);
           return true;
         }
         if (!my_strcasecmp(system_charset_info, common_field->name(),
@@ -9078,7 +9073,7 @@ static bool store_natural_using_join_columns(THD *thd,
     false  OK
 */
 
-static bool store_top_level_join_columns(THD *thd, Table_ref *table_ref,
+static bool store_top_level_join_columns(THD &thd, Table_ref *table_ref,
                                          Table_ref *left_neighbor,
                                          Table_ref *right_neighbor) {
   DBUG_TRACE;
@@ -9202,11 +9197,11 @@ static bool store_top_level_join_columns(THD *thd, Table_ref *table_ref,
     true   Error
     false  OK
 */
-bool setup_natural_join_row_types(THD *thd,
+bool setup_natural_join_row_types(THD &thd,
                                   mem_root_deque<Table_ref *> *from_clause,
                                   Name_resolution_context *context) {
   DBUG_TRACE;
-  thd->where = "from clause";
+  thd.where = "from clause";
   if (from_clause->empty())
     return false; /* We come here in the case of UNIONs. */
 
@@ -9279,7 +9274,7 @@ bool setup_natural_join_row_types(THD *thd,
      Item_func_get_user_var items.
 */
 
-bool resolve_var_assignments(THD *thd, LEX *lex) {
+bool resolve_var_assignments(THD &thd, LEX *lex) {
   List_iterator<Item_func_set_user_var> li(lex->set_var_list);
   Item_func_set_user_var *var;
   while ((var = li++)) var->set_entry(thd, false);
@@ -9323,16 +9318,16 @@ bool resolve_var_assignments(THD *thd, LEX *lex) {
         for update.
 */
 
-bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
+bool setup_fields(THD &thd, Access_bitmask want_privilege, bool allow_sum_func,
                   bool split_sum_funcs, bool column_update,
                   const mem_root_deque<Item *> *typed_items,
                   mem_root_deque<Item *> *fields,
                   Ref_item_array ref_item_array) {
   DBUG_TRACE;
 
-  Query_block *const select = thd->lex->current_query_block();
-  const enum_mark_columns save_mark_used_columns = thd->mark_used_columns;
-  const nesting_map save_allow_sum_func = thd->lex->allow_sum_func;
+  Query_block *const select = thd.lex->current_query_block();
+  const enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
+  const nesting_map save_allow_sum_func = thd.lex->allow_sum_func;
   const Column_privilege_tracker column_privilege(
       thd, column_update ? 0 : want_privilege);
 
@@ -9341,16 +9336,16 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
          want_privilege == INSERT_ACL || want_privilege == UPDATE_ACL);
   assert(!(column_update && (want_privilege & SELECT_ACL)));
   if (want_privilege & SELECT_ACL)
-    thd->mark_used_columns = MARK_COLUMNS_READ;
+    thd.mark_used_columns = MARK_COLUMNS_READ;
   else if (want_privilege & (INSERT_ACL | UPDATE_ACL) && !column_update)
-    thd->mark_used_columns = MARK_COLUMNS_WRITE;
+    thd.mark_used_columns = MARK_COLUMNS_WRITE;
   else
-    thd->mark_used_columns = MARK_COLUMNS_NONE;
+    thd.mark_used_columns = MARK_COLUMNS_NONE;
 
-  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd->mark_used_columns));
+  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd.mark_used_columns));
   if (allow_sum_func)
-    thd->lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
-  thd->where = THD::DEFAULT_WHERE;
+    thd.lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
+  thd.where = THD::DEFAULT_WHERE;
   const bool save_is_item_list_lookup = select->is_item_list_lookup;
   select->is_item_list_lookup = false;
 
@@ -9382,7 +9377,7 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
     if ((!item->fixed && item->fix_fields(thd, item_pos)) ||
         (item = *item_pos)->check_cols(1)) {
       DBUG_PRINT("info",
-                 ("thd->mark_used_columns: %d", thd->mark_used_columns));
+                 ("thd->mark_used_columns: %d", thd.mark_used_columns));
       return true; /* purecov: inspected */
     }
 
@@ -9449,7 +9444,7 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
       if (want_privilege & (INSERT_ACL | UPDATE_ACL)) {
         const Column_privilege_tracker column_privilege_tr(thd, want_privilege);
         if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                       pointer_cast<uchar *>(thd)))
+                       pointer_cast<uchar *>(&thd)))
           return true;
       }
       Mark_field mf(MARK_COLUMNS_WRITE);
@@ -9481,7 +9476,7 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
           ((item->has_aggregation() && !(item->type() == Item::SUM_FUNC_ITEM &&
                                          !item->m_is_window_function)) ||  //(1)
            item->has_wf())) {  // (2)
-        LEX::Splitting_window_expression s(thd->lex, item->has_wf());
+        LEX::Splitting_window_expression s(thd.lex, item->has_wf());
         if (item->split_sum_func(thd, ref_item_array, fields)) {
           return true;
         }
@@ -9497,11 +9492,11 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
     }
   }
   select->is_item_list_lookup = save_is_item_list_lookup;
-  thd->lex->allow_sum_func = save_allow_sum_func;
-  thd->mark_used_columns = save_mark_used_columns;
-  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd->mark_used_columns));
+  thd.lex->allow_sum_func = save_allow_sum_func;
+  thd.mark_used_columns = save_mark_used_columns;
+  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd.mark_used_columns));
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -9643,12 +9638,12 @@ class Tables_in_user_order_iterator {
     1	error.  Error message is generated but not sent to client
 */
 
-bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
+bool insert_fields(THD &thd, Query_block *query_block, const char *db_name,
                    const char *table_name, mem_root_deque<Item *> *fields,
                    mem_root_deque<Item *>::iterator *it, bool any_privileges) {
   char name_buff[NAME_LEN + 1];
   DBUG_TRACE;
-  DBUG_PRINT("arena", ("stmt arena: %p", thd->stmt_arena));
+  DBUG_PRINT("arena", ("stmt arena: %p", thd.stmt_arena));
 
   // No need to expand '*' multiple times:
   assert(query_block->first_execution);
@@ -9713,7 +9708,7 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
       views and natural joins this update is performed inside the loop below.
     */
     if (table) {
-      thd->lex->current_query_block()->select_list_tables |= tables->map();
+      thd.lex->current_query_block()->select_list_tables |= tables->map();
     }
 
     /*
@@ -9725,7 +9720,7 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
     field_iterator.set(tables);
 
     for (; !field_iterator.end_of_fields(); field_iterator.next()) {
-      Item *const item = field_iterator.create_item(thd);
+      auto *const item = field_iterator.create_item(thd);
       if (!item) return true; /* purecov: inspected */
       assert(item->fixed);
 
@@ -9774,28 +9769,28 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
                                     field_table_name, fld->field_name) &
                    VIEW_ANY_ACL))) {
           my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "ANY",
-                   thd->security_context()->priv_user().str,
-                   thd->security_context()->host_or_ip().str, field_table_name);
+                   thd.security_context()->priv_user().str,
+                   thd.security_context()->host_or_ip().str, field_table_name);
           return true;
         }
       }
 
-      thd->lex->current_query_block()->select_list_tables |=
+      thd.lex->current_query_block()->select_list_tables |=
           item->used_tables();
 
       Field *const field = field_iterator.field();
       if (field) {
         // Register underlying fields in read map if wanted.
-        field->table->mark_column_used(field, thd->mark_used_columns);
+        field->table->mark_column_used(field, thd.mark_used_columns);
       } else {
-        if (thd->want_privilege && tables->is_view_or_derived()) {
+        if (thd.want_privilege && tables->is_view_or_derived()) {
           if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                         (uchar *)thd))
+                         (uchar *)&thd))
             return true;
         }
 
         // Register underlying fields in read map if wanted.
-        Mark_field mf(thd->mark_used_columns);
+        Mark_field mf(thd.mark_used_columns);
         item->walk(&Item::mark_field_in_map, enum_walk::SUBQUERY_POSTFIX,
                    (uchar *)&mf);
       }
@@ -9862,7 +9857,7 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
     @retval true    Error occurred
 */
 
-bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
+bool fill_record(THD &thd, TABLE *table, const mem_root_deque<Item *> &fields,
                  const mem_root_deque<Item *> &values, MY_BITMAP *bitmap,
                  MY_BITMAP *insert_into_fields_bitmap,
                  bool raise_autoinc_has_expl_non_null_val) {
@@ -9883,7 +9878,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
   */
   assert(table->autoinc_field_has_explicit_non_null_value == false ||
          (raise_autoinc_has_expl_non_null_val &&
-          thd->lex->sql_command == SQLCOM_LOAD));
+          thd.lex->sql_command == SQLCOM_LOAD));
 
   auto value_it = VisibleFields(values).begin();
   for (Item *fld : VisibleFields(fields)) {
@@ -9908,7 +9903,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
       table->autoinc_field_has_explicit_non_null_value = true;
     /*
       We handle errors from save_in_field() by first checking the return
-      value and then testing thd->is_error(). thd->is_error() can be set
+      value and then testing thd.is_error(). thd.is_error() can be set
       even when save_in_field() does not return a negative value.
       @todo save_in_field returns an enum which should never be a negative
       value. We should change this test to check for correct enum value.
@@ -9922,7 +9917,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
       my_error(ER_UNKNOWN_ERROR, MYF(0));
       return true;
     }
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
   }
 
   if (table->has_gcol() &&
@@ -9936,7 +9931,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
   assert(table->autoinc_field_has_explicit_non_null_value == false ||
          raise_autoinc_has_expl_non_null_val);
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -9947,7 +9942,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
 
   @return Error status.
 */
-static bool check_record(THD *thd, const mem_root_deque<Item *> &fields) {
+static bool check_record(THD &thd, const mem_root_deque<Item *> &fields) {
   for (Item *fld : VisibleFields(fields)) {
     Item_field *field = fld->field_for_view_update();
     if (field &&
@@ -9956,7 +9951,7 @@ static bool check_record(THD *thd, const mem_root_deque<Item *> &fields) {
       return true;
     }
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -9967,12 +9962,12 @@ static bool check_record(THD *thd, const mem_root_deque<Item *> &fields) {
 
   @return Error status.
 */
-bool check_record(THD *thd, Field **ptr) {
+bool check_record(THD &thd, Field **ptr) {
   Field *field;
-  while ((field = *ptr++) && !thd->is_error()) {
+  while ((field = *ptr++) && !thd.is_error()) {
     if (field->check_constraints(ER_BAD_NULL_ERROR) != TYPE_OK) return true;
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -9985,17 +9980,17 @@ bool check_record(THD *thd, Field **ptr) {
   @return Error status.
 */
 
-static bool check_inserting_record(THD *thd, Field **ptr) {
+static bool check_inserting_record(THD &thd, Field **ptr) {
   Field *field;
 
-  while ((field = *ptr++) && !thd->is_error()) {
+  while ((field = *ptr++) && !thd.is_error()) {
     if (bitmap_is_set(field->table->fields_set_during_insert,
                       field->field_index()) &&
         field->check_constraints(ER_BAD_NULL_ERROR) != TYPE_OK)
       return true;
   }
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -10008,7 +10003,7 @@ static bool check_inserting_record(THD *thd, Field **ptr) {
   @retval  true   Otherwise. THD::is_error() may be "true" in this case.
 */
 
-bool invoke_table_check_constraints(THD *thd, const TABLE *table) {
+bool invoke_table_check_constraints(THD &thd, const TABLE *table) {
   if (table->table_check_constraint_list != nullptr) {
     for (auto &table_cc : *table->table_check_constraint_list) {
       if (table_cc.is_enforced()) {
@@ -10016,17 +10011,17 @@ bool invoke_table_check_constraints(THD *thd, const TABLE *table) {
           Invoke check constraints only if column(s) used by check constraint is
           updated.
         */
-        if ((thd->lex->sql_command == SQLCOM_UPDATE ||
-             thd->lex->sql_command == SQLCOM_UPDATE_MULTI) &&
+        if ((thd.lex->sql_command == SQLCOM_UPDATE ||
+             thd.lex->sql_command == SQLCOM_UPDATE_MULTI) &&
             !bitmap_is_overlapping(
                 &table_cc.value_generator()->base_columns_map,
                 table->write_set)) {
-          DEBUG_SYNC(thd, "skip_check_constraints_on_unaffected_columns");
+          DEBUG_SYNC(&thd, "skip_check_constraints_on_unaffected_columns");
           continue;
         }
 
         // Validate check constraint.
-        Item *check_const_expr_item = table_cc.value_generator()->expr_item;
+        auto *check_const_expr_item = table_cc.value_generator()->expr_item;
         check_const_expr_item->m_in_check_constraint_exec_ctx = true;
         bool is_constraint_violated = (!check_const_expr_item->val_bool() &&
                                        !check_const_expr_item->null_value);
@@ -10038,8 +10033,8 @@ bool invoke_table_check_constraints(THD *thd, const TABLE *table) {
           then report a more user friendly error. Sql_conditions of DA still has
           a conversion(actual reported) error in the error stack.
         */
-        if (is_constraint_violated || thd->is_error()) {
-          if (thd->is_error()) thd->clear_error();
+        if (is_constraint_violated || thd.is_error()) {
+          if (thd.is_error()) thd.clear_error();
           my_error(ER_CHECK_CONSTRAINT_VIOLATED, MYF(0), table_cc.name().str);
           return true;
         }
@@ -10093,10 +10088,10 @@ static inline bool command_can_invoke_insert_triggers(
     @retval false   OK
     @retval true    Error occurred
 */
-inline bool call_before_insert_triggers(THD *thd, TABLE *table,
+inline bool call_before_insert_triggers(THD &thd, TABLE *table,
                                         enum enum_trigger_event_type event,
                                         MY_BITMAP *insert_into_fields_bitmap) {
-  for (Field **f = table->field; *f; ++f) {
+  for (auto **f = table->field; *f; ++f) {
     if ((*f)->is_flag_set(NO_DEFAULT_VALUE_FLAG) &&
         !bitmap_is_set(insert_into_fields_bitmap, (*f)->field_index())) {
       (*f)->set_tmp_null();
@@ -10144,7 +10139,7 @@ inline bool call_before_insert_triggers(THD *thd, TABLE *table,
 */
 
 bool fill_record_n_invoke_before_triggers(
-    THD *thd, COPY_INFO *optype_info, const mem_root_deque<Item *> &fields,
+    THD &thd, COPY_INFO *optype_info, const mem_root_deque<Item *> &fields,
     const mem_root_deque<Item *> &values, TABLE *table,
     enum enum_trigger_event_type event, int num_fields,
     bool raise_autoinc_has_expl_non_null_val, bool *is_row_changed) {
@@ -10193,7 +10188,7 @@ bool fill_record_n_invoke_before_triggers(
     bool rc;
 
     table->triggers->enable_fields_temporary_nullability(thd);
-    if (command_can_invoke_insert_triggers(event, thd->lex->sql_command)) {
+    if (command_can_invoke_insert_triggers(event, thd.lex->sql_command)) {
       assert(num_fields);
 
       MY_BITMAP insert_into_fields_bitmap;
@@ -10288,7 +10283,7 @@ bool fill_record_n_invoke_before_triggers(
     @retval true    Error occurred
 */
 
-bool fill_record(THD *thd, TABLE *table, Field **ptr,
+bool fill_record(THD &thd, TABLE *table, Field **ptr,
                  const mem_root_deque<Item *> &values, MY_BITMAP *bitmap,
                  MY_BITMAP *insert_into_fields_bitmap,
                  bool raise_autoinc_has_expl_non_null_val) {
@@ -10304,7 +10299,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
 
   Field *field;
   auto value_it = VisibleFields(values).begin();
-  while ((field = *ptr++) && !thd->is_error()) {
+  while ((field = *ptr++) && !thd.is_error()) {
     // Skip hidden system field.
     if (field->is_hidden_by_system()) continue;
 
@@ -10332,7 +10327,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
 
     /*
       @todo We should evaluate what other return values from save_in_field()
-      that should be treated as errors instead of checking thd->is_error().
+      that should be treated as errors instead of checking thd.is_error().
 
       The below call can reset TABLE::autoinc_field_has_explicit_non_null_value
       flag depending on value provided (for details please see
@@ -10341,7 +10336,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
     */
     if (value->save_in_field(field, false) ==
             TYPE_ERR_NULL_CONSTRAINT_VIOLATION ||
-        thd->is_error())
+        thd.is_error())
       return true;
   }
 
@@ -10349,7 +10344,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
       update_generated_write_fields(bitmap ? bitmap : table->write_set, table))
     return true;
 
-  assert(thd->is_error() ||
+  assert(thd.is_error() ||
          value_it == VisibleFields(values).end());  // No extra value!
 
   /*
@@ -10359,7 +10354,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
   assert(table->autoinc_field_has_explicit_non_null_value == false ||
          raise_autoinc_has_expl_non_null_val);
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -10393,7 +10388,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
   @retval true    Error occurred.
 */
 
-bool fill_record_n_invoke_before_triggers(THD *thd, Field **ptr,
+bool fill_record_n_invoke_before_triggers(THD &thd, Field **ptr,
                                           const mem_root_deque<Item *> &values,
                                           TABLE *table,
                                           enum enum_trigger_event_type event,
@@ -10405,7 +10400,7 @@ bool fill_record_n_invoke_before_triggers(THD *thd, Field **ptr,
           : nullptr;
 
   if (tc != nullptr) {
-    assert(command_can_invoke_insert_triggers(event, thd->lex->sql_command));
+    assert(command_can_invoke_insert_triggers(event, thd.lex->sql_command));
     assert(num_fields);
 
     table->triggers->enable_fields_temporary_nullability(thd);
@@ -10505,7 +10500,7 @@ bool mysql_rm_tmp_tables(void) {
     Ask SEs to delete temporary tables.
     Pass list of SQLxxx files as a reference.
   */
-  result = ha_rm_tmp_tables(thd, &files);
+  result = ha_rm_tmp_tables(*thd, &files);
 
   /* Mimic old behavior, remove suspicious files if SE have not done this. */
   files_it.init(files);
@@ -10578,7 +10573,7 @@ void tdc_flush_unused_tables() {
    (other) thread (this should be achieved by using meta-data locks).
 */
 
-void tdc_remove_table(THD *thd, enum_tdc_remove_table_type remove_type,
+void tdc_remove_table(THD &thd, enum_tdc_remove_table_type remove_type,
                       const char *db, const char *table_name, bool has_lock) {
   char key[MAX_DBKEY_LENGTH];
   size_t key_length;
@@ -10593,7 +10588,7 @@ void tdc_remove_table(THD *thd, enum_tdc_remove_table_type remove_type,
   assert(remove_type == TDC_RT_REMOVE_UNUSED ||
          remove_type == TDC_RT_MARK_FOR_REOPEN ||
          remove_type == TDC_RT_MARK_FOR_REOPEN_AND_INVALIDATE_SHARE ||
-         thd->mdl_context.owns_equal_or_stronger_lock(
+         thd.mdl_context.owns_equal_or_stronger_lock(
              MDL_key::TABLE, db, table_name, MDL_EXCLUSIVE));
 
   key_length = create_table_def_key(db, table_name, key);
@@ -10658,7 +10653,7 @@ void tdc_remove_table(THD *thd, enum_tdc_remove_table_type remove_type,
   if (!has_lock) table_cache_manager.unlock_all_and_tdc();
 }
 
-int setup_ftfuncs(const THD *thd, Query_block *query_block) {
+int setup_ftfuncs(const THD &thd, Query_block *query_block) {
   assert(query_block->has_ft_funcs());
 
   List_iterator<Item_func_match> li(*(query_block->ftfunc_list)),
@@ -10682,13 +10677,13 @@ int setup_ftfuncs(const THD *thd, Query_block *query_block) {
   return 0;
 }
 
-bool init_ftfuncs(THD *thd, Query_block *query_block) {
+bool init_ftfuncs(THD &thd, Query_block *query_block) {
   assert(query_block->has_ft_funcs());
 
   DBUG_PRINT("info", ("Performing FULLTEXT search"));
-  THD_STAGE_INFO(thd, stage_fulltext_initialization);
+  THD_STAGE_INFO(&thd, stage_fulltext_initialization);
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // Set the no_ranking hint if ranking of the results is not required. The
     // old optimizer does this when it determines which scan to use. The
     // hypergraph optimizer doesn't know until the full plan is built, so do it
@@ -10739,22 +10734,22 @@ bool init_ftfuncs(THD *thd, Query_block *query_block) {
   @return Error status.
 */
 
-bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list) {
+bool open_trans_system_tables_for_read(THD &thd, Table_ref *table_list) {
   uint counter;
   const uint flags = MYSQL_OPEN_IGNORE_FLUSH | MYSQL_LOCK_IGNORE_TIMEOUT;
 
   DBUG_TRACE;
 
-  assert(!thd->is_attachable_ro_transaction_active());
+  assert(!thd.is_attachable_ro_transaction_active());
 
   // Begin attachable transaction.
 
-  thd->begin_attachable_ro_transaction();
+  thd.begin_attachable_ro_transaction();
 
   // Open tables.
 
   if (open_tables(thd, &table_list, &counter, flags)) {
-    thd->end_attachable_transaction();
+    thd.end_attachable_transaction();
     return true;
   }
 
@@ -10771,7 +10766,7 @@ bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list) {
 
       // ... or report an error in the release build.
       my_error(ER_UNKNOWN_ERROR, MYF(0));
-      thd->end_attachable_transaction();
+      thd.end_attachable_transaction();
       return true;
     }
 
@@ -10786,7 +10781,7 @@ bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list) {
   // Lock the tables.
 
   if (lock_tables(thd, table_list, counter, flags)) {
-    thd->end_attachable_transaction();
+    thd.end_attachable_transaction();
     return true;
   }
 
@@ -10805,7 +10800,7 @@ bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list) {
   @param thd        Thread context.
 */
 
-void close_trans_system_tables(THD *thd) { thd->end_attachable_transaction(); }
+void close_trans_system_tables(THD &thd) { thd.end_attachable_transaction(); }
 
 /**
   A helper function to close a mysql.* table opened
@@ -10830,11 +10825,11 @@ void close_trans_system_tables(THD *thd) { thd->end_attachable_transaction(); }
   explicitly with LOCK TABLES.
 */
 
-void close_mysql_tables(THD *thd) {
+void close_mysql_tables(THD &thd) {
   /* No need to commit/rollback statement transaction, it's not started. */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
   close_thread_tables(thd);
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
 }
 
 /**
@@ -10848,7 +10843,7 @@ void close_mysql_tables(THD *thd) {
   @param one_table Log table to open
   @param [out] backup Temporary storage used to save the thread context
 */
-TABLE *open_log_table(THD *thd, Table_ref *one_table,
+TABLE *open_log_table(THD &thd, Table_ref *one_table,
                       Open_tables_backup *backup) {
   const uint flags =
       (MYSQL_OPEN_IGNORE_GLOBAL_READ_LOCK | MYSQL_LOCK_IGNORE_GLOBAL_READ_ONLY |
@@ -10857,8 +10852,8 @@ TABLE *open_log_table(THD *thd, Table_ref *one_table,
   TABLE *table;
   DBUG_TRACE;
 
-  thd->reset_n_backup_open_tables_state(backup,
-                                        Open_tables_state::SYSTEM_TABLES);
+  thd.reset_n_backup_open_tables_state(backup,
+                                       Open_tables_state::SYSTEM_TABLES);
 
   if ((table = open_ltable(thd, one_table, one_table->lock_descriptor().type,
                            flags))) {
@@ -10867,7 +10862,7 @@ TABLE *open_log_table(THD *thd, Table_ref *one_table,
     table->use_all_columns();
     assert(table->no_replicate);
   } else
-    thd->restore_backup_open_tables_state(backup);
+    thd.restore_backup_open_tables_state(backup);
 
   return table;
 }
@@ -10879,7 +10874,7 @@ TABLE *open_log_table(THD *thd, Table_ref *one_table,
   @param thd The current thread
   @param backup The context to restore.
 */
-void close_log_table(THD *thd, Open_tables_backup *backup) {
+void close_log_table(THD &thd, Open_tables_backup *backup) {
   Query_tables_list query_tables_list_backup;
 
   /*
@@ -10887,10 +10882,10 @@ void close_log_table(THD *thd, Open_tables_backup *backup) {
     backup/reset/restore Query_tables_list part of LEX, which is
     accessed and updated in the process of closing tables.
   */
-  thd->lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
+  thd.lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
   close_thread_tables(thd);
-  thd->lex->restore_backup_query_tables_list(&query_tables_list_backup);
-  thd->restore_backup_open_tables_state(backup);
+  thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
+  thd.restore_backup_open_tables_state(backup);
 }
 
 /**

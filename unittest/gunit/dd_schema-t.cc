@@ -100,7 +100,7 @@ class SchemaTest : public ::testing::Test {
   // Begin transaction.
   Update_dictionary_tables_ctx *begin_dd_updates() {
     Update_dictionary_tables_ctx *ctx =
-        new (std::nothrow) Update_dictionary_tables_ctx(thd());
+        new (std::nothrow) Update_dictionary_tables_ctx(*thd());
     EXPECT_TRUE(thd()->variables.option_bits & OPTION_DD_UPDATE_CONTEXT);
 
     // Add schema table to transaction context.

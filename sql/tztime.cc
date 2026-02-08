@@ -1223,10 +1223,10 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
     To be able to run this from boot, we allocate a temporary THD
   */
   THD thd_object;
-  THD *thd = &thd_object;
+  auto &thd = thd_object;
 
-  thd->thread_stack = pointer_cast<char *>(&thd);
-  thd->store_globals();
+  thd.thread_stack = pointer_cast<char *>(&thd);
+  thd.store_globals();
 
   assert(tz_names.contains("SYSTEM"));
 
@@ -1241,7 +1241,7 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
     without time zone description tables. Now try to load information about
     leap seconds shared by all time zones.
   */
-  thd->set_db(db);
+  thd.set_db(db);
   tz_tables[0].alias = tz_tables[0].table_name = "time_zone_leap_second";
   tz_tables[0].table_name_length = 21;
   tz_tables[0].db = db.str;
@@ -1259,7 +1259,7 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
   */
   if (open_trans_system_tables_for_read(thd, tz_tables)) {
     LogErr(WARNING_LEVEL, ER_TZ_CANT_OPEN_AND_LOCK_TIME_ZONE_TABLE,
-           thd->get_stmt_da()->message_text());
+           thd.get_stmt_da()->message_text());
     /* We will try emulate that everything is ok */
     return_val = false;
     goto end_with_setting_default_tz;
@@ -1799,7 +1799,7 @@ static bool str_to_offset(const char *str, size_t length, int *offset) {
   @retval
     Time_zone object pointer.
 */
-Time_zone *my_tz_find(THD *thd, const String *name) {
+Time_zone *my_tz_find(THD &thd, const String *name) {
   DBUG_TRACE;
 
   if (!name || name->is_empty()) return nullptr;
@@ -1837,10 +1837,10 @@ Time_zone *my_tz_find(THD *thd, const String *name) {
 
       tz_init_table_list(tz_tables);
       init_mdl_requests(tz_tables);
-      DEBUG_SYNC(thd, "my_tz_find");
+      DEBUG_SYNC(&thd, "my_tz_find");
 
       if (!open_trans_system_tables_for_read(thd, tz_tables)) {
-        Time_zone *result_tz = tz_load_from_open_tables(name, tz_tables);
+        auto *result_tz = tz_load_from_open_tables(name, tz_tables);
         close_trans_system_tables(thd);
         return result_tz;
       }

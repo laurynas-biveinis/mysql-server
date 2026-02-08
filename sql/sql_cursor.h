@@ -69,7 +69,7 @@ class Server_side_cursor {
         m_result(result_arg) {}
   virtual bool is_open() const = 0;
 
-  virtual bool open(THD *thd) = 0;
+  virtual bool open(THD &thd) = 0;
   virtual bool fetch(ulong num_rows) = 0;
   virtual void close() = 0;
   virtual ~Server_side_cursor() { mem_root.Clear(); }
@@ -85,7 +85,7 @@ class Server_side_cursor {
 
 Query_result *new_cursor_result(MEM_ROOT *mem_root, Query_result *result);
 
-bool mysql_open_cursor(THD *thd, Query_result *result,
+bool mysql_open_cursor(THD &thd, Query_result *result,
                        Server_side_cursor **res);
 
 #endif /* _sql_cursor_h_ */

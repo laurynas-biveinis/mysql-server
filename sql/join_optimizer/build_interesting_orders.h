@@ -131,7 +131,7 @@ struct FullTextIndexInfo {
   what orderings they yield, if they are interesting).
  */
 void BuildInterestingOrders(
-    THD *thd, JoinHypergraph *graph, Query_block *query_block,
+    THD &thd, JoinHypergraph *graph, Query_block *query_block,
     LogicalOrderings *orderings,
     Mem_root_array<SortAheadOrdering> *sort_ahead_orderings,
     int *order_by_ordering_idx, int *group_by_ordering_idx,
@@ -144,7 +144,7 @@ void BuildInterestingOrders(
 // It can however be used after temporary tables if
 // ReplaceOrderItemsWithTempTableFields() is called on it, and
 // FinalizePlanForQueryBlock() takes care of this for us.
-ORDER *BuildSortAheadOrdering(THD *thd, const LogicalOrderings *orderings,
+ORDER *BuildSortAheadOrdering(THD &thd, const LogicalOrderings *orderings,
                               Ordering ordering);
 
 /**
@@ -157,7 +157,7 @@ ORDER *BuildSortAheadOrdering(THD *thd, const LogicalOrderings *orderings,
   if all elements are constants, or have predicates that ensure they are
   constant.
  */
-Ordering ReduceFinalOrdering(THD *thd, const LogicalOrderings &orderings,
+Ordering ReduceFinalOrdering(THD &thd, const LogicalOrderings &orderings,
                              int ordering_idx);
 
 #endif  // SQL_JOIN_OPTIMIZER_BUILD_INTERESTING_ORDERS_H_

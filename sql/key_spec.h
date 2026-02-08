@@ -158,7 +158,7 @@ class Key_part_spec {
     @retval true if an error occurred.
     @retval false on success.
   */
-  bool resolve_expression(THD *thd);
+  bool resolve_expression(THD &thd);
 
   /**
     Set the name and the prefix length of the column this key part references.
@@ -297,7 +297,7 @@ class Foreign_key_spec : public Key_spec {
     @retval false   Key valid
     @retval true    Key invalid
    */
-  bool validate(THD *thd, const char *table_name,
+  bool validate(THD &thd, const char *table_name,
                 List<Create_field> &table_fields) const;
 
   /**
@@ -312,7 +312,7 @@ class Foreign_key_spec : public Key_spec {
                     parent table is missing.
     @retval true    if any error
   */
-  bool set_ref_columns_for_implicit_pk(THD *thd, bool is_self_referencing_fk,
+  bool set_ref_columns_for_implicit_pk(THD &thd, bool is_self_referencing_fk,
                                        Mem_root_array<Key_spec *> &key_list);
 };
 

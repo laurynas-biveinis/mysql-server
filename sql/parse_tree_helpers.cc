@@ -79,14 +79,14 @@
 
   @return An Item_splocal object representing the SP variable, or NULL on error.
 */
-Item_splocal *create_item_for_sp_var(THD *thd, LEX_CSTRING name,
+Item_splocal *create_item_for_sp_var(THD &thd, LEX_CSTRING name,
                                      sp_variable *spv,
                                      const char *query_start_ptr,
                                      const char *start, const char *end) {
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   size_t spv_pos_in_query = 0;
   size_t spv_len_in_query = 0;
-  sp_pcontext *pctx = lex->get_sp_current_parsing_ctx();
+  auto *pctx = lex->get_sp_current_parsing_ctx();
 
   /* If necessary, look for the variable. */
   if (pctx && !spv) spv = pctx->find_variable(name.str, name.length, false);
@@ -113,7 +113,7 @@ Item_splocal *create_item_for_sp_var(THD *thd, LEX_CSTRING name,
     spv_len_in_query = end - start;
   }
 
-  Item_splocal *item = new (thd->mem_root) Item_splocal(
+  auto *item = new (thd.mem_root) Item_splocal(
       name, spv->offset, spv->type, spv_pos_in_query, spv_len_in_query);
 
 #ifndef NDEBUG
@@ -134,19 +134,19 @@ Item_splocal *create_item_for_sp_var(THD *thd, LEX_CSTRING name,
   constructed/allocated string, and its length. The pointer is NULL
   in case of out-of-memory error.
 */
-LEX_CSTRING make_string(THD *thd, const char *start_ptr, const char *end_ptr) {
+LEX_CSTRING make_string(THD &thd, const char *start_ptr, const char *end_ptr) {
   const size_t length = end_ptr - start_ptr;
-  return {strmake_root(thd->mem_root, start_ptr, length), length};
+  return {strmake_root(thd.mem_root, start_ptr, length), length};
 }
 
-void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
-  sp_head *sp = thd->lex->sphead;
+void sp_create_assignment_lex(THD &thd, const char *option_ptr) {
+  auto *sp = thd.lex->sphead;
 
   /*
     We can come here in the following cases:
 
       1. it's a regular SET statement outside stored programs
-        (thd->lex->sphead is NULL);
+        (thd.lex->sphead is NULL);
 
       2. we're parsing a stored program normally (loading from mysql.proc, ...);
 
@@ -157,7 +157,7 @@ void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
     expression);
         - this SET-statement has a single user/system variable assignment
           (that's how we generate sp_instr_stmt-instructions for
-    SET-statements). So, in this case, even if thd->lex->sphead is set, we
+    SET-statements). So, in this case, even if thd.lex->sphead is set, we
     should not process further.
   */
 
@@ -167,9 +167,9 @@ void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
     return;
   }
 
-  LEX *old_lex = thd->lex;
+  auto *old_lex = thd.lex;
   sp->reset_lex(thd);
-  LEX *const lex = thd->lex;
+  auto *const lex = thd.lex;
 
   /* Set new LEX as if we at start of set rule. */
   lex->sql_command = SQLCOM_SET_OPTION;
@@ -202,9 +202,9 @@ void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
   @return false if success, true otherwise.
 */
 
-bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
-  LEX *lex = thd->lex;
-  sp_head *sp = lex->sphead;
+bool sp_create_assignment_instr(THD &thd, const char *expr_end_ptr) {
+  auto *lex = thd.lex;
+  auto *sp = lex->sphead;
 
   /*
     We can come here in the following cases:
@@ -244,7 +244,7 @@ bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
     LEX_CSTRING set_stmt_query;
 
     set_stmt_query.length = expr.length + 3;
-    char *c = static_cast<char *>(thd->alloc(set_stmt_query.length + 1));
+    auto *c = static_cast<char *>(thd.alloc(set_stmt_query.length + 1));
 
     if (!c) return true;
 
@@ -256,19 +256,19 @@ bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
       should construct sp_instr_stmt for it.
     */
 
-    sp_instr_stmt *i = new (thd->mem_root)
+    auto *i = new (thd.mem_root)
         sp_instr_stmt(sp->instructions(), lex, set_stmt_query);
 
     if (!i || sp->add_instr(thd, i)) return true;
   }
 
   /* Remember option_type of the currently parsed LEX. */
-  const enum_var_type inner_option_type = lex->option_type;
+  const auto inner_option_type = lex->option_type;
 
   if (sp->restore_lex(thd)) return true;
 
   /* Copy option_type to outer lex in case it has changed. */
-  thd->lex->option_type = inner_option_type;
+  thd.lex->option_type = inner_option_type;
 
   return false;
 }
@@ -288,9 +288,9 @@ bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
   @note **) If @c strict if false and engine is unknown, the function outputs
             a warning, sets @c ret to NULL and returns false (success).
 */
-bool resolve_engine(THD *thd, const LEX_CSTRING &name, bool is_temp_table,
+bool resolve_engine(THD &thd, const LEX_CSTRING &name, bool is_temp_table,
                     bool strict, handlerton **ret) {
-  plugin_ref plugin = ha_resolve_by_name(thd, &name, is_temp_table);
+  auto *plugin = ha_resolve_by_name(&thd, &name, is_temp_table);
   if (plugin) {
     *ret = plugin_data<handlerton *>(plugin);
     return false;
@@ -318,22 +318,22 @@ bool resolve_engine(THD *thd, const LEX_CSTRING &name, bool is_temp_table,
 */
 
 bool apply_privileges(
-    THD *thd, const Mem_root_array<class PT_role_or_privilege *> &privs) {
-  LEX *const lex = thd->lex;
+    THD &thd, const Mem_root_array<class PT_role_or_privilege *> &privs) {
+  auto *const lex = thd.lex;
 
-  for (PT_role_or_privilege *p : privs) {
-    Privilege *privilege = p->get_privilege(thd);
+  for (auto *p : privs) {
+    auto *privilege = p->get_privilege(thd);
     if (privilege == nullptr) return true;
 
     if (privilege->type == Privilege::DYNAMIC) {
       // We can push a reference to the PT object since it will have the same
       // life time as our dynamic_privileges list.
-      LEX_CSTRING *grant =
-          static_cast<LEX_CSTRING *>(thd->alloc(sizeof(LEX_CSTRING)));
+      auto *grant =
+          static_cast<LEX_CSTRING *>(thd.alloc(sizeof(LEX_CSTRING)));
       grant->str = static_cast<Dynamic_privilege *>(privilege)->ident.str;
       grant->length = static_cast<Dynamic_privilege *>(privilege)->ident.length;
-      char *s = static_cast<Dynamic_privilege *>(privilege)->ident.str;
-      char *s_end =
+      auto *s = static_cast<Dynamic_privilege *>(privilege)->ident.str;
+      auto *s_end =
           s + static_cast<Dynamic_privilege *>(privilege)->ident.length;
       while (s != s_end) {
         *s = my_toupper(system_charset_info, *s);
@@ -342,17 +342,17 @@ bool apply_privileges(
       lex->dynamic_privileges.push_back(grant);
     } else {
       auto grant = static_cast<Static_privilege *>(privilege)->grant;
-      auto columns = static_cast<Static_privilege *>(privilege)->columns;
+      auto *columns = static_cast<Static_privilege *>(privilege)->columns;
 
       if (columns == nullptr)
         lex->grant |= grant;
       else {
         for (auto &c : *columns) {
-          auto new_str =
-              new (thd->mem_root) String(c.str, c.length, system_charset_info);
+          auto *new_str =
+              new (thd.mem_root) String(c.str, c.length, system_charset_info);
           if (new_str == nullptr) return true;
           List_iterator<LEX_COLUMN> iter(lex->columns);
-          class LEX_COLUMN *point;
+          LEX_COLUMN *point;
           while ((point = iter++)) {
             if (!my_strcasecmp(system_charset_info, point->column.ptr(),
                                new_str->ptr()))
@@ -362,7 +362,7 @@ bool apply_privileges(
           if (point)
             point->rights |= grant;
           else {
-            LEX_COLUMN *col = new (thd->mem_root) LEX_COLUMN(*new_str, grant);
+            auto *col = new (thd.mem_root) LEX_COLUMN(*new_str, grant);
             if (col == nullptr) return true;
             lex->columns.push_back(col);
           }
@@ -384,10 +384,10 @@ bool validate_vcpu_range(const resourcegroups::Range &range) {
   return false;
 }
 
-bool validate_resource_group_priority(THD *thd, int *priority,
+bool validate_resource_group_priority(THD &thd, int *priority,
                                       const LEX_CSTRING &name,
                                       const resourcegroups::Type &type) {
-  auto mgr_ptr = resourcegroups::Resource_group_mgr::instance();
+  auto *mgr_ptr = resourcegroups::Resource_group_mgr::instance();
   if (mgr_ptr->thread_priority_available()) {
     int min = resourcegroups::platform::min_thread_priority_value();
     int max = resourcegroups::platform::max_thread_priority_value();
@@ -429,9 +429,9 @@ bool check_resource_group_name_len(
   if (severity == Sql_condition::SL_ERROR) {
     my_error(ER_TOO_LONG_IDENT, MYF(0), name.str);
   } else {
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_TOO_LONG_IDENT,
-                        ER_THD(current_thd, ER_TOO_LONG_IDENT), name.str);
+                        ER_THD(*current_thd, ER_TOO_LONG_IDENT), name.str);
   }
   return true;
 }

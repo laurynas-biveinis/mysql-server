@@ -92,7 +92,7 @@ static void net_after_header_psi(NET *net [[maybe_unused]], void *user_data,
     MYSQL_END_IDLE_WAIT(thd->m_idle_psi);
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
-    PSI_thread *thread = thd_get_psi(thd);
+    PSI_thread *thread = thd_get_psi(*thd);
     if (thread != nullptr) {
       PSI_THREAD_CALL(detect_telemetry)(thread);
     }
@@ -120,19 +120,19 @@ static void net_after_header_psi(NET *net [[maybe_unused]], void *user_data,
   }
 }
 
-void init_net_server_extension(THD *thd) {
+void init_net_server_extension(THD &thd) {
   /* Start with a clean state for connection events. */
-  thd->m_idle_psi = nullptr;
-  thd->m_statement_psi = nullptr;
-  thd->m_server_idle = false;
+  thd.m_idle_psi = nullptr;
+  thd.m_statement_psi = nullptr;
+  thd.m_server_idle = false;
 
   /* Hook up the NET_SERVER callback in the net layer. */
-  thd->m_net_server_extension.m_user_data = thd;
-  thd->m_net_server_extension.m_before_header = net_before_header_psi;
-  thd->m_net_server_extension.m_after_header = net_after_header_psi;
-  thd->m_net_server_extension.compress_ctx.algorithm = MYSQL_UNCOMPRESSED;
-  thd->m_net_server_extension.timeout_on_full_packet = false;
+  thd.m_net_server_extension.m_user_data = &thd;
+  thd.m_net_server_extension.m_before_header = net_before_header_psi;
+  thd.m_net_server_extension.m_after_header = net_after_header_psi;
+  thd.m_net_server_extension.compress_ctx.algorithm = MYSQL_UNCOMPRESSED;
+  thd.m_net_server_extension.timeout_on_full_packet = false;
   /* Activate this private extension for the mysqld server. */
-  thd->get_protocol_classic()->get_net()->extension =
-      &thd->m_net_server_extension;
+  thd.get_protocol_classic()->get_net()->extension =
+      &thd.m_net_server_extension;
 }

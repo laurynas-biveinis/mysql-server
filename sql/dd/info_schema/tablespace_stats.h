@@ -103,7 +103,7 @@ class Tablespace_statistics {
 
     @return true if statistics were not fetched from SE, otherwise false.
   */
-  bool read_stat(THD *thd, const String &tablespace_name_ptr,
+  bool read_stat(THD &thd, const String &tablespace_name_ptr,
                  const String &file_name_ptr, const String &engine_name_ptr,
                  const char *ts_se_private_data);
 
@@ -189,7 +189,7 @@ class Tablespace_statistics {
 
     @return true if statistics were not fetched from SE, otherwise false.
   */
-  bool read_stat_from_SE(THD *thd, const String &tablespace_name_ptr,
+  bool read_stat_from_SE(THD &thd, const String &tablespace_name_ptr,
                          const String &file_name_ptr,
                          const String &engine_name_ptr,
                          const char *ts_se_private_data);

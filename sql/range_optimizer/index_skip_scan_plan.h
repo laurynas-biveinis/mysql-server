@@ -172,18 +172,18 @@ class IndexSkipScanCost {
   ha_rows GetNumRecords() const { return m_cardinality.records; }
 };
 
-Mem_root_array<AccessPath *> get_all_skip_scans(THD *thd,
+Mem_root_array<AccessPath *> get_all_skip_scans(THD &thd,
                                                 RANGE_OPT_PARAM *param,
                                                 SEL_TREE *tree,
                                                 enum_order order_direction,
                                                 bool skip_records_in_range,
                                                 bool force_skip_scan);
-AccessPath *get_best_skip_scan(THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+AccessPath *get_best_skip_scan(THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
                                enum_order order_direction,
                                bool skip_records_in_range,
                                bool force_skip_scan);
 
-void trace_basic_info_index_skip_scan(THD *thd, const AccessPath *path,
+void trace_basic_info_index_skip_scan(THD &thd, const AccessPath *path,
                                       const RANGE_OPT_PARAM *param,
                                       Opt_trace_object *trace_object);
 

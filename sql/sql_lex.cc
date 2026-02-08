@@ -87,7 +87,7 @@ class PT_hint_list;
 extern int my_hint_parser_parse(THD *thd, Hint_scanner *scanner,
                                 PT_hint_list **ret);
 
-static int lex_one_token(Lexer_yystype *yylval, THD *thd);
+static int lex_one_token(Lexer_yystype *yylval, THD &thd);
 
 /**
   LEX_STRING constant for null-string to be used in parser and other places.
@@ -140,7 +140,7 @@ const char *index_hint_type_name[] = {"IGNORE INDEX", "USE INDEX",
                                       "FORCE INDEX"};
 
 Prepare_error_tracker::~Prepare_error_tracker() {
-  if (unlikely(thd->is_error())) thd->lex->mark_broken();
+  if (unlikely(thd.is_error())) thd.lex->mark_broken();
 }
 
 /**
@@ -193,20 +193,20 @@ void struct_replica_connection::reset() {
   the server is processing large multi-statement queries.
 */
 
-bool Lex_input_stream::init(THD *thd, const char *buff, size_t length) {
+bool Lex_input_stream::init(THD &thd, const char *buff, size_t length) {
   DBUG_EXECUTE_IF("bug42064_simulate_oom",
                   DBUG_SET("+d,simulate_out_of_memory"););
 
-  query_charset = thd->charset();
+  query_charset = thd.charset();
 
-  m_cpp_buf = (char *)thd->alloc(length + 1);
+  m_cpp_buf = (char *)thd.alloc(length + 1);
 
   DBUG_EXECUTE_IF("bug42064_simulate_oom",
                   DBUG_SET("-d,bug42064_simulate_oom"););
 
   if (m_cpp_buf == nullptr) return true;
 
-  m_thd = thd;
+  m_thd = &thd;
   reset(buff, length);
 
   return false;
@@ -273,15 +273,15 @@ void Lex_input_stream::reset(const char *buffer, size_t length) {
                     buffer.
 */
 
-void Lex_input_stream::body_utf8_start(THD *thd, const char *begin_ptr) {
+void Lex_input_stream::body_utf8_start(THD &thd, const char *begin_ptr) {
   assert(begin_ptr);
   assert(m_cpp_buf <= begin_ptr && begin_ptr <= m_cpp_buf + m_buf_length);
 
   const size_t body_utf8_length =
-      (m_buf_length / thd->variables.character_set_client->mbminlen) *
+      (m_buf_length / thd.variables.character_set_client->mbminlen) *
       my_charset_utf8mb3_bin.mbmaxlen;
 
-  m_body_utf8 = (char *)thd->alloc(body_utf8_length + 1);
+  m_body_utf8 = (char *)thd.alloc(body_utf8_length + 1);
   m_body_utf8_ptr = m_body_utf8;
   *m_body_utf8_ptr = 0;
 
@@ -350,7 +350,7 @@ void Lex_input_stream::body_utf8_append(const char *ptr) {
                   operation.
 */
 
-void Lex_input_stream::body_utf8_append_literal(THD *thd, const LEX_STRING *txt,
+void Lex_input_stream::body_utf8_append_literal(THD &thd, const LEX_STRING *txt,
                                                 const CHARSET_INFO *txt_cs,
                                                 const char *end_ptr) {
   if (!m_cpp_utf8_processed_ptr) return;
@@ -358,8 +358,8 @@ void Lex_input_stream::body_utf8_append_literal(THD *thd, const LEX_STRING *txt,
   LEX_STRING utf_txt;
 
   if (!my_charset_same(txt_cs, &my_charset_utf8mb3_general_ci)) {
-    thd->convert_string(&utf_txt, &my_charset_utf8mb3_general_ci, txt->str,
-                        txt->length, txt_cs);
+    thd.convert_string(&utf_txt, &my_charset_utf8mb3_general_ci, txt->str,
+                       txt->length, txt_cs);
   } else {
     utf_txt.str = txt->str;
     utf_txt.length = txt->length;
@@ -519,15 +519,15 @@ void LEX::reset() {
   These objects should rather be created by the parser bottom-up.
 */
 
-bool lex_start(THD *thd) {
+bool lex_start(THD &thd) {
   DBUG_TRACE;
 
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
 
-  lex->thd = thd;
+  lex->thd = &thd;
   lex->reset();
   // Initialize the cost model to be used for this query
-  thd->init_cost_model();
+  thd.init_cost_model();
 
   const bool status = lex->new_top_level_query();
   assert(lex->current_query_block() == nullptr);
@@ -606,7 +606,7 @@ Query_block *LEX::new_empty_query_block() {
 }
 
 Query_expression *LEX::create_query_expr_and_block(
-    THD *thd, Query_block *current_query_block, Item *where, Item *having,
+    THD &thd, Query_block *current_query_block, Item *where, Item *having,
     enum_parsing_context ctx) {
   if (current_query_block != nullptr &&
       current_query_block->nest_level >= MAX_SELECT_NESTING) {
@@ -614,11 +614,11 @@ Query_expression *LEX::create_query_expr_and_block(
     return nullptr;
   }
 
-  auto *const new_expression = new (thd->mem_root) Query_expression(ctx);
+  auto *const new_expression = new (thd.mem_root) Query_expression(ctx);
   if (new_expression == nullptr) return nullptr;
 
   auto *const new_query_block =
-      new (thd->mem_root) Query_block(thd->mem_root, where, having);
+      new (thd.mem_root) Query_block(thd.mem_root, where, having);
   if (new_query_block == nullptr) return nullptr;
 
   // Link the new query expression below the current query block, if any
@@ -661,7 +661,7 @@ Query_block *LEX::new_query(Query_block *curr_query_block) {
       curr_query_block != nullptr ? curr_query_block->parsing_place : CTX_NONE;
 
   Query_expression *const new_query_expression = create_query_expr_and_block(
-      thd, curr_query_block, nullptr, nullptr, parsing_place);
+      *thd, curr_query_block, nullptr, nullptr, parsing_place);
   if (new_query_expression == nullptr) return nullptr;
   Query_block *const new_query_block =
       new_query_expression->first_query_block();
@@ -853,7 +853,7 @@ void LEX::new_static_query(Query_expression *sel_query_expression,
 
   @returns true if preparation state is invalid, false otherwise.
 */
-bool LEX::check_preparation_invalid(THD *thd_arg) {
+bool LEX::check_preparation_invalid(THD &thd_arg) {
   DBUG_TRACE;
 
   if (unlikely(is_broken())) {
@@ -892,7 +892,7 @@ static bool consume_optimizer_hints(Lex_input_stream *lip) {
     lip->yylineno += newlines;
     lip->yySkipn(whitespace);  // skip whitespace
 
-    Hint_scanner hint_scanner(lip->m_thd, lip->yylineno, lip->get_ptr(),
+    Hint_scanner hint_scanner(*lip->m_thd, lip->yylineno, lip->get_ptr(),
                               lip->get_end_of_query() - lip->get_ptr(),
                               lip->m_digest);
     PT_hint_list *hint_list = nullptr;
@@ -1336,9 +1336,9 @@ static bool consume_comment(Lex_input_stream *lip,
     if (remaining_recursions_permitted == 1) {
       if ((c == '/') && (lip->yyPeek() == '*')) {
         push_warning(
-            lip->m_thd, Sql_condition::SL_WARNING,
+            *lip->m_thd, Sql_condition::SL_WARNING,
             ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-            ER_THD(lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
+            ER_THD(*lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
         lip->yyUnput('(');  // Replace nested "/*..." with "(*..."
         lip->yySkip();      // and skip "("
         lip->yySkip();      /* Eat asterisk */
@@ -1405,7 +1405,7 @@ int my_sql_parser_lex(MY_SQL_PARSER_STYPE *yacc_yylval, POS *yylloc, THD *thd) {
     return token;
   }
 
-  token = lex_one_token(yylval, thd);
+  token = lex_one_token(yylval, *thd);
   yylloc->cpp.start = lip->get_cpp_tok_start();
   yylloc->raw.start = lip->get_tok_start();
 
@@ -1418,7 +1418,7 @@ int my_sql_parser_lex(MY_SQL_PARSER_STYPE *yacc_yylval, POS *yylloc, THD *thd) {
         to transform the grammar into a LALR(1) grammar,
         which sql_yacc.yy can process.
       */
-      token = lex_one_token(yylval, thd);
+      token = lex_one_token(yylval, *thd);
       switch (token) {
         case ROLLUP_SYM:
           yylloc->cpp.end = lip->get_cpp_ptr();
@@ -1447,14 +1447,14 @@ int my_sql_parser_lex(MY_SQL_PARSER_STYPE *yacc_yylval, POS *yylloc, THD *thd) {
   return token;
 }
 
-static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
+static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
   uchar c = 0;
   bool comment_closed;
   int tokval, result_state;
   uint length;
   enum my_lex_states state;
-  Lex_input_stream *lip = &thd->m_parser_state->m_lip;
-  const CHARSET_INFO *cs = thd->charset();
+  auto *const lip = &thd.m_parser_state->m_lip;
+  const auto *const cs = thd.charset();
   const my_lex_states *state_map = cs->state_maps->main_map;
   const uchar *ident_map = cs->ident_map;
 
@@ -1619,7 +1619,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
                 with a value of the default_collation_for_utf8mb4 system
                 variable:
               */
-              underscore_cs = thd->variables.default_collation_for_utf8mb4;
+              underscore_cs = thd.variables.default_collation_for_utf8mb4;
             }
             yylval->charset = underscore_cs;
             lip->m_underscore_cs = underscore_cs;
@@ -1867,7 +1867,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
         return (tokval);
 
       case MY_LEX_STRING_OR_DELIMITER:
-        if (thd->variables.sql_mode & MODE_ANSI_QUOTES) {
+        if (thd.variables.sql_mode & MODE_ANSI_QUOTES) {
           state = MY_LEX_USER_VARIABLE_DELIMITER;
           break;
         }
@@ -1892,7 +1892,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
         return (TEXT_STRING);
 
       case MY_LEX_COMMENT:  //  Comment
-        thd->m_parser_state->add_comment();
+        thd.m_parser_state->add_comment();
         while ((c = lip->yyGet()) != '\n' && c)
           ;
         lip->yyUnget();        // Safety against eof
@@ -1903,7 +1903,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
           state = MY_LEX_CHAR;  // Probable division
           break;
         }
-        thd->m_parser_state->add_comment();
+        thd.m_parser_state->add_comment();
         /* Reject '/' '*', since we might need to turn off the echo */
         lip->yyUnget();
 
@@ -1979,9 +1979,9 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
         } else {
           if (lip->in_comment != NO_COMMENT) {
             push_warning(
-                lip->m_thd, Sql_condition::SL_WARNING,
+                *lip->m_thd, Sql_condition::SL_WARNING,
                 ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                ER_THD(lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
+                ER_THD(*lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
           }
           lip->in_comment = PRESERVE_COMMENT;
           lip->yySkip();  // Accept /
@@ -2207,7 +2207,7 @@ void trim_whitespace(const CHARSET_INFO *cs, LEX_STRING *str) {
    @param  column_names List to print, or NULL
 */
 
-void print_derived_column_names(const THD *thd, String *str,
+void print_derived_column_names(const THD &thd, String *str,
                                 const Create_col_name_list *column_names) {
   if (!column_names) return;
   str->append(" (");
@@ -2315,7 +2315,7 @@ bool Query_block::set_context(Name_resolution_context *outer_context) {
   @returns true if error (reported), otherwise false.
 */
 
-bool Query_block::add_tables(THD *thd,
+bool Query_block::add_tables(THD &thd,
                              const Mem_root_array<Table_ident *> *tables,
                              ulong table_options, thr_lock_type lock_type,
                              enum_mdl_type mdl_type) {
@@ -2536,32 +2536,32 @@ bool Query_block::test_limit() {
 }
 
 enum_parsing_context Query_expression::get_explain_marker(
-    const THD *thd) const {
-  thd->query_plan.assert_plan_is_locked_if_other();
+    const THD &thd) const {
+  thd.query_plan.assert_plan_is_locked_if_other();
   return explain_marker;
 }
 
-void Query_expression::set_explain_marker(THD *thd, enum_parsing_context m) {
-  thd->lock_query_plan();
+void Query_expression::set_explain_marker(THD &thd, enum_parsing_context m) {
+  thd.lock_query_plan();
   explain_marker = m;
-  thd->unlock_query_plan();
+  thd.unlock_query_plan();
 }
 
-void Query_expression::set_explain_marker_from(THD *thd,
+void Query_expression::set_explain_marker_from(THD &thd,
                                                const Query_expression *u) {
-  thd->lock_query_plan();
+  thd.lock_query_plan();
   explain_marker = u->explain_marker;
-  thd->unlock_query_plan();
+  thd.unlock_query_plan();
 }
 
-ha_rows Query_block::get_offset(const THD *) const {
+ha_rows Query_block::get_offset(const THD &) const {
   if (offset_limit != nullptr)
     return ha_rows{offset_limit->val_uint()};
   else
     return ha_rows{0};
 }
 
-ha_rows Query_block::get_limit(const THD *thd) const {
+ha_rows Query_block::get_limit(const THD &thd) const {
   /*
     If m_use_select_limit is set in the query block, return the value
     of the variable select_limit, unless an explicit limit is set.
@@ -2570,7 +2570,7 @@ ha_rows Query_block::get_limit(const THD *thd) const {
   if (select_limit != nullptr)
     return ha_rows{select_limit->val_uint()};
   else if (m_use_select_limit)
-    return ha_rows{thd->variables.select_limit};
+    return ha_rows{thd.variables.select_limit};
   else
     return ha_rows{HA_POS_ERROR};
 }
@@ -2592,8 +2592,8 @@ bool Query_block::add_item_to_list(Item *item) {
 
   @returns false if success, true if error
 */
-bool Query_block::add_grouping_expr(THD *thd, Item *item) {
-  ORDER *grouping = new (thd->mem_root) ORDER(item);
+bool Query_block::add_grouping_expr(THD &thd, Item *item) {
+  auto *grouping = new (thd.mem_root) ORDER(item);
   if (grouping == nullptr) return true;
   group_list.link_in_list(grouping, &grouping->next);
   return false;
@@ -2615,13 +2615,13 @@ void Query_block::invalidate() {
   link_prev = nullptr;
 }
 
-bool Query_block::setup_base_ref_items(THD *thd) {
+bool Query_block::setup_base_ref_items(THD &thd) {
   uint order_group_num = order_list.elements + group_list.elements;
 
   // find_order_in_list() may need some extra space, so multiply by two.
   order_group_num *= 2;
 
-  Query_arena *arena = thd->stmt_arena;
+  Query_arena *arena = thd.stmt_arena;
   uint n_elems = n_sum_items + n_child_sum_items + fields.size() +
                  select_n_having_items + select_n_where_fields +
                  order_group_num + n_scalar_subqueries;
@@ -2646,9 +2646,9 @@ bool Query_block::setup_base_ref_items(THD *thd) {
     use select_n_where_fields instead.
   */
   if (master_query_expression()->item != nullptr &&
-      (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
-       (thd->lex->m_sql_cmd != nullptr &&
-        thd->secondary_engine_optimization() ==
+      (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
+       (thd.lex->m_sql_cmd != nullptr &&
+        thd.secondary_engine_optimization() ==
             Secondary_engine_optimization::SECONDARY))) {
     Item_subselect *subq_predicate = master_query_expression()->item;
     if (subq_predicate->subquery_type() != Item_subselect::SCALAR_SUBQUERY) {
@@ -2686,7 +2686,7 @@ bool Query_block::setup_base_ref_items(THD *thd) {
   return false;
 }
 
-void print_set_operation(const THD *thd, Query_term *op, String *str, int level,
+void print_set_operation(const THD &thd, Query_term *op, String *str, int level,
                          enum_query_type query_type) {
   if (op->term_type() == QT_QUERY_BLOCK) {
     Query_block *const block = op->query_block();
@@ -2730,7 +2730,7 @@ void print_set_operation(const THD *thd, Query_term *op, String *str, int level,
   }
 }
 
-void Query_expression::print(const THD *thd, String *str,
+void Query_expression::print(const THD &thd, String *str,
                              enum_query_type query_type) {
   if (m_with_clause) m_with_clause->print(thd, str, query_type);
   if (is_simple()) {
@@ -2742,7 +2742,7 @@ void Query_expression::print(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_limit(const THD *thd, String *str,
+void Query_block::print_limit(const THD &thd, String *str,
                               enum_query_type query_type) const {
   Query_expression *unit = master_query_expression();
   Item_subselect *item = unit->item;
@@ -2773,7 +2773,7 @@ void Query_block::print_limit(const THD *thd, String *str,
   @param[out] str         appends the index hint here
 */
 
-void Index_hint::print(const THD *thd, String *str) {
+void Index_hint::print(const THD &thd, String *str) {
   switch (type) {
     case INDEX_HINT_IGNORE:
       str->append(STRING_WITH_LEN("IGNORE INDEX"));
@@ -2801,9 +2801,9 @@ void Index_hint::print(const THD *thd, String *str) {
 
   str->append(STRING_WITH_LEN(" ("));
   if (key_name.length) {
-    if (thd && !my_strnncoll(system_charset_info, (const uchar *)key_name.str,
-                             key_name.length, (const uchar *)primary_key_name,
-                             strlen(primary_key_name)))
+    if (!my_strnncoll(system_charset_info, (const uchar *)key_name.str,
+                      key_name.length, (const uchar *)primary_key_name,
+                      strlen(primary_key_name)))
       str->append(primary_key_name);
     else
       append_identifier(thd, str, key_name.str, key_name.length);
@@ -2813,21 +2813,21 @@ void Index_hint::print(const THD *thd, String *str) {
 
 typedef Prealloced_array<Table_ref *, 8> Table_array;
 
-static void print_table_array(const THD *thd, String *str,
+static void print_table_array(const THD &thd, String *str,
                               const Table_array &tables,
                               enum_query_type query_type) {
   assert(!tables.empty());
 
-  Table_array::const_iterator it = tables.begin();
+  auto it = tables.begin();
   bool first = true;
   for (; it != tables.end(); ++it) {
-    Table_ref *curr = *it;
+    auto *const curr = *it;
 
     const bool is_optimized =
         curr->query_block->join && curr->query_block->join->is_optimized();
 
     // the JOIN ON condition
-    Item *const cond =
+    auto *const cond =
         is_optimized ? curr->join_cond_optim() : curr->join_cond();
 
     // Print the join operator which relates this table to the previous one
@@ -2861,7 +2861,7 @@ static void print_table_array(const THD *thd, String *str,
       for explaining views. There is no functionality, just
       additional info for user.
     */
-    if (thd->lex->is_explain() && curr->opt_hints_table &&
+    if (thd.lex->is_explain() && curr->opt_hints_table &&
         curr->belong_to_view) {
       str->append(STRING_WITH_LEN(" /*+ "));
       curr->opt_hints_table->print(thd, str, query_type);
@@ -2886,7 +2886,7 @@ static void print_table_array(const THD *thd, String *str,
   @param query_type    type of the query is being generated
 */
 
-static void print_join(const THD *thd, String *str,
+static void print_join(const THD &thd, String *str,
                        mem_root_deque<Table_ref *> *tables,
                        enum_query_type query_type) {
   /* List is reversed => we should reverse it before using */
@@ -2912,9 +2912,9 @@ static void print_join(const THD *thd, String *str,
   const bool print_const_tables = (query_type & QT_NO_DATA_EXPANSION);
   Table_array tables_to_print(PSI_NOT_INSTRUMENTED);
 
-  for (Table_ref *t : *tables) {
+  for (auto *const t : *tables) {
     // The single table added to fake_query_block has no name;
-    // “from dual” looks slightly better than “from ``”, so drop it.
+    // "from dual" looks slightly better than "from ``", so drop it.
     // (The fake_query_block query is invalid either way.)
     if (t->alias[0] == '\0') continue;
 
@@ -2934,9 +2934,9 @@ static void print_join(const THD *thd, String *str,
 /**
   @returns whether a database is equal to the connection's default database
 */
-bool db_is_default_db(const char *db, size_t db_len, const THD *thd) {
-  return thd != nullptr && thd->db().str != nullptr &&
-         thd->db().length == db_len && !memcmp(db, thd->db().str, db_len);
+bool db_is_default_db(const char *db, size_t db_len, const THD &thd) {
+  return thd.db().str != nullptr && thd.db().length == db_len &&
+         !memcmp(db, thd.db().str, db_len);
 }
 
 /*.*
@@ -2945,7 +2945,7 @@ bool db_is_default_db(const char *db, size_t db_len, const THD *thd) {
   @param str   string where table should be printed
 */
 
-void Table_ref::print(const THD *thd, String *str,
+void Table_ref::print(const THD &thd, String *str,
                       enum_query_type query_type) const {
   if (nested_join) {
     str->append('(');
@@ -2993,7 +2993,7 @@ void Table_ref::print(const THD *thd, String *str,
         str->append(SamplingTypeToString(get_sampling_type()));
         str->append('(');
         auto *item_decimal =
-            new (thd->mem_root) Item_decimal(get_sampling_percentage());
+            new (thd.mem_root) Item_decimal(get_sampling_percentage());
         item_decimal->print(thd, str, QT_ORDINARY);
         str->append(") ");
       }
@@ -3035,11 +3035,8 @@ void Table_ref::print(const THD *thd, String *str,
   }
 }
 
-void Query_block::print(const THD *thd, String *str,
+void Query_block::print(const THD &thd, String *str,
                         enum_query_type query_type) {
-  /* QQ: thd may not be set for sub queries, but this should be fixed */
-  if (!thd) thd = current_thd;
-
   if (select_number == 1) {
     if (print_error(thd, str)) return;
 
@@ -3074,7 +3071,7 @@ void Query_block::print(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_query_block(const THD *thd, String *str,
+void Query_block::print_query_block(const THD &thd, String *str,
                                     enum_query_type query_type) {
   if (query_type & QT_SHOW_SELECT_NUMBER) {
     /* it makes EXPLAIN's "id" column understandable */
@@ -3098,7 +3095,7 @@ void Query_block::print_query_block(const THD *thd, String *str,
   // PROCEDURE unsupported here
 }
 
-void Query_block::print_update(const THD *thd, String *str,
+void Query_block::print_update(const THD &thd, String *str,
                                enum_query_type query_type) {
   Sql_cmd_update *sql_cmd_update =
       (static_cast<Sql_cmd_update *>(parent_lex->m_sql_cmd));
@@ -3135,7 +3132,7 @@ void Query_block::print_update(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_delete(const THD *thd, String *str,
+void Query_block::print_delete(const THD &thd, String *str,
                                enum_query_type query_type) {
   str->append(STRING_WITH_LEN("delete "));
   print_hints(thd, str, query_type);
@@ -3167,7 +3164,7 @@ void Query_block::print_delete(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_insert(const THD *thd, String *str,
+void Query_block::print_insert(const THD &thd, String *str,
                                enum_query_type query_type) {
   /**
     USES: 'INSERT INTO table (fields) VALUES values' syntax over
@@ -3215,9 +3212,9 @@ void Query_block::print_insert(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_hints(const THD *thd, String *str,
+void Query_block::print_hints(const THD &thd, String *str,
                               enum_query_type query_type) {
-  if (thd->lex->opt_hints_global) {
+  if (thd.lex->opt_hints_global) {
     char buff[NAME_LEN];
     String hint_str(buff, sizeof(buff), system_charset_info);
     hint_str.length(0);
@@ -3228,7 +3225,7 @@ void Query_block::print_hints(const THD *thd, String *str,
       if (opt_hints_qb && !(query_type & QT_IGNORE_QB_NAME))
         opt_hints_qb->append_qb_hint(thd, &hint_str);
       if (!(query_type & QT_ONLY_QB_NAME))
-        thd->lex->opt_hints_global->print(thd, &hint_str, query_type);
+        thd.lex->opt_hints_global->print(thd, &hint_str, query_type);
     } else if (opt_hints_qb)
       opt_hints_qb->append_qb_hint(thd, &hint_str);
 
@@ -3240,8 +3237,8 @@ void Query_block::print_hints(const THD *thd, String *str,
   }
 }
 
-bool Query_block::print_error(const THD *thd, String *str) {
-  if (thd->is_error()) {
+bool Query_block::print_error(const THD &thd, String *str) {
+  if (thd.is_error()) {
     /*
       It is possible that this query block had an optimization error, but the
       caller didn't notice (caller evaluated this as a subquery and Item::val*()
@@ -3257,7 +3254,7 @@ bool Query_block::print_error(const THD *thd, String *str) {
     explainable commands.
   */
   assert(!(master_query_expression()->cleaned == Query_expression::UC_CLEAN &&
-           is_explainable_query(thd->lex->sql_command)));
+           is_explainable_query(thd.lex->sql_command)));
   return false;
 }
 
@@ -3297,7 +3294,7 @@ void Query_block::print_insert_options(String *str) {
   if (parent_lex->is_ignore()) str->append(STRING_WITH_LEN("ignore "));
 }
 
-void Query_block::print_table_references(const THD *thd, String *str,
+void Query_block::print_table_references(const THD &thd, String *str,
                                          Table_ref *table_list,
                                          enum_query_type query_type) {
   bool first = true;
@@ -3331,7 +3328,7 @@ void Query_block::print_table_references(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_item_list(const THD *thd, String *str,
+void Query_block::print_item_list(const THD &thd, String *str,
                                   enum_query_type query_type) {
   // Item List
   bool first = true;
@@ -3355,7 +3352,7 @@ void Query_block::print_item_list(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_update_list(const THD *thd, String *str,
+void Query_block::print_update_list(const THD &thd, String *str,
                                     enum_query_type query_type,
                                     const mem_root_deque<Item *> &fields,
                                     const mem_root_deque<Item *> &values) {
@@ -3376,7 +3373,7 @@ void Query_block::print_update_list(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_insert_fields(const THD *thd, String *str,
+void Query_block::print_insert_fields(const THD &thd, String *str,
                                       enum_query_type query_type) {
   Sql_cmd_insert_base *const cmd =
       down_cast<Sql_cmd_insert_base *>(parent_lex->m_sql_cmd);
@@ -3397,7 +3394,7 @@ void Query_block::print_insert_fields(const THD *thd, String *str,
 }
 
 void Query_block::print_values(
-    const THD *thd, String *str, enum_query_type query_type,
+    const THD &thd, String *str, enum_query_type query_type,
     const mem_root_deque<mem_root_deque<Item *> *> &values,
     const char *prefix) {
   str->append(STRING_WITH_LEN("values "));
@@ -3424,7 +3421,7 @@ void Query_block::print_values(
   }
 }
 
-void Query_block::print_from_clause(const THD *thd, String *str,
+void Query_block::print_from_clause(const THD &thd, String *str,
                                     enum_query_type query_type) {
   /*
     from clause
@@ -3442,7 +3439,7 @@ void Query_block::print_from_clause(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_where_cond(const THD *thd, String *str,
+void Query_block::print_where_cond(const THD &thd, String *str,
                                    enum_query_type query_type) {
   // Where
   Item *const cur_where =
@@ -3457,7 +3454,7 @@ void Query_block::print_where_cond(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_group_by(const THD *thd, String *str,
+void Query_block::print_group_by(const THD &thd, String *str,
                                  enum_query_type query_type) {
   // group by & olap
   if (group_list.elements) {
@@ -3509,7 +3506,7 @@ void Query_block::print_group_by(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_having(const THD *thd, String *str,
+void Query_block::print_having(const THD &thd, String *str,
                                enum_query_type query_type) {
   // having
   Item *const cur_having = (join && join->having_for_explain != (Item *)1)
@@ -3525,7 +3522,7 @@ void Query_block::print_having(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_qualify(const THD *thd, String *str,
+void Query_block::print_qualify(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   if (qualify_cond() != nullptr) {
     str->append(STRING_WITH_LEN(" qualify "));
@@ -3533,7 +3530,7 @@ void Query_block::print_qualify(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_windows(const THD *thd, String *str,
+void Query_block::print_windows(const THD &thd, String *str,
                                 enum_query_type query_type) {
   List_iterator<Window> li(m_windows);
   Window *w;
@@ -3555,7 +3552,7 @@ void Query_block::print_windows(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_order_by(const THD *thd, String *str,
+void Query_block::print_order_by(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   if (order_list.elements) {
     str->append(STRING_WITH_LEN(" order by "));
@@ -3856,7 +3853,7 @@ bool LEX::can_not_use_merged() {
 */
 
 bool LEX::need_correct_ident() {
-  if (is_explain() && explain_format->is_iterator_based(thd, thd)) return true;
+  if (is_explain() && explain_format->is_iterator_based(*thd, *thd)) return true;
   switch (sql_command) {
     case SQLCOM_SHOW_CREATE:
     case SQLCOM_SHOW_TABLES:
@@ -3913,7 +3910,7 @@ bool LEX::copy_db_to(char const **p_db, size_t *p_db_length) const {
 
   @returns false if success, true if error
 */
-bool Query_expression::set_limit(THD *thd, Query_block *provider) {
+bool Query_expression::set_limit(THD &thd, Query_block *provider) {
   offset_limit_cnt = provider->get_offset(thd);
   select_limit_cnt = provider->get_limit(thd);
 
@@ -4028,7 +4025,7 @@ void Query_expression::renumber_selects(LEX *lex) {
 
   @returns false if success, true if error (out of memory)
 */
-bool Query_expression::save_cmd_properties(THD *thd) {
+bool Query_expression::save_cmd_properties(THD &thd) {
   assert(is_prepared());
 
   for (auto qt : query_terms<>()) qt->query_block()->save_cmd_properties(thd);
@@ -4415,12 +4412,12 @@ bool LEX::locate_var_assignment(const Name_string &name) {
 
   @returns false if success, true if error (out of memory)
 */
-bool Query_block::save_order_properties(THD *thd, SQL_I_List<ORDER> *list,
+bool Query_block::save_order_properties(THD &thd, SQL_I_List<ORDER> *list,
                                         Group_list_ptrs **list_ptrs) {
   assert(*list_ptrs == nullptr);
-  void *mem = thd->stmt_arena->alloc(sizeof(Group_list_ptrs));
+  void *mem = thd.stmt_arena->alloc(sizeof(Group_list_ptrs));
   if (mem == nullptr) return true;
-  Group_list_ptrs *p = new (mem) Group_list_ptrs(thd->stmt_arena->mem_root);
+  Group_list_ptrs *p = new (mem) Group_list_ptrs(thd.stmt_arena->mem_root);
   if (p == nullptr) return true;
   *list_ptrs = p;
   if (p->reserve(list->elements)) return true;
@@ -4438,17 +4435,17 @@ bool Query_block::save_order_properties(THD *thd, SQL_I_List<ORDER> *list,
 
   @returns false if success, true if error (out of memory)
 */
-bool Query_block::save_properties(THD *thd) {
+bool Query_block::save_properties(THD &thd) {
   assert(first_execution);
   first_execution = false;
-  assert(!thd->stmt_arena->is_regular());
-  if (thd->stmt_arena->is_regular()) return false;
+  assert(!thd.stmt_arena->is_regular());
+  if (thd.stmt_arena->is_regular()) return false;
 
   saved_cond_count = cond_count;
 
   if (!base_ref_items.empty()) {
     m_saved_base_items =
-        base_ref_items.prefix(fields.size()).Clone(thd->mem_root);
+        base_ref_items.prefix(fields.size()).Clone(thd.mem_root);
   }
   if (group_list.first &&
       save_order_properties(thd, &group_list, &group_list_ptrs))
@@ -4633,14 +4630,14 @@ void Query_block::include_chain_in_global(Query_block **start) {
    @returns true if OOM
 */
 static bool get_optimizable_join_conditions(
-    THD *thd, mem_root_deque<Table_ref *> &join_list) {
-  for (Table_ref *table : join_list) {
-    NESTED_JOIN *const nested_join = table->nested_join;
+    THD &thd, mem_root_deque<Table_ref *> &join_list) {
+  for (auto *table : join_list) {
+    auto *const nested_join = table->nested_join;
     if (nested_join &&
         get_optimizable_join_conditions(thd, nested_join->m_tables))
       return true;
-    Item *const jc = table->join_cond();
-    if (jc && !thd->stmt_arena->is_regular()) {
+    auto *const jc = table->join_cond();
+    if (jc && !thd.stmt_arena->is_regular()) {
       table->set_join_cond_optim(jc->copy_andor_structure(thd));
       if (!table->join_cond_optim()) return true;
     } else
@@ -4666,7 +4663,7 @@ static bool get_optimizable_join_conditions(
 
    @returns true if OOM
 */
-bool Query_block::get_optimizable_conditions(THD *thd, Item **new_where,
+bool Query_block::get_optimizable_conditions(THD &thd, Item **new_where,
                                              Item **new_having) {
   /*
     We want to guarantee that
@@ -4674,13 +4671,13 @@ bool Query_block::get_optimizable_conditions(THD *thd, Item **new_where,
     So if we are here, this should hold:
   */
   assert(!(join && join->is_optimized()));
-  if (m_where_cond && !thd->stmt_arena->is_regular()) {
+  if (m_where_cond && !thd.stmt_arena->is_regular()) {
     *new_where = m_where_cond->copy_andor_structure(thd);
     if (!*new_where) return true;
   } else
     *new_where = m_where_cond;
   if (new_having) {
-    if (m_having_cond && !thd->stmt_arena->is_regular()) {
+    if (m_having_cond && !thd.stmt_arena->is_regular()) {
       *new_having = m_having_cond->copy_andor_structure(thd);
       if (!*new_having) return true;
     } else
@@ -4689,7 +4686,7 @@ bool Query_block::get_optimizable_conditions(THD *thd, Item **new_where,
   return get_optimizable_join_conditions(thd, m_table_nest);
 }
 
-Subquery_strategy Query_block::subquery_strategy(const THD *thd) const {
+Subquery_strategy Query_block::subquery_strategy(const THD &thd) const {
   if (m_windows.elements > 0)
     /*
       A window function is in the SELECT list.
@@ -4707,25 +4704,25 @@ Subquery_strategy Query_block::subquery_strategy(const THD *thd) const {
   }
 
   // No SUBQUERY hint given, base possible strategies on optimizer_switch
-  if (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_MATERIALIZATION))
-    return thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQ_MAT_COST_BASED)
+  if (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_MATERIALIZATION))
+    return thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQ_MAT_COST_BASED)
                ? Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT
                : Subquery_strategy::SUBQ_MATERIALIZATION;
 
   return Subquery_strategy::SUBQ_EXISTS;
 }
 
-bool Query_block::semijoin_enabled(const THD *thd) const {
+bool Query_block::semijoin_enabled(const THD &thd) const {
   return opt_hints_qb ? opt_hints_qb->semijoin_enabled(thd)
-                      : thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
+                      : thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
 }
 
-void Query_block::update_semijoin_strategies(THD *thd) {
+void Query_block::update_semijoin_strategies(THD &thd) {
   const uint sj_strategy_mask =
       OPTIMIZER_SWITCH_FIRSTMATCH | OPTIMIZER_SWITCH_LOOSE_SCAN |
       OPTIMIZER_SWITCH_MATERIALIZATION | OPTIMIZER_SWITCH_DUPSWEEDOUT;
 
-  const uint opt_switches = thd->variables.optimizer_switch & sj_strategy_mask;
+  const uint opt_switches = thd.variables.optimizer_switch & sj_strategy_mask;
 
   const bool is_secondary_engine_optimization =
       parent_lex->m_sql_cmd != nullptr &&
@@ -4955,7 +4952,7 @@ Table_ref *Query_block::find_table_by_name(const Table_ident *ident) {
 
   @returns false if success, true if error (out of memory)
 */
-bool Query_block::save_cmd_properties(THD *thd) {
+bool Query_block::save_cmd_properties(THD &thd) {
   for (Query_expression *u = first_inner_query_expression(); u;
        u = u->next_query_expression())
     if (u->save_cmd_properties(thd)) return true;
@@ -5037,7 +5034,7 @@ bool Query_options::save_to(Parse_context *pc) {
 }
 
 bool LEX::accept(Select_lex_visitor *visitor) {
-  return m_sql_cmd->accept(thd, visitor);
+  return m_sql_cmd->accept(*thd, visitor);
 }
 
 bool LEX::set_wild(LEX_STRING w) {
@@ -5136,7 +5133,7 @@ static void unsafe_mixed_statement(LEX::enum_stmt_accessed_table a,
 bool LEX::make_sql_cmd(Parse_tree_root *parse_tree) {
   if (!will_contextualize) return false;
 
-  m_sql_cmd = parse_tree->make_cmd(thd);
+  m_sql_cmd = parse_tree->make_cmd(*thd);
   if (m_sql_cmd == nullptr) return true;
 
   assert(m_sql_cmd->sql_command_code() == sql_command);

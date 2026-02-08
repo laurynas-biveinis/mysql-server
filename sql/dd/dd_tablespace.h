@@ -47,7 +47,7 @@ namespace dd {
   @return true - On failure.
   @return false - On success.
 */
-bool fill_table_and_parts_tablespace_names(THD *thd, const char *db_name,
+bool fill_table_and_parts_tablespace_names(THD &thd, const char *db_name,
                                            const char *table_name,
                                            Tablespace_hash_set *tablespace_set);
 
@@ -65,7 +65,7 @@ bool fill_table_and_parts_tablespace_names(THD *thd, const char *db_name,
   @return false - On success.
 */
 template <typename T>
-bool get_tablespace_name(THD *thd, const T *obj, const char **tablespace_name,
+bool get_tablespace_name(THD &thd, const T *obj, const char **tablespace_name,
                          MEM_ROOT *mem_root);
 
 }  // namespace dd

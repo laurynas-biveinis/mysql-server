@@ -57,7 +57,7 @@
 
 namespace {
 template <typename T>
-bool get_and_store_tablespace_name(THD *thd, const T *obj,
+bool get_and_store_tablespace_name(THD &thd, const T *obj,
                                    Tablespace_hash_set *tablespace_set) {
   dd::String_type tablespace_name;
   if (get_tablespace_name(thd, obj, &tablespace_name)) {
@@ -76,12 +76,12 @@ bool get_and_store_tablespace_name(THD *thd, const T *obj,
 namespace dd {
 
 bool fill_table_and_parts_tablespace_names(
-    THD *thd, const char *db_name, const char *table_name,
+    THD &thd, const char *db_name, const char *table_name,
     Tablespace_hash_set *tablespace_set) {
   // Get hold of the dd::Table object.
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Table *table_obj = nullptr;
-  if (thd->dd_client()->acquire(db_name, table_name, &table_obj)) {
+  if (thd.dd_client()->acquire(db_name, table_name, &table_obj)) {
     // Error is reported by the dictionary subsystem.
     return true;
   }
@@ -150,7 +150,7 @@ bool fill_table_and_parts_tablespace_names(
   @return false - On success.
 */
 template <typename T>
-bool get_tablespace_name(THD *thd, const T *obj, String_type *name) {
+bool get_tablespace_name(THD &thd, const T *obj, String_type *name) {
   //
   // Read Tablespace
   //
@@ -173,9 +173,9 @@ bool get_tablespace_name(THD *thd, const T *obj, String_type *name) {
       or created concurrently, so in theory we hold implicit IS
       lock on tablespace (similarly to how it happens for schemas).
     */
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     std::unique_ptr<dd::Tablespace> tablespace;
-    if (thd->dd_client()->acquire_uncached(obj->tablespace_id(), &tablespace)) {
+    if (thd.dd_client()->acquire_uncached(obj->tablespace_id(), &tablespace)) {
       // acquire() always fails with a error being reported.
       return true;
     }
@@ -200,7 +200,7 @@ bool get_tablespace_name(THD *thd, const T *obj, String_type *name) {
 }
 
 template <typename T>
-bool get_tablespace_name(THD *thd, const T *obj, const char **tablespace_name,
+bool get_tablespace_name(THD &thd, const T *obj, const char **tablespace_name,
                          MEM_ROOT *mem_root) {
   String_type name;
 
@@ -223,9 +223,9 @@ bool get_tablespace_name(THD *thd, const T *obj, const char **tablespace_name,
  @cond
 */
 
-template bool get_tablespace_name<dd::Partition>(THD *, dd::Partition const *,
+template bool get_tablespace_name<dd::Partition>(THD &, dd::Partition const *,
                                                  char const **, MEM_ROOT *);
-template bool get_tablespace_name<dd::Table>(THD *, dd::Table const *,
+template bool get_tablespace_name<dd::Table>(THD &, dd::Table const *,
                                              char const **, MEM_ROOT *);
 
 /**

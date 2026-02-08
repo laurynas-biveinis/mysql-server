@@ -594,11 +594,11 @@ class Sql_cmd_change_repl_filter : public Sql_cmd {
   enum_sql_command sql_command_code() const override {
     return SQLCOM_CHANGE_REPLICATION_FILTER;
   }
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   void set_filter_value(mem_root_deque<Item *> *item_list,
                         options_mysqld filter_type);
-  bool change_rpl_filter(THD *thd);
+  bool change_rpl_filter(THD &thd);
 
  private:
   mem_root_deque<Item *> *do_db_list;

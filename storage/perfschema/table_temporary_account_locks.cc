@@ -95,15 +95,13 @@ bool PFS_index_temporary_account_locks_by_account::match(
 PFS_engine_table *table_temporary_account_locks::create(
     PFS_engine_table_share *) {
   auto *t = new table_temporary_account_locks();
-  THD *thd = current_thd;
-  assert(thd != nullptr);
-  t->materialize(thd);
+  auto &thd = *current_thd;
+  t->materialize(&thd);
   return t;
 }
 
 ha_rows table_temporary_account_locks::get_row_count() {
-  THD *thd = current_thd;
-  assert(thd != nullptr);
+  auto &thd = *current_thd;
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
 
   if (!acl_cache_lock.lock(false)) {
@@ -179,7 +177,7 @@ void table_temporary_account_locks::materialize(THD *thd) {
   assert(m_all_rows == nullptr);
   assert(m_row_count == 0);
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
 
   if (!acl_cache_lock.lock(false)) {
     return;

@@ -56,9 +56,9 @@ static bool is_generating_invisible_pk_supported_for_se(
                                        HTON_SUPPORTS_GENERATED_INVISIBLE_PK));
 }
 
-bool is_generate_invisible_primary_key_mode_active(THD *thd) {
-  return (thd->variables.sql_generate_invisible_primary_key &&
-          !thd->is_dd_system_thread() && !thd->is_initialize_system_thread());
+bool is_generate_invisible_primary_key_mode_active(THD &thd) {
+  return (thd.variables.sql_generate_invisible_primary_key &&
+          !thd.is_dd_system_thread() && !thd.is_initialize_system_thread());
 }
 
 bool is_candidate_table_for_invisible_primary_key_generation(
@@ -87,15 +87,15 @@ bool is_candidate_table_for_invisible_primary_key_generation(
   @retval  false        On success.
   @retval  true         On failure.
 */
-static bool validate_invisible_primary_key_generation(THD *thd,
+static bool validate_invisible_primary_key_generation(THD &thd,
                                                       Alter_info *alter_info) {
   // CREATE TABLE ... SELECT
-  if (!thd->lex->query_block->field_list_is_empty()) {
+  if (!thd.lex->query_block->field_list_is_empty()) {
     /*
       Mark statement as unsafe so that decide_logging_format() knows that it
       needs to use row format when binlog_format=MIXED
     */
-    thd->lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_CREATE_SELECT_WITH_GIPK);
+    thd.lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_CREATE_SELECT_WITH_GIPK);
     /*
       Report an error when binlog_format=STATEMENT.
 
@@ -104,7 +104,7 @@ static bool validate_invisible_primary_key_generation(THD *thd,
       auto-increment values generated for the my_row_id column is
       non-deterministic, so replicating this operation is not safe using SBR.
     */
-    if (thd->variables.binlog_format == BINLOG_FORMAT_STMT) {
+    if (thd.variables.binlog_format == BINLOG_FORMAT_STMT) {
       my_error(ER_CREATE_SELECT_WITH_GIPK_DISALLOWED_IN_SBR, MYF(0));
       return true;
     }
@@ -114,7 +114,7 @@ static bool validate_invisible_primary_key_generation(THD *thd,
     Generating invisible PK is *not* supported for the partitioned tables for
     now..
   */
-  if (thd->lex->part_info != nullptr) {
+  if (thd.lex->part_info != nullptr) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
              "generating invisible primary key for the partitioned tables");
     return true;
@@ -150,12 +150,12 @@ static bool validate_invisible_primary_key_generation(THD *thd,
   @retval          false             On success.
   @retval          true              On failure.
 */
-static bool generate_invisible_primary_key(THD *thd, Alter_info *alter_info) {
+static bool generate_invisible_primary_key(THD &thd, Alter_info *alter_info) {
   /*
     Create primary key column "my_row_id bigint unsigned NOT NULL AUTO_INCREMENT
     INVISIBLE" and add it as the first column in the column list.
   */
-  Create_field *cr_field = new (thd->mem_root) Create_field();
+  auto *const cr_field = new (thd.mem_root) Create_field();
   if (cr_field == nullptr) return true;  // OOM
 
   if (cr_field->init(
@@ -168,13 +168,13 @@ static bool generate_invisible_primary_key(THD *thd, Alter_info *alter_info) {
 
   // Create primary key and add it the key list.
   List<Key_part_spec> key_parts;
-  Key_part_spec *key_part_spec = new (thd->mem_root)
+  auto *const key_part_spec = new (thd.mem_root)
       Key_part_spec({gipk_column_name, strlen(gipk_column_name)}, 0, ORDER_ASC);
   if (key_part_spec == nullptr || key_parts.push_back(key_part_spec))
     return true;  // OOM
 
-  Key_spec *key = new (thd->mem_root)
-      Key_spec(thd->mem_root, KEYTYPE_PRIMARY, NULL_CSTR,
+  auto *const key = new (thd.mem_root)
+      Key_spec(thd.mem_root, KEYTYPE_PRIMARY, NULL_CSTR,
                &default_key_create_info, false, true, key_parts);
   if (key == nullptr || alter_info->key_list.push_back(key))
     return true;  // OOM
@@ -182,14 +182,14 @@ static bool generate_invisible_primary_key(THD *thd, Alter_info *alter_info) {
   return false;
 }
 
-bool validate_and_generate_invisible_primary_key(THD *thd,
+bool validate_and_generate_invisible_primary_key(THD &thd,
                                                  Alter_info *alter_info) {
   return (validate_invisible_primary_key_generation(thd, alter_info) ||
           generate_invisible_primary_key(thd, alter_info));
 }
 
 bool adjust_generated_invisible_primary_key_column_position(
-    THD *thd, handlerton *se_handlerton, TABLE *old_table,
+    THD &thd, handlerton *se_handlerton, TABLE *old_table,
     List<Create_field> *prepared_create_list) {
   if (!table_has_generated_invisible_primary_key(old_table)) return false;
 
@@ -199,7 +199,7 @@ bool adjust_generated_invisible_primary_key_column_position(
     table is moved to engine for which generating invisible primary key is not
     supported.
   */
-  if ((thd->lex->part_info != nullptr) ||
+  if ((thd.lex->part_info != nullptr) ||
       (!is_generating_invisible_pk_supported_for_se(se_handlerton)))
     return false;
 
@@ -262,7 +262,7 @@ static bool is_candidate_table_for_pk_alter_restrictions_check(
           !old_table->s->is_missing_primary_key());
 }
 
-bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
+bool check_primary_key_alter_restrictions(THD &thd, handlerton *se_handlerton,
                                           Alter_info *alter_info,
                                           TABLE *old_table) {
   // Check if ALTER TABLE statement restrictions are applicable for the table.
@@ -300,7 +300,7 @@ bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
       partitioned.
     */
     assert(old_table->part_info == nullptr);
-    if (thd->lex->part_info != nullptr) {
+    if (thd.lex->part_info != nullptr) {
       my_error(ER_NOT_SUPPORTED_YET, MYF(0),
                "partitioning table with generated invisible primary key");
       return true;
@@ -395,7 +395,7 @@ bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
 }
 
 bool table_def_has_generated_invisible_primary_key(
-    THD *thd, handlerton *se_handlerton,
+    THD &thd, handlerton *se_handlerton,
     const List<Create_field> &create_fields, uint keys, const KEY *keyinfo) {
   /*
     Generated invisible primary key is not supported for the partitioned
@@ -403,7 +403,7 @@ bool table_def_has_generated_invisible_primary_key(
     or table is moved to storage engine for which generating invisible primary
     key is not supported.
   */
-  if (thd->lex->part_info != nullptr ||
+  if (thd.lex->part_info != nullptr ||
       !is_generating_invisible_pk_supported_for_se(se_handlerton))
     return false;
 

@@ -91,7 +91,7 @@ class Table_partitions : public Object_table_impl {
   static Object_key *create_se_private_key(const String_type &engine,
                                            Object_id se_private_id);
 
-  static bool get_partition_table_id(THD *thd, const String_type &engine,
+  static bool get_partition_table_id(THD &thd, const String_type &engine,
                                      ulonglong se_private_id, Object_id *oid);
 };
 

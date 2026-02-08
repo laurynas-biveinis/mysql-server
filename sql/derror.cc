@@ -101,16 +101,16 @@ const char *ER_DEFAULT(int mysql_errno) {
   return my_default_lc_messages->errmsgs->lookup(mysql_errno);
 }
 
-const char *ER_THD(const THD *thd, int mysql_errno) {
-  return thd->variables.lc_messages->errmsgs->lookup(mysql_errno);
+const char *ER_THD(const THD &thd, int mysql_errno) {
+  return thd.variables.lc_messages->errmsgs->lookup(mysql_errno);
 }
 #endif  // CHECK_ERRMSG_FORMAT
 const char *ER_DEFAULT_NONCONST(int mysql_errno) {
   return my_default_lc_messages->errmsgs->lookup(mysql_errno);
 }
 
-const char *ER_THD_NONCONST(const THD *thd, int mysql_errno) {
-  return thd->variables.lc_messages->errmsgs->lookup(mysql_errno);
+const char *ER_THD_NONCONST(const THD &thd, int mysql_errno) {
+  return thd.variables.lc_messages->errmsgs->lookup(mysql_errno);
 }
 
 /**
@@ -174,7 +174,7 @@ const char *error_message_for_error_log(int mysql_errno) {
   @retval  an error-message if available, or nullptr
 */
 const char *error_message_for_client(int mysql_errno) {
-  if (current_thd) return ER_THD_NONCONST(current_thd, mysql_errno);
+  if (current_thd) return ER_THD_NONCONST(*current_thd, mysql_errno);
 
   return error_message_fetch(mysql_errno);
 }

@@ -1266,7 +1266,7 @@ int log_line_submit(log_line *ll) {
     if ((thd = current_thd) != nullptr) {
       /* auto-add a thread item if needed */
       if (!(ll->seen & LOG_ITEM_SRV_THREAD) && !log_line_full(ll)) {
-        my_thread_id tid = log_get_thread_id(thd);
+        my_thread_id tid = log_get_thread_id(*thd);
 
         DBUG_EXECUTE_IF("log_error_normalize", { tid = 0; });
 
@@ -3482,7 +3482,7 @@ DEFINE_METHOD(size_t, log_builtins_tmp_imp::notify_client,
     ret = vsnprintf(to, n, format, ap);
     va_end(ap);
 
-    push_warning(static_cast<THD *>(thd),
+    push_warning(*static_cast<THD *>(thd),
                  static_cast<Sql_condition::enum_severity_level>(severity),
                  code, to);
   }

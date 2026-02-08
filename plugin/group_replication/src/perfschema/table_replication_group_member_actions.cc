@@ -114,7 +114,7 @@ int Pfs_table_replication_group_member_actions::read_column_value(
             "signal.after_group_member_actions_read_column_value_waiting "
             "wait_for "
             "signal.after_group_member_actions_read_column_value_continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
 
   Replication_group_member_actions_table_handle *t =

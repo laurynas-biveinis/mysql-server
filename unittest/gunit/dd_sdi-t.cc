@@ -58,6 +58,7 @@
 #include "sql/histograms/equi_height.h"
 #include "sql/histograms/histogram.h"
 #include "sql/histograms/value_map.h"
+#include "unittest/gunit/test_utils.h"  // my_testing::Server_initializer
 
 namespace {
 int FANOUT = 3;
@@ -298,8 +299,8 @@ dd::String_type api_serialize(const T *tp) {
   return dd::serialize(*tp);
 }
 
-dd::String_type api_serialize(const dd::Table *table) {
-  return dd::serialize(nullptr, *table, "api_schema");
+dd::String_type api_serialize(THD &thd, const dd::Table *table) {
+  return dd::serialize(thd, *table, "api_schema");
 }
 
 template <typename T>
@@ -319,12 +320,30 @@ void simple_test() {
   verify(dd_obj.get());
 }
 
-template <typename AP>
-void api_test(const AP &ap) {
-  typedef typename AP::element_type T;
+template <typename T>
+void api_test(THD &thd, const std::unique_ptr<T> &ap);
+
+// Specialization for Table
+template <>
+void api_test<dd::Table>(THD &thd, const std::unique_ptr<dd::Table> &ap) {
+  dd::Sdi_type const sdi = api_serialize(thd, ap.get());
+  std::unique_ptr<dd::Table> const d(dd::create_object<dd::Table>());
+  dd::deserialize(thd, sdi, d.get());
+
+  dd::Sdi_type const d_sdi = api_serialize(thd, d.get());
+
+  EXPECT_EQ(d_sdi.size(), sdi.size());
+  EXPECT_EQ(d_sdi, sdi);
+  ASSERT_FALSE(diff(sdi, d_sdi));
+}
+
+// Specialization for Tablespace
+template <>
+void api_test<dd::Tablespace>(THD &thd,
+                              const std::unique_ptr<dd::Tablespace> &ap) {
   dd::Sdi_type const sdi = api_serialize(ap.get());
-  std::unique_ptr<T> const d(dd::create_object<T>());
-  dd::deserialize(nullptr, sdi, d.get());
+  std::unique_ptr<dd::Tablespace> const d(dd::create_object<dd::Tablespace>());
+  dd::deserialize(thd, sdi, d.get());
 
   dd::Sdi_type const d_sdi = api_serialize(d.get());
 
@@ -384,28 +403,36 @@ TEST(SdiTest, Tablespace_file) { simple_test<dd::Tablespace_file>(); }
 
 TEST(SdiTest, Tablespace) { simple_test<dd::Tablespace>(); }
 
-TEST(SdiTest, Table_API) {
+class SdiApiTest : public ::testing::Test {
+ protected:
+  void SetUp() override { m_init.SetUp(); }
+  void TearDown() override { m_init.TearDown(); }
+  THD *thd() { return m_init.thd(); }
+  my_testing::Server_initializer m_init;
+};
+
+TEST_F(SdiApiTest, Table_API) {
   std::unique_ptr<dd::Table> const t(dd::create_object<dd::Table>());
   mock_dd_obj(t.get());
   // std::cout << "Serialized table:\n" << serialize_ap(t) << std::endl;
-  api_test(t);
+  api_test<dd::Table>(*thd(), t);
 }
 
-TEST(SdiTest, Tablespace_API) {
+TEST_F(SdiApiTest, Tablespace_API) {
   std::unique_ptr<dd::Tablespace> const ts(dd::create_object<dd::Tablespace>());
   mock_dd_obj(ts.get());
 
-  api_test(ts);
+  api_test<dd::Tablespace>(*thd(), ts);
 }
 
 #ifdef NDEBUG
-TEST(SdiTest, Serialization_perf) {
+TEST_F(SdiApiTest, Serialization_perf) {
   std::unique_ptr<dd::Table> t(dd::create_object<dd::Table>());
   FANOUT = 20;
   mock_dd_obj(t.get());
 
   for (int i = 0; i < 1; ++i) {
-    dd::String_type sdi = dd::serialize(nullptr, *t, "perftest");
+    dd::String_type sdi = dd::serialize(*thd(), *t, "perftest");
     EXPECT_GT(sdi.size(), 100000U);
   }
 }

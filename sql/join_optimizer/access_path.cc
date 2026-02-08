@@ -98,14 +98,14 @@ static bool IsSecondaryNrowsHookIneligiblePath(AccessPath *path) {
          path->type == AccessPath::ZERO_ROWS_AGGREGATED;
 }
 
-bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
+bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD &thd,
                                           const JoinHypergraph *graph) {
   assert(path != nullptr);
   if (path == nullptr || IsSecondaryNrowsHookIneligiblePath(path) ||
       (path->type == AccessPath::SORT &&
        IsSecondaryNrowsHookIneligiblePath(path->sort().child)) ||
       graph->nodes.size() <= 2U ||
-      thd->secondary_engine_optimization() ==
+      thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::SECONDARY) {
     // do not apply for fast, possibly point-select queries.
     // not yet applied to secondary.
@@ -114,10 +114,10 @@ bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
   return true;
 }
 
-bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD *thd,
+bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD &thd,
                                               const JoinHypergraph *graph) {
-  SecondaryEngineNrowsParameters params{thd};
-  const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(params.thd);
+  SecondaryEngineNrowsParameters params{&thd};
+  const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(*params.thd);
   if (!nrow_hook.has_value()) {
     return false;
   }
@@ -132,12 +132,12 @@ bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD *thd,
 
 bool ApplySecondaryEngineNrowsHook(
     const SecondaryEngineNrowsParameters &params) {
-  const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(params.thd);
+  const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(*params.thd);
   if (!nrow_hook.has_value()) {
     return false;
   }
 
-  if (!IsSecondaryEngineNrowsHookApplicable(params.access_path, params.thd,
+  if (!IsSecondaryEngineNrowsHookApplicable(params.access_path, *params.thd,
                                             params.graph)) {
     return false;
   }
@@ -145,10 +145,10 @@ bool ApplySecondaryEngineNrowsHook(
   return nrow_hook.value()(params);
 }
 
-AccessPath *NewStreamingAccessPath(THD *thd, AccessPath *child, JOIN *join,
+AccessPath *NewStreamingAccessPath(THD &thd, AccessPath *child, JOIN *join,
                                    Temp_table_param *temp_table_param,
                                    TABLE *table, int ref_slice) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::STREAM;
   path->stream().child = child;
   path->stream().join = join;
@@ -163,13 +163,13 @@ AccessPath *NewStreamingAccessPath(THD *thd, AccessPath *child, JOIN *join,
   return path;
 }
 
-AccessPath *NewSortAccessPath(THD *thd, AccessPath *child, Filesort *filesort,
+AccessPath *NewSortAccessPath(THD &thd, AccessPath *child, Filesort *filesort,
                               ORDER *order, bool count_examined_rows) {
   assert(child != nullptr);
   assert(filesort != nullptr);
   assert(order != nullptr);
 
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::SORT;
   path->count_examined_rows = count_examined_rows;
   path->sort().child = child;
@@ -198,11 +198,11 @@ AccessPath *NewSortAccessPath(THD *thd, AccessPath *child, Filesort *filesort,
   return path;
 }
 
-AccessPath *NewDeleteRowsAccessPath(THD *thd, AccessPath *child,
+AccessPath *NewDeleteRowsAccessPath(THD &thd, AccessPath *child,
                                     table_map delete_tables,
                                     table_map immediate_tables) {
   assert(IsSubset(immediate_tables, delete_tables));
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::DELETE_ROWS;
   path->delete_rows().child = child;
   path->delete_rows().tables_to_delete_from = delete_tables;
@@ -210,11 +210,11 @@ AccessPath *NewDeleteRowsAccessPath(THD *thd, AccessPath *child,
   return path;
 }
 
-AccessPath *NewUpdateRowsAccessPath(THD *thd, AccessPath *child,
+AccessPath *NewUpdateRowsAccessPath(THD &thd, AccessPath *child,
                                     table_map update_tables,
                                     table_map immediate_tables) {
   assert(IsSubset(immediate_tables, update_tables));
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::UPDATE_ROWS;
   path->update_rows().child = child;
   path->update_rows().tables_to_update = update_tables;
@@ -242,15 +242,15 @@ static Mem_root_array<Item_values_column *> *GetTableValueConstructorOutputRefs(
   return columns;
 }
 
-AccessPath *NewTableValueConstructorAccessPath(const THD *thd,
+AccessPath *NewTableValueConstructorAccessPath(const THD &thd,
                                                const JOIN *join) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::TABLE_VALUE_CONSTRUCTOR;
   // The iterator keeps track of which row it is at in examined_rows,
   // so we always need to give it the pointer.
   path->count_examined_rows = true;
   path->table_value_constructor().output_refs =
-      GetTableValueConstructorOutputRefs(thd->mem_root, join);
+      GetTableValueConstructorOutputRefs(thd.mem_root, join);
   return path;
 }
 
@@ -478,8 +478,8 @@ static Prealloced_array<TABLE *, 4> GetUsedTables(AccessPath *child,
   return tables;
 }
 
-Mem_root_array<TABLE *> CollectTables(THD *thd, AccessPath *root_path) {
-  Mem_root_array<TABLE *> tables(thd->mem_root);
+Mem_root_array<TABLE *> CollectTables(THD &thd, AccessPath *root_path) {
+  Mem_root_array<TABLE *> tables(thd.mem_root);
   WalkTablesUnderAccessPath(
       root_path, [&tables](TABLE *table) { return tables.push_back(table); },
       /*include_pruned_tables=*/true);
@@ -500,9 +500,9 @@ namespace {
   disturb EQRefIterator's cache include AggregateIterator, SortingIterator,
   HashJoinIterator and BKAIterator.
  */
-std::span<AccessPath *> CollectSingleRowIndexLookups(THD *thd,
-                                                     AccessPath *root) {
-  Mem_root_array<AccessPath *> lookups(thd->mem_root);
+static std::span<AccessPath *> CollectSingleRowIndexLookups(THD &thd,
+                                                            AccessPath *root) {
+  Mem_root_array<AccessPath *> lookups(thd.mem_root);
   WalkAccessPaths(root, /*join=*/nullptr,
                   WalkAccessPathPolicy::STOP_AT_MATERIALIZATION,
                   [&lookups](AccessPath *path, const JOIN *) {
@@ -548,19 +548,18 @@ bool ShouldEnableBatchMode(AccessPath *path) {
 }
 
 // Check if a subquery present in a condition has forced materialization.
-bool IsForcedMaterialization(THD *thd, Item *cond) {
+static bool IsForcedMaterialization(THD &thd, Item *cond) {
   bool force_materialization = false;
   WalkItem(cond, enum_walk::POSTFIX | enum_walk::SUBQUERY,
-           [&force_materialization, thd](Item *item) {
+           [&force_materialization, &thd](Item *item) {
              if (item->type() == Item::SUBQUERY_ITEM) {
                if (!is_quantified_comp_predicate(item)) return false;
-               Item_in_subselect *item_subs =
-                   down_cast<Item_in_subselect *>(item);
+               auto *item_subs = down_cast<Item_in_subselect *>(item);
                // Check if strategy for this subquery is already finalized.
                if (item_subs->strategy == Subquery_strategy::SUBQ_EXISTS)
                  return false;
-               const Query_expression *query_expr = item_subs->query_expr();
-               Query_block *qb = query_expr->first_query_block();
+               const auto *query_expr = item_subs->query_expr();
+               auto *qb = query_expr->first_query_block();
                // Sometimes a query block is marked for materialization
                // during resolving. However, because of an always false
                // condition detected elsewhere in the query during
@@ -589,7 +588,8 @@ bool IsForcedMaterialization(THD *thd, Item *cond) {
   irrevocably be materialized, even if that is not the optimal plan given B.
   Thus, this is done when creating iterators.
  */
-bool FinalizeMaterializedSubqueries(THD *thd, JOIN *join, AccessPath *path) {
+static bool FinalizeMaterializedSubqueries(THD &thd, JOIN *join,
+                                           AccessPath *path) {
   if (path->type != AccessPath::FILTER ||
       !(path->filter().materialize_subqueries ||
         IsForcedMaterialization(thd, path->filter().condition))) {
@@ -597,11 +597,11 @@ bool FinalizeMaterializedSubqueries(THD *thd, JOIN *join, AccessPath *path) {
   }
   return WalkItem(
       path->filter().condition, enum_walk::POSTFIX | enum_walk::SUBQUERY,
-      [thd, join](Item *item) {
+      [&thd, join](Item *item) {
         if (!is_quantified_comp_predicate(item)) {
           return false;
         }
-        Item_in_subselect *item_subs = down_cast<Item_in_subselect *>(item);
+        auto *item_subs = down_cast<Item_in_subselect *>(item);
         if (item_subs->strategy == Subquery_strategy::SUBQ_MATERIALIZATION) {
           // This subquery is already set up for materialization.
           return false;
@@ -611,13 +611,13 @@ bool FinalizeMaterializedSubqueries(THD *thd, JOIN *join, AccessPath *path) {
           // not materialization.
           return false;
         }
-        const Query_expression *query_expr = item_subs->query_expr();
+        const auto *query_expr = item_subs->query_expr();
         // The subquery is eliminated. Do not materialize.
         if (!query_expr->is_optimized()) {
           return false;
         }
         // If IN-TO-EXISTS is forced, don't materialize.
-        Query_block *qb = query_expr->first_query_block();
+        auto *qb = query_expr->first_query_block();
         if (qb->subquery_strategy(thd) == Subquery_strategy::SUBQ_EXISTS) {
           return false;
         }
@@ -715,7 +715,7 @@ const Mem_root_array<Item *> *GetExtraHashJoinConditions(
 }
 
 unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
-    THD *thd, MEM_ROOT *mem_root, AccessPath *top_path, JOIN *top_join,
+    THD &thd, MEM_ROOT *mem_root, AccessPath *top_path, JOIN *top_join,
     bool top_eligible_for_batch_mode) {
   assert(IteratorsAreNeeded(thd, top_path));
 
@@ -1088,7 +1088,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         iterator = NewIterator<BKAIterator>(
             thd, mem_root, std::move(job.children[0]),
             GetUsedTables(param.outer, /*include_pruned_tables=*/true),
-            std::move(job.children[1]), thd->variables.join_buff_size,
+            std::move(job.children[1]), thd.variables.join_buff_size,
             param.mrr_length_per_rec, param.rec_per_key, param.store_rowids,
             param.tables_to_get_rowid_for, mrr_iterator,
             CollectSingleRowIndexLookups(thd, path), param.join_type);
@@ -1106,11 +1106,11 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         vector<HashJoinCondition> conditions;
         conditions.reserve(join_predicate->expr->equijoin_conditions.size());
         for (Item_eq_base *cond : join_predicate->expr->equijoin_conditions) {
-          conditions.emplace_back(cond, thd->mem_root);
+          conditions.emplace_back(cond, thd.mem_root);
         }
         const Mem_root_array<Item *> *extra_conditions =
             GetExtraHashJoinConditions(
-                mem_root, thd->lex->using_hypergraph_optimizer(), conditions,
+                mem_root, thd.lex->using_hypergraph_optimizer(), conditions,
                 join_predicate->expr->join_conditions);
         if (extra_conditions == nullptr) return nullptr;
         const bool probe_input_batch_mode =
@@ -1164,7 +1164,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         // path instead of being computed here? We do make the same checks in
         // the cost model, so perhaps it should set the flag as well.
         uint64_t *hash_table_generation =
-            (thd->lex->using_hypergraph_optimizer() &&
+            (thd.lex->using_hypergraph_optimizer() &&
              path->parameter_tables == 0)
                 ? &join->hash_table_generation
                 : nullptr;
@@ -1178,7 +1178,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         // change existing behavior.) Note that we always try the probe input
         // first for left join and antijoin.
         const HashJoinInput first_input =
-            (thd->lex->using_hypergraph_optimizer() &&
+            (thd.lex->using_hypergraph_optimizer() &&
              param.inner->first_row_cost() > param.outer->first_row_cost())
                 ? HashJoinInput::kProbe
                 : HashJoinInput::kBuild;
@@ -1189,7 +1189,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
             estimated_build_rows, std::move(job.children[0]),
             GetUsedTables(param.outer, /*include_pruned_tables=*/true),
             param.store_rowids, param.tables_to_get_rowid_for,
-            thd->variables.join_buff_size, std::move(conditions),
+            thd.variables.join_buff_size, std::move(conditions),
             param.allow_spill_to_disk, join_type, *extra_conditions,
             CollectSingleRowIndexLookups(thd, path), first_input,
             probe_input_batch_mode, hash_table_generation);
@@ -1346,7 +1346,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         unique_ptr_destroy_only<RowIterator> table_iterator =
             std::move(job.children[0]);
         Mem_root_array<materialize_iterator::Operand> operands(
-            thd->mem_root, param->m_operands.size());
+            thd.mem_root, param->m_operands.size());
         for (size_t i = 0; i < param->m_operands.size(); ++i) {
           const MaterializePathParameters::Operand &from = param->m_operands[i];
           materialize_iterator::Operand &to = operands[i];
@@ -1674,11 +1674,11 @@ void FindTablesToGetRowidFor(AccessPath *path) {
 // creating cycles in the hypergraph, we could add redundant complex hyperedges
 // in addition to the simple cycle edges that we currently add.
 static void MoveFilterPredicatesIntoHashJoinCondition(
-    THD *thd, AccessPath *path, const Mem_root_array<Predicate> &predicates,
+    THD &thd, AccessPath *path, const Mem_root_array<Predicate> &predicates,
     int num_where_predicates) {
-  Mem_root_array<Item_eq_base *> equijoin_conditions(thd->mem_root);
-  Mem_root_array<Item *> join_conditions(thd->mem_root);
-  MutableOverflowBitset moved_predicates(thd->mem_root, predicates.size());
+  Mem_root_array<Item_eq_base *> equijoin_conditions(thd.mem_root);
+  Mem_root_array<Item *> join_conditions(thd.mem_root);
+  MutableOverflowBitset moved_predicates(thd.mem_root, predicates.size());
 
   for (int filter_idx : BitsSetIn(path->filter_predicates)) {
     if (filter_idx >= num_where_predicates) break;
@@ -1717,16 +1717,16 @@ static void MoveFilterPredicatesIntoHashJoinCondition(
   for (Item *item : param.join_predicate->expr->join_conditions) {
     join_conditions.push_back(item);
   }
-  RelationalExpression *expr = new (thd->mem_root) RelationalExpression(thd);
+  auto *expr = new (thd.mem_root) RelationalExpression(thd);
   expr->type = param.join_predicate->expr->type;
   expr->equijoin_conditions = std::move(equijoin_conditions);
   expr->join_conditions = std::move(join_conditions);
-  JoinPredicate *join_predicate = new (thd->mem_root) JoinPredicate;
+  auto *join_predicate = new (thd.mem_root) JoinPredicate;
   join_predicate->expr = expr;
   param.join_predicate = join_predicate;
 
   path->filter_predicates = OverflowBitset::Xor(
-      thd->mem_root, path->filter_predicates, std::move(moved_predicates));
+      thd.mem_root, path->filter_predicates, std::move(moved_predicates));
 }
 
 Item *ConditionFromFilterPredicates(const Mem_root_array<Predicate> &predicates,
@@ -1740,7 +1740,7 @@ Item *ConditionFromFilterPredicates(const Mem_root_array<Predicate> &predicates,
   return CreateConjunction(&items);
 }
 
-void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
+void ExpandSingleFilterAccessPath(THD &thd, const JoinHypergraph &graph,
                                   AccessPath *path, const JOIN *join) {
   const Mem_root_array<Predicate> &predicates = graph.predicates;
   unsigned num_where_predicates = graph.num_where_predicates;
@@ -1762,7 +1762,7 @@ void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
     double filter_cost = right_path->cost();
     double filter_rows = right_path->num_output_rows();
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-        thd, right_path, &graph};
+        &thd, right_path, &graph};
     secondary_engine_nrows_params.to_update_rows = false;
     bool filter_rows_from_secondary =
         ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
@@ -1791,7 +1791,7 @@ void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
     }
     assert(!items.is_empty());
 
-    AccessPath *filter_path = new (thd->mem_root) AccessPath;
+    AccessPath *filter_path = new (thd.mem_root) AccessPath;
     filter_path->type = AccessPath::FILTER;
     filter_path->filter().child = right_path;
     filter_path->has_group_skip_scan = right_path->has_group_skip_scan;
@@ -1832,11 +1832,11 @@ void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
   if (condition == nullptr) {
     return;
   }
-  AccessPath *new_path = new (thd->mem_root) AccessPath(*path);
+  AccessPath *new_path = new (thd.mem_root) AccessPath(*path);
   new_path->filter_predicates.Clear();
   new_path->set_num_output_rows(path->num_output_rows_before_filter);
   // clear sig of child, child will do full scan, without filter.
-  SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, new_path,
+  SecondaryEngineNrowsParameters secondary_engine_nrows_params{&thd, new_path,
                                                                &graph};
   secondary_engine_nrows_params.to_force_resign = true;
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
@@ -1868,7 +1868,7 @@ void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
   // Clear filter_predicates, but keep applied_sargable_join_predicates.
   path->applied_sargable_join_predicates() =
       ClearFilterPredicates(path->applied_sargable_join_predicates(),
-                            num_where_predicates, thd->mem_root);
+                            num_where_predicates, thd.mem_root);
   // do not clear the filter sig, so we can match table scans
   // later which have the bitset corresponding to this filter.
   secondary_engine_nrows_params.to_force_resign = false;
@@ -1876,10 +1876,10 @@ void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
 }
 
-void ExpandFilterAccessPaths(THD *thd, const JoinHypergraph &graph,
+void ExpandFilterAccessPaths(THD &thd, const JoinHypergraph &graph,
                              AccessPath *path_arg, const JOIN *join) {
   WalkAccessPaths(path_arg, join, WalkAccessPathPolicy::ENTIRE_QUERY_BLOCK,
-                  [thd, &graph](AccessPath *path, const JOIN *sub_join) {
+                  [&thd, &graph](AccessPath *path, const JOIN *sub_join) {
                     ExpandSingleFilterAccessPath(thd, graph, path, sub_join);
                     return false;
                   });
@@ -1908,13 +1908,13 @@ table_map GetHashJoinTables(AccessPath *path) {
   return tables;
 }
 
-void CollectStatusVariables(THD *thd, const JOIN *top_join,
+void CollectStatusVariables(THD &thd, const JOIN *top_join,
                             const AccessPath &top_path) {
-  MutableOverflowBitset seen_first_tables(thd->mem_root,
-                                          thd->lex->select_number);
+  MutableOverflowBitset seen_first_tables(thd.mem_root,
+                                          thd.lex->select_number);
   WalkAccessPaths(
       &top_path, top_join, WalkAccessPathPolicy::ENTIRE_TREE,
-      [thd, &seen_first_tables](const AccessPath *path, const JOIN *join) {
+      [&thd, &seen_first_tables](const AccessPath *path, const JOIN *join) {
         if (join == nullptr) {
           // Skip paths that don't belong to a particular query block. In
           // practice, this means the materialization path of a UNION used as a
@@ -1945,13 +1945,13 @@ void CollectStatusVariables(THD *thd, const JOIN *top_join,
 
         switch (path->type) {
           case AccessPath::TABLE_SCAN:
-            thd->set_status_no_index_used();
+            thd.set_status_no_index_used();
             [[fallthrough]];
           case AccessPath::INDEX_SCAN:
             if (first_table) {
-              thd->inc_status_select_scan();
+              thd.inc_status_select_scan();
             } else {
-              thd->inc_status_select_full_join();
+              thd.inc_status_select_full_join();
             }
             break;
 
@@ -1962,16 +1962,16 @@ void CollectStatusVariables(THD *thd, const JOIN *top_join,
           case AccessPath::ROWID_INTERSECTION:
           case AccessPath::ROWID_UNION:
             if (first_table) {
-              thd->inc_status_select_range();
+              thd.inc_status_select_range();
             } else {
-              thd->inc_status_select_full_range_join();
+              thd.inc_status_select_full_range_join();
             }
             break;
 
           case AccessPath::DYNAMIC_INDEX_RANGE_SCAN:
-            thd->set_status_no_index_used();
-            thd->set_status_no_good_index_used();
-            thd->inc_status_select_range_check();
+            thd.set_status_no_index_used();
+            thd.set_status_no_good_index_used();
+            thd.inc_status_select_range_check();
             break;
 
           default:;

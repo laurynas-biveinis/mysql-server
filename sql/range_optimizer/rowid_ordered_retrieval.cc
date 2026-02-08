@@ -46,7 +46,7 @@
 #include "sql_string.h"
 
 RowIDIntersectionIterator::RowIDIntersectionIterator(
-    THD *thd, MEM_ROOT *return_mem_root, TABLE *table_arg,
+    THD &thd, MEM_ROOT *return_mem_root, TABLE *table_arg,
     bool retrieve_full_rows, bool need_rows_in_rowid_order,
     Mem_root_array<unique_ptr_destroy_only<RowIterator>> children,
     unique_ptr_destroy_only<RowIterator> cpk_child)
@@ -228,7 +228,7 @@ RowIDIntersectionIterator::~RowIDIntersectionIterator() {
 }
 
 RowIDUnionIterator::RowIDUnionIterator(
-    THD *thd, MEM_ROOT *return_mem_root, TABLE *table,
+    THD &thd, MEM_ROOT *return_mem_root, TABLE *table,
     Mem_root_array<unique_ptr_destroy_only<RowIterator>> children)
     : TableRowIterator(thd, table),
       m_children(std::move(children)),

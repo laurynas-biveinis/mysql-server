@@ -620,7 +620,7 @@ static bool consume_comment(Lex_input_stream *lip,
         push_warning(
             lip->m_thd, Sql_condition::SL_WARNING,
             ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-            ER_THD(lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
+            ER_THD(*lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
 #endif
         lip->yyUnput('(');  // Replace nested "/*..." with "(*..."
         lip->yySkip();      // and skip "("
@@ -1212,7 +1212,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
             push_warning(
                 lip->m_thd, Sql_condition::SL_WARNING,
                 ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                ER_THD(lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
+                ER_THD(*lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
 #endif
           }
           lip->in_comment = PRESERVE_COMMENT;

@@ -51,7 +51,7 @@ class Schema;
   @retval true       ON FAILURE
 */
 
-bool create_routine(THD *thd, const Schema &schema, sp_head *sp,
+bool create_routine(THD &thd, const Schema &schema, sp_head *sp,
                     const LEX_USER *definer);
 
 /**
@@ -65,6 +65,6 @@ bool create_routine(THD *thd, const Schema &schema, sp_head *sp,
   @retval true       ON FAILURE
 */
 
-bool alter_routine(THD *thd, Routine *routine, st_sp_chistics *chistics);
+bool alter_routine(THD &thd, Routine *routine, st_sp_chistics *chistics);
 }  // namespace dd
 #endif  // DD_ROUTINE_INCLUDED

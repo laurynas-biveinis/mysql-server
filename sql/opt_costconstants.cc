@@ -235,7 +235,7 @@ cost_constant_error Cost_model_constants::update_server_cost_constant(
 }
 
 cost_constant_error Cost_model_constants::update_engine_cost_constant(
-    THD *thd, const LEX_CSTRING &se_name, uint storage_category,
+    THD &thd, const LEX_CSTRING &se_name, uint storage_category,
     const LEX_CSTRING &name, double value) {
   cost_constant_error retval = COST_CONSTANT_OK;
 
@@ -262,9 +262,9 @@ cost_constant_error Cost_model_constants::update_engine_cost_constant(
 }
 
 uint Cost_model_constants::find_handler_slot_from_name(
-    THD *thd, const LEX_CSTRING &name) const {
+    THD &thd, const LEX_CSTRING &name) const {
   // Look up the storage engine
-  const plugin_ref plugin = ha_resolve_by_name(thd, &name, false);
+  const plugin_ref plugin = ha_resolve_by_name(&thd, &name, false);
   if (!plugin) return HA_SLOT_UNDEF;
 
   // Find the handlerton for this storage engine

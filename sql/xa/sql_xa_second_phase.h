@@ -45,16 +45,16 @@
         if (this->acquire_locks(thd)) return true;
         raii::Sentry<> xa_lock_guard{
             [this]() -> void { this->release_locks(); }};
-        this->setup_thd_context(thd);
-        if (this->enter_commit_order(thd)) return true;
+        this->setup_thd_context(*thd);
+        if (this->enter_commit_order(*thd)) return true;
 
-        this->assign_xid_to_thd(thd);
+        this->assign_xid_to_thd(*thd);
 
         // SPECIFIC STATEMENT EXECUTION HERE
         this->m_result = exec_statement(thd);
 
-        this->exit_commit_order(thd);
-        this->cleanup_context(thd);
+        this->exit_commit_order(*thd);
+        this->cleanup_context(*thd);
 
         return this->m_result;
       }
@@ -102,7 +102,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
     @return false if the transaction context was successfully initialized,
             true otherwise.
    */
-  bool find_and_initialize_xa_context(THD *thd);
+  bool find_and_initialize_xa_context(THD &thd);
   /**
     Tries to acquire the locks necessary to finalize the underlying
     detached XA transaction. By function exit, all locks have been acquired
@@ -124,7 +124,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
 
     @return false if all necessary locks were acquired, true otherwise.
    */
-  bool acquire_locks(THD *thd);
+  bool acquire_locks(THD &thd);
   /**
     Release any locks acquires in `acquire_locks` still needing
     to be released.
@@ -147,7 +147,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
     @param thd The THD session object used to process the detached XA
                transaction.
    */
-  void setup_thd_context(THD *thd);
+  void setup_thd_context(THD &thd);
   /**
     For replica applier threads, enters the wait on the commit order.
 
@@ -164,7 +164,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
 
     @return false if the commit order wait was successful, true otherwise.
    */
-  bool enter_commit_order(THD *thd);
+  bool enter_commit_order(THD &thd);
   /**
     Sets the XID_STATE of the THD session object parameter as in detached
     state and copies into it the XID of the detached XA transaction.
@@ -172,7 +172,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
     @param thd The THD session object used to process the detached XA
                transaction.
    */
-  void assign_xid_to_thd(THD *thd) const;
+  void assign_xid_to_thd(THD &thd) const;
   /**
     For replica applier threads, finishes the wait on the commit order and
     allows other threads to proceed.
@@ -180,7 +180,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
     @param thd The THD session object used to process the detached XA
                transaction.
    */
-  void exit_commit_order(THD *thd) const;
+  void exit_commit_order(THD &thd) const;
   /**
     Cleans up the THD context in order to prepare it for re-use.
 
@@ -196,7 +196,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
     @param thd The THD session object used to process the detached XA
                transaction.
    */
-  void cleanup_context(THD *thd) const;
+  void cleanup_context(THD &thd) const;
   /**
     Disposes of member variables that need it, because destructors for `Sql_cmd`
     classes aren't invoked (since they are created in the internal memory pool,

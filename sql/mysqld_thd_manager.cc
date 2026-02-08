@@ -58,9 +58,9 @@ static inline int thd_partition(my_thread_id thread_id) {
   return thread_id % Global_THD_manager::NUM_PARTITIONS;
 }
 
-bool Find_thd_with_id::operator()(THD *thd) {
-  if (thd->get_command() == COM_DAEMON && !m_daemon_allowed) return false;
-  return (thd->thread_id() == m_thread_id);
+bool Find_thd_with_id::operator()(THD &thd) {
+  if (thd.get_command() == COM_DAEMON && !m_daemon_allowed) return false;
+  return (thd.thread_id() == m_thread_id);
 }
 
 /**
@@ -77,7 +77,7 @@ class Do_THD {
 
     @param thd THD of one element in global thread list
   */
-  void operator()(THD *thd) { m_impl->operator()(thd); }
+  void operator()(THD *thd) { m_impl->operator()(*thd); }
 
  private:
   Do_THD_Impl *m_impl;
@@ -91,7 +91,7 @@ class Find_THD {
  public:
   explicit Find_THD(Find_THD_Impl *impl) : m_impl(impl) {}
 
-  bool operator()(THD *thd) { return m_impl->operator()(thd); }
+  bool operator()(THD *thd) { return m_impl->operator()(*thd); }
 
  private:
   Find_THD_Impl *m_impl;
@@ -215,28 +215,27 @@ void Global_THD_manager::destroy_instance() {
   thd_manager = nullptr;
 }
 
-void Global_THD_manager::add_thd(THD *thd) {
-  DBUG_PRINT("info", ("Global_THD_manager::add_thd %p", thd));
+void Global_THD_manager::add_thd(THD &thd) {
+  DBUG_PRINT("info", ("Global_THD_manager::add_thd %p", &thd));
   // Should have an assigned ID before adding to the list.
-  assert(thd->thread_id() != reserved_thread_id);
-  const int partition = thd_partition(thd->thread_id());
+  assert(thd.thread_id() != reserved_thread_id);
+  const auto partition = thd_partition(thd.thread_id());
   MUTEX_LOCK(lock_list, &LOCK_thd_list[partition]);
   // Technically it is not supported to compare pointers, but it works.
-  std::pair<THD_array::iterator, bool> insert_result =
-      thd_list[partition].insert_unique(thd);
+  auto insert_result = thd_list[partition].insert_unique(&thd);
   if (insert_result.second) ++atomic_global_thd_count;
   // Adding the same THD twice is an error.
   assert(insert_result.second);
 }
 
-void Global_THD_manager::remove_thd(THD *thd) {
-  DBUG_PRINT("info", ("Global_THD_manager::remove_thd %p", thd));
+void Global_THD_manager::remove_thd(THD &thd) {
+  DBUG_PRINT("info", ("Global_THD_manager::remove_thd %p", &thd));
   DBUG_EXECUTE_IF("sleep_during_disconnect", my_sleep(1 * 1000 * 1000););
-  const int partition = thd_partition(thd->thread_id());
+  const auto partition = thd_partition(thd.thread_id());
   MUTEX_LOCK(lock_remove, &LOCK_thd_remove[partition]);
   MUTEX_LOCK(lock_list, &LOCK_thd_list[partition]);
 
-  assert(unit_test || thd->release_resources_done());
+  assert(unit_test || thd.release_resources_done());
 
   /*
     Used by binlog_reset_master.  It would be cleaner to use
@@ -245,7 +244,7 @@ void Global_THD_manager::remove_thd(THD *thd) {
   */
   DBUG_EXECUTE_IF("sleep_after_lock_thread_count_before_delete_thd", sleep(5););
 
-  const size_t num_erased = thd_list[partition].erase_unique(thd);
+  const auto num_erased = thd_list[partition].erase_unique(&thd);
   if (num_erased == 1) --atomic_global_thd_count;
   // Removing a THD that was never added is an error.
   assert(1 == num_erased);
@@ -388,7 +387,7 @@ class Run_free_function : public Do_THD_Impl {
 
   Run_free_function(do_thd_impl *f, T arg) : m_func(f), m_arg(arg) {}
 
-  void operator()(THD *thd) override { (*m_func)(thd, m_arg); }
+  void operator()(THD &thd) override { (*m_func)(&thd, m_arg); }
 
  private:
   do_thd_impl *m_func;

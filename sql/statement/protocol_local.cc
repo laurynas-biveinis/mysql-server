@@ -57,7 +57,7 @@ Ed_result_set::Ed_result_set(List<Ed_row> *rows_arg, Ed_row *fields,
  * Protocol_local
  **************************************************************************/
 
-Protocol_local::Protocol_local(THD *thd, Ed_connection *ed_connection)
+Protocol_local::Protocol_local(THD &thd, Ed_connection *ed_connection)
     : m_connection(ed_connection),
       m_rset(nullptr),
       m_column_count(0),
@@ -188,7 +188,7 @@ bool Protocol_local::store_string(const char *str, size_t length,
                                   const CHARSET_INFO *src_cs) {
   const CHARSET_INFO *dst_cs;
 
-  dst_cs = m_connection->m_thd->variables.character_set_results;
+  dst_cs = m_connection->m_thd.variables.character_set_results;
   return store_string(str, length, src_cs, dst_cs);
 }
 

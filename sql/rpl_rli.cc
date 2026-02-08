@@ -588,7 +588,7 @@ void Relay_log_info::fill_coord_err_buf(loglevel level, int err_code,
                 before reaching the desired log/position
  */
 
-int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
+int Relay_log_info::wait_for_pos(THD &thd, String *log_name, longlong log_pos,
                                  double timeout) {
   int event_count = 0;
   ulong init_abort_pos_wait;
@@ -602,13 +602,13 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
   DBUG_PRINT("enter", ("log_name: '%s'  log_pos: %lu  timeout: %lu",
                        log_name->c_ptr_safe(), (ulong)log_pos, (ulong)timeout));
 
-  DEBUG_SYNC(thd, "begin_source_pos_wait");
+  DEBUG_SYNC(&thd, "begin_source_pos_wait");
 
   set_timespec_nsec(&abstime, static_cast<ulonglong>(timeout * 1000000000ULL));
   mysql_mutex_lock(&data_lock);
-  thd->ENTER_COND(&data_cond, &data_lock,
-                  &stage_waiting_for_the_replica_thread_to_advance_position,
-                  &old_stage);
+  thd.ENTER_COND(&data_cond, &data_lock,
+                 &stage_waiting_for_the_replica_thread_to_advance_position,
+                 &old_stage);
   /*
      This function will abort when it notices that some CHANGE REPLICATION
      SOURCE or RESET BINARY LOGS AND GTIDS has changed the master info. To catch
@@ -655,7 +655,7 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
   }
 
   /* The "compare and wait" main loop */
-  while (!thd->killed && init_abort_pos_wait == abort_pos_wait &&
+  while (!thd.killed && init_abort_pos_wait == abort_pos_wait &&
          slave_running) {
     bool pos_reached;
     int cmp_result = 0;
@@ -708,7 +708,7 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
       pos_reached =
           ((!cmp_result && group_master_log_pos >= (ulonglong)log_pos) ||
            cmp_result > 0);
-      if (pos_reached || thd->killed) break;
+      if (pos_reached || thd.killed) break;
     }
 
     // wait for master update, with optional timeout.
@@ -718,7 +718,7 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
       We are going to mysql_cond_(timed)wait(); if the SQL thread stops it
       will wake us up.
     */
-    thd_wait_begin(thd, THD_WAIT_BINLOG);
+    thd_wait_begin(&thd, THD_WAIT_BINLOG);
     if (timeout > 0) {
       /*
         Note that mysql_cond_timedwait checks for the timeout
@@ -734,7 +734,7 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
       error = mysql_cond_timedwait(&data_cond, &data_lock, &abstime);
     } else
       mysql_cond_wait(&data_cond, &data_lock);
-    thd_wait_end(thd);
+    thd_wait_end(&thd);
     DBUG_PRINT("info", ("Got signal of source update or timed out"));
     if (is_timeout(error)) {
 #ifndef NDEBUG
@@ -754,19 +754,19 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
 
 err:
   mysql_mutex_unlock(&data_lock);
-  thd->EXIT_COND(&old_stage);
+  thd.EXIT_COND(&old_stage);
   DBUG_PRINT("exit",
              ("killed: %d  abort: %d  replica_running: %d "
               "improper_arguments: %d  timed_out: %d",
-              thd->killed.load(), (int)(init_abort_pos_wait != abort_pos_wait),
+              thd.killed.load(), (int)(init_abort_pos_wait != abort_pos_wait),
               (int)slave_running, (int)(error == -2), (int)(error == -1)));
-  if (thd->killed || init_abort_pos_wait != abort_pos_wait || !slave_running) {
+  if (thd.killed || init_abort_pos_wait != abort_pos_wait || !slave_running) {
     error = -2;
   }
   return error ? error : event_count;
 }
 
-int Relay_log_info::wait_for_gtid_set(THD *thd, const char *gtid,
+int Relay_log_info::wait_for_gtid_set(THD &thd, const char *gtid,
                                       double timeout, bool update_THD_status) {
   DBUG_TRACE;
 
@@ -774,7 +774,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const char *gtid,
 
   Gtid_set wait_gtid_set(global_tsid_map);
   global_tsid_lock->rdlock();
-  enum_return_status ret = wait_gtid_set.add_gtid_text(gtid);
+  auto ret = wait_gtid_set.add_gtid_text(gtid);
   global_tsid_lock->unlock();
 
   if (ret != RETURN_STATUS_OK) {
@@ -785,7 +785,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const char *gtid,
   return wait_for_gtid_set(thd, &wait_gtid_set, timeout, update_THD_status);
 }
 
-int Relay_log_info::wait_for_gtid_set(THD *thd, String *gtid, double timeout,
+int Relay_log_info::wait_for_gtid_set(THD &thd, String *gtid, double timeout,
                                       bool update_THD_status) {
   DBUG_TRACE;
   return wait_for_gtid_set(thd, gtid->c_ptr_safe(), timeout, update_THD_status);
@@ -798,7 +798,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, String *gtid, double timeout,
 
   /Alfranio
 */
-int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
+int Relay_log_info::wait_for_gtid_set(THD &thd, const Gtid_set *wait_gtid_set,
                                       double timeout, bool update_THD_status) {
   int event_count = 0;
   ulong init_abort_pos_wait;
@@ -809,15 +809,15 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
 
   if (!inited) return -2;
 
-  DEBUG_SYNC(thd, "begin_wait_for_gtid_set");
+  DEBUG_SYNC(&thd, "begin_wait_for_gtid_set");
 
   set_timespec_nsec(&abstime, static_cast<ulonglong>(timeout * 1000000000ULL));
 
   mysql_mutex_lock(&data_lock);
   if (update_THD_status)
-    thd->ENTER_COND(&data_cond, &data_lock,
-                    &stage_waiting_for_the_replica_thread_to_advance_position,
-                    &old_stage);
+    thd.ENTER_COND(&data_cond, &data_lock,
+                   &stage_waiting_for_the_replica_thread_to_advance_position,
+                   &old_stage);
   /*
      This function will abort when it notices that some CHANGE REPLICATION
      SOURCE or RESET BINARY LOGS AND GTIDS has changed the master info. To catch
@@ -833,7 +833,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
   init_abort_pos_wait = abort_pos_wait;
 
   /* The "compare and wait" main loop */
-  while (!thd->killed && init_abort_pos_wait == abort_pos_wait &&
+  while (!thd.killed && init_abort_pos_wait == abort_pos_wait &&
          slave_running) {
     DBUG_PRINT("info", ("init_abort_pos_wait: %ld  abort_pos_wait: %ld",
                         init_abort_pos_wait, abort_pos_wait.load()));
@@ -844,8 +844,8 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
            wait_gtid_set->get_tsid_map() == global_tsid_map);
 
     global_tsid_lock->wrlock();
-    const Gtid_set *executed_gtids = gtid_state->get_executed_gtids();
-    const Owned_gtids *owned_gtids = gtid_state->get_owned_gtids();
+    const auto *executed_gtids = gtid_state->get_executed_gtids();
+    const auto *owned_gtids = gtid_state->get_owned_gtids();
 
 #ifndef NDEBUG
     char *wait_gtid_set_buf;
@@ -877,7 +877,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
       We are going to mysql_cond_(timed)wait(); if the SQL thread stops it
       will wake us up.
     */
-    thd_wait_begin(thd, THD_WAIT_BINLOG);
+    thd_wait_begin(&thd, THD_WAIT_BINLOG);
     if (timeout > 0) {
       /*
         Note that mysql_cond_timedwait checks for the timeout
@@ -893,7 +893,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
       error = mysql_cond_timedwait(&data_cond, &data_lock, &abstime);
     } else
       mysql_cond_wait(&data_cond, &data_lock);
-    thd_wait_end(thd);
+    thd_wait_end(&thd);
     DBUG_PRINT("info", ("Got signal of source update or timed out"));
     if (is_timeout(error)) {
 #ifndef NDEBUG
@@ -913,13 +913,13 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
 
   mysql_mutex_unlock(&data_lock);
 
-  if (update_THD_status) thd->EXIT_COND(&old_stage);
+  if (update_THD_status) thd.EXIT_COND(&old_stage);
   DBUG_PRINT("exit",
              ("killed: %d  abort: %d  replica_running: %d "
               "improper_arguments: %d  timed_out: %d",
-              thd->killed.load(), (int)(init_abort_pos_wait != abort_pos_wait),
+              thd.killed.load(), (int)(init_abort_pos_wait != abort_pos_wait),
               (int)slave_running, (int)(error == -2), (int)(error == -1)));
-  if (thd->killed || init_abort_pos_wait != abort_pos_wait || !slave_running) {
+  if (thd.killed || init_abort_pos_wait != abort_pos_wait || !slave_running) {
     error = -2;
   }
   return error ? error : event_count;
@@ -1029,7 +1029,7 @@ void Relay_log_info::close_temporary_tables() {
   @retval 1 otherwise error, where errmsg is set to point to the error message.
 */
 
-int Relay_log_info::purge_relay_logs(THD *thd, const char **errmsg,
+int Relay_log_info::purge_relay_logs(THD &thd, const char **errmsg,
                                      bool delete_only) {
   int error = 0;
   const char *ln;
@@ -1230,7 +1230,7 @@ int Relay_log_info::stmt_done(my_off_t event_master_log_pos) {
 
   assert(!belongs_to_client());
   /* Worker does not execute binlog update position logics */
-  assert(!is_mts_worker(info_thd));
+  assert(!is_mts_worker(*info_thd));
 
   /*
     Replication keeps event and group positions to specify the
@@ -1272,10 +1272,10 @@ int Relay_log_info::stmt_done(my_off_t event_master_log_pos) {
   return 0;
 }
 
-void Relay_log_info::cleanup_context(THD *thd, bool error) {
+void Relay_log_info::cleanup_context(THD &thd, bool error) {
   DBUG_TRACE;
 
-  assert(info_thd == thd);
+  assert(info_thd == &thd);
   /*
     1) Instances of Table_map_log_event, if ::do_apply_event() was called on
     them, may have opened tables, which we cannot be sure have been closed
@@ -1291,7 +1291,7 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
   if (error) {
     trans_rollback_stmt(thd);  // if a "statement transaction"
     trans_rollback(thd);       // if a "real transaction"
-    thd->variables.original_commit_timestamp = UNDEFINED_COMMIT_TIMESTAMP;
+    thd.variables.original_commit_timestamp = UNDEFINED_COMMIT_TIMESTAMP;
   }
   if (rows_query_ev) {
     /*
@@ -1305,7 +1305,7 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
     DBUG_EXECUTE_IF("after_deleting_the_rows_query_ev", {
       const char action[] =
           "now SIGNAL deleted_rows_query_ev WAIT_FOR go_ahead";
-      assert(!debug_sync_set_action(info_thd, STRING_WITH_LEN(action)));
+      assert(!debug_sync_set_action(*info_thd, STRING_WITH_LEN(action)));
     };);
   }
   m_table_map.clear_tables();
@@ -1316,7 +1316,7 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
       It could be done only after necessarily closing tables which dictates
       the following placement.
     */
-    XID_STATE *xid_state = thd->get_transaction()->xid_state();
+    auto *xid_state = thd.get_transaction()->xid_state();
     if (!xid_state->has_state(XID_STATE::XA_NOTR)) {
       assert(DBUG_EVALUATE_IF("simulate_commit_failure", 1,
                               xid_state->has_state(XID_STATE::XA_ACTIVE) ||
@@ -1325,16 +1325,16 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
       xa_trans_force_rollback(thd);
       xid_state->reset();
       cleanup_trans_state(thd);
-      if (thd->is_engine_ha_data_detached()) thd->rpl_reattach_engine_ha_data();
+      if (thd.is_engine_ha_data_detached()) thd.rpl_reattach_engine_ha_data();
     }
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
   }
   clear_flag(IN_STMT);
   /*
     Cleanup for the flags that have been set at do_apply_event.
   */
-  thd->variables.option_bits &= ~OPTION_NO_FOREIGN_KEY_CHECKS;
-  thd->variables.option_bits &= ~OPTION_RELAXED_UNIQUE_CHECKS;
+  thd.variables.option_bits &= ~OPTION_NO_FOREIGN_KEY_CHECKS;
+  thd.variables.option_bits &= ~OPTION_RELAXED_UNIQUE_CHECKS;
 
   /*
     Reset state related to long_find_row notes in the error log:
@@ -1401,11 +1401,11 @@ void Relay_log_info::clear_tables_to_lock() {
   assert(tables_to_lock == nullptr && tables_to_lock_count == 0);
 }
 
-void Relay_log_info::slave_close_thread_tables(THD *thd) {
-  thd->get_stmt_da()->set_overwrite_status(true);
+void Relay_log_info::slave_close_thread_tables(THD &thd) {
+  thd.get_stmt_da()->set_overwrite_status(true);
   DBUG_TRACE;
-  thd->is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
-  thd->get_stmt_da()->set_overwrite_status(false);
+  thd.is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
+  thd.get_stmt_da()->set_overwrite_status(false);
 
   close_thread_tables(thd);
   /*
@@ -1420,13 +1420,13 @@ void Relay_log_info::slave_close_thread_tables(THD *thd) {
     - If in autocommit mode, or outside a transactional context,
     automatically release metadata locks of the current statement.
   */
-  if (thd->transaction_rollback_request) {
+  if (thd.transaction_rollback_request) {
     trans_rollback_implicit(thd);
-    thd->mdl_context.release_transactional_locks();
-  } else if (!thd->in_multi_stmt_transaction_mode())
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
+  } else if (!thd.in_multi_stmt_transaction_mode())
+    thd.mdl_context.release_transactional_locks();
   else
-    thd->mdl_context.release_statement_locks();
+    thd.mdl_context.release_statement_locks();
 
   clear_tables_to_lock();
 }
@@ -1444,33 +1444,33 @@ void Relay_log_info::slave_close_thread_tables(THD *thd) {
   @retval false success
   @retval true failure
 */
-bool mysql_show_relaylog_events(THD *thd) {
+bool mysql_show_relaylog_events(THD &thd) {
   Master_info *mi = nullptr;
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   bool res;
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_SHOW_RELAYLOG_EVENTS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_RELAYLOG_EVENTS);
 
   channel_map.wrlock();
 
-  if (!thd->lex->mi.for_channel && channel_map.get_num_instances() > 1) {
+  if (!thd.lex->mi.for_channel && channel_map.get_num_instances() > 1) {
     my_error(ER_REPLICA_MULTIPLE_CHANNELS_CMD, MYF(0));
     res = true;
     goto err;
   }
 
   Log_event::init_show_field_list(&field_list);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     res = true;
     goto err;
   }
 
-  mi = channel_map.get_mi(thd->lex->mi.channel);
+  mi = channel_map.get_mi(thd.lex->mi.channel);
 
-  if (!mi && strcmp(thd->lex->mi.channel, channel_map.get_default_channel())) {
-    my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), thd->lex->mi.channel);
+  if (!mi && strcmp(thd.lex->mi.channel, channel_map.get_default_channel())) {
+    my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), thd.lex->mi.channel);
     res = true;
     goto err;
   }
@@ -2409,7 +2409,7 @@ bool Relay_log_info::write_info(Rpl_info_handler *to) {
 int Relay_log_info::set_rli_description_event(
     Format_description_log_event *fe) {
   DBUG_TRACE;
-  assert(!info_thd || !is_mts_worker(info_thd) || !fe);
+  assert(!info_thd || !is_mts_worker(*info_thd) || !fe);
 
   if (fe) {
     ulong fe_version = adapt_to_master_version(fe);
@@ -2477,27 +2477,23 @@ struct st_feature_version {
     Action to perform when according to FormatDescriptor event Master
     is found to be feature-aware while previously it has *not* been.
   */
-  void (*upgrade)(THD *);
+  void (*upgrade)(THD &);
   /*
     Action to perform when according to FormatDescriptor event Master
     is found to be feature-*un*aware while previously it has been.
   */
-  void (*downgrade)(THD *);
+  void (*downgrade)(THD &);
 };
 
-static void wl6292_upgrade_func(THD *thd) {
-  thd->variables.explicit_defaults_for_timestamp = false;
+static void wl6292_upgrade_func(THD &thd) {
+  thd.variables.explicit_defaults_for_timestamp = false;
   if (global_system_variables.explicit_defaults_for_timestamp)
-    thd->variables.explicit_defaults_for_timestamp = true;
-
-  return;
+    thd.variables.explicit_defaults_for_timestamp = true;
 }
 
-static void wl6292_downgrade_func(THD *thd) {
+static void wl6292_downgrade_func(THD &thd) {
   if (global_system_variables.explicit_defaults_for_timestamp)
-    thd->variables.explicit_defaults_for_timestamp = false;
-
-  return;
+    thd.variables.explicit_defaults_for_timestamp = false;
 }
 
 /**
@@ -2660,9 +2656,9 @@ ulong Relay_log_info::adapt_to_master_version_updown(ulong master_version,
                             version_product(s_features[i].version_split)));
 
     if (downgrade && s_features[i].downgrade) {
-      s_features[i].downgrade(thd);
+      s_features[i].downgrade(*thd);
     } else if (s_features[i].upgrade) {
-      s_features[i].upgrade(thd);
+      s_features[i].upgrade(*thd);
     }
   }
 
@@ -2704,7 +2700,7 @@ my_off_t Relay_log_info::get_until_log_pos() {
   return 0;
 }
 
-int Relay_log_info::init_until_option(THD *thd,
+int Relay_log_info::init_until_option(THD &thd,
                                       const LEX_SOURCE_INFO *master_param) {
   DBUG_TRACE;
   int ret = 0;
@@ -2777,24 +2773,24 @@ int Relay_log_info::init_until_option(THD *thd,
   return ret;
 }
 
-void Relay_log_info::detach_engine_ha_data(THD *thd) {
+void Relay_log_info::detach_engine_ha_data(THD &thd) {
   m_is_engine_ha_data_detached = true;
   /*
     In case of slave thread applier or processing binlog by client,
     detach the engine ha_data ("native" engine transaction)
     in favor of dynamically created.
   */
-  plugin_foreach(thd, detach_native_trx, MYSQL_STORAGE_ENGINE_PLUGIN, nullptr);
+  plugin_foreach(&thd, detach_native_trx, MYSQL_STORAGE_ENGINE_PLUGIN, nullptr);
 }
 
-void Relay_log_info::reattach_engine_ha_data(THD *thd) {
+void Relay_log_info::reattach_engine_ha_data(THD &thd) {
   m_is_engine_ha_data_detached = false;
   /*
     In case of slave thread applier or processing binlog by client,
     reattach the engine ha_data ("native" engine transaction)
     in favor of dynamically created.
   */
-  plugin_foreach(thd, reattach_native_trx, MYSQL_STORAGE_ENGINE_PLUGIN,
+  plugin_foreach(&thd, reattach_native_trx, MYSQL_STORAGE_ENGINE_PLUGIN,
                  nullptr);
 }
 
@@ -2850,10 +2846,10 @@ bool Relay_log_info::commit_positions() {
 }
 
 void Relay_log_info::post_commit(bool on_rollback) {
-  THD *thd = info_thd;
+  auto &thd = *info_thd;
 
   if (on_rollback) {
-    if (thd->owned_gtid_is_empty()) gtid_state->update_on_rollback(thd);
+    if (thd.owned_gtid_is_empty()) gtid_state->update_on_rollback(thd);
   } else {
     /*
       New executed coordinates prepared in pre_commit() are
@@ -2879,7 +2875,7 @@ void Relay_log_info::post_commit(bool on_rollback) {
         "last-chance-to-commit" branch of Log_event::do_update_pos().
         However in order to enter the branch has_ddl_committed needs false.
       */
-      if (!thd->owned_gtid_is_empty())
+      if (!thd.owned_gtid_is_empty())
         static_cast<Query_log_event *>(current_event)->has_ddl_committed =
             false;
 
@@ -3079,7 +3075,7 @@ Relay_log_info::enum_priv_checks_status Relay_log_info::check_applier_acl_user(
          strlen(param_privilege_checks_username) != 0);
 
   THD_instance_guard thd{current_thd != nullptr ? current_thd : this->info_thd};
-  Acl_cache_lock_guard acl_cache_lock{thd, Acl_cache_lock_mode::READ_MODE};
+  Acl_cache_lock_guard acl_cache_lock{*thd, Acl_cache_lock_mode::READ_MODE};
   if (!acl_cache_lock.lock()) {  // If we're unable to acquire the lock we're
                                  // unable to check if the user exists
     return enum_priv_checks_status::USER_DOES_NOT_EXIST;  // so, return
@@ -3143,7 +3139,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3155,7 +3151,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3167,7 +3163,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3180,7 +3176,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3193,7 +3189,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3207,7 +3203,7 @@ void Relay_log_info::report_privilege_check_error(
                                                       : this->info_thd};
         this->report(
             level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_DOES_NOT_EXIST,
-            ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_DOES_NOT_EXIST),
+            ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_DOES_NOT_EXIST),
             channel_name, user_name, host_name);
       }
       break;
@@ -3218,7 +3214,7 @@ void Relay_log_info::report_privilege_check_error(
                                                       : this->info_thd};
         this->report(
             level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_NEEDS_RPL_APPLIER_PRIV,
-            ER_THD(thd,
+            ER_THD(*thd,
                    ER_WARN_LOG_PRIVILEGE_CHECKS_USER_NEEDS_RPL_APPLIER_PRIV),
             channel_name, user_name, host_name);
       }
@@ -3230,7 +3226,7 @@ void Relay_log_info::report_privilege_check_error(
                                                       : this->info_thd};
         this->report(
             level, ER_CLIENT_FILE_PRIVILEGE_FOR_REPLICATION_CHECKS,
-            ER_THD(thd, ER_CLIENT_FILE_PRIVILEGE_FOR_REPLICATION_CHECKS),
+            ER_THD(*thd, ER_CLIENT_FILE_PRIVILEGE_FOR_REPLICATION_CHECKS),
             channel_name);
       }
       break;
@@ -3239,14 +3235,14 @@ void Relay_log_info::report_privilege_check_error(
 }
 
 Relay_log_info::enum_priv_checks_status
-Relay_log_info::initialize_security_context(THD *thd) {
+Relay_log_info::initialize_security_context(THD &thd) {
   DBUG_TRACE;
 
   if (this->m_privilege_checks_user_corrupted)
     return enum_priv_checks_status::USER_DATA_CORRUPTED;
 
   if (this->m_privilege_checks_username.length() != 0) {
-    if (acl_getroot(thd, &thd->m_main_security_ctx,
+    if (acl_getroot(thd, &thd.m_main_security_ctx,
                     this->m_privilege_checks_username.data(),
                     this->m_privilege_checks_hostname.data(), nullptr,
                     nullptr)) {
@@ -3254,7 +3250,7 @@ Relay_log_info::initialize_security_context(THD *thd) {
     }
 
     Roles::Role_activation role_activation{
-        thd, thd->security_context(),
+        thd, thd.security_context(),
         opt_always_activate_granted_roles == 0 ? role_enum::ROLE_DEFAULT
                                                : role_enum::ROLE_ALL,
         nullptr, true};
@@ -3263,13 +3259,13 @@ Relay_log_info::initialize_security_context(THD *thd) {
 
     bool has_grant{false};
     std::tie(has_grant, std::ignore) =
-        thd->m_main_security_ctx.has_global_grant(
+        thd.m_main_security_ctx.has_global_grant(
             STRING_WITH_LEN("REPLICATION_APPLIER"));
     if (!has_grant) {
       return enum_priv_checks_status::USER_DOES_NOT_HAVE_PRIVILEGES;
     }
   } else
-    thd->security_context()->skip_grants();
+    thd.security_context()->skip_grants();
 
   return enum_priv_checks_status::SUCCESS;
 }
@@ -3277,7 +3273,7 @@ Relay_log_info::initialize_security_context(THD *thd) {
 Relay_log_info::enum_priv_checks_status
 Relay_log_info::initialize_applier_security_context() {
   DBUG_TRACE;
-  return this->initialize_security_context(this->info_thd);
+  return this->initialize_security_context(*this->info_thd);
 }
 
 bool Relay_log_info::is_row_format_required() const {
@@ -3391,24 +3387,24 @@ MDL_lock_guard::~MDL_lock_guard() {
 bool MDL_lock_guard::is_locked() { return this->m_request.ticket != nullptr; }
 
 Applier_security_context_guard::Applier_security_context_guard(
-    Relay_log_info const *rli, THD const *thd)
+    Relay_log_info const *rli, THD const &thd)
     : m_target{rli},
       m_thd{thd},
       m_current{nullptr},
       m_previous{nullptr},
       m_privilege_checks_none{
           this->m_target->get_privilege_checks_username().length() == 0 &&
-          (this->m_thd->lex == nullptr ||
-           this->m_thd->lex->binlog_stmt_arg.length == 0 ||
-           this->m_thd->lex->binlog_stmt_arg.length >= 2048 ||
-           this->m_thd->lex->binlog_stmt_arg.str == nullptr)} {
+          (this->m_thd.lex == nullptr ||
+           this->m_thd.lex->binlog_stmt_arg.length == 0 ||
+           this->m_thd.lex->binlog_stmt_arg.length >= 2048 ||
+           this->m_thd.lex->binlog_stmt_arg.str == nullptr)} {
   DBUG_TRACE;
 
-  if (this->m_thd->lex != nullptr &&
-      this->m_thd->lex->binlog_stmt_arg.length != 0 &&
-      this->m_thd->lex->binlog_stmt_arg.length < 2048 &&
-      this->m_thd->lex->binlog_stmt_arg.str != nullptr) {
-    Security_context *standing_ctx = this->m_thd->security_context();
+  if (this->m_thd.lex != nullptr &&
+      this->m_thd.lex->binlog_stmt_arg.length != 0 &&
+      this->m_thd.lex->binlog_stmt_arg.length < 2048 &&
+      this->m_thd.lex->binlog_stmt_arg.str != nullptr) {
+    Security_context *standing_ctx = this->m_thd.security_context();
     if (standing_ctx != nullptr &&
         (standing_ctx->check_access(SUPER_ACL) ||
          standing_ctx->has_global_grant(STRING_WITH_LEN("BINLOG_ADMIN")).first))
@@ -3423,7 +3419,7 @@ Applier_security_context_guard::Applier_security_context_guard(
     LEX_CSTRING hostname{host.c_str(), host.length()};
 
     if (this->m_applier_security_ctx.change_security_context(
-            const_cast<THD *>(this->m_thd), username, hostname, nullptr,
+            const_cast<THD &>(this->m_thd), username, hostname, nullptr,
             &this->m_previous)) {
       return;
     }
@@ -3431,14 +3427,14 @@ Applier_security_context_guard::Applier_security_context_guard(
 
   if (this->m_previous != nullptr) {
     Roles::Role_activation role_activation{
-        const_cast<THD *>(this->m_thd), this->m_thd->security_context(),
+        const_cast<THD &>(this->m_thd), this->m_thd.security_context(),
         opt_always_activate_granted_roles == 0 ? role_enum::ROLE_DEFAULT
                                                : role_enum::ROLE_ALL,
         nullptr, true};
     if (role_activation.activate()) return;
   }
 
-  this->m_current = this->m_thd->security_context();
+  this->m_current = this->m_thd.security_context();
 }
 
 Applier_security_context_guard::~Applier_security_context_guard() {
@@ -3446,7 +3442,7 @@ Applier_security_context_guard::~Applier_security_context_guard() {
 
   if (this->m_previous != nullptr && this->m_previous != this->m_current)
     this->m_applier_security_ctx.restore_security_context(
-        const_cast<THD *>(this->m_thd), this->m_previous);
+        const_cast<THD &>(this->m_thd), this->m_previous);
 }
 
 bool Applier_security_context_guard::skip_priv_checks() const {
@@ -3486,7 +3482,7 @@ bool Applier_security_context_guard::has_access(
   Access_bitmask priv{0};
   TABLE const *table{nullptr};
 
-  if (this->m_thd->variables.binlog_row_image == BINLOG_ROW_IMAGE_FULL) {
+  if (this->m_thd.variables.binlog_row_image == BINLOG_ROW_IMAGE_FULL) {
     for (auto tpl : extra_privileges) {
       std::tie(priv, table, std::ignore) = tpl;
       if (this->m_current->is_table_blocked(priv, table)) return false;

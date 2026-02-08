@@ -30,11 +30,11 @@
 #include <cxxabi.h>
 #endif
 
-Parse_context::Parse_context(THD *thd_arg, Query_block *sl_arg,
+Parse_context::Parse_context(THD &thd_arg, Query_block *sl_arg,
                              bool show_parse_tree,
                              Show_parse_tree *parent_show_parent_tree)
     : Parse_context_base(show_parse_tree, parent_show_parent_tree),
-      thd(thd_arg),
+      thd(&thd_arg),
       mem_root(thd->mem_root),
       select(sl_arg),
       m_stack(thd->mem_root) {

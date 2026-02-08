@@ -217,7 +217,7 @@ enum_json_diff_status apply_json_diffs(Field_json *field,
             const char act[] =
                 "now SIGNAL signal.rpl_row_jsondiff_binarydiff_created";
             assert(opt_debug_sync_timeout > 0);
-            assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+            assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
           };);
           continue;
         }
@@ -319,11 +319,11 @@ static enum_field_types get_normalized_field_type(const Item *arg) {
   return ft;
 }
 
-bool get_json_object_member_name(const THD *thd, Item *arg_item, String *value,
+bool get_json_object_member_name(const THD &thd, Item *arg_item, String *value,
                                  String *utf8_res, const char **safep,
                                  size_t *safe_length) {
   String *const res = arg_item->val_str(value);
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   if (arg_item->null_value) {
     my_error(ER_JSON_DOCUMENT_NULL_KEY, MYF(0));
@@ -556,14 +556,14 @@ static enum_one_or_all_type parse_and_cache_ooa(
 
 /** Json_path_cache */
 
-Json_path_cache::Json_path_cache(THD *thd, uint size)
-    : m_paths(key_memory_JSON), m_arg_idx_to_vector_idx(thd->mem_root, size) {
+Json_path_cache::Json_path_cache(THD &thd, uint size)
+    : m_paths(key_memory_JSON), m_arg_idx_to_vector_idx(thd.mem_root, size) {
   reset_cache();
 }
 
 Json_path_cache::~Json_path_cache() = default;
 
-bool Json_path_cache::parse_and_cache_path(const THD *thd, Item **args,
+bool Json_path_cache::parse_and_cache_path(const THD &thd, Item **args,
                                            uint arg_idx,
                                            bool forbid_wildcards) {
   Item *arg = args[arg_idx];
@@ -588,7 +588,7 @@ bool Json_path_cache::parse_and_cache_path(const THD *thd, Item **args,
   }
 
   const String *path_value = arg->val_str(&m_path_value);
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   if (arg->null_value) {
     cell.m_status = enum_path_status::OK_NULL;
     return false;
@@ -671,14 +671,14 @@ static bool evaluate_constant_json_schema(
   return false;
 }
 
-bool Item_func_json_schema_valid::fix_fields(THD *thd, Item **ref) {
+bool Item_func_json_schema_valid::fix_fields(THD &thd, Item **ref) {
   if (Item_bool_func::fix_fields(thd, ref)) return true;
 
   // Both arguments must have types that are convertible to JSON.
   for (uint i = 0; i < arg_count; ++i)
     if (check_convertible_to_json(args[i], i + 1, func_name())) return true;
 
-  return evaluate_constant_json_schema(thd, args[0], &m_cached_schema_validator,
+  return evaluate_constant_json_schema(&thd, args[0], &m_cached_schema_validator,
                                        ref);
 }
 
@@ -775,14 +775,14 @@ bool Item_func_json_schema_valid::val_bool() {
   return validation_result;
 }
 
-bool Item_func_json_schema_validation_report::fix_fields(THD *thd, Item **ref) {
+bool Item_func_json_schema_validation_report::fix_fields(THD &thd, Item **ref) {
   if (Item_json_func::fix_fields(thd, ref)) return true;
 
   // Both arguments must have types that are convertible to JSON.
   for (uint i = 0; i < arg_count; ++i)
     if (check_convertible_to_json(args[i], i + 1, func_name())) return true;
 
-  return evaluate_constant_json_schema(thd, args[0], &m_cached_schema_validator,
+  return evaluate_constant_json_schema(&thd, args[0], &m_cached_schema_validator,
                                        ref);
 }
 
@@ -791,7 +791,7 @@ void Item_func_json_schema_validation_report::cleanup() {
 }
 
 Item_func_json_schema_validation_report::
-    Item_func_json_schema_validation_report(THD *thd, const POS &pos,
+    Item_func_json_schema_validation_report(THD &thd, const POS &pos,
                                             PT_item_list *a)
     : Item_json_func(thd, pos, a) {}
 
@@ -873,7 +873,7 @@ longlong Item_func_json_contains::val_int() {
 
     if (arg_count == 3) {
       // path is specified
-      if (m_path_cache.parse_and_cache_path(thd, args, 2, true))
+      if (m_path_cache.parse_and_cache_path(*thd, args, 2, true))
         return error_int();
       const Json_path *path = m_path_cache.get_path(2);
       if (path == nullptr) {
@@ -953,7 +953,7 @@ longlong Item_func_json_contains_path::val_int() {
 
     // the remaining args are paths
     for (uint32 i = 2; i < arg_count; ++i) {
-      if (m_path_cache.parse_and_cache_path(thd, args, i, false))
+      if (m_path_cache.parse_and_cache_path(*thd, args, i, false))
         return error_int();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -1044,7 +1044,7 @@ bool get_json_wrapper(Item **args, uint arg_idx, String *str,
   return false;
 }
 
-bool Item_func_json_type::resolve_type(THD *thd) {
+bool Item_func_json_type::resolve_type(THD &thd) {
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
@@ -1104,7 +1104,7 @@ static bool get_date_from_json(Item_func *item, Date_val *date,
   if (item->null_value) return true;
   return wr.coerce_date(JsonCoercionWarnHandler{item->func_name()},
                         JsonCoercionDeprecatedDefaultHandler{}, date,
-                        DatetimeConversionFlags(current_thd));
+                        DatetimeConversionFlags(*current_thd));
 }
 
 static bool get_datetime_from_json(Item_func *item, Datetime_val *dt,
@@ -1114,7 +1114,7 @@ static bool get_datetime_from_json(Item_func *item, Datetime_val *dt,
   if (item->null_value) return true;
   return wr.coerce_datetime(JsonCoercionWarnHandler{item->func_name()},
                             JsonCoercionDeprecatedDefaultHandler{}, dt,
-                            DatetimeConversionFlags(current_thd));
+                            DatetimeConversionFlags(*current_thd));
 }
 
 bool Item_json_func::val_date(Date_val *date, my_time_flags_t flags) {
@@ -1542,7 +1542,7 @@ bool Item_typecast_json::val_json(Json_wrapper *wr) {
   return false;
 }
 
-void Item_typecast_json::print(const THD *thd, String *str,
+void Item_typecast_json::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -1610,7 +1610,7 @@ bool Item_func_json_keys::val_json(Json_wrapper *wr) {
     }
 
     if (arg_count > 1) {
-      if (m_path_cache.parse_and_cache_path(current_thd, args, 1, true))
+      if (m_path_cache.parse_and_cache_path(*current_thd, args, 1, true))
         return error_json();
       const Json_path *path = m_path_cache.get_path(1);
       if (path == nullptr) {
@@ -1678,7 +1678,7 @@ bool Item_func_json_extract::val_json(Json_wrapper *wr) {
     const THD *const thd = current_thd;
 
     for (uint32 i = 1; i < arg_count; ++i) {
-      if (m_path_cache.parse_and_cache_path(thd, args, i, false))
+      if (m_path_cache.parse_and_cache_path(*thd, args, i, false))
         return error_json();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -1756,7 +1756,7 @@ bool Item_func_json_extract::eq(const Item *item) const {
   return true;
 }
 
-bool Item_func_modify_json_in_path::resolve_type(THD *thd) {
+bool Item_func_modify_json_in_path::resolve_type(THD &thd) {
   if (Item_json_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
@@ -1823,7 +1823,7 @@ bool Item_func_json_array_append::val_json(Json_wrapper *wr) {
       return false;
     }
 
-    const THD *thd = current_thd;
+    const auto &thd = *current_thd;
     for (uint32 i = 1; i < arg_count; i += 2) {
       // Need a DOM to be able to manipulate arrays
       Json_dom *doc = docw.to_dom();
@@ -1909,7 +1909,7 @@ bool Item_func_json_insert::val_json(Json_wrapper *wr) {
       return false;
     }
 
-    const THD *thd = current_thd;
+    const auto &thd = *current_thd;
     for (uint32 i = 1; i < arg_count; i += 2) {
       // Need a DOM to be able to manipulate arrays and objects
       Json_dom *doc = docw.to_dom();
@@ -2033,7 +2033,7 @@ bool Item_func_json_array_insert::val_json(Json_wrapper *wr) {
       return false;
     }
 
-    const THD *thd = current_thd;
+    const auto &thd = *current_thd;
     for (uint32 i = 1; i < arg_count; i += 2) {
       // Need a DOM to be able to manipulate arrays and objects
       Json_dom *doc = docw.to_dom();
@@ -2159,7 +2159,7 @@ static void disable_binary_diffs(const Field_json *field) {
   Common implementation for JSON_SET and JSON_REPLACE
 */
 bool Item_func_json_set_replace::val_json(Json_wrapper *wr) {
-  const THD *thd = current_thd;
+  const auto &thd = *current_thd;
 
   // Should we collect binary or logical diffs? We'll see later...
   bool binary_diffs = false;
@@ -2431,7 +2431,7 @@ bool Item_func_json_row_object::val_json(Json_wrapper *wr) {
     if (!object) return error_json(); /* purecov: inspected */
     Json_wrapper docw(object);
 
-    const THD *thd = current_thd;
+    const auto &thd = *current_thd;
     for (uint32 i = 0; i < arg_count; ++i) {
       /*
         arguments come in pairs. we have already verified that there
@@ -2481,20 +2481,20 @@ bool Item_func_json_row_object::val_json(Json_wrapper *wr) {
 }
 
 Item_func_json_duality_object::Item_func_json_duality_object(
-    THD *thd, const POS &pos, int table_tags,
+    THD &thd, const POS &pos, int table_tags,
     PT_jdv_name_value_list *jdv_name_value_list)
     : super(thd, pos, jdv_name_value_list->name_value_list()),
       m_jdv_name_value_list(jdv_name_value_list) {
   m_table_tags = static_cast<jdv::Duality_view_tags>(table_tags);
 }
 
-bool Item_func_json_duality_object::resolve_type(THD *thd) {
+bool Item_func_json_duality_object::resolve_type(THD &thd) {
   if (super::resolve_type(thd)) return true;
 
   // Set m_inject_object_hash only in the first JDO instance of JSON duality
   // view.
   Query_expression *master_query_expression =
-      thd->lex->current_query_block()->master_query_expression();
+      thd.lex->current_query_block()->master_query_expression();
   Table_ref *tr = master_query_expression->derived_table;
   if (tr != nullptr && tr->is_view() && tr->is_json_duality_view()) {
     m_inject_object_hash = true;
@@ -2535,7 +2535,7 @@ AS SELECT JSON_DUALITY_OBJECT(
 The m_json_arrayagg_keys will contains $."T1.C2". This will help ignore the
 order only for JSON_ARRAYGAGG() case and not for Json arrays in $."T1.C1".
 */
-bool Item_func_json_duality_object::set_json_arrayagg_keys(THD *thd) {
+bool Item_func_json_duality_object::set_json_arrayagg_keys(THD &thd) {
   std::stack<std::pair<Item_func_json_duality_object *, std::string>>
       duality_object_stack;
 
@@ -2644,7 +2644,7 @@ bool Item_func_json_duality_object::val_json(Json_wrapper *wr) {
   return false;
 }
 
-void Item_func_json_duality_object::print(const THD *thd, String *str,
+void Item_func_json_duality_object::print(const THD &thd, String *str,
                                           enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -2691,7 +2691,7 @@ Mem_root_array<uint> *Item_func_json_duality_object::col_tags_list() {
   return m_jdv_name_value_list->col_tags_list();
 }
 
-bool Item_func_json_search::fix_fields(THD *thd, Item **items) {
+bool Item_func_json_search::fix_fields(THD &thd, Item **items) {
   if (Item_json_func::fix_fields(thd, items)) return true;
 
   // Fabricate a LIKE node
@@ -2899,7 +2899,7 @@ bool Item_func_json_search::val_json(Json_wrapper *wr) {
 
       // validate the user-supplied path expressions
       for (uint32 i = 4; i < arg_count; ++i) {
-        if (m_path_cache.parse_and_cache_path(thd, args, i, false))
+        if (m_path_cache.parse_and_cache_path(*thd, args, i, false))
           return error_json();
         if (m_path_cache.get_path(i) == nullptr) {
           null_value = true;
@@ -3035,7 +3035,7 @@ bool Item_func_json_remove::val_json(Json_wrapper *wr) {
 
     const THD *const thd = current_thd;
     for (uint path_idx = 0; path_idx < path_count; ++path_idx) {
-      if (m_path_cache.parse_and_cache_path(thd, args, path_idx + 1, true))
+      if (m_path_cache.parse_and_cache_path(*thd, args, path_idx + 1, true))
         return error_json();
       if (m_path_cache.get_path(path_idx + 1) == nullptr) {
         if (binary_diffs) disable_binary_diffs(m_partial_update_column);
@@ -3129,10 +3129,10 @@ bool Item_func_json_remove::val_json(Json_wrapper *wr) {
   return false;
 }
 
-Item_func_json_merge::Item_func_json_merge(THD *thd, const POS &pos,
+Item_func_json_merge::Item_func_json_merge(THD &thd, const POS &pos,
                                            PT_item_list *a)
     : Item_func_json_merge_preserve(thd, pos, a) {
-  push_deprecated_warn(thd, "JSON_MERGE",
+  push_deprecated_warn(&thd, "JSON_MERGE",
                        "JSON_MERGE_PRESERVE/JSON_MERGE_PATCH");
 }
 
@@ -3635,7 +3635,7 @@ bool Item_func_array_cast::val_json(Json_wrapper *wr) {
   /* purecov: end */
 }
 
-bool Item_func_array_cast::fix_fields(THD *thd, Item **ref) {
+bool Item_func_array_cast::fix_fields(THD &thd, Item **ref) {
   // Prohibit use of CAST AS ARRAY outside of functional index expressions.
   if (!m_is_allowed) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
@@ -3646,7 +3646,7 @@ bool Item_func_array_cast::fix_fields(THD *thd, Item **ref) {
 
   if (m_result_array == nullptr) {
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
-    m_result_array.reset(::new (thd->mem_root) Json_array);
+    m_result_array.reset(::new (thd.mem_root) Json_array);
     if (m_result_array == nullptr) return true;
   }
 
@@ -3744,7 +3744,7 @@ static void print_cast_type(Cast_target cast_type, const Item *item,
   assert(false); /* purecov: deadcode */
 }
 
-void Item_func_array_cast::print(const THD *thd, String *str,
+void Item_func_array_cast::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -3760,7 +3760,7 @@ void Item_func_array_cast::add_json_info(Json_object *obj) {
                                   cast_type_str.ptr(), cast_type_str.length()));
 }
 
-bool Item_func_array_cast::resolve_type(THD *) {
+bool Item_func_array_cast::resolve_type(THD &) {
   if (reject_vector_args()) return true;
   set_nullable(true);
   return false;
@@ -3845,7 +3845,7 @@ Field *Item_func_array_cast::tmp_table_field(TABLE *table) {
 bool Field_typed_array::coerce_json_value(const Json_wrapper *wr, bool no_error,
                                           Json_wrapper *coerced) const {
   Json_wrapper saved;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   // Save JSON value to the conversion field
   if (wr->type() == enum_json_type::J_NULL) {
     Json_dom_ptr elt;
@@ -4015,7 +4015,7 @@ longlong Item_func_member_of::val_int() {
   return false;
 }
 
-void Item_func_member_of::print(const THD *thd, String *str,
+void Item_func_member_of::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   args[0]->print(thd, str, query_type);
   str->append(STRING_WITH_LEN(" member of ("));
@@ -4067,7 +4067,7 @@ static bool can_store_json_value_unencoded(const Field *field_to_store_in,
     true  coercion error occur
 */
 
-bool save_json_to_field(THD *thd, Field *field, const Json_wrapper *w,
+bool save_json_to_field(THD &thd, Field *field, const Json_wrapper *w,
                         bool no_error) {
   field->set_notnull();
 
@@ -4090,10 +4090,10 @@ bool save_json_to_field(THD *thd, Field *field, const Json_wrapper *w,
   }
 
   auto truncated_fields_guard =
-      create_scope_guard([thd, saved = thd->check_for_truncated_fields]() {
-        thd->check_for_truncated_fields = saved;
+      create_scope_guard([&thd, saved = thd.check_for_truncated_fields]() {
+        thd.check_for_truncated_fields = saved;
       });
-  thd->check_for_truncated_fields =
+  thd.check_for_truncated_fields =
       no_error ? CHECK_FIELD_IGNORE : CHECK_FIELD_ERROR_FOR_NULL;
 
   bool err = false;
@@ -4136,7 +4136,7 @@ bool save_json_to_field(THD *thd, Field *field, const Json_wrapper *w,
             date_time_handled = true;
             err = w->coerce_datetime(error_handler,
                                      JsonCoercionDeprecatedDefaultHandler{},
-                                     &dt, DatetimeConversionFlags(current_thd));
+                                     &dt, DatetimeConversionFlags(*current_thd));
             break;
           default:
             break;
@@ -4233,7 +4233,7 @@ Json_on_response_type Item_func_json_value::on_error_response_type() const {
   return m_on_error;
 }
 
-bool Item_func_json_value::resolve_type(THD *) {
+bool Item_func_json_value::resolve_type(THD &) {
   // The path must be a character literal, so it's never NULL.
   assert(!args[1]->is_nullable());
   // The DEFAULT values are character literals, so they are never NULL if they
@@ -4261,8 +4261,8 @@ static bool decimal_within_range(const Item *item, const my_decimal *decimal) {
 }
 
 unique_ptr_destroy_only<Item_func_json_value::Default_value>
-Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
-  MEM_ROOT *const mem_root = thd->mem_root;
+Item_func_json_value::create_json_value_default(THD &thd, Item *item) {
+  MEM_ROOT *const mem_root = thd.mem_root;
 
   auto default_value = make_unique_destroy_only<Default_value>(mem_root);
   if (default_value == nullptr) return nullptr;
@@ -4272,14 +4272,14 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
   Strict_error_handler strict_handler{
       Strict_error_handler::ENABLE_SET_SELECT_STRICT_ERROR_HANDLER};
   auto strict_handler_guard =
-      create_scope_guard([thd, saved_sql_mode = thd->variables.sql_mode]() {
-        thd->pop_internal_handler();
-        thd->variables.sql_mode = saved_sql_mode;
+      create_scope_guard([&thd, saved_sql_mode = thd.variables.sql_mode]() {
+        thd.pop_internal_handler();
+        thd.variables.sql_mode = saved_sql_mode;
       });
-  thd->push_internal_handler(&strict_handler);
-  thd->variables.sql_mode |=
+  thd.push_internal_handler(&strict_handler);
+  thd.variables.sql_mode |=
       MODE_STRICT_ALL_TABLES | MODE_NO_ZERO_DATE | MODE_NO_ZERO_IN_DATE;
-  thd->variables.sql_mode &= ~MODE_INVALID_DATES;
+  thd.variables.sql_mode &= ~MODE_INVALID_DATES;
 
   // Check that the default value is within the range of the return type.
   switch (m_cast_target) {
@@ -4287,7 +4287,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     case ITEM_CAST_UNSIGNED_INT: {
       StringBuffer<STRING_BUFFER_USUAL_SIZE> string_buffer;
       const String *string_value = item->val_str(&string_buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       assert(string_value != nullptr);
       const CHARSET_INFO *const cs = string_value->charset();
       const char *const start = string_value->ptr();
@@ -4317,13 +4317,13 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     }
     case ITEM_CAST_DATE: {
       if (item->val_date(&default_value->date_default, 0)) return nullptr;
-      assert(!thd->is_error());
+      assert(!thd.is_error());
       break;
     }
     case ITEM_CAST_YEAR: {
       StringBuffer<STRING_BUFFER_USUAL_SIZE> string_buffer;
       const String *string_value = item->val_str(&string_buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       assert(string_value != nullptr);
       const CHARSET_INFO *const cs = string_value->charset();
       const char *const start = string_value->ptr();
@@ -4346,7 +4346,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     }
     case ITEM_CAST_TIME: {
       if (item->val_time(&default_value->time_default)) return nullptr;
-      assert(!thd->is_error());
+      assert(!thd.is_error());
       if (default_value->time_default.actual_decimals() > decimals) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "TIME DEFAULT", func_name());
         return nullptr;
@@ -4358,7 +4358,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
                              TIME_DATETIME_ONLY)) {
         return nullptr;
       }
-      assert(!thd->is_error());
+      assert(!thd.is_error());
       if (actual_decimals(&default_value->datetime_default) > decimals) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "TIME DEFAULT", func_name());
         return nullptr;
@@ -4368,7 +4368,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     case ITEM_CAST_CHAR: {
       StringBuffer<STRING_BUFFER_USUAL_SIZE> string_buffer;
       const String *string_value = item->val_str(&string_buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       assert(string_value != nullptr);
       if (string_value->numchars() > max_char_length()) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "CHAR DEFAULT", func_name());
@@ -4399,7 +4399,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
       my_decimal *buffer = new (mem_root) my_decimal;
       if (buffer == nullptr) return nullptr;
       const my_decimal *value = item->val_decimal(buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       if (!decimal_within_range(this, value) || value->frac > decimals) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "DECIMAL DEFAULT", func_name());
         return nullptr;
@@ -4410,7 +4410,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     case ITEM_CAST_JSON: {
       StringBuffer<STRING_BUFFER_USUAL_SIZE> string_buffer;
       const String *string_value = item->val_str(&string_buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       assert(string_value != nullptr);
       JsonParseDefaultErrorHandler parse_handler(func_name(), 0);
       if (parse_json(*string_value, &default_value->json_default, true,
@@ -4422,7 +4422,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     }
     case ITEM_CAST_FLOAT: {
       const double value = item->val_real();
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       if (value > std::numeric_limits<float>::max() ||
           value < std::numeric_limits<float>::lowest()) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "FLOAT DEFAULT", func_name());
@@ -4435,7 +4435,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     }
     case ITEM_CAST_DOUBLE: {
       const double value = item->val_real();
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       default_value->real_default = value;
       break;
     }
@@ -4468,7 +4468,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
   return default_value;
 }
 
-bool Item_func_json_value::fix_fields(THD *thd, Item **ref) {
+bool Item_func_json_value::fix_fields(THD &thd, Item **ref) {
   if (Item_func::fix_fields(thd, ref)) return true;
 
   if (check_convertible_to_json(args[0], 1, func_name())) return true;
@@ -4497,7 +4497,7 @@ bool Item_func_json_value::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-void Item_func_json_value::print(const THD *thd, String *str,
+void Item_func_json_value::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("json_value("));
   args[0]->print(thd, str, query_type);
@@ -4506,10 +4506,10 @@ void Item_func_json_value::print(const THD *thd, String *str,
   str->append(STRING_WITH_LEN(" returning "));
   print_cast_type(m_cast_target, this, str);
   // ON EMPTY
-  print_on_empty_or_error(thd, str, query_type, /*on_empty=*/true, m_on_empty,
+  print_on_empty_or_error(&thd, str, query_type, /*on_empty=*/true, m_on_empty,
                           args[2]);
   // ON ERROR
-  print_on_empty_or_error(thd, str, query_type, /*on_empty=*/false, m_on_error,
+  print_on_empty_or_error(&thd, str, query_type, /*on_empty=*/false, m_on_error,
                           args[3]);
   str->append(')');
 }
@@ -4610,7 +4610,7 @@ bool Item_func_json_value::extract_json_value(
       Json_dom_ptr dom;
       bool parse_error = false;
       {
-        THD *thd = current_thd;
+        auto &thd = *current_thd;
         // For all other modes than ERROR ON ERROR, downgrade parse errors to
         // warnings.
         Ignore_json_syntax_handler error_handler(
@@ -4625,7 +4625,7 @@ bool Item_func_json_value::extract_json_value(
                   parse_error = true;
                 },
                 JsonDepthErrorHandler) &&
-            thd->is_error())
+            thd.is_error())
           return error_json();
       }
 
@@ -5117,7 +5117,7 @@ bool Item_func_json_value::extract_date_value(Date_val *date) {
   }
   if (!wr.coerce_date([](const char *, int) {},
                       JsonCoercionDeprecatedDefaultHandler{}, date,
-                      DatetimeConversionFlags(current_thd)))
+                      DatetimeConversionFlags(*current_thd)))
     return false;
 
   if (handle_json_value_conversion_error(m_on_error, "DATE", this) ||
@@ -5164,7 +5164,7 @@ bool Item_func_json_value::extract_datetime_value(Datetime_val *dt) {
   }
   if (!wr.coerce_datetime(
           [](const char *, int) {}, JsonCoercionDeprecatedDefaultHandler{}, dt,
-          TIME_DATETIME_ONLY | DatetimeConversionFlags(current_thd)))
+          TIME_DATETIME_ONLY | DatetimeConversionFlags(*current_thd)))
     return false;
 
   if (handle_json_value_conversion_error(m_on_error, "DATETIME", this) ||

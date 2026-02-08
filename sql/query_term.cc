@@ -50,7 +50,7 @@
 #include "sql/table.h"
 #include "template_utils.h"
 
-void Query_term::print_order(const THD *thd, String *str, ORDER *order,
+void Query_term::print_order(const THD &thd, String *str, ORDER *order,
                              enum_query_type query_type) {
   for (; order; order = order->next) {
     unwrap_rollup_group(*order->item)
@@ -197,14 +197,14 @@ bool Query_term::validate_structure(const Query_term *parent [[maybe_unused]],
   return false;
 }
 
-bool Query_term::create_tmp_table(THD *thd, ulonglong create_options) {
+bool Query_term::create_tmp_table(THD &thd, ulonglong create_options) {
   const bool distinct = m_parent->last_distinct() > 0;
 
-  auto *tr = new (thd->mem_root) Table_ref();
+  auto *tr = new (thd.mem_root) Table_ref();
   if (tr == nullptr) return true;
   set_result_table(tr);
 
-  char *buffer = new (thd->mem_root) char[64 + 1];
+  char *buffer = new (thd.mem_root) char[64 + 1];
   if (buffer == nullptr) return true;
   snprintf(buffer, 64, "<%s temporary>", m_parent->operator_string());
 
@@ -231,7 +231,7 @@ bool Query_term::create_tmp_table(THD *thd, ulonglong create_options) {
   // Parent's input is this tmp table
   pb->m_table_list.link_in_list(m_result_table, &m_result_table->next_local);
   mem_root_deque<Item *> *il =
-      new (thd->mem_root) mem_root_deque<Item *>(thd->mem_root);
+      new (thd.mem_root) mem_root_deque<Item *>(thd.mem_root);
   if (il == nullptr) return true;
   if (pb->get_table_list()->table->fill_item_list(il))
     return true;  // purecov: inspected
@@ -261,7 +261,7 @@ void Query_term::printPointers(std::ostringstream &buf) const {
 }
 
 bool Query_term_unary::prepare_query_term(
-    THD *thd, Query_expression *qe,
+    THD &thd, Query_expression *qe,
     Change_current_query_block *save_query_block,
     mem_root_deque<Item *> *insert_field_list, Query_result *common_result,
     ulonglong added_options, ulonglong removed_options,
@@ -280,7 +280,7 @@ bool Query_term_unary::prepare_query_term(
   } else if (common_result != nullptr) {
     set_setop_query_result(common_result);
   } else {
-    auto *qr = new (thd->mem_root) Query_result_union();
+    auto *qr = new (thd.mem_root) Query_result_union();
     if (qr == nullptr) return true;
     set_setop_query_result(qr);
     set_owning_operand();
@@ -307,7 +307,7 @@ bool Query_term_unary::prepare_query_term(
                pointer_cast<uchar *>(&ctx));
   }
 
-  thd->lex->set_current_query_block(qb);
+  thd.lex->set_current_query_block(qb);
 
   if (qb->prepare(thd, nullptr)) return true;
 
@@ -330,7 +330,7 @@ bool Query_term_unary::prepare_query_term(
   @return non-empty access path. If empty, this is an error
 */
 static AccessPath *add_materialized_access_path(
-    THD *thd, Query_term *qt,
+    THD &thd, Query_term *qt,
     Mem_root_array<MaterializePathParameters::Operand> &operands, TABLE *dest,
     ha_rows limit = HA_POS_ERROR) {
   AccessPath *path = qt->query_block()->join->root_access_path();
@@ -345,7 +345,7 @@ static AccessPath *add_materialized_access_path(
 }
 
 AccessPath *Query_term_unary::make_set_op_access_path(
-    THD *thd, Query_term_set_op *parent, Mem_root_array<AppendPathParameters> *,
+    THD &thd, Query_term_set_op *parent, Mem_root_array<AppendPathParameters> *,
     bool calc_found_rows) {
   AccessPath *path = nullptr;
 
@@ -355,7 +355,7 @@ AccessPath *Query_term_unary::make_set_op_access_path(
   TABLE *const dest = setop_query_result_union()->table;
   MaterializePathParameters::Operand param =
       query_block()->setup_materialize_query_block(path, dest);
-  Mem_root_array<MaterializePathParameters::Operand> operands(thd->mem_root);
+  Mem_root_array<MaterializePathParameters::Operand> operands(thd.mem_root);
   operands.push_back(param);
   path = add_materialized_access_path(thd, parent, operands, dest);
 
@@ -410,7 +410,7 @@ void Query_term_set_op::print(int level, std::ostringstream &buf,
   }
 }
 
-bool Query_term_set_op::open_result_tables(THD *thd, int level) {
+bool Query_term_set_op::open_result_tables(THD &thd, int level) {
   if (level > 0) {
     Query_result_union *const qr = setop_query_result_union();
 
@@ -430,12 +430,12 @@ void Query_term_set_op::cleanup(bool full) {
 }
 
 bool Query_term_set_op::prepare_query_term(
-    THD *thd, Query_expression *qe,
+    THD &thd, Query_expression *qe,
     Change_current_query_block *save_query_block,
     mem_root_deque<Item *> *insert_field_list, Query_result *common_result,
     ulonglong added_options, ulonglong removed_options,
     ulonglong create_options) {
-  m_types = new (thd->mem_root) mem_root_deque<Item *>(thd->mem_root);
+  m_types = new (thd.mem_root) mem_root_deque<Item *>(thd.mem_root);
   if (m_types == nullptr) return true;
 
   auto *qb = query_block();
@@ -457,7 +457,7 @@ bool Query_term_set_op::prepare_query_term(
     /// We are part of upper level set op
     set_setop_query_result(common_result);
   } else {
-    auto *rs = new (thd->mem_root) Query_result_union();
+    auto *rs = new (thd.mem_root) Query_result_union();
     if (rs == nullptr) return true;
     set_setop_query_result(rs);
     set_owning_operand();
@@ -496,7 +496,7 @@ bool Query_term_set_op::prepare_query_term(
     }
   }
   size_t visible_columns = 0;
-  Mem_root_array<bool> columns_nullable(thd->mem_root);
+  Mem_root_array<bool> columns_nullable(thd.mem_root);
 
   for (size_t i = 0; i < m_children.size(); i++) {
     Query_block *const child_block =
@@ -614,7 +614,7 @@ bool Query_term_set_op::prepare_query_term(
                  pointer_cast<uchar *>(&ctx));
     }
 
-    thd->lex->set_current_query_block(qb);
+    thd.lex->set_current_query_block(qb);
 
     if (qb->prepare(thd, nullptr)) return true;
 
@@ -625,7 +625,7 @@ bool Query_term_set_op::prepare_query_term(
         qb->query_result()->prepare(thd, qb->fields, qe))
       return true;
 
-    auto *fields = new (thd->mem_root) mem_root_deque<Item *>(thd->mem_root);
+    auto *fields = new (thd.mem_root) mem_root_deque<Item *>(thd.mem_root);
     if (fields == nullptr) return true;
     set_fields(fields);
     if (query_block()->get_table_list()->table->fill_item_list(fields))
@@ -637,7 +637,7 @@ bool Query_term_set_op::prepare_query_term(
 }
 
 bool Query_term_set_op::prepare_type_holders(
-    THD *thd, Query_expression *qe, size_t contributing_children,
+    THD &thd, Query_expression *qe, size_t contributing_children,
     size_t visible_columns, Mem_root_array<bool> &columns_nullable) {
   /*
     Allocate type holder objects for all selected expressions from query term.
@@ -676,7 +676,7 @@ bool Query_term_set_op::prepare_type_holders(
     Unify types for all operands at once and store them in the array of
     child items.
   */
-  Item **child_items = new (thd->mem_root) Item *[contributing_children];
+  Item **child_items = new (thd.mem_root) Item *[contributing_children];
   if (child_items == nullptr) return true;
 
   // Upcase operator_string for error message
@@ -716,8 +716,8 @@ bool Query_term_set_op::prepare_type_holders(
   return false;
 }
 
-bool Query_term_set_op::optimize_query_term(THD *thd, Query_expression *qe) {
-  thd->lex->set_current_query_block(query_block());
+bool Query_term_set_op::optimize_query_term(THD &thd, Query_expression *qe) {
+  thd.lex->set_current_query_block(query_block());
 
   // LIMIT is required for optimization
   if (qe->set_limit(thd, query_block())) return true; /* purecov: inspected */
@@ -734,7 +734,7 @@ bool Query_term_set_op::optimize_query_term(THD *thd, Query_expression *qe) {
 }
 
 AccessPath *Query_term_set_op::make_set_op_access_path(
-    THD *thd, Query_term_set_op *parent,
+    THD &thd, Query_term_set_op *parent,
     Mem_root_array<AppendPathParameters> *union_all_subpaths,
     bool calc_found_rows) {
   AccessPath *path = nullptr;
@@ -792,7 +792,7 @@ AccessPath *Query_term_set_op::make_set_op_access_path(
     TABLE *const dest = setop_query_result_union()->table;
     MaterializePathParameters::Operand param =
         query_block()->setup_materialize_query_block(path, dest);
-    Mem_root_array<MaterializePathParameters::Operand> operands(thd->mem_root);
+    Mem_root_array<MaterializePathParameters::Operand> operands(thd.mem_root);
     operands.push_back(param);
     path = add_materialized_access_path(thd, parent, operands, dest);
   }
@@ -814,12 +814,12 @@ void Query_term_except::debugPrint(int level, std::ostringstream &buf) const {
 }
 
 bool Query_block::prepare_query_term(
-    THD *thd, Query_expression *qe,
+    THD &thd, Query_expression *qe,
     Change_current_query_block *save_query_block,
     mem_root_deque<Item *> *insert_field_list, Query_result *common_result,
     ulonglong added_options, ulonglong removed_options, ulonglong) {
   make_active_options(added_options | SELECT_NO_UNLOCK, removed_options);
-  thd->lex->set_current_query_block(this);
+  thd.lex->set_current_query_block(this);
 
   if (this == qe->first_recursive) {
     // create_result_table() depends on current_query_block()
@@ -831,7 +831,7 @@ bool Query_block::prepare_query_term(
     */
     if (qe->derived_table->setup_materialized_derived_tmp_table(thd))
       return true; /* purecov: inspected */
-    thd->lex->set_current_query_block(this);
+    thd.lex->set_current_query_block(this);
   }
 
   if (recursive_reference != nullptr) {  // Make tmp table known to query block:
@@ -858,7 +858,7 @@ bool Query_block::prepare_query_term(
   Query_result *inner_qr = common_result;
 
   if (inner_qr == nullptr) {
-    inner_qr = new (thd->mem_root) Query_result_union();
+    inner_qr = new (thd.mem_root) Query_result_union();
     if (inner_qr == nullptr) return true;
     set_owning_operand();
   }
@@ -869,7 +869,7 @@ bool Query_block::prepare_query_term(
 }
 
 AccessPath *Query_block::make_set_op_access_path(
-    THD *thd, Query_term_set_op *parent, Mem_root_array<AppendPathParameters> *,
+    THD &thd, Query_term_set_op *parent, Mem_root_array<AppendPathParameters> *,
     bool calc_found_rows) {
   AccessPath *path = nullptr;
   TABLE *const dest = setop_query_result_union()->table;
@@ -1030,18 +1030,18 @@ void Query_block::qbPrint(int level, std::ostringstream &buf) const {
   String buffer;
   if (order_list.elements) {
     buffer.append(STRING_WITH_LEN("order by "));
-    print_order(current_thd, &buffer, query_block()->order_list.first,
+    print_order(*current_thd, &buffer, query_block()->order_list.first,
                 QT_ORDINARY);
     buffer.append(STRING_WITH_LEN(" "));
   }
 
   if (select_limit != nullptr) {
     buffer.append(STRING_WITH_LEN(" limit "));
-    select_limit->print(current_thd, &buffer, QT_ORDINARY);
+    select_limit->print(*current_thd, &buffer, QT_ORDINARY);
     if (offset_limit != nullptr) {
       buffer.append(',');
       buffer.append(STRING_WITH_LEN(" offset "));
-      offset_limit->print(current_thd, &buffer, QT_ORDINARY);
+      offset_limit->print(*current_thd, &buffer, QT_ORDINARY);
     }
   }
   if (buffer.length() > 0) {
@@ -1069,7 +1069,7 @@ void Query_block::debugPrint(int level, std::ostringstream &buf) const {
   }
 }
 
-bool Query_block::open_result_tables(THD *thd, int) {
+bool Query_block::open_result_tables(THD &thd, int) {
   Query_result_union *const qr = setop_query_result_union();
   if (qr->table != nullptr && !qr->table->is_created() &&
       !qr->skip_create_table() && instantiate_tmp_table(thd, qr->table))

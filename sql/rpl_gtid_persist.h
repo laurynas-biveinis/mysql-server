@@ -79,14 +79,14 @@ class Gtid_table_access_context : public System_table_access {
     @retval true  failed
     @retval false success
   */
-  bool deinit(THD *thd, TABLE *table, bool error, bool need_commit);
+  bool deinit(THD &thd, TABLE *table, bool error, bool need_commit);
   /**
     Prepares before opening table.
     - set flags
 
     @param[in]  thd  Thread requesting to open the table
   */
-  void before_open(THD *thd) override;
+  void before_open(THD &thd) override;
   /**
     Creates a new thread in the bootstrap process or in the mysqld startup,
     a thread is created in order to be able to access a table. And reset a
@@ -95,7 +95,7 @@ class Gtid_table_access_context : public System_table_access {
     @returns THD* Pointer to thread structure
   */
   THD *create_thd();
-  void drop_thd(THD *thd);
+  void drop_thd(THD &thd);
 
  private:
   /* Pointer to new created THD. */
@@ -137,7 +137,7 @@ class Gtid_table_persistor {
     @retval
       -1   Error
   */
-  int save(THD *thd, const Gtid *gtid);
+  int save(THD &thd, const Gtid *gtid);
   /**
     Insert the gtid set into table.
 
@@ -164,7 +164,7 @@ class Gtid_table_persistor {
     @retval
       -1   Error
   */
-  int reset(THD *thd);
+  int reset(THD &thd);
 
   /**
     Fetch gtids from gtid_executed table and store them into
@@ -193,7 +193,7 @@ class Gtid_table_persistor {
     @retval
       -1   Error
   */
-  int compress(THD *thd);
+  int compress(THD &thd);
   /**
     Push a warning to client if user is modifying the gtid_executed
     table explicitly by a non-XA transaction. Push an error to client
@@ -206,28 +206,27 @@ class Gtid_table_persistor {
     @retval 1 Push a warning to client.
     @retval 2 Push an error to client.
   */
-  int warn_or_err_on_explicit_modification(THD *thd, Table_ref *table) {
+  int warn_or_err_on_explicit_modification(THD &thd, Table_ref *table) {
     DBUG_TRACE;
 
-    if (!thd->is_operating_gtid_table_implicitly &&
+    if (!thd.is_operating_gtid_table_implicitly &&
         table->lock_descriptor().type >= TL_WRITE_ALLOW_WRITE &&
         !strcmp(table->table_name, Gtid_table_access_context::TABLE_NAME.str)) {
-      if (thd->get_transaction()->xid_state()->has_state(
-              XID_STATE::XA_ACTIVE)) {
+      if (thd.get_transaction()->xid_state()->has_state(XID_STATE::XA_ACTIVE)) {
         /*
           Push an error to client if user is modifying the gtid_executed
           table explicitly by a XA transaction.
         */
-        thd->raise_error_printf(ER_ERROR_ON_MODIFYING_GTID_EXECUTED_TABLE,
-                                table->table_name);
+        thd.raise_error_printf(ER_ERROR_ON_MODIFYING_GTID_EXECUTED_TABLE,
+                               table->table_name);
         return 2;
       } else {
         /*
           Push a warning to client if user is modifying the gtid_executed
           table explicitly by a non-XA transaction.
         */
-        thd->raise_warning_printf(ER_WARN_ON_MODIFYING_GTID_EXECUTED_TABLE,
-                                  table->table_name);
+        thd.raise_warning_printf(ER_WARN_ON_MODIFYING_GTID_EXECUTED_TABLE,
+                                 table->table_name);
         return 1;
       }
     }
@@ -254,7 +253,7 @@ class Gtid_table_persistor {
     @retval
       -1   Error
   */
-  int compress_in_single_transaction(THD *thd, bool &is_complete);
+  int compress_in_single_transaction(THD &thd, bool &is_complete);
   /**
     Read each row by the PK(sid, tag, gno_start) in increasing order,
     compress the first consecutive range of gtids.

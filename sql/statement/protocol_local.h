@@ -125,7 +125,7 @@ class Ed_result_set final {
 
 class Protocol_local final : public Protocol {
  public:
-  Protocol_local(THD *thd, Ed_connection *ed_connection);
+  Protocol_local(THD &thd, Ed_connection *ed_connection);
   ~Protocol_local() override { m_rset_root.Clear(); }
 
   int read_packet() override;
@@ -196,7 +196,7 @@ class Protocol_local final : public Protocol {
   Ed_column *m_current_column;
   Ed_row *m_fields;
   bool m_send_metadata;
-  THD *m_thd;
+  THD &m_thd;
 };
 
 #endif

@@ -127,7 +127,7 @@ class Session_consistency_gtids_ctx {
      @param thd the thread context.
      @return true if should collect gtids, false otherwise.
    */
-  inline bool shall_collect(const THD *thd);
+  inline bool shall_collect(const THD &thd);
 
   /**
    Auxiliary function that allows notification of ctx change listeners.
@@ -154,7 +154,7 @@ class Session_consistency_gtids_ctx {
    @param thd THD context associated to this listener.
   */
   void register_ctx_change_listener(
-      Session_consistency_gtids_ctx::Ctx_change_listener *listener, THD *thd);
+      Session_consistency_gtids_ctx::Ctx_change_listener *listener, THD &thd);
 
   /**
    Unregisters the listener. The listener MUST have registered previously.
@@ -180,7 +180,7 @@ class Session_consistency_gtids_ctx {
      @param thd The thread context.
    * @return true on error, false otherwise.
    */
-  virtual bool notify_after_response_packet(const THD *thd);
+  virtual bool notify_after_response_packet(const THD &thd);
 
   /**
      This function SHALL be called once the GTID for the given transaction has
@@ -192,7 +192,7 @@ class Session_consistency_gtids_ctx {
      @param thd   The thread context.
      @return true on error, false otherwise.
    */
-  virtual bool notify_after_gtid_executed_update(const THD *thd);
+  virtual bool notify_after_gtid_executed_update(const THD &thd);
 
   /**
      This function MUST be called after a transaction is committed
@@ -205,16 +205,16 @@ class Session_consistency_gtids_ctx {
      @param thd    The thread context.
      @return true on error, false otherwise.
    */
-  virtual bool notify_after_transaction_commit(const THD *thd);
+  virtual bool notify_after_transaction_commit(const THD &thd);
 
-  virtual bool notify_after_xa_prepare(const THD *thd) {
+  virtual bool notify_after_xa_prepare(const THD &thd) {
     return notify_after_transaction_commit(thd);
   }
 
   /**
     Update session tracker (m_curr_session_track_gtids) from thd.
   */
-  void update_tracking_activeness_from_session_variable(const THD *thd);
+  void update_tracking_activeness_from_session_variable(const THD &thd);
 
  private:
   // not implemented
@@ -274,7 +274,7 @@ class Transaction_compression_ctx {
   ///
   /// This constructs the compressor on the first invocation and
   /// returns the same compressor on subsequent invocations.
-  Compressor_ptr_t get_compressor(THD *session);
+  Compressor_ptr_t get_compressor(THD &session);
 
   /// Return reference to the buffer sequence holding compressed
   /// bytes.

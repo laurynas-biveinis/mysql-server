@@ -102,10 +102,10 @@ using std::min;
 static const enum_walk walk_options =
     enum_walk::PREFIX | enum_walk::POSTFIX | enum_walk::SUBQUERY;
 
-static bool convert_constant_item(THD *, Item_field *, Item **, bool *);
-static longlong get_year_value(THD *thd, Item ***item_arg, Item **cache_arg,
+static bool convert_constant_item(THD &, Item_field *, Item **, bool *);
+static longlong get_year_value(THD &thd, Item ***item_arg, Item **cache_arg,
                                const Item *warn_item, bool *is_null);
-static Item **cache_converted_constant(THD *thd, Item **value,
+static Item **cache_converted_constant(THD &thd, Item **value,
                                        Item **cache_item, Item_result type);
 
 /**
@@ -158,9 +158,9 @@ static Item_result agg_cmp_type(Item **items, uint nitems) {
   return type;
 }
 
-static void write_histogram_to_trace(THD *thd, const Item_func *item,
+static void write_histogram_to_trace(THD &thd, const Item_func *item,
                                      const double selectivity) {
-  Opt_trace_object obj(&thd->opt_trace, "histogram_selectivity");
+  Opt_trace_object obj(&thd.opt_trace, "histogram_selectivity");
   obj.add("condition", item).add("histogram_selectivity", selectivity);
 }
 
@@ -248,7 +248,7 @@ static constexpr double kUndefinedSelectivity{-1.0};
   @return The selectivity if a histogram was found and the arguments
     of item_func allowed use of a histogram. Otherwise, kUndefinedSelectivity.
 */
-static double get_histogram_selectivity(THD *thd, const Field &field,
+static double get_histogram_selectivity(THD &thd, const Field &field,
                                         histograms::enum_operator op,
                                         const Item_func &item_func) {
   const histograms::Histogram *histogram =
@@ -258,7 +258,7 @@ static double get_histogram_selectivity(THD *thd, const Field &field,
     if (!histogram->get_selectivity(item_func.arguments(),
                                     item_func.argument_count(), op,
                                     &selectivity)) {
-      if (unlikely(thd->opt_trace.is_started()))
+      if (unlikely(thd.opt_trace.is_started()))
         write_histogram_to_trace(thd, &item_func, selectivity);
       return selectivity;
     }
@@ -451,7 +451,7 @@ Item_bool_func *Le_creator::create(const POS &pos, Item *a, Item *b) const {
   return new Item_func_le(pos, a, b);
 }
 
-float Item_func_not::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_not::get_filtering_effect(THD &thd, table_map filter_for_table,
                                           table_map read_tables,
                                           const MY_BITMAP *fields_to_ignore,
                                           double rows_in_table) {
@@ -498,7 +498,7 @@ longlong Item_func_not::val_int() {
   higher than the precedence of NOT.
 */
 
-void Item_func_not::print(const THD *thd, String *str,
+void Item_func_not::print(const THD &thd, String *str,
                           enum_query_type query_type) const {
   str->append('(');
   Item_func::print(thd, str, query_type);
@@ -543,12 +543,12 @@ bool Item_func_not_all::empty_underlying_subquery() {
       subselect->subquery_type() != Item_subselect::ANY_SUBQUERY &&
       subselect->query_expr()->item != nullptr &&
       !subselect->query_expr()->item->is_evaluated())
-    subselect->query_expr()->item->exec(current_thd);
+    subselect->query_expr()->item->exec(*current_thd);
   return (test_sum_item != nullptr && !test_sum_item->has_values()) ||
          (test_sub_item != nullptr && !test_sub_item->has_values());
 }
 
-void Item_func_not_all::print(const THD *thd, String *str,
+void Item_func_not_all::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   if (show)
     Item_func::print(thd, str, query_type);
@@ -617,7 +617,7 @@ static Item *make_year_constant(Field *field) {
   @returns false if success, true if error
 */
 
-static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
+static bool convert_constant_item(THD &thd, Item_field *field_item, Item **item,
                                   bool *converted) {
   Field *field = field_item->field;
 
@@ -631,9 +631,9 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
       !((*item)->data_type() == field_item->data_type() &&
         (*item)->basic_const_item())) {
     TABLE *table = field->table;
-    const sql_mode_t orig_sql_mode = thd->variables.sql_mode;
+    const sql_mode_t orig_sql_mode = thd.variables.sql_mode;
     const enum_check_fields orig_check_for_truncated_fields =
-        thd->check_for_truncated_fields;
+        thd.check_for_truncated_fields;
     my_bitmap_map *old_maps[2];
     ulonglong orig_field_val = 0; /* original field value if valid */
 
@@ -644,9 +644,9 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
       dbug_tmp_use_all_columns(table, old_maps, table->read_set,
                                table->write_set);
     /* For comparison purposes allow invalid dates like 2000-01-32 */
-    thd->variables.sql_mode =
+    thd.variables.sql_mode =
         (orig_sql_mode & ~MODE_NO_ZERO_DATE) | MODE_INVALID_DATES;
-    thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+    thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
     /*
       Store the value of the field/constant if it references an outer field
@@ -687,7 +687,7 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
         if (field->type() == MYSQL_TYPE_TIME) {
           Time_val time;
           if (field->val_time(&time)) {
-            assert(thd->is_error());
+            assert(thd.is_error());
             return true;
           }
           tmp = new Item_time_literal(&time, field->decimals());
@@ -702,8 +702,8 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
         }
         if (tmp == nullptr) return true;
 
-        if (thd->lex->is_exec_started())
-          thd->change_item_tree(item, tmp);
+        if (thd.lex->is_exec_started())
+          thd.change_item_tree(item, tmp);
         else
           *item = tmp;
         *converted = true;  // Item was replaced
@@ -715,15 +715,15 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
       /* orig_field_val must be a valid value that can be restored back. */
       assert(!*converted);
     }
-    thd->variables.sql_mode = orig_sql_mode;
-    thd->check_for_truncated_fields = orig_check_for_truncated_fields;
+    thd.variables.sql_mode = orig_sql_mode;
+    thd.check_for_truncated_fields = orig_check_for_truncated_fields;
     if (table)
       dbug_tmp_restore_column_maps(table->read_set, table->write_set, old_maps);
   }
   return false;
 }
 
-bool Item_bool_func2::convert_constant_arg(THD *thd, Item *field, Item **item,
+bool Item_bool_func2::convert_constant_arg(THD &thd, Item *field, Item **item,
                                            bool *converted) {
   *converted = false;
   if (field->real_item()->type() != FIELD_ITEM) return false;
@@ -741,7 +741,7 @@ bool Item_bool_func2::convert_constant_arg(THD *thd, Item *field, Item **item,
   return false;
 }
 
-bool Item_bool_func2::resolve_type(THD *thd) {
+bool Item_bool_func2::resolve_type(THD &thd) {
   DBUG_TRACE;
 
   // Both arguments are needed for type resolving
@@ -757,7 +757,7 @@ bool Item_bool_func2::resolve_type(THD *thd) {
     statements since the join fields are not resolved
     during SHOW CREATE VIEW.
   */
-  if (thd->lex->sql_command != SQLCOM_SHOW_CREATE &&
+  if (thd.lex->sql_command != SQLCOM_SHOW_CREATE &&
       args[0]->result_type() == STRING_RESULT &&
       args[1]->result_type() == STRING_RESULT &&
       agg_arg_charsets_for_comparison(cmp.cmp_collation, args, 2))
@@ -787,7 +787,7 @@ bool Item_bool_func2::resolve_type(THD *thd) {
     return true;
 
   // Make a special case of compare with fields to get nicer DATE comparisons
-  if (!(thd->lex->is_view_context_analysis())) {
+  if (!(thd.lex->is_view_context_analysis())) {
     bool cvt1, cvt2;
     if (convert_constant_arg(thd, args[0], &args[1], &cvt1) ||
         convert_constant_arg(thd, args[1], &args[0], &cvt2))
@@ -803,10 +803,10 @@ bool Item_bool_func2::resolve_type(THD *thd) {
                    ER_THD(thd, ER_IMPLICIT_COMPARISON_FOR_JSON));
   }
 
-  return (thd->lex->sql_command != SQLCOM_SHOW_CREATE) ? set_cmp_func() : false;
+  return (thd.lex->sql_command != SQLCOM_SHOW_CREATE) ? set_cmp_func() : false;
 }
 
-bool Item_func_like::resolve_type(THD *thd) {
+bool Item_func_like::resolve_type(THD &thd) {
   // Function returns 0 or 1
   max_length = 1;
 
@@ -848,7 +848,7 @@ bool Item_func_like::resolve_type(THD *thd) {
   */
   if (!escape_was_used_in_parsing() || args[2]->const_item()) {
     escape_is_const = true;
-    if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW)) {
+    if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW)) {
       if (eval_escape_clause(thd)) return true;
       if (check_covering_prefix_keys(thd)) return true;
     }
@@ -1000,14 +1000,14 @@ bool Arg_comparator::set_compare_func(Item_func *item, Item_result type) {
   @param[in, out] status     Any warnings given are returned here
   @returns true if error
 */
-bool get_mysql_time_from_str_no_warn(THD *thd, String *str, MYSQL_TIME *l_time,
+bool get_mysql_time_from_str_no_warn(THD &thd, String *str, MYSQL_TIME *l_time,
                                      MYSQL_TIME_STATUS *status) {
   my_time_flags_t flags = TIME_FUZZY_DATE | TIME_INVALID_DATES;
 
-  if (thd->variables.sql_mode & MODE_NO_ZERO_IN_DATE)
+  if (thd.variables.sql_mode & MODE_NO_ZERO_IN_DATE)
     flags |= TIME_NO_ZERO_IN_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
-  if (thd->is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
+  if (thd.variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
+  if (thd.is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
   return str_to_datetime(str, l_time, flags, status);
 }
 /**
@@ -1031,17 +1031,17 @@ bool get_mysql_time_from_str_no_warn(THD *thd, String *str, MYSQL_TIME *l_time,
   @retval True Indicates failure.
 */
 
-bool get_mysql_time_from_str(THD *thd, String *str,
+bool get_mysql_time_from_str(THD &thd, String *str,
                              enum_mysql_timestamp_type warn_type,
                              const char *warn_name, MYSQL_TIME *l_time) {
   bool value;
   MYSQL_TIME_STATUS status;
   my_time_flags_t flags = TIME_FUZZY_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_IN_DATE)
+  if (thd.variables.sql_mode & MODE_NO_ZERO_IN_DATE)
     flags |= TIME_NO_ZERO_IN_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
-  if (thd->is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
-  if (thd->variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
+  if (thd.variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
+  if (thd.is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
+  if (thd.variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
 
   if (!propagate_datetime_overflow(
           thd, &status.warnings,
@@ -1088,7 +1088,7 @@ bool get_mysql_time_from_str(THD *thd, String *str,
   @return
     converted value. 0 on error and on zero-dates -- check 'failure'
 */
-static ulonglong get_date_from_str(THD *thd, String *str,
+static ulonglong get_date_from_str(THD &thd, String *str,
                                    enum_mysql_timestamp_type warn_type,
                                    const char *warn_name, bool *error_arg) {
   MYSQL_TIME l_time;
@@ -1116,7 +1116,7 @@ static ulonglong get_date_from_str(THD *thd, String *str,
 */
 bool Arg_comparator::get_date_from_const(Item *date_arg, Item *str_arg,
                                          ulonglong *const_value) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   assert(str_arg->result_type() == STRING_RESULT);
   /*
     Don't use cache while in the context analysis mode only (i.e. for
@@ -1125,7 +1125,7 @@ bool Arg_comparator::get_date_from_const(Item *date_arg, Item *str_arg,
     confuse storage engines since in context analysis mode tables
     aren't locked.
   */
-  if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
+  if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
       str_arg->may_evaluate_const(thd)) {
     ulonglong value;
     if (str_arg->data_type() == MYSQL_TYPE_TIME) {
@@ -1139,19 +1139,20 @@ bool Arg_comparator::get_date_from_const(Item *date_arg, Item *str_arg,
           (date_arg_type == MYSQL_TYPE_DATE ? MYSQL_TIMESTAMP_DATE
                                             : MYSQL_TIMESTAMP_DATETIME);
       String tmp;
-      String *str_val = str_arg->val_str(&tmp);
+      auto *const str_val = str_arg->val_str(&tmp);
       if (str_arg->null_value) return true;
       bool error;
       value = get_date_from_str(thd, str_val, t_type, date_arg->item_name.ptr(),
                                 &error);
       if (error) {
-        const char *typestr = (date_arg_type == MYSQL_TYPE_DATE) ? "DATE"
-                              : (date_arg_type == MYSQL_TYPE_DATETIME)
-                                  ? "DATETIME"
-                                  : "TIMESTAMP";
+        const auto *const typestr = (date_arg_type == MYSQL_TYPE_DATE)
+                                        ? "DATE"
+                                        : (date_arg_type == MYSQL_TYPE_DATETIME)
+                                              ? "DATETIME"
+                                              : "TIMESTAMP";
 
         const ErrConvString err(str_val->ptr(), str_val->length(),
-                                thd->variables.character_set_client);
+                                thd.variables.character_set_client);
         my_error(ER_WRONG_VALUE, MYF(0), typestr, err.ptr());
 
         return true;
@@ -1215,7 +1216,7 @@ bool Arg_comparator::can_compare_as_dates(const Item *left, const Item *right) {
   value which can be used for comparison.
 */
 
-static longlong get_time_internal(THD *, Item ***item_arg, Item **,
+static longlong get_time_internal(THD &, Item ***item_arg, Item **,
                                   const Item *, bool *is_null) {
   longlong value = 0;
   Item *item = **item_arg;
@@ -1377,7 +1378,7 @@ bool Arg_comparator::set_cmp_func(Item_func *owner_arg, Item **left_arg,
     type = DECIMAL_RESULT;
   }
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   left = cache_converted_constant(thd, left, &left_cache, type);
   right = cache_converted_constant(thd, right, &right_cache, type);
   return set_compare_func(owner_arg, type);
@@ -1406,7 +1407,7 @@ bool Arg_comparator::set_cmp_func(Item_func *owner_arg, Item **left_arg,
    @returns true if error (OOM), false otherwise.
  */
 bool wrap_in_cast(Item **item, enum_field_types type, bool fix_new_item) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   Item *cast = nullptr;
   switch (type) {
     case MYSQL_TYPE_DATETIME: {
@@ -1436,7 +1437,7 @@ bool wrap_in_cast(Item **item, enum_field_types type, bool fix_new_item) {
   if (fix_new_item && cast->fix_fields(thd, item)) {
     return true;
   }
-  thd->change_item_tree(item, cast);
+  thd.change_item_tree(item, cast);
 
   return false;
 }
@@ -1451,11 +1452,11 @@ bool wrap_in_cast(Item **item, enum_field_types type, bool fix_new_item) {
  */
 bool wrap_in_decimal_cast(Item **item, int precision, int scale,
                           bool fix_new_item) {
-  THD *thd = current_thd;
-  Item *cast = new Item_typecast_decimal(POS(), *item, precision, scale);
+  auto &thd = *current_thd;
+  auto *const cast = new Item_typecast_decimal(POS(), *item, precision, scale);
   if (cast == nullptr) return true;
   if (fix_new_item && cast->fix_fields(thd, item)) return true;
-  thd->change_item_tree(item, cast);
+  thd.change_item_tree(item, cast);
 
   return false;
 }
@@ -1468,7 +1469,7 @@ bool wrap_in_decimal_cast(Item **item, int precision, int scale,
    @returns true if an error occurs, false otherwise.
  */
 bool wrap_in_int_cast(Item **item, bool is_unsigned, bool fix_new_item) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   Item *cast = nullptr;
   if (is_unsigned) {
     cast = new Item_typecast_unsigned(POS(), *item);
@@ -1478,7 +1479,7 @@ bool wrap_in_int_cast(Item **item, bool is_unsigned, bool fix_new_item) {
   if (cast == nullptr) return true;
 
   if (fix_new_item && cast->fix_fields(thd, item)) return true;
-  thd->change_item_tree(item, cast);
+  thd.change_item_tree(item, cast);
 
   return false;
 }
@@ -1644,10 +1645,10 @@ bool Arg_comparator::try_year_cmp_func(Item_result type) {
   @return cache item or original value.
 */
 
-static Item **cache_converted_constant(THD *thd, Item **value,
+static Item **cache_converted_constant(THD &thd, Item **value,
                                        Item **cache_item, Item_result type) {
   // Don't need cache if doing context analysis only.
-  if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
+  if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
       (*value)->const_for_execution() && type != (*value)->result_type()) {
     Item_cache *cache = Item_cache::get_cache(*value, type);
     cache->setup(*value);
@@ -1680,10 +1681,10 @@ void Arg_comparator::set_datetime_cmp_func(Item_func *owner_arg,
   @returns the TIME value, all ones if Item is NULL
 */
 
-longlong get_time_value(THD *, Item ***item_arg, Item **, const Item *,
+longlong get_time_value(THD &, Item ***item_arg, Item **, const Item *,
                         bool *is_null) {
   Time_val time;
-  Item *item = **item_arg;
+  auto *item = **item_arg;
 
   if (item->val_time(&time)) {
     *is_null = item->null_value;
@@ -1713,12 +1714,12 @@ longlong get_time_value(THD *, Item ***item_arg, Item **, const Item *,
   @returns the DATETIME value, all ones if Item is NULL
 */
 
-longlong get_datetime_value(THD *thd, Item ***item_arg, Item **,
+longlong get_datetime_value(THD &thd, Item ***item_arg, Item **,
                             const Item *warn_item, bool *is_null) {
   longlong value = 0;
   String buf, *str = nullptr;
 
-  Item *item = **item_arg;
+  auto *item = **item_arg;
   if (item->is_temporal() && item->data_type() != MYSQL_TYPE_YEAR) {
     value = item->val_date_temporal();
     *is_null = item->null_value;
@@ -1735,10 +1736,9 @@ longlong get_datetime_value(THD *thd, Item ***item_arg, Item **,
   */
   if (str) {
     bool error;
-    const enum_field_types f_type = warn_item->data_type();
-    const enum_mysql_timestamp_type t_type = f_type == MYSQL_TYPE_DATE
-                                                 ? MYSQL_TIMESTAMP_DATE
-                                                 : MYSQL_TIMESTAMP_DATETIME;
+    const auto f_type = warn_item->data_type();
+    const auto t_type = f_type == MYSQL_TYPE_DATE ? MYSQL_TIMESTAMP_DATE
+                                                  : MYSQL_TIMESTAMP_DATETIME;
     value = (longlong)get_date_from_str(thd, str, t_type,
                                         warn_item->item_name.ptr(), &error);
     /*
@@ -1774,7 +1774,7 @@ longlong get_datetime_value(THD *thd, Item ***item_arg, Item **,
     obtained value
 */
 
-static longlong get_year_value(THD *, Item ***item_arg, Item **, const Item *,
+static longlong get_year_value(THD &, Item ***item_arg, Item **, const Item *,
                                bool *is_null) {
   longlong value = 0;
   Item *item = **item_arg;
@@ -1807,7 +1807,7 @@ static longlong get_year_value(THD *, Item ***item_arg, Item **, const Item *,
 int Arg_comparator::compare_datetime() {
   bool left_is_null, right_is_null;
   longlong left_value, right_value;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   /* Get DATE/DATETIME/TIME value of the 'left' item. */
   left_value =
@@ -2335,13 +2335,13 @@ const Item::Bool_test Item_bool_func::bool_simplify[10] = {
     BOOL_IS_TRUE,     BOOL_ALWAYS_TRUE, BOOL_IS_TRUE,      BOOL_IS_FALSE,
     BOOL_ALWAYS_TRUE, BOOL_ALWAYS_FALSE};
 
-bool Item_func_truth::resolve_type(THD *thd) {
+bool Item_func_truth::resolve_type(THD &thd) {
   set_nullable(false);
   null_value = false;
   return Item_bool_func::resolve_type(thd);
 }
 
-void Item_func_truth::print(const THD *thd, String *str,
+void Item_func_truth::print(const THD &thd, String *str,
                             enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -2384,7 +2384,7 @@ longlong Item_func_truth::val_int() {
   }
 }
 
-bool Item_in_optimizer::fix_left(THD *thd) {
+bool Item_in_optimizer::fix_left(THD &thd) {
   Item *left = down_cast<Item_in_subselect *>(args[0])->left_expr;
   /*
     Because get_cache() depends on type of left arg, if this arg is a PS param
@@ -2426,7 +2426,7 @@ bool Item_in_optimizer::fix_left(THD *thd) {
   return false;
 }
 
-bool Item_in_optimizer::fix_fields(THD *, Item **) {
+bool Item_in_optimizer::fix_fields(THD &, Item **) {
   assert(!fixed);
   Item_in_subselect *subqpred = down_cast<Item_in_subselect *>(args[0]);
 
@@ -2469,7 +2469,7 @@ void Item_in_optimizer::fix_after_pullout(Query_block *parent_query_block,
   not_null_tables_cache |= args[0]->not_null_tables();
 }
 
-bool Item_in_optimizer::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_in_optimizer::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                                        mem_root_deque<Item *> *fields) {
   if (args[0]->split_sum_func2(thd, ref_item_array, fields, args, true)) {
     return true;
@@ -2481,7 +2481,7 @@ bool Item_in_optimizer::split_sum_func(THD *thd, Ref_item_array ref_item_array,
   return false;
 }
 
-void Item_in_optimizer::print(const THD *thd, String *str,
+void Item_in_optimizer::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -2713,7 +2713,7 @@ longlong Item_func_eq::val_int() {
 
 /** Same as Item_func_eq, but NULL = NULL. */
 
-bool Item_func_equal::resolve_type(THD *thd) {
+bool Item_func_equal::resolve_type(THD &thd) {
   if (Item_bool_func2::resolve_type(thd)) return true;
   uint nvector_args = num_vector_args();
   if (nvector_args != 0 && nvector_args != arg_count) {
@@ -2741,7 +2741,7 @@ longlong Item_func_equal::val_int() {
   return longlong(cmp.compare_null_values());
 }
 
-float Item_func_ne::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_ne::get_filtering_effect(THD &thd, table_map filter_for_table,
                                          table_map read_tables,
                                          const MY_BITMAP *fields_to_ignore,
                                          double rows_in_table) {
@@ -2770,7 +2770,7 @@ float Item_func_ne::get_filtering_effect(THD *thd, table_map filter_for_table,
       }
     };
 
-    if (!thd->lex->using_hypergraph_optimizer()) {
+    if (!thd.lex->using_hypergraph_optimizer()) {
       return get_histogram_selectivity(
           thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
     }
@@ -2832,7 +2832,7 @@ longlong Item_func_ne::val_int() {
    @param rows_in_table Number of rows in the table of 'field'.
    @returns Selectivity estimate.
  */
-static double GetEqualSelectivity(THD *thd, Item_eq_base *equal,
+static double GetEqualSelectivity(THD &thd, Item_eq_base *equal,
                                   const Item_field &field,
                                   double rows_in_table) {
   assert(equal->argument_count() == 2);
@@ -2844,7 +2844,7 @@ static double GetEqualSelectivity(THD *thd, Item_eq_base *equal,
     // The index calculation might be useful for the original optimizer too,
     // but we are loth to change existing plans and therefore restrict
     // it to Hypergraph.
-    if (!thd->lex->using_hypergraph_optimizer()) {
+    if (!thd.lex->using_hypergraph_optimizer()) {
       return get_histogram_selectivity(
           thd, *field.field, histograms::enum_operator::EQUALS_TO, *equal);
     }
@@ -2903,7 +2903,7 @@ static double GetEqualSelectivity(THD *thd, Item_eq_base *equal,
              : selectivity;
 }
 
-float Item_func_equal::get_filtering_effect(THD *thd,
+float Item_func_equal::get_filtering_effect(THD &thd,
                                             table_map filter_for_table,
                                             table_map read_tables,
                                             const MY_BITMAP *fields_to_ignore,
@@ -2919,7 +2919,7 @@ float Item_func_equal::get_filtering_effect(THD *thd,
       }
 
       // "field <=> NULL" and "field IS NULL" should behave the same way.
-      Item *is_null{new (thd->mem_root) Item_func_isnull(arguments()[1 - i])};
+      Item *is_null{new (thd.mem_root) Item_func_isnull(arguments()[1 - i])};
 
       if (is_null == nullptr) {
         return COND_FILTER_ALLPASS;
@@ -2938,7 +2938,7 @@ float Item_func_equal::get_filtering_effect(THD *thd,
 }
 
 float Item_func_comparison::get_filtering_effect(
-    THD *thd, table_map filter_for_table, table_map read_tables,
+    THD &thd, table_map filter_for_table, table_map read_tables,
     const MY_BITMAP *fields_to_ignore, double rows_in_table) {
   // For comparing MATCH(...), generally reuse the same selectivity as for
   // MATCH(...), which is generally COND_FILTER_BETWEEN. This is wrong
@@ -3019,7 +3019,7 @@ longlong Item_func_reject_if::val_int() {
   return !result;
 }
 float Item_func_reject_if::get_filtering_effect(
-    THD *thd, table_map filter_for_table, table_map read_tables,
+    THD &thd, table_map filter_for_table, table_map read_tables,
     const MY_BITMAP *fields_to_ignore, double rows_in_table) {
   return args[0]->get_filtering_effect(thd, filter_for_table, read_tables,
                                        fields_to_ignore, rows_in_table);
@@ -3079,7 +3079,7 @@ Item_row *Item_func_interval::alloc_row(const POS &pos, MEM_ROOT *mem_root,
   return tmprow;
 }
 
-bool Item_func_interval::resolve_type(THD *thd) {
+bool Item_func_interval::resolve_type(THD &thd) {
   const uint rows = row->cols();
 
   // The number of columns in one argument is limited to one
@@ -3156,7 +3156,7 @@ void Item_func_interval::update_used_tables() {
   @param query_type        Query type
 */
 
-void Item_func_interval::print(const THD *thd, String *str,
+void Item_func_interval::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(func_name());
   print_args(thd, str, 0, query_type);
@@ -3267,10 +3267,10 @@ longlong Item_func_interval::val_int() {
     1   got error
 */
 
-bool Item_func_between::fix_fields(THD *thd, Item **ref) {
+bool Item_func_between::fix_fields(THD &thd, Item **ref) {
   if (Item_func_opt_neg::fix_fields(thd, ref)) return true;
 
-  thd->lex->current_query_block()->between_count++;
+  thd.lex->current_query_block()->between_count++;
 
   update_not_null_tables();
 
@@ -3282,18 +3282,18 @@ bool Item_func_between::fix_fields(THD *thd, Item **ref) {
   if (args[1]->result_type() == STRING_RESULT &&
       args[2]->result_type() == STRING_RESULT) {
     // Do not evaluate arguments during resolving of CREATE VIEW.
-    if (thd->lex->is_view_context_analysis()) return false;
+    if (thd.lex->is_view_context_analysis()) return false;
 
     if (simplify_string_args(thd, args[0]->collation, args + 1, 2)) return true;
     // Errors may have gone unnoticed:
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     if (!args[1]->eq_by_collation(args[2], args[0]->collation.collation))
       return false;
   } else {
     if (!args[1]->eq(args[2])) return false;
   }
-  Item *item = new (thd->mem_root) Item_func_eq(args[0], args[1]);
+  Item *item = new (thd.mem_root) Item_func_eq(args[0], args[1]);
   if (item == nullptr) return true;
   item->item_name = item_name;
   if (item->fix_fields(thd, ref)) return true;
@@ -3308,7 +3308,7 @@ void Item_func_between::fix_after_pullout(Query_block *parent_query_block,
   update_not_null_tables();
 }
 
-bool Item_func_between::resolve_type(THD *thd) {
+bool Item_func_between::resolve_type(THD &thd) {
   max_length = 1;
   int datetime_items_found = 0;
   int time_items_found = 0;
@@ -3377,8 +3377,8 @@ bool Item_func_between::resolve_type(THD *thd) {
     ge_cmp.set_datetime_cmp_func(this, args, args + 1);
     le_cmp.set_datetime_cmp_func(this, args, args + 2);
   } else if (args[0]->real_item()->type() == FIELD_ITEM &&
-             thd->lex->sql_command != SQLCOM_CREATE_VIEW &&
-             thd->lex->sql_command != SQLCOM_SHOW_CREATE) {
+             thd.lex->sql_command != SQLCOM_CREATE_VIEW &&
+             thd.lex->sql_command != SQLCOM_SHOW_CREATE) {
     Item_field *field_item = (Item_field *)(args[0]->real_item());
     if (field_item->field->can_be_compared_as_longlong()) {
       /*
@@ -3431,7 +3431,7 @@ void Item_func_between::update_used_tables() {
   update_not_null_tables();
 }
 
-float Item_func_between::get_filtering_effect(THD *thd,
+float Item_func_between::get_filtering_effect(THD &thd,
                                               table_map filter_for_table,
                                               table_map read_tables,
                                               const MY_BITMAP *fields_to_ignore,
@@ -3569,7 +3569,7 @@ static inline longlong compare_between_int_result(
 
 longlong Item_func_between::val_int() {  // ANSI BETWEEN
   assert(fixed);
-  THD *thd = current_thd;
+  const auto &thd = *current_thd;
   if (compare_as_dates_with_strings) {
     const int ge_res = ge_cmp.compare();
     if ((null_value = args[0]->null_value)) return 0;
@@ -3583,20 +3583,20 @@ longlong Item_func_between::val_int() {  // ANSI BETWEEN
       null_value = ge_res >= 0;
     }
   } else if (cmp_type == STRING_RESULT) {
-    const CHARSET_INFO *cs = cmp_collation.collation;
+    const auto *const cs = cmp_collation.collation;
 
-    String *value = eval_string_arg(cs, args[0], &value0);
+    auto *const value = eval_string_arg(cs, args[0], &value0);
     null_value = args[0]->null_value;
     if (value == nullptr) {
       null_value = true;
       return 0;
     }
-    String *a = eval_string_arg(cs, args[1], &value1);
-    if (thd->is_error()) {
+    auto *const a = eval_string_arg(cs, args[1], &value1);
+    if (thd.is_error()) {
       return error_int();
     }
-    String *b = eval_string_arg(cs, args[2], &value2);
-    if (thd->is_error()) {
+    auto *const b = eval_string_arg(cs, args[2], &value2);
+    if (thd.is_error()) {
       return error_int();
     }
     if (!args[1]->null_value && !args[2]->null_value)
@@ -3642,12 +3642,12 @@ longlong Item_func_between::val_int() {  // ANSI BETWEEN
   } else {
     const double value = args[0]->val_real();
     double a, b;
-    if (thd->is_error()) return false;
+    if (thd.is_error()) return false;
     if ((null_value = args[0]->null_value)) return 0; /* purecov: inspected */
     a = args[1]->val_real();
-    if (thd->is_error()) return false;
+    if (thd.is_error()) return false;
     b = args[2]->val_real();
-    if (thd->is_error()) return false;
+    if (thd.is_error()) return false;
     if (!args[1]->null_value && !args[2]->null_value)
       return (longlong)((value >= a && value <= b) != negated);
     if (args[1]->null_value && args[2]->null_value)
@@ -3661,7 +3661,7 @@ longlong Item_func_between::val_int() {  // ANSI BETWEEN
   return (longlong)(!null_value && negated);
 }
 
-void Item_func_between::print(const THD *thd, String *str,
+void Item_func_between::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -3801,7 +3801,7 @@ String *Item_func_ifnull::str_op(String *str) {
     1   got error
 */
 
-bool Item_func_if::fix_fields(THD *thd, Item **ref) {
+bool Item_func_if::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   args[0]->apply_is_true();
 
@@ -3823,7 +3823,7 @@ void Item_func_if::update_used_tables() {
   update_not_null_tables();
 }
 
-bool Item_func_if::resolve_type(THD *thd) {
+bool Item_func_if::resolve_type(THD &thd) {
   // Assign type to the condition argument, if necessary
   if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
   /*
@@ -3837,7 +3837,7 @@ bool Item_func_if::resolve_type(THD *thd) {
   return resolve_type_inner(thd);
 }
 
-bool Item_func_if::resolve_type_inner(THD *thd) {
+bool Item_func_if::resolve_type_inner(THD &thd) {
   args++;
   arg_count--;
   if (param_type_uses_non_param(thd)) return true;
@@ -3951,7 +3951,7 @@ bool Item_func_if::val_time(Time_val *time) {
   return false;
 }
 
-bool Item_func_nullif::resolve_type(THD *thd) {
+bool Item_func_nullif::resolve_type(THD &thd) {
   // If no arguments have a type, type of this operator cannot be determined yet
   if (args[0]->data_type() == MYSQL_TYPE_INVALID &&
       args[1]->data_type() == MYSQL_TYPE_INVALID) {
@@ -3965,7 +3965,7 @@ bool Item_func_nullif::resolve_type(THD *thd) {
   return resolve_type_inner(thd);
 }
 
-bool Item_func_nullif::resolve_type_inner(THD *thd) {
+bool Item_func_nullif::resolve_type_inner(THD &thd) {
   if (Item_bool_func2::resolve_type(thd)) return true;
 
   set_nullable(true);
@@ -4270,7 +4270,7 @@ bool Item_func_case::val_time(Time_val *time) {
   return false;
 }
 
-bool Item_func_case::fix_fields(THD *thd, Item **ref) {
+bool Item_func_case::fix_fields(THD &thd, Item **ref) {
   /*
     buff should match stack usage from
     Item_func_case::val_int() -> Item_func_case::find_item()
@@ -4307,8 +4307,8 @@ static void change_item_tree_if_needed(Item **place, Item *new_value) {
          !current_thd->lex->is_exec_started());
 }
 
-bool Item_func_case::resolve_type(THD *thd) {
-  Item **agg = (Item **)thd->mem_root->Alloc(sizeof(Item *) * (ncases + 1));
+bool Item_func_case::resolve_type(THD &thd) {
+  Item **agg = (Item **)thd.mem_root->Alloc(sizeof(Item *) * (ncases + 1));
   if (agg == nullptr) return true;
 
   /*
@@ -4359,14 +4359,14 @@ bool Item_func_case::resolve_type(THD *thd) {
   return resolve_type_inner(thd);
 }
 
-bool Item_func_case::resolve_type_inner(THD *thd) {
+bool Item_func_case::resolve_type_inner(THD &thd) {
   /*
     @todo notice that both resolve_type() and resolve_type_inner() allocate
     an "agg" vector. One of the allocations is redundant and should be
     eliminated. This might be done when refactoring all CASE-derived operators
     to have a common base class.
   */
-  Item **agg = (Item **)thd->mem_root->Alloc(sizeof(Item *) * (ncases + 1));
+  auto *agg = (Item **)thd.mem_root->Alloc(sizeof(Item *) * (ncases + 1));
   if (agg == nullptr) return true;
   // Determine nullability based on THEN and ELSE expressions:
 
@@ -4501,7 +4501,7 @@ TYPELIB *Item_func_case::get_typelib() const {
     Fix this so that it prints the whole CASE expression
 */
 
-void Item_func_case::print(const THD *thd, String *str,
+void Item_func_case::print(const THD &thd, String *str,
                            enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("(case "));
   if (first_expr_num != -1) {
@@ -4637,7 +4637,7 @@ bool Item_func_coalesce::datetime_op(Datetime_val *dt, my_time_flags_t flags) {
   return (null_value = true);
 }
 
-bool Item_func_coalesce::resolve_type(THD *thd) {
+bool Item_func_coalesce::resolve_type(THD &thd) {
   // If no arguments have type, type of this operator cannot be determined yet
   bool all_types_invalid = true;
   for (uint i = 0; i < arg_count; i++)
@@ -4646,7 +4646,7 @@ bool Item_func_coalesce::resolve_type(THD *thd) {
   return resolve_type_inner(thd);
 }
 
-bool Item_func_coalesce::resolve_type_inner(THD *thd) {
+bool Item_func_coalesce::resolve_type_inner(THD &thd) {
   if (param_type_uses_non_param(thd)) return true;
   if (aggregate_type(func_name(), args, arg_count)) return true;
 
@@ -4968,11 +4968,12 @@ bool in_datetime_as_longlong::val_item(Item *item, packed_longlong *result) {
 }
 
 bool in_datetime::set(uint pos, Item *item) {
-  Item **p = &item;
+  auto **p = &item;
   bool is_null;
-  struct packed_longlong *buff = &base[pos];
+  auto *buff = &base[pos];
 
-  buff->val = get_datetime_value(current_thd, &p, nullptr, warn_item, &is_null);
+  buff->val =
+      get_datetime_value(*current_thd, &p, nullptr, warn_item, &is_null);
   buff->unsigned_flag = true;
 
   return is_null || current_thd->is_error();
@@ -4980,9 +4981,9 @@ bool in_datetime::set(uint pos, Item *item) {
 
 bool in_datetime::val_item(Item *item, packed_longlong *result) {
   bool is_null;
-  Item **p = &item;
+  auto **p = &item;
   result->val =
-      get_datetime_value(current_thd, &p, nullptr, warn_item, &is_null);
+      get_datetime_value(*current_thd, &p, nullptr, warn_item, &is_null);
   result->unsigned_flag = true;
   return is_null || current_thd->is_error();
 }
@@ -5037,7 +5038,7 @@ bool cmp_item::allocate_value_comparators(MEM_ROOT *, cmp_item *, Item *) {
   return false;
 }
 
-cmp_item *cmp_item::new_comparator(THD *thd, Item_result result_type,
+cmp_item *cmp_item::new_comparator(THD &thd, Item_result result_type,
                                    Item *item, const CHARSET_INFO *cs) {
   switch (result_type) {
     case STRING_RESULT:
@@ -5145,11 +5146,11 @@ cmp_item_row::~cmp_item_row() {
   }
 }
 
-bool cmp_item_row::allocate_template_comparators(THD *thd, Item *item) {
+bool cmp_item_row::allocate_template_comparators(THD &thd, Item *item) {
   assert(n == item->cols());
   n = item->cols();
   assert(comparators == nullptr);
-  comparators = thd->mem_root->ArrayAlloc<cmp_item *>(n);
+  comparators = thd.mem_root->ArrayAlloc<cmp_item *>(n);
   if (comparators == nullptr) return true;
 
   for (uint i = 0; i < n; i++) {
@@ -5275,23 +5276,24 @@ cmp_item_datetime::cmp_item_datetime(const Item *warn_item_arg)
 
 void cmp_item_datetime::store_value(Item *item) {
   bool is_null;
-  Item **p = &item;
+  auto **p = &item;
   if (has_date)
-    value = get_datetime_value(current_thd, &p, nullptr, warn_item, &is_null);
+    value = get_datetime_value(*current_thd, &p, nullptr, warn_item, &is_null);
   else
-    value = get_time_internal(current_thd, &p, nullptr, nullptr, &is_null);
+    value = get_time_internal(*current_thd, &p, nullptr, nullptr, &is_null);
   set_null_value(item->null_value);
 }
 
 int cmp_item_datetime::cmp(Item *item) {
   bool is_null;
   longlong value2 = 0;
-  Item **p = &item;
+  auto **p = &item;
   if (has_date)
-    value2 = get_datetime_value(current_thd, &p, nullptr, warn_item, &is_null);
+    value2 =
+        get_datetime_value(*current_thd, &p, nullptr, warn_item, &is_null);
   else
-    value2 = get_time_internal(current_thd, &p, nullptr, nullptr, &is_null);
-  const bool rc = (value != value2);
+    value2 = get_time_internal(*current_thd, &p, nullptr, nullptr, &is_null);
+  const auto rc = (value != value2);
   return (m_null_value || item->null_value) ? UNKNOWN : rc;
 }
 
@@ -5325,7 +5327,7 @@ float Item_func_in::get_single_col_filtering_effect(
                                                   COND_FILTER_EQUALITY);
 }
 
-float Item_func_in::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_in::get_filtering_effect(THD &thd, table_map filter_for_table,
                                          table_map read_tables,
                                          const MY_BITMAP *fields_to_ignore,
                                          double rows_in_table) {
@@ -5495,7 +5497,7 @@ void Item_func_in::set_no_constant_propagation() {
     1   got error
 */
 
-bool Item_func_in::fix_fields(THD *thd, Item **ref) {
+bool Item_func_in::fix_fields(THD &thd, Item **ref) {
   if (Item_func_opt_neg::fix_fields(thd, ref)) return true;
   update_not_null_tables();
   return false;
@@ -5507,7 +5509,7 @@ void Item_func_in::fix_after_pullout(Query_block *parent_query_block,
   update_not_null_tables();
 }
 
-bool Item_func_in::resolve_type(THD *thd) {
+bool Item_func_in::resolve_type(THD &thd) {
   if (Item_func_opt_neg::resolve_type(thd)) return true;
   /* true <=> arguments values will be compared as DATETIMEs. */
   bool compare_as_datetime = false;
@@ -5620,14 +5622,14 @@ bool Item_func_in::resolve_type(THD *thd) {
     */
     if (cmp_type == ROW_RESULT) {
       assert(first_resolve_call);
-      cmp_item_row *cmp = new (thd->mem_root) cmp_item_row(thd, args[0]);
+      cmp_item_row *cmp = new (thd.mem_root) cmp_item_row(thd, args[0]);
       if (cmp == nullptr) return true;
       if (bisection_possible) {
         m_const_array =
-            new (thd->mem_root) in_row(thd->mem_root, arg_count - 1, cmp);
+            new (thd.mem_root) in_row(thd.mem_root, arg_count - 1, cmp);
         if (m_const_array == nullptr) return true;
         if (down_cast<in_row *>(m_const_array)
-                ->allocate(thd->mem_root, args[0], arg_count - 1)) {
+                ->allocate(thd.mem_root, args[0], arg_count - 1)) {
           return true;
         }
       } else {
@@ -5654,8 +5656,8 @@ bool Item_func_in::resolve_type(THD *thd) {
               !json_row_warning_printed) {
             json_row_warning_printed = true;
             push_warning_printf(
-                current_thd, Sql_condition::SL_WARNING, ER_NOT_SUPPORTED_YET,
-                ER_THD(current_thd, ER_NOT_SUPPORTED_YET),
+                *current_thd, Sql_condition::SL_WARNING, ER_NOT_SUPPORTED_YET,
+                ER_THD(*current_thd, ER_NOT_SUPPORTED_YET),
                 "comparison of JSON within a ROW in the IN operator");
           }
           if (itm->result_type() != STRING_RESULT) {
@@ -5687,8 +5689,8 @@ bool Item_func_in::resolve_type(THD *thd) {
 
   if (bisection_possible) {
     if (compare_as_datetime) {
-      m_const_array = new (thd->mem_root)
-          in_datetime(thd->mem_root, date_arg, arg_count - 1);
+      m_const_array = new (thd.mem_root)
+          in_datetime(thd.mem_root, date_arg, arg_count - 1);
       if (m_const_array == nullptr) return true;
     } else {
       /*
@@ -5700,8 +5702,8 @@ bool Item_func_in::resolve_type(THD *thd) {
       */
       bool datetime_as_longlong = false;
       if (args[0]->real_item()->type() == FIELD_ITEM &&
-          thd->lex->sql_command != SQLCOM_CREATE_VIEW &&
-          thd->lex->sql_command != SQLCOM_SHOW_CREATE &&
+          thd.lex->sql_command != SQLCOM_CREATE_VIEW &&
+          thd.lex->sql_command != SQLCOM_SHOW_CREATE &&
           cmp_type != INT_RESULT) {
         Item_field *field_item = (Item_field *)(args[0]->real_item());
         if (field_item->field->can_be_compared_as_longlong()) {
@@ -5721,24 +5723,24 @@ bool Item_func_in::resolve_type(THD *thd) {
       }
       switch (cmp_type) {
         case STRING_RESULT:
-          m_const_array = new (thd->mem_root) In_vector_string(
-              thd->mem_root, arg_count - 1, cmp_collation.collation);
+          m_const_array = new (thd.mem_root) In_vector_string(
+              thd.mem_root, arg_count - 1, cmp_collation.collation);
           break;
         case INT_RESULT:
           if (!datetime_as_longlong) {
             m_const_array =
-                new (thd->mem_root) In_vector_int(thd->mem_root, arg_count - 1);
+                new (thd.mem_root) In_vector_int(thd.mem_root, arg_count - 1);
           } else if (args[0]->data_type() == MYSQL_TYPE_TIME) {
-            m_const_array = new (thd->mem_root)
-                In_vector_time(thd->mem_root, arg_count - 1);
+            m_const_array = new (thd.mem_root)
+                In_vector_time(thd.mem_root, arg_count - 1);
           } else {
-            m_const_array = new (thd->mem_root)
-                in_datetime_as_longlong(thd->mem_root, arg_count - 1);
+            m_const_array = new (thd.mem_root)
+                in_datetime_as_longlong(thd.mem_root, arg_count - 1);
           }
           break;
         case REAL_RESULT:
-          m_const_array = new (thd->mem_root)
-              In_vector_double(thd->mem_root, arg_count - 1);
+          m_const_array = new (thd.mem_root)
+              In_vector_double(thd.mem_root, arg_count - 1);
           break;
         case ROW_RESULT:
           /*
@@ -5746,8 +5748,8 @@ bool Item_func_in::resolve_type(THD *thd) {
           */
           break;
         case DECIMAL_RESULT:
-          m_const_array = new (thd->mem_root)
-              In_vector_decimal(thd->mem_root, arg_count - 1);
+          m_const_array = new (thd.mem_root)
+              In_vector_decimal(thd.mem_root, arg_count - 1);
           break;
         default:
           assert(0);
@@ -5759,19 +5761,19 @@ bool Item_func_in::resolve_type(THD *thd) {
       without correct propagation of return value. Bail out if error.
       (Should be an assert).
     */
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
   } else {
     if (compare_as_json) {
       // Use JSON comparator for all comparison types
       for (uint i = 0; i <= (uint)DECIMAL_RESULT; i++) {
         if (/* (found_types & (1U << i) && */ !cmp_items[i]) {
-          cmp_items[i] = make_cmp_item_json(thd->mem_root);
+          cmp_items[i] = make_cmp_item_json(thd.mem_root);
           if (cmp_items[i] == nullptr) return true; /* purecov: inspected */
         }
       }
     } else if (compare_as_datetime) {
       if (!(cmp_items[STRING_RESULT] =
-                new (thd->mem_root) cmp_item_datetime(date_arg)))
+                new (thd.mem_root) cmp_item_datetime(date_arg)))
         return true;
     } else {
       for (uint i = 0; i <= (uint)DECIMAL_RESULT; i++) {
@@ -5787,13 +5789,13 @@ bool Item_func_in::resolve_type(THD *thd) {
       }
     }
   }
-  if (thd->lex->is_view_context_analysis()) return false;
+  if (thd.lex->is_view_context_analysis()) return false;
 
   if (m_const_array != nullptr && m_values_are_const && !m_need_populate) {
     have_null = m_const_array->fill(args + 1, arg_count - 1);
     m_populated = true;
   }
-  Opt_trace_object(&thd->opt_trace)
+  Opt_trace_object(&thd.opt_trace)
       .add("IN_uses_bisection", bisection_possible);
   return false;
 }
@@ -5803,7 +5805,7 @@ void Item_func_in::update_used_tables() {
   update_not_null_tables();
 }
 
-void Item_func_in::print(const THD *thd, String *str,
+void Item_func_in::print(const THD &thd, String *str,
                          enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -5897,7 +5899,7 @@ longlong Item_func_in::val_int() {
   return (longlong)(!null_value && negated);
 }
 
-bool Item_func_in::populate_bisection(THD *) {
+bool Item_func_in::populate_bisection(THD &) {
   assert(!m_populated);
   have_null = m_const_array->fill(args + 1, arg_count - 1);
   m_populated = true;
@@ -5941,7 +5943,7 @@ void Item_func_in::cleanup() {
 
 Item_func_in::~Item_func_in() { cleanup_arrays(); }
 
-Item_cond::Item_cond(THD *thd, Item_cond *item)
+Item_cond::Item_cond(THD &thd, Item_cond *item)
     : Item_bool_func(thd, item), abort_on_null(item->abort_on_null) {
   /*
     item->list will be copied by copy_andor_arguments() call
@@ -6004,7 +6006,7 @@ bool Item_cond::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-void Item_cond::copy_andor_arguments(THD *thd, Item_cond *item) {
+void Item_cond::copy_andor_arguments(THD &thd, Item_cond *item) {
   List_iterator_fast<Item> li(item->list);
   while (Item *it = li++) {
     assert(it->real_item());  // Sanity check (no dangling 'ref')
@@ -6012,11 +6014,11 @@ void Item_cond::copy_andor_arguments(THD *thd, Item_cond *item) {
   }
 }
 
-bool Item_cond::fix_fields(THD *thd, Item **ref) {
+bool Item_cond::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   List_iterator<Item> li(list);
   Item *item;
-  Query_block *select = thd->lex->current_query_block();
+  Query_block *select = thd.lex->current_query_block();
 
   auto func_type = functype();
   assert(func_type == COND_AND_FUNC || func_type == COND_OR_FUNC);
@@ -6107,7 +6109,7 @@ bool Item_cond::fix_fields(THD *thd, Item **ref) {
     if (ref != nullptr && select->first_execution && item->const_item() &&
         !item->walk(&Item::is_non_const_over_literals, enum_walk::POSTFIX,
                     nullptr) &&
-        !thd->lex->is_view_context_analysis() && ignore_unknown() &&
+        !thd.lex->is_view_context_analysis() && ignore_unknown() &&
         !select->has_ft_funcs() && can_remove_cond) {
       if (remove_const_conds(thd, item, &new_item)) return true;
       /*
@@ -6190,7 +6192,7 @@ bool Item_cond::fix_fields(THD *thd, Item **ref) {
                         false, on success
 */
 
-bool Item_cond::remove_const_conds(THD *thd, Item *item, Item **new_item) {
+bool Item_cond::remove_const_conds(THD &thd, Item *item, Item **new_item) {
   assert(item->const_item());
 
   const bool and_condition = functype() == Item_func::COND_AND_FUNC;
@@ -6200,15 +6202,15 @@ bool Item_cond::remove_const_conds(THD *thd, Item *item, Item **new_item) {
   /* Push ignore / strict error handler */
   Ignore_error_handler ignore_handler;
   Strict_error_handler strict_handler;
-  if (thd->lex->is_ignore())
-    thd->push_internal_handler(&ignore_handler);
-  else if (thd->is_strict_mode())
-    thd->push_internal_handler(&strict_handler);
+  if (thd.lex->is_ignore())
+    thd.push_internal_handler(&ignore_handler);
+  else if (thd.is_strict_mode())
+    thd.push_internal_handler(&strict_handler);
 
   const bool err = eval_const_cond(thd, item, &cond_value);
   /* Pop ignore / strict error handler */
-  if (thd->lex->is_ignore() || thd->is_strict_mode())
-    thd->pop_internal_handler();
+  if (thd.lex->is_ignore() || thd.is_strict_mode())
+    thd.pop_internal_handler();
 
   if (err) return true;
 
@@ -6368,7 +6370,7 @@ void Item_cond::traverse_cond(Cond_traverser traverser, void *arg,
     that have or refer (HAVING) to a SUM expression.
 */
 
-bool Item_cond::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_cond::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                                mem_root_deque<Item *> *fields) {
   List_iterator<Item> li(list);
   Item *item;
@@ -6403,7 +6405,7 @@ void Item_cond::update_used_tables() {
   }
 }
 
-void Item_cond::print(const THD *thd, String *str,
+void Item_cond::print(const THD &thd, String *str,
                       enum_query_type query_type) const {
   str->append('(');
   bool first = true;
@@ -6427,7 +6429,7 @@ uint64_t Item_cond::hash() {
   return CombineNonCommutativeSigs(HashCString(func_name()), hash_val);
 }
 
-bool Item_cond::truth_transform_arguments(THD *thd, Bool_test test) {
+bool Item_cond::truth_transform_arguments(THD &thd, Bool_test test) {
   assert(test == BOOL_NEGATED);
   List_iterator<Item> li(list);
   Item *item;
@@ -6442,7 +6444,7 @@ bool Item_cond::truth_transform_arguments(THD *thd, Bool_test test) {
   return false;
 }
 
-float Item_cond_and::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_cond_and::get_filtering_effect(THD &thd, table_map filter_for_table,
                                           table_map read_tables,
                                           const MY_BITMAP *fields_to_ignore,
                                           double rows_in_table) {
@@ -6497,7 +6499,7 @@ longlong Item_cond_and::val_int() {
   return null_value ? 0 : 1;
 }
 
-float Item_cond_or::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_cond_or::get_filtering_effect(THD &thd, table_map filter_for_table,
                                          table_map read_tables,
                                          const MY_BITMAP *fields_to_ignore,
                                          double rows_in_table) {
@@ -6557,7 +6559,7 @@ void Item_func_isnull::update_used_tables() {
     not_null_tables_cache |= args[0]->not_null_tables();
 }
 
-float Item_func_isnull::get_filtering_effect(THD *thd,
+float Item_func_isnull::get_filtering_effect(THD &thd,
                                              table_map filter_for_table,
                                              table_map read_tables,
                                              const MY_BITMAP *fields_to_ignore,
@@ -6577,7 +6579,7 @@ float Item_func_isnull::get_filtering_effect(THD *thd,
     return histogram_selectivity;
   }
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     const double index_selectivity{IndexSelectivityOfUnknownValue(*fld->field)};
 
     if (index_selectivity != kUndefinedSelectivity) {
@@ -6589,7 +6591,7 @@ float Item_func_isnull::get_filtering_effect(THD *thd,
                                                   COND_FILTER_EQUALITY);
 }
 
-bool Item_func_isnull::fix_fields(THD *thd, Item **ref) {
+bool Item_func_isnull::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true;
   if (args[0]->type() == Item::FIELD_ITEM) {
     Field *const field = down_cast<Item_field *>(args[0])->field;
@@ -6622,11 +6624,11 @@ bool Item_func_isnull::fix_fields(THD *thd, Item **ref) {
       even cause a problem (as we can't distinguish JOIN ON from WHERE
       anymore).
     */
-    if (thd->lex->current_query_block()->resolve_place ==
+    if (thd.lex->current_query_block()->resolve_place ==
             Query_block::RESOLVE_CONDITION &&
-        thd->lex->current_query_block()->condition_context ==
+        thd.lex->current_query_block()->condition_context ==
             enum_condition_context::ANDS &&
-        thd->lex->current_query_block()->first_execution &&
+        thd.lex->current_query_block()->first_execution &&
         (field->type() == MYSQL_TYPE_DATE ||
          field->type() == MYSQL_TYPE_DATETIME) &&
         field->is_flag_set(NOT_NULL_FLAG)) {
@@ -6659,8 +6661,8 @@ bool Item_func_isnull::fix_fields(THD *thd, Item **ref) {
 
       SELECT * FROM table_name WHERE auto_increment_column = LAST_INSERT_ID()
     */
-    if (thd->lex->current_query_block()->where_cond() == this &&
-        (thd->variables.option_bits & OPTION_AUTO_IS_NULL) != 0 &&
+    if (thd.lex->current_query_block()->where_cond() == this &&
+        (thd.variables.option_bits & OPTION_AUTO_IS_NULL) != 0 &&
         field->is_flag_set(AUTO_INCREMENT_FLAG) &&
         !field->table->is_nullable()) {
       const Prepared_stmt_arena_holder ps_arena_holder(thd);
@@ -6674,7 +6676,7 @@ bool Item_func_isnull::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-bool Item_func_isnull::resolve_type(THD *thd) {
+bool Item_func_isnull::resolve_type(THD &thd) {
   set_nullable(false);
   if (Item_bool_func::resolve_type(thd)) return true;
 
@@ -6687,9 +6689,9 @@ bool Item_func_isnull::resolve_type(THD *thd) {
     used_tables_cache = args[0]->used_tables();
 
     // If const, remember if value is always NULL or never NULL
-    if (const_item() && !thd->lex->is_view_context_analysis()) {
+    if (const_item() && !thd.lex->is_view_context_analysis()) {
       cached_value = args[0]->is_null();
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       cache_used = true;
     }
   }
@@ -6707,7 +6709,7 @@ longlong Item_func_isnull::val_int() {
   return args[0]->is_null() ? 1 : 0;
 }
 
-void Item_func_isnull::print(const THD *thd, String *str,
+void Item_func_isnull::print(const THD &thd, String *str,
                              enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -6730,7 +6732,7 @@ longlong Item_is_not_null_test::val_int() {
     return 1;
 }
 
-bool Item_is_not_null_test::resolve_type(THD *thd) {
+bool Item_is_not_null_test::resolve_type(THD &thd) {
   set_nullable(false);
   if (Item_bool_func::resolve_type(thd)) return true;
   not_null_tables_cache = 0;
@@ -6750,7 +6752,7 @@ void Item_is_not_null_test::update_used_tables() {
 }
 
 float Item_func_isnotnull::get_filtering_effect(
-    THD *thd, table_map filter_for_table, table_map read_tables,
+    THD &thd, table_map filter_for_table, table_map read_tables,
     const MY_BITMAP *fields_to_ignore, double rows_in_table) {
   const Item_field *fld = contributes_to_filter(
       thd, read_tables, filter_for_table, fields_to_ignore);
@@ -6770,7 +6772,7 @@ longlong Item_func_isnotnull::val_int() {
   return args[0]->is_null() ? 0 : 1;
 }
 
-void Item_func_isnotnull::print(const THD *thd, String *str,
+void Item_func_isnotnull::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -6781,7 +6783,7 @@ uint64_t Item_func_isnotnull::hash() {
                                    args[0]->hash());
 }
 
-float Item_func_like::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_like::get_filtering_effect(THD &thd, table_map filter_for_table,
                                            table_map read_tables,
                                            const MY_BITMAP *fields_to_ignore,
                                            double rows_in_table) {
@@ -6811,7 +6813,7 @@ float Item_func_like::get_filtering_effect(THD *thd, table_map filter_for_table,
 longlong Item_func_like::val_int() {
   assert(fixed);
 
-  if (!escape_evaluated && eval_escape_clause(current_thd)) return error_int();
+  if (!escape_evaluated && eval_escape_clause(*current_thd)) return error_int();
 
   const CHARSET_INFO *cs = cmp.cmp_collation.collation;
 
@@ -6840,7 +6842,7 @@ longlong Item_func_like::val_int() {
   We can optimize a where if first character isn't a wildcard
 */
 
-Item_func::optimize_type Item_func_like::select_optimize(const THD *thd) {
+Item_func::optimize_type Item_func_like::select_optimize(const THD &thd) {
   /*
     Can be called both during preparation (from prune_partitions()) and
     optimization. Check if the pattern can be evaluated in the current phase.
@@ -6848,7 +6850,7 @@ Item_func::optimize_type Item_func_like::select_optimize(const THD *thd) {
   if (!args[1]->may_evaluate_const(thd)) return OPTIMIZE_NONE;
 
   // Don't evaluate the pattern if evaluation during optimization is disabled.
-  if (!evaluate_during_optimization(args[1], thd->lex->current_query_block()))
+  if (!evaluate_during_optimization(args[1], thd.lex->current_query_block()))
     return OPTIMIZE_NONE;
 
   String *res2 = args[1]->val_str(&cmp.value2);
@@ -6863,7 +6865,7 @@ Item_func::optimize_type Item_func_like::select_optimize(const THD *thd) {
                                                    : OPTIMIZE_OP;
 }
 
-bool Item_func_like::check_covering_prefix_keys(THD *thd) {
+bool Item_func_like::check_covering_prefix_keys(THD &thd) {
   Item *first_arg = args[0]->real_item();
   Item *second_arg = args[1]->real_item();
   if (first_arg->type() == Item::FIELD_ITEM) {
@@ -6873,7 +6875,7 @@ bool Item_func_like::check_covering_prefix_keys(THD *thd) {
     if (second_arg->const_item()) {
       size_t prefix_length = 0;
       String *wild_str = second_arg->val_str(&cmp.value2);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       if (second_arg->null_value) return false;
       if (my_is_prefixidx_cand(wild_str->charset(), wild_str->ptr(),
                                wild_str->ptr() + wild_str->length(), escape(),
@@ -6890,7 +6892,7 @@ bool Item_func_like::check_covering_prefix_keys(THD *thd) {
   return false;
 }
 
-bool Item_func_like::fix_fields(THD *thd, Item **ref) {
+bool Item_func_like::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
 
   args[0]->real_item()->set_can_use_prefix_key();
@@ -6913,12 +6915,12 @@ void Item_func_like::cleanup() {
   @param thd  thread handler
   @return false on success, true on failure
  */
-bool Item_func_like::eval_escape_clause(THD *thd) {
+bool Item_func_like::eval_escape_clause(THD &thd) {
   assert(!escape_evaluated);
   escape_evaluated = true;
 
   const bool no_backslash_escapes =
-      thd->variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES;
+      thd.variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES;
 
   // No ESCAPE clause is specified. The default escape character is backslash,
   // unless NO_BACKSLASH_ESCAPES mode is enabled.
@@ -6930,7 +6932,7 @@ bool Item_func_like::eval_escape_clause(THD *thd) {
   Item *escape_item = args[2];
   String buf;
   const String *escape_str = escape_item->val_str(&buf);
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   // Use backslash as escape character if the escape clause evaluates to NULL.
   // (For backward compatibility. The SQL standard says the LIKE expression
@@ -6999,7 +7001,7 @@ bool Item_func_like::eval_escape_clause(THD *thd) {
   return false;
 }
 
-void Item_func_like::print(const THD *thd, String *str,
+void Item_func_like::print(const THD &thd, String *str,
                            enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -7037,7 +7039,7 @@ bool Item_func_xor::do_itemize(Parse_context *pc, Item **res) {
 
   return false;
 }
-float Item_func_xor::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_xor::get_filtering_effect(THD &thd, table_map filter_for_table,
                                           table_map read_tables,
                                           const MY_BITMAP *fields_to_ignore,
                                           double rows_in_table) {
@@ -7116,13 +7118,13 @@ longlong Item_func_xor::val_int() {
     NULL if we cannot apply NOT transformation (see Item::truth_transformer()).
 */
 
-Item *Item_func_not::truth_transformer(THD *,
+Item *Item_func_not::truth_transformer(THD &,
                                        Bool_test test)  // NOT(x)  ->  x
 {
   return (test == BOOL_NEGATED) ? args[0] : nullptr;
 }
 
-Item *Item_func_comparison::truth_transformer(THD *, Bool_test test) {
+Item *Item_func_comparison::truth_transformer(THD &, Bool_test test) {
   if (test != BOOL_NEGATED) return nullptr;
   Item *item = negate_item();
   return item;
@@ -7134,19 +7136,19 @@ Item *Item_func_comparison::truth_transformer(THD *, Bool_test test) {
   NOT (a XOR b)  => (NOT a) XOR b
                  => a       XOR (NOT b)
 */
-Item *Item_func_xor::truth_transformer(THD *thd, Bool_test test) {
+Item *Item_func_xor::truth_transformer(THD &thd, Bool_test test) {
   if (test != BOOL_NEGATED) return nullptr;
   Item *neg_operand;
   Item_func_xor *new_item;
   if ((neg_operand = args[0]->truth_transformer(thd, test)))
     // args[0] has truth_tranformer
-    new_item = new (thd->mem_root) Item_func_xor(neg_operand, args[1]);
+    new_item = new (thd.mem_root) Item_func_xor(neg_operand, args[1]);
   else if ((neg_operand = args[1]->truth_transformer(thd, test)))
     // args[1] has truth_tranformer
-    new_item = new (thd->mem_root) Item_func_xor(args[0], neg_operand);
+    new_item = new (thd.mem_root) Item_func_xor(args[0], neg_operand);
   else {
-    neg_operand = new (thd->mem_root) Item_func_not(args[0]);
-    new_item = new (thd->mem_root) Item_func_xor(neg_operand, args[1]);
+    neg_operand = new (thd.mem_root) Item_func_not(args[0]);
+    new_item = new (thd.mem_root) Item_func_xor(neg_operand, args[1]);
   }
   return new_item;
 }
@@ -7154,18 +7156,18 @@ Item *Item_func_xor::truth_transformer(THD *thd, Bool_test test) {
 /**
   a IS NULL  ->  a IS NOT NULL.
 */
-Item *Item_func_isnull::truth_transformer(THD *, Bool_test test) {
+Item *Item_func_isnull::truth_transformer(THD &, Bool_test test) {
   return (test == BOOL_NEGATED) ? new Item_func_isnotnull(args[0]) : nullptr;
 }
 
 /**
   a IS NOT NULL  ->  a IS NULL.
 */
-Item *Item_func_isnotnull::truth_transformer(THD *, Bool_test test) {
+Item *Item_func_isnotnull::truth_transformer(THD &, Bool_test test) {
   return (test == BOOL_NEGATED) ? new Item_func_isnull(args[0]) : nullptr;
 }
 
-Item *Item_cond_and::truth_transformer(THD *thd, Bool_test test)
+Item *Item_cond_and::truth_transformer(THD &thd, Bool_test test)
 // NOT(a AND b AND ...)  ->  NOT a OR NOT b OR ...
 {
   if (test != BOOL_NEGATED) return nullptr;
@@ -7174,7 +7176,7 @@ Item *Item_cond_and::truth_transformer(THD *thd, Bool_test test)
   return item;
 }
 
-Item *Item_cond_or::truth_transformer(THD *thd, Bool_test test)
+Item *Item_cond_or::truth_transformer(THD &thd, Bool_test test)
 // NOT(a OR b OR ...)  ->  NOT a AND NOT b AND ...
 {
   if (test != BOOL_NEGATED) return nullptr;
@@ -7260,7 +7262,7 @@ Item_multi_eq::Item_multi_eq(Item_multi_eq *item_multi_eq) : Item_bool_func() {
   m_always_false = item_multi_eq->m_always_false;
 }
 
-bool Item_multi_eq::compare_const(THD *thd, Item *const_item) {
+bool Item_multi_eq::compare_const(THD &thd, Item *const_item) {
   if (compare_as_dates) {
     cmp.set_datetime_cmp_func(this, &const_item, &m_const_arg);
     m_always_false = (cmp.compare() != 0);
@@ -7271,13 +7273,13 @@ bool Item_multi_eq::compare_const(THD *thd, Item *const_item) {
     eq_func->quick_fix_field();
     m_always_false = (eq_func->val_int() == 0);
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   if (m_always_false) used_tables_cache = 0;
 
   return false;
 }
 
-bool Item_multi_eq::add(THD *thd, Item *const_item, Item_field *field) {
+bool Item_multi_eq::add(THD &thd, Item *const_item, Item_field *field) {
   if (m_always_false) return false;
   if (m_const_arg == nullptr) {
     assert(field != nullptr);
@@ -7288,7 +7290,7 @@ bool Item_multi_eq::add(THD *thd, Item *const_item, Item_field *field) {
   return compare_const(thd, const_item);
 }
 
-bool Item_multi_eq::add(THD *thd, Item *const_item) {
+bool Item_multi_eq::add(THD &thd, Item *const_item) {
   if (m_always_false) return false;
   if (m_const_arg == nullptr) {
     m_const_arg = const_item;
@@ -7334,7 +7336,7 @@ bool Item_multi_eq::contains(const Item_field *field) const {
   @returns false if success, true if error
 */
 
-bool Item_multi_eq::merge(THD *thd, Item_multi_eq *item) {
+bool Item_multi_eq::merge(THD &thd, Item_multi_eq *item) {
   fields.concat(&item->fields);
   Item *c = item->m_const_arg;
   if (c) {
@@ -7365,7 +7367,7 @@ bool Item_multi_eq::merge(THD *thd, Item_multi_eq *item) {
   @returns false if success, true if error
 */
 
-bool Item_multi_eq::update_const(THD *thd) {
+bool Item_multi_eq::update_const(THD &thd) {
   List_iterator<Item_field> it(fields);
   Item *item;
   while ((item = it++)) {
@@ -7391,7 +7393,7 @@ bool Item_multi_eq::update_const(THD *thd) {
   return false;
 }
 
-bool Item_multi_eq::fix_fields(THD *thd, Item **) {
+bool Item_multi_eq::fix_fields(THD &thd, Item **) {
   List_iterator_fast<Item_field> li(fields);
   Item *item;
   not_null_tables_cache = used_tables_cache = 0;
@@ -7423,7 +7425,7 @@ bool Item_multi_eq::fix_fields(THD *thd, Item **) {
   'filter_for_table', the predicates on all these fields will
   contribute to the filtering effect.
 */
-float Item_multi_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_multi_eq::get_filtering_effect(THD &thd, table_map filter_for_table,
                                           table_map read_tables,
                                           const MY_BITMAP *fields_to_ignore,
                                           double rows_in_table) {
@@ -7504,9 +7506,9 @@ float Item_multi_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
             if (!histogram->get_selectivity(
                     items.data(), items.size(),
                     histograms::enum_operator::EQUALS_TO, &selectivity)) {
-              if (unlikely(thd->opt_trace.is_started())) {
+              if (unlikely(thd.opt_trace.is_started())) {
                 Item_func_eq *eq_func =
-                    new (thd->mem_root) Item_func_eq(cur_field, m_const_arg);
+                    new (thd.mem_root) Item_func_eq(cur_field, m_const_arg);
                 write_histogram_to_trace(thd, eq_func, selectivity);
               }
               cur_filter = static_cast<float>(selectivity);
@@ -7561,7 +7563,7 @@ Item_multi_eq::~Item_multi_eq() {
   }
 }
 
-bool Item_multi_eq::resolve_type(THD *thd) {
+bool Item_multi_eq::resolve_type(THD &thd) {
   Item *item;
   // As such item is created during optimization, types of members are known:
 #ifndef NDEBUG
@@ -7589,7 +7591,7 @@ bool Item_multi_eq::walk(Item_processor processor, enum_walk walk, uchar *arg) {
   return (walk & enum_walk::POSTFIX) && (this->*processor)(arg);
 }
 
-void Item_multi_eq::print(const THD *thd, String *str,
+void Item_multi_eq::print(const THD &thd, String *str,
                           enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -7704,7 +7706,7 @@ table_map Item_func_trig_cond::get_inner_tables() const {
   return inner_tables;
 }
 
-void Item_func_trig_cond::print(const THD *thd, String *str,
+void Item_func_trig_cond::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   /*
     Print:
@@ -7937,7 +7939,7 @@ Item *Item_func_eq::equality_substitution_transformer(uchar *arg) {
   return this;
 }
 
-float Item_func_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_eq::get_filtering_effect(THD &thd, table_map filter_for_table,
                                          table_map read_tables,
                                          const MY_BITMAP *fields_to_ignore,
                                          double rows_in_table) {
@@ -8273,7 +8275,7 @@ static bool append_decimal_value(Item *comparand, bool is_multi_column_key,
 ///   is appended
 ///
 /// @returns true if a SQL NULL value was found
-static bool extract_value_for_hash_join(THD *thd,
+static bool extract_value_for_hash_join(THD &thd,
                                         const HashJoinCondition &join_condition,
                                         const Arg_comparator *comparator,
                                         bool is_left_argument,
@@ -8303,7 +8305,7 @@ static bool extract_value_for_hash_join(THD *thd,
     // same. This can happen for DATE, DATETIME and YEAR, and there are separate
     // function pointers for each side of the argument.
     bool is_null = false;
-    longlong value = comparator->extract_value_from_argument(
+    const auto value = comparator->extract_value_from_argument(
         thd, comparand, is_left_argument, &is_null);
     if (is_null) {
       return true;
@@ -8325,7 +8327,7 @@ static bool extract_value_for_hash_join(THD *thd,
         return append_string_value(
             comparand, comparator->cmp_collation.collation,
             join_condition.max_character_length(),
-            (thd->variables.sql_mode & MODE_PAD_CHAR_TO_FULL_LENGTH) > 0,
+            (thd.variables.sql_mode & MODE_PAD_CHAR_TO_FULL_LENGTH) > 0,
             is_multi_column_key, join_key_buffer);
       } else {
         return append_hash_for_string_value(
@@ -8357,7 +8359,7 @@ static bool extract_value_for_hash_join(THD *thd,
 }
 
 bool Item_eq_base::append_join_key_for_hash_join(
-    THD *thd, const table_map tables, const HashJoinCondition &join_condition,
+    THD &thd, const table_map tables, const HashJoinCondition &join_condition,
     bool is_multi_column_key, String *join_key_buffer) const {
   const bool is_left_argument = join_condition.left_uses_any_table(tables);
   assert(is_left_argument != join_condition.right_uses_any_table(tables));
@@ -8445,7 +8447,7 @@ HashJoinCondition::HashJoinCondition(Item_eq_base *join_condition,
   }
 }
 
-longlong Arg_comparator::extract_value_from_argument(THD *thd, Item *item,
+longlong Arg_comparator::extract_value_from_argument(THD &thd, Item *item,
                                                      bool left_argument,
                                                      bool *is_null) const {
   assert(use_custom_value_extractors());
@@ -8455,7 +8457,7 @@ longlong Arg_comparator::extract_value_from_argument(THD *thd, Item *item,
   // the function pointer given by "get_value_[a|b]_func", so let us do the
   // same. This can happen for DATE, DATETIME and YEAR, and there are separate
   // function pointers for each side of the argument.
-  Item **item_arg = &item;
+  auto **item_arg = &item;
   if (left_argument) {
     return get_value_a_func(thd, &item_arg, nullptr, item, is_null);
   } else {

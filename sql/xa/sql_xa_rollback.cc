@@ -41,11 +41,11 @@ enum_sql_command Sql_cmd_xa_rollback::sql_command_code() const {
   return SQLCOM_XA_ROLLBACK;
 }
 
-bool Sql_cmd_xa_rollback::execute(THD *thd) {
+bool Sql_cmd_xa_rollback::execute(THD &thd) {
   bool st = trans_xa_rollback(thd);
 
   if (!st) {
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     /*
       We've just done a rollback, reset transaction
       isolation level and access mode to the session default.
@@ -59,8 +59,8 @@ bool Sql_cmd_xa_rollback::execute(THD *thd) {
   return st;
 }
 
-bool Sql_cmd_xa_rollback::trans_xa_rollback(THD *thd) {
-  auto xid_state = thd->get_transaction()->xid_state();
+bool Sql_cmd_xa_rollback::trans_xa_rollback(THD &thd) {
+  auto *xid_state = thd.get_transaction()->xid_state();
 
   /* Inform clone handler of XA operation. */
   Clone_handler::XA_Operation xa_guard(thd);
@@ -70,9 +70,9 @@ bool Sql_cmd_xa_rollback::trans_xa_rollback(THD *thd) {
   return this->process_attached_xa_rollback(thd);
 }
 
-bool Sql_cmd_xa_rollback::process_attached_xa_rollback(THD *thd) const {
+bool Sql_cmd_xa_rollback::process_attached_xa_rollback(THD &thd) const {
   DBUG_TRACE;
-  auto xid_state = thd->get_transaction()->xid_state();
+  auto *xid_state = thd.get_transaction()->xid_state();
 
   if (xid_state->has_state(XID_STATE::XA_NOTR) ||
       xid_state->has_state(XID_STATE::XA_ACTIVE)) {
@@ -89,8 +89,8 @@ bool Sql_cmd_xa_rollback::process_attached_xa_rollback(THD *thd) const {
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::COMMIT, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout)) {
     /*
       We can't rollback an XA transaction on lock failure due to
       Innodb redo log and bin log update is involved in rollback.
@@ -119,11 +119,11 @@ bool Sql_cmd_xa_rollback::process_attached_xa_rollback(THD *thd) const {
   xid_state->unset_binlogged();
   trans_track_end_trx(thd);
   /* The transaction should be marked as complete in P_S. */
-  assert(thd->m_transaction_psi == nullptr);
+  assert(thd.m_transaction_psi == nullptr);
   return res;
 }
 
-bool Sql_cmd_xa_rollback::process_detached_xa_rollback(THD *thd) {
+bool Sql_cmd_xa_rollback::process_detached_xa_rollback(THD &thd) {
   DBUG_TRACE;
 
   raii::Sentry<> dispose_guard{[this]() -> void { this->dispose(); }};

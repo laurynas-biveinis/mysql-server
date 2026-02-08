@@ -2900,8 +2900,8 @@ MY_LOCALE *my_locale_by_name(THD *thd, const char *name, size_t length) {
     if (thd) {
       // Send a warning to the client
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
-          ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX), name, locale->name);
+          *thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
+          ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX), name, locale->name);
     } else {
       // Send a warning to mysqld error log
       LogErr(WARNING_LEVEL, ER_DEPRECATE_MSG_WITH_REPLACEMENT, name,

@@ -67,7 +67,7 @@ class Schema;
 typedef std::set<handlerton *> post_ddl_htons_t;
 
 static Table_ref *rename_tables(
-    THD *thd, Table_ref *table_list, bool *int_commit_done,
+    THD &thd, Table_ref *table_list, bool *int_commit_done,
     post_ddl_htons_t *post_ddl_htons,
     Foreign_key_parents_invalidator *fk_invalidator);
 
@@ -95,13 +95,13 @@ struct table_list_equal {
   @note Unlike find_table_for_mdl_upgrade() this call can handle views.
 */
 
-static bool check_if_owns_upgradable_mdl(THD *thd, const char *db,
+static bool check_if_owns_upgradable_mdl(THD &thd, const char *db,
                                          const char *table_name) {
-  if (thd->mdl_context.owns_equal_or_stronger_lock(
+  if (thd.mdl_context.owns_equal_or_stronger_lock(
           MDL_key::TABLE, db, table_name, MDL_SHARED_NO_READ_WRITE))
     return false;  // Success.
 
-  if (thd->mdl_context.owns_equal_or_stronger_lock(
+  if (thd.mdl_context.owns_equal_or_stronger_lock(
           MDL_key::TABLE, db, table_name, MDL_SHARED_READ_ONLY))
     my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0), table_name);
   else
@@ -118,7 +118,7 @@ static bool check_if_owns_upgradable_mdl(THD *thd, const char *db,
 */
 
 static void find_and_set_explicit_duration_for_schema_mdl(
-    THD *thd, Table_ref *table,
+    THD &thd, Table_ref *table,
     Prealloced_array<MDL_request *, 1> *schema_reqs) {
   auto same_db = [table](const MDL_request *mdl_request) {
     return table->db_length == mdl_request->key.db_name_length() &&
@@ -129,7 +129,7 @@ static void find_and_set_explicit_duration_for_schema_mdl(
       std::find_if(schema_reqs->begin(), schema_reqs->end(), same_db);
 
   if (sch_req != schema_reqs->end()) {
-    thd->mdl_context.set_lock_duration((*sch_req)->ticket, MDL_EXPLICIT);
+    thd.mdl_context.set_lock_duration((*sch_req)->ticket, MDL_EXPLICIT);
     /*
       Remove found request by replacing it with the last one.
 
@@ -153,7 +153,7 @@ static void find_and_set_explicit_duration_for_schema_mdl(
   @return True - on failure, false - on success.
 */
 
-bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
+bool mysql_rename_tables(THD &thd, Table_ref *table_list) {
   Table_ref *ren_table = nullptr;
   DBUG_TRACE;
 
@@ -164,7 +164,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
     dictionary objects cached in the Dictionary_client for the whole duration
     of the statement.
   */
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   if (query_logger.is_log_table_enabled(QUERY_LOG_GENERAL) ||
       query_logger.is_log_table_enabled(QUERY_LOG_SLOW)) {
@@ -238,7 +238,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   */
   Prealloced_array<MDL_request *, 1> schema_reqs(PSI_INSTRUMENT_ME);
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     /*
       LOCK TABLES case.
 
@@ -288,14 +288,14 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   }
 
   if (lock_table_names(thd, table_list, nullptr,
-                       thd->variables.lock_wait_timeout, 0, &schema_reqs) ||
+                       thd.variables.lock_wait_timeout, 0, &schema_reqs) ||
       lock_trigger_names(thd, table_list))
     return true;
 
   const dd::Table *table_def = nullptr;
   for (Table_ref *table = table_list; table && table->next_local;
        table = table->next_local) {
-    if (thd->dd_client()->acquire(table->db, table->table_name, &table_def)) {
+    if (thd.dd_client()->acquire(table->db, table->table_name, &table_def)) {
       return true;
     }
     if (table_def && table_def->hidden() == dd::Abstract_table::HT_HIDDEN_SE) {
@@ -305,7 +305,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   }
 
   for (ren_table = table_list; ren_table; ren_table = ren_table->next_local) {
-    if (thd->locked_tables_mode)
+    if (thd.locked_tables_mode)
       close_all_tables_for_name(thd, ren_table->db, ren_table->table_name,
                                 false);
     else
@@ -363,7 +363,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   }
 
   if (!error) {
-    error = write_bin_log(thd, true, thd->query().str, thd->query().length,
+    error = write_bin_log(thd, true, thd.query().str, thd.query().length,
                           !int_commit_done);
   }
 
@@ -390,7 +390,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
    calling my_ok, we do it for the main transaction in sql_load. The query would
    fail before reaching this phase if there are foreign keys in the table as we
    don't support that yet, so the fk_invalidator is irrelevant. */
-  if (thd_sql_command(thd) == SQLCOM_LOAD) {
+  if (thd_sql_command(&thd) == SQLCOM_LOAD) {
     return error;
   }
 
@@ -416,8 +416,8 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
     trans_rollback(thd);
   }
 
-  for (handlerton *hton : post_ddl_htons) hton->post_ddl(thd);
-  if (thd->locked_tables_mode) {
+  for (handlerton *hton : post_ddl_htons) hton->post_ddl(&thd);
+  if (thd.locked_tables_mode) {
     if (!error) {
       /*
         Adjust locked tables list and reopen tables under new names.
@@ -440,7 +440,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
       for (ren_table = table_list; ren_table;
            ren_table = new_table->next_local) {
         new_table = ren_table->next_local;
-        thd->locked_tables_list.rename_locked_table(
+        thd.locked_tables_list.rename_locked_table(
             ren_table, new_table->db, new_table->table_name,
             new_table->mdl_request.ticket);
         to_release.insert(ren_table);
@@ -449,15 +449,15 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
         to_release.erase(new_table);
       }
 
-      error = thd->locked_tables_list.reopen_tables(thd);
+      error = thd.locked_tables_list.reopen_tables(thd);
 
       for (Table_ref *t : to_release) {
         // Also releases locks with EXPLICIT duration for the same name.
-        thd->mdl_context.release_all_locks_for_name(t->mdl_request.ticket);
+        thd.mdl_context.release_all_locks_for_name(t->mdl_request.ticket);
       }
 
       for (Table_ref *t : to_keep) {
-        thd->mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
+        thd.mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
         t->mdl_request.ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
         find_and_set_explicit_duration_for_schema_mdl(thd, t, &schema_reqs);
       }
@@ -475,13 +475,13 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
         which got new parents will keep these parents after reversal, but
         this is not important in this context.
       */
-      thd->locked_tables_list.reopen_tables(thd);
+      thd.locked_tables_list.reopen_tables(thd);
     } else {
       /*
         Error happened and we failed to revert all changes. We simply close
         all tables involved.
       */
-      thd->locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
+      thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
       /*
         We need to keep metadata locks on both old and new table names
         to avoid breaking foreign key invariants for LOCK TABLES.
@@ -500,7 +500,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
         to_keep.insert(new_table);
       }
       for (Table_ref *t : to_keep) {
-        thd->mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
+        thd.mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
         t->mdl_request.ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
         find_and_set_explicit_duration_for_schema_mdl(thd, t, &schema_reqs);
       }
@@ -556,7 +556,7 @@ static Table_ref *reverse_table_list(Table_ref *table_list) {
   @return False on success, True if rename failed.
 */
 
-static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
+static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
                       const char *new_table_name, const char *new_table_alias,
                       bool *int_commit_done,
                       std::set<handlerton *> *post_ddl_htons,
@@ -573,15 +573,15 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
   assert(new_alias);
 
   // Fail if the target table already exists
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *from_schema = nullptr;
   const dd::Schema *to_schema = nullptr;
   dd::Abstract_table *from_at = nullptr;
   const dd::Abstract_table *to_table = nullptr;
-  if (thd->dd_client()->acquire(ren_table->db, &from_schema) ||
-      thd->dd_client()->acquire(new_db, &to_schema) ||
-      thd->dd_client()->acquire(new_db, new_alias, &to_table) ||
-      thd->dd_client()->acquire_for_modification(
+  if (thd.dd_client()->acquire(ren_table->db, &from_schema) ||
+      thd.dd_client()->acquire(new_db, &to_schema) ||
+      thd.dd_client()->acquire(new_db, new_alias, &to_table) ||
+      thd.dd_client()->acquire_for_modification(
           ren_table->db, ren_table->table_name, &from_at))
     return true;
 
@@ -637,7 +637,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
       // Find if table uses general tablespace and is it encrypted.
       bool is_general_tablespace = false;
       bool is_table_encrypted = false;
-      dd::Encrypt_result new_er =
+      const dd::Encrypt_result new_er =
           dd::is_tablespace_encrypted(thd, *from_table, &is_general_tablespace);
       if (new_er.error) {
         return true;
@@ -701,8 +701,8 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
           to be tricky since determining orphans can be non-trivial task in
           case of multi-step RENAME TABLES statement.
         */
-        if (thd->locked_tables_mode == LTM_LOCK_TABLES ||
-            thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
+        if (thd.locked_tables_mode == LTM_LOCK_TABLES ||
+            thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
           MDL_request_list orphans_mdl_requests;
           if (collect_fk_children(thd, new_db, new_alias, hton, MDL_EXCLUSIVE,
                                   &orphans_mdl_requests)) {
@@ -718,7 +718,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
             if (mdl_request->key.mdl_namespace() != MDL_key::TABLE) continue;
 
             if (check_if_owns_upgradable_mdl(thd, mdl_request->key.db_name(),
-                                             mdl_request->key.name())) {
+                                            mdl_request->key.name())) {
               // See explanation for clearing foreign key invalidator below.
               fk_invalidator->clear();
               return true;
@@ -872,7 +872,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
       from_at->set_name(new_alias);
 
       // Do the update. Errors will be reported by the dictionary subsystem.
-      if (thd->dd_client()->update(from_at)) {
+      if (thd.dd_client()->update(from_at)) {
         if (*int_commit_done) {
           trans_rollback_stmt(thd);
           // Full rollback in case we have THD::transaction_rollback_request.
@@ -893,8 +893,8 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
   }
 
   // Now, we know that rename succeeded, and can log the schema access
-  thd->add_to_binlog_accessed_dbs(ren_table->db);
-  thd->add_to_binlog_accessed_dbs(new_db);
+  thd.add_to_binlog_accessed_dbs(ren_table->db);
+  thd.add_to_binlog_accessed_dbs(new_db);
 
   return false;
 }
@@ -929,7 +929,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
           goes wrong.
 */
 
-static Table_ref *rename_tables(THD *thd, Table_ref *table_list,
+static Table_ref *rename_tables(THD &thd, Table_ref *table_list,
                                 bool *int_commit_done,
                                 post_ddl_htons_t *post_ddl_htons,
                                 Foreign_key_parents_invalidator *fk_invalidator)

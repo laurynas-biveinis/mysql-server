@@ -60,7 +60,7 @@
   Implementation of Table_function
 ******************************************************************************/
 
-bool Table_function::create_result_table(THD *thd, ulonglong options,
+bool Table_function::create_result_table(THD &thd, ulonglong options,
                                          const char *table_alias) {
   assert(table == nullptr);
 
@@ -75,7 +75,7 @@ bool Table_function::write_row() {
   if ((error = table->file->ha_write_row(table->record[0]))) {
     if (!table->file->is_ignorable_error(error) &&
         create_ondisk_from_heap(
-            current_thd, table, error, /*insert_last_record=*/true,
+            *current_thd, table, error, /*insert_last_record=*/true,
             /*ignore_last_dup=*/true, /*is_duplicate=*/nullptr))
       return true;  // Not a table_is_full error
   }
@@ -135,7 +135,7 @@ bool Table_function_json::init_json_table_col_lists(uint *nest_idx,
     This need to be set up once per statement, as it doesn't change between
     EXECUTE calls.
   */
-  const Prepared_stmt_arena_holder ps_arena_holder(current_thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(*current_thd);
 
   while ((col = li++)) {
     String buffer;
@@ -241,14 +241,14 @@ bool Table_function_json::do_init_args() {
   assert(!is_source_parsed);
 
   Item *dummy = source;
-  if (source->fix_fields(current_thd, &dummy)) return true;
+  if (source->fix_fields(*current_thd, &dummy)) return true;
 
   /*
     For the default type of '?', two choices make sense: VARCHAR and JSON. The
     latter would lead to a call to Item_param::val_json() which isn't
     implemented. So we use the former.
   */
-  if (source->propagate_type(current_thd)) return true;
+  if (source->propagate_type(*current_thd)) return true;
   assert(source->data_type() != MYSQL_TYPE_VAR_STRING);
   if (source->has_aggregation() || source->has_subquery() || source != dummy) {
     my_error(ER_WRONG_ARGUMENTS, MYF(0), "JSON_TABLE");
@@ -283,13 +283,13 @@ bool Table_function_json::do_init_args() {
     if (col->m_jtc_type != enum_jt_column::JTC_PATH) continue;
     assert(col->m_field_idx >= 0);
     if (col->m_on_empty == Json_on_response_type::DEFAULT) {
-      if (save_json_to_field(current_thd, get_field(col->m_field_idx),
+      if (save_json_to_field(*current_thd, get_field(col->m_field_idx),
                              &col->m_default_empty_json, false)) {
         return true;
       }
     }
     if (col->m_on_error == Json_on_response_type::DEFAULT) {
-      if (save_json_to_field(current_thd, get_field(col->m_field_idx),
+      if (save_json_to_field(*current_thd, get_field(col->m_field_idx),
                              &col->m_default_error_json, false)) {
         return true;
       }
@@ -353,7 +353,7 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
       break;
     }
     case enum_jt_column::JTC_PATH: {
-      THD *thd = current_thd;
+      auto &thd = *current_thd;
       // Vector of matches
       Json_wrapper_vector data_v(key_memory_JSON);
       m_jds_elt->jdata.seek(m_path_json, m_path_json.leg_count(), &data_v, true,
@@ -390,12 +390,12 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
           // respected.
           Ignore_warnings_error_handler ignore_warnings;
           const bool no_error = m_on_error != Json_on_response_type::ERROR;
-          if (no_error) thd->push_internal_handler(&ignore_warnings);
+          if (no_error) thd.push_internal_handler(&ignore_warnings);
           if (buf.type() == enum_json_type::J_NULL)  // see JSON_VALUE
             fld->set_null();
           else
             is_error = save_json_to_field(thd, fld, &buf, no_error);
-          if (no_error) thd->pop_internal_handler();
+          if (no_error) thd.pop_internal_handler();
         }
         if (is_error) {
           switch (m_on_error) {
@@ -659,7 +659,7 @@ void print_on_empty_or_error(const THD *thd, String *str,
       break;
     case Json_on_response_type::DEFAULT:
       str->append(STRING_WITH_LEN(" default "));
-      default_string->print(thd, str, query_type);
+      default_string->print(*thd, str, query_type);
       break;
     case Json_on_response_type::IMPLICIT:
       // Nothing to print when the clause was implicit.
@@ -703,7 +703,7 @@ static bool print_json_table_column_type(const Field *field, String *str) {
 
   @returns true on error, false on success
 */
-static bool print_nested_path(const THD *thd, const TABLE *table,
+static bool print_nested_path(const THD &thd, const TABLE *table,
                               const Json_table_column *col,
                               enum_query_type query_type, String *str) {
   col->m_path_string->print(thd, str, query_type);
@@ -738,10 +738,10 @@ static bool print_nested_path(const THD *thd, const TABLE *table,
         jtc.m_path_string->print(thd, str, query_type);
         if (jtc.m_jtc_type == enum_jt_column::JTC_EXISTS) break;
         // ON EMPTY
-        print_on_empty_or_error(thd, str, query_type, /*on_empty=*/true,
+        print_on_empty_or_error(&thd, str, query_type, /*on_empty=*/true,
                                 jtc.m_on_empty, jtc.m_default_empty_string);
         // ON ERROR
-        print_on_empty_or_error(thd, str, query_type, /*on_empty=*/false,
+        print_on_empty_or_error(&thd, str, query_type, /*on_empty=*/false,
                                 jtc.m_on_error, jtc.m_default_error_string);
         break;
       }
@@ -756,7 +756,7 @@ static bool print_nested_path(const THD *thd, const TABLE *table,
   return str->append(')');
 }
 
-bool Table_function_json::print(const THD *thd, String *str,
+bool Table_function_json::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   if (str->append(STRING_WITH_LEN("json_table("))) return true;
   source->print(thd, str, query_type);

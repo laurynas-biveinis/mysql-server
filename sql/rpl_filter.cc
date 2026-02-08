@@ -1312,7 +1312,7 @@ uint Rpl_global_filter::get_filter_count() {
 
 #endif /*WITH_PERFSCHEMA_STORAGE_ENGINE */
 
-bool Sql_cmd_change_repl_filter::execute(THD *thd) {
+bool Sql_cmd_change_repl_filter::execute(THD &thd) {
   DBUG_TRACE;
   bool rc = change_rpl_filter(thd);
   return rc;
@@ -1359,15 +1359,15 @@ void Sql_cmd_change_repl_filter::set_filter_value(
   @retval false success
   @retval true error
  */
-bool Sql_cmd_change_repl_filter::change_rpl_filter(THD *thd) {
+bool Sql_cmd_change_repl_filter::change_rpl_filter(THD &thd) {
   DBUG_TRACE;
   bool ret = false;
   int thread_mask = 0;
   Master_info *mi = nullptr;
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   Rpl_filter *rpl_filter;
 
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   if (!sctx->check_access(SUPER_ACL) &&
       !sctx->has_global_grant(STRING_WITH_LEN("REPLICATION_SLAVE_ADMIN"))
            .first) {

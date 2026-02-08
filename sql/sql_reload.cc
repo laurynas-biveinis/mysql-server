@@ -71,14 +71,14 @@
   @retval false if granted
   @retval true if denied
 */
-bool is_reload_request_denied(THD *thd, unsigned long op_type) {
+bool is_reload_request_denied(THD &thd, unsigned long op_type) {
   DBUG_TRACE;
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   /*
     First check RELOAD and stop if it's granted.
     No need to pass DB since it's a global priv
   */
-  if (sctx->check_access(RELOAD_ACL, thd->db().str ? thd->db().str : "", true))
+  if (sctx->check_access(RELOAD_ACL, thd.db().str ? thd.db().str : "", true))
     return false;
 
   if ((op_type & REFRESH_GRANT) &&
@@ -165,9 +165,10 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
     }
 
     if (thd) {
-      bool reload_acl_failed = reload_acl_caches(thd, false, false, nullptr);
-      bool reload_servers_failed = servers_reload(thd);
-      notify_flush_event(thd);
+      const auto reload_acl_failed =
+          reload_acl_caches(*thd, false, false, nullptr);
+      const auto reload_servers_failed = servers_reload(*thd);
+      notify_flush_event(*thd);
       if (reload_acl_failed || reload_servers_failed) {
         result = true;
         /*
@@ -178,7 +179,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
       }
     }
 
-    reset_mqh(thd, (LEX_USER *)nullptr, true);
+    if (thd) reset_mqh(*thd, (LEX_USER *)nullptr, true);
     if (tmp_thd) {
       delete tmp_thd;
       thd = nullptr;
@@ -237,11 +238,11 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
        */
       tmp_write_to_binlog = 0;
       if (mysql_bin_log.is_open()) {
-        if (mysql_bin_log.rotate_and_purge(thd, true)) *write_to_binlog = -1;
+        if (mysql_bin_log.rotate_and_purge(*thd, true)) *write_to_binlog = -1;
       }
     }
     if (options & REFRESH_RELAY_LOG) {
-      if (flush_relay_logs_cmd(thd)) *write_to_binlog = -1;
+      if (flush_relay_logs_cmd(*thd)) *write_to_binlog = -1;
     }
     if (tmp_thd) {
       delete tmp_thd;
@@ -279,7 +280,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
         UNLOCK TABLES
       */
       tmp_write_to_binlog = 0;
-      if (thd->global_read_lock.lock_global_read_lock(thd))
+      if (thd->global_read_lock.lock_global_read_lock(*thd))
         return true;  // Killed
       if (close_cached_tables(thd, tables,
                               ((options & REFRESH_FAST) ? false : true),
@@ -292,10 +293,10 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
       }
 
       if (thd->global_read_lock.make_global_read_lock_block_commit(
-              thd))  // Killed
+              *thd))  // Killed
       {
         /* Don't leave things in a half-locked state */
-        thd->global_read_lock.unlock_global_read_lock(thd);
+        thd->global_read_lock.unlock_global_read_lock(*thd);
         return true;
       }
     } else {
@@ -306,7 +307,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
         */
         if (tables) {
           for (Table_ref *t = tables; t; t = t->next_local)
-            if (!find_table_for_mdl_upgrade(thd, t->db, t->table_name, false))
+            if (!find_table_for_mdl_upgrade(*thd, t->db, t->table_name, false))
               return true;
         } else {
           /*
@@ -356,7 +357,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
       contain REFRESH_READ_LOCK flag in this case), unlock the global read lock
       in reset_binary_logs_and_gtids().
     */
-    if (reset_binary_logs_and_gtids(thd, options & REFRESH_READ_LOCK)) {
+    if (reset_binary_logs_and_gtids(*thd, options & REFRESH_READ_LOCK)) {
       /* NOTE: my_error() has been already called by
        * reset_binary_logs_and_gtids().
        */
@@ -366,13 +367,13 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
   if (options & REFRESH_OPTIMIZER_COSTS) reload_optimizer_cost_constants();
   if (options & REFRESH_REPLICA) {
     tmp_write_to_binlog = 0;
-    if (reset_slave_cmd(thd)) {
+    if (reset_slave_cmd(*thd)) {
       /*NOTE: my_error() has been already called by reset_slave() */
       result = true;
     }
   }
-  if (options & REFRESH_USER_RESOURCES)
-    reset_mqh(thd, nullptr, false); /* purecov: inspected */
+  if ((options & REFRESH_USER_RESOURCES) && thd)
+    reset_mqh(*thd, nullptr, false); /* purecov: inspected */
   if (*write_to_binlog != -1) *write_to_binlog = tmp_write_to_binlog;
   /*
     If the query was killed then this function must fail.
@@ -454,7 +455,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
   are implicitly flushed (lose their position).
 */
 
-bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
+bool flush_tables_with_read_lock(THD &thd, Table_ref *all_tables) {
   Lock_tables_prelocking_strategy lock_tables_prelocking_strategy;
   Table_ref *table_list;
 
@@ -463,7 +464,7 @@ bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
     been committed implicitly.
   */
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     goto error;
   }
@@ -474,11 +475,11 @@ bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
     this statement incompatible with FLUSH TABLES WITH READ LOCK.
   */
   if (lock_table_names(thd, all_tables, nullptr,
-                       thd->variables.lock_wait_timeout,
+                       thd.variables.lock_wait_timeout,
                        MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK))
     goto error;
 
-  DEBUG_SYNC(thd, "flush_tables_with_read_lock_after_acquire_locks");
+  DEBUG_SYNC(&thd, "flush_tables_with_read_lock_after_acquire_locks");
 
   for (table_list = all_tables; table_list;
        table_list = table_list->next_global) {
@@ -501,10 +502,10 @@ bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
   */
   if (open_and_lock_tables(thd, all_tables, MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK,
                            &lock_tables_prelocking_strategy) ||
-      thd->locked_tables_list.init_locked_tables(thd)) {
+      thd.locked_tables_list.init_locked_tables(thd)) {
     goto error;
   }
-  thd->variables.option_bits |= OPTION_TABLE_LOCK;
+  thd.variables.option_bits |= OPTION_TABLE_LOCK;
 
   /*
     We don't downgrade MDL_SHARED_NO_WRITE here as the intended
@@ -537,7 +538,7 @@ error:
   @retval true   Error
 */
 
-bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
+bool flush_tables_for_export(THD &thd, Table_ref *all_tables) {
   Lock_tables_prelocking_strategy lock_tables_prelocking_strategy;
 
   /*
@@ -545,7 +546,7 @@ bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
     been committed implicitly.
   */
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
@@ -565,7 +566,7 @@ bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
   }
 
   // Check if all storage engines support FOR EXPORT.
-  for (Table_ref *table_list = all_tables; table_list;
+  for (auto *table_list = all_tables; table_list;
        table_list = table_list->next_global) {
     if (!(table_list->table->file->ha_table_flags() & HA_CAN_EXPORT)) {
       my_error(ER_ILLEGAL_HA, MYF(0), table_list->table_name);
@@ -574,10 +575,10 @@ bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
   }
 
   // Notify the storage engines that the tables should be made ready for export.
-  for (Table_ref *table_list = all_tables; table_list;
+  for (auto *table_list = all_tables; table_list;
        table_list = table_list->next_global) {
-    handler *handler_file = table_list->table->file;
-    int error = handler_file->ha_extra(HA_EXTRA_EXPORT);
+    auto *handler_file = table_list->table->file;
+    auto error = handler_file->ha_extra(HA_EXTRA_EXPORT);
     if (error) {
       handler_file->print_error(error, MYF(0));
       return true;
@@ -585,8 +586,8 @@ bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
   }
 
   // Enter LOCKED TABLES mode.
-  if (thd->locked_tables_list.init_locked_tables(thd)) return true;
-  thd->variables.option_bits |= OPTION_TABLE_LOCK;
+  if (thd.locked_tables_list.init_locked_tables(thd)) return true;
+  thd.variables.option_bits |= OPTION_TABLE_LOCK;
 
   return false;
 }

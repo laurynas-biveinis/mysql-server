@@ -168,7 +168,7 @@ class Opt_trace_context;
    @returns New clone, or NULL if error
 */
 
-TABLE *Common_table_expr::clone_tmp_table(THD *thd, Table_ref *tl) {
+TABLE *Common_table_expr::clone_tmp_table(THD &thd, Table_ref *tl) {
   // Should have been attached to CTE already.
   assert(tl->common_table_expr() == this);
 
@@ -244,7 +244,7 @@ TABLE *Common_table_expr::clone_tmp_table(THD *thd, Table_ref *tl) {
 
    @returns true if error
 */
-bool Common_table_expr::substitute_recursive_reference(THD *thd,
+bool Common_table_expr::substitute_recursive_reference(THD &thd,
                                                        Query_block *sl) {
   Table_ref *tl = sl->recursive_reference;
   assert(tl != nullptr && tl->table == nullptr);
@@ -271,7 +271,7 @@ void Common_table_expr::remove_table(Table_ref *tr) {
   @returns false if success, true if error
 */
 
-bool Table_ref::resolve_derived(THD *thd, bool apply_semijoin) {
+bool Table_ref::resolve_derived(THD &thd, bool apply_semijoin) {
   DBUG_TRACE;
 
   /*
@@ -281,26 +281,26 @@ bool Table_ref::resolve_derived(THD *thd, bool apply_semijoin) {
   */
   class Context_handler {
    public:
-    Context_handler(THD *thd)
+    Context_handler(THD &thd)
         : m_thd(thd),
-          m_deny_window_func_saved(thd->lex->m_deny_window_func),
-          m_derived_tables_processing_saved(thd->derived_tables_processing) {
+          m_deny_window_func_saved(thd.lex->m_deny_window_func),
+          m_derived_tables_processing_saved(thd.derived_tables_processing) {
       /*
         Window functions are allowed; they're aggregated in the derived
         table's definition.
       */
-      m_thd->lex->m_deny_window_func = 0;
-      m_thd->derived_tables_processing = true;
+      m_thd.lex->m_deny_window_func = 0;
+      m_thd.derived_tables_processing = true;
     }
 
     ~Context_handler() {
-      m_thd->lex->m_deny_window_func = m_deny_window_func_saved;
-      m_thd->derived_tables_processing = m_derived_tables_processing_saved;
+      m_thd.lex->m_deny_window_func = m_deny_window_func_saved;
+      m_thd.derived_tables_processing = m_derived_tables_processing_saved;
     }
 
    private:
     // Thread handle.
-    THD *m_thd;
+    THD &m_thd;
 
     // Saved state of THD::LEX::m_deny_window_func.
     nesting_map m_deny_window_func_saved;
@@ -434,15 +434,15 @@ bool Table_ref::resolve_derived(THD *thd, bool apply_semijoin) {
     assert(derived->is_recursive());
   }
 
-  DEBUG_SYNC(thd, "derived_not_set");
+  DEBUG_SYNC(&thd, "derived_not_set");
 
   derived->derived_table = this;
 
-  if (!(derived_result = new (thd->mem_root) Query_result_union()))
+  if (!(derived_result = new (thd.mem_root) Query_result_union()))
     return true; /* purecov: inspected */
 
   /// Give the unit to the result (the other fields are ignored).
-  mem_root_deque<Item *> empty_list(thd->mem_root);
+  mem_root_deque<Item *> empty_list(thd.mem_root);
   if (derived_result->prepare(thd, empty_list, derived_query_expression()))
     return true;
 
@@ -514,7 +514,7 @@ static void swap_column_names_of_unit_and_tmp_table(
 
   @returns true on error, false otherwise
 */
-bool copy_field_info(THD *thd, Item *orig_expr, Item *cloned_expr) {
+bool copy_field_info(THD &thd, Item *orig_expr, Item *cloned_expr) {
   class Field_info {
    public:
     Name_resolution_context *m_field_context{nullptr};
@@ -528,7 +528,7 @@ bool copy_field_info(THD *thd, Item *orig_expr, Item *cloned_expr) {
           m_depended_from(depended_from),
           m_field(field) {}
   };
-  mem_root_deque<Field_info> field_info(thd->mem_root);
+  mem_root_deque<Field_info> field_info(thd.mem_root);
   class Collect_field_info : public Item_tree_walker {
    public:
     using Item_tree_walker::is_stopped;
@@ -601,27 +601,27 @@ bool copy_field_info(THD *thd, Item *orig_expr, Item *cloned_expr) {
   return false;
 }
 
-Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
+Item *parse_expression(THD &thd, Item *item, Query_block *query_block,
                        Table_ref *derived_table) {
   // Set up for parsing item
-  LEX *const old_lex = thd->lex;
+  auto *const old_lex = thd.lex;
   LEX new_lex;
-  thd->lex = &new_lex;
+  thd.lex = &new_lex;
 
   if (lex_start(thd)) {
-    thd->lex = old_lex;
+    thd.lex = old_lex;
     return nullptr;  // OOM
   }
   View_creation_ctx *view_creation_ctx =
       derived_table != nullptr ? derived_table->view_creation_ctx : nullptr;
 
-  const CHARSET_INFO *charset = view_creation_ctx != nullptr
-                                    ? view_creation_ctx->get_client_cs()
-                                    : thd->charset();
+  const auto *charset = view_creation_ctx != nullptr
+                            ? view_creation_ctx->get_client_cs()
+                            : thd.charset();
 
   // Take care not to print the variable index for stored procedure variables.
   // Also do not write a cloned stored procedure variable to query logs.
-  thd->lex->reparse_derived_table_condition = true;
+  thd.lex->reparse_derived_table_condition = true;
 
   // Get the printout of the expression
   StringBuffer<1024> str_buf(charset);
@@ -637,7 +637,7 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
   str_buf.append('\0');
 
   String str;
-  if (copy_string(thd->mem_root, &str, &str_buf)) return nullptr;
+  if (copy_string(thd.mem_root, &str, &str_buf)) return nullptr;
   Derived_expr_parser_state parser_state;
   parser_state.init(thd, str.ptr(), str.length());
 
@@ -648,19 +648,19 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
   // If not, error ER_NO_ACCESS_TO_NATIVE_FCT is reported.
   // Since we are cloning a condition here, we set it unconditionally
   // to avoid the errors.
-  const bool parsing_system_view_saved = thd->parsing_system_view;
-  thd->parsing_system_view = true;
+  const bool parsing_system_view_saved = thd.parsing_system_view;
+  thd.parsing_system_view = true;
 
   // Set the correct query block to parse the item. In some cases, like
   // fulltext functions, parser needs to add them to ftfunc_list of the
   // query block.
-  thd->lex->unit = query_block->master_query_expression();
-  thd->lex->set_current_query_block(query_block);
+  thd.lex->unit = query_block->master_query_expression();
+  thd.lex->set_current_query_block(query_block);
   // If this query block is part of a stored procedure, we might have to
   // parse a stored procedure variable (if present). Set the context
   // correctly.
-  thd->lex->set_sp_current_parsing_ctx(old_lex->get_sp_current_parsing_ctx());
-  thd->lex->sphead = old_lex->sphead;
+  thd.lex->set_sp_current_parsing_ctx(old_lex->get_sp_current_parsing_ctx());
+  thd.lex->sphead = old_lex->sphead;
 
   // If this is a prepare statement, we need to set prepare_mode correctly
   // so that parser does not raise errors for "params(?)".
@@ -671,12 +671,12 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
     // clones for the original parameters(Item_param::m_clones).
     WalkItem(item, enum_walk::POSTFIX, [&thd](Item *inner_item) {
       if (inner_item->type() == Item::PARAM_ITEM) {
-        thd->lex->reparse_derived_table_params_at.push_back(
+        thd.lex->reparse_derived_table_params_at.push_back(
             down_cast<Item_param *>(inner_item)->pos_in_query);
       }
       return false;
     });
-    thd->lex->param_list = old_lex->param_list;
+    thd.lex->param_list = old_lex->param_list;
   }
 
   // Get a newly created item from parser. Use the view creation
@@ -692,7 +692,7 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
   // able to assign the type correctly for the cloned parameter
   // if it is synced with it's master.
   if (parser_state.result != nullptr) {
-    List_iterator_fast<Item_param> it(thd->lex->param_list);
+    List_iterator_fast<Item_param> it(thd.lex->param_list);
     WalkItem(parser_state.result, enum_walk::POSTFIX, [&it](Item *inner_item) {
       if (inner_item->type() == Item::PARAM_ITEM) {
         Item_param *master;
@@ -705,14 +705,14 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
       return false;
     });
   }
-  thd->lex->reparse_derived_table_condition = false;
+  thd.lex->reparse_derived_table_condition = false;
   // lex_end() would try to destroy sphead if set. So we reset it.
-  thd->lex->set_sp_current_parsing_ctx(nullptr);
-  thd->lex->sphead = nullptr;
+  thd.lex->set_sp_current_parsing_ctx(nullptr);
+  thd.lex->sphead = nullptr;
   // End of parsing.
-  lex_end(thd->lex);
-  thd->lex = old_lex;
-  thd->parsing_system_view = parsing_system_view_saved;
+  lex_end(thd.lex);
+  thd.lex = old_lex;
+  thd.parsing_system_view = parsing_system_view_saved;
   if (result) return nullptr;
 
   return parser_state.result;
@@ -733,14 +733,14 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
   @returns
   resolved item if resolving was successful else nullptr.
 */
-Item *resolve_expression(THD *thd, Item *item, Query_block *query_block) {
-  const Access_bitmask save_old_privilege = thd->want_privilege;
-  thd->want_privilege = 0;
-  Query_block *saved_current_query_block = thd->lex->current_query_block();
-  thd->lex->set_current_query_block(query_block);
-  const nesting_map save_allow_sum_func = thd->lex->allow_sum_func;
-  thd->lex->allow_sum_func |= static_cast<nesting_map>(1)
-                              << thd->lex->current_query_block()->nest_level;
+Item *resolve_expression(THD &thd, Item *item, Query_block *query_block) {
+  const Access_bitmask save_old_privilege = thd.want_privilege;
+  thd.want_privilege = 0;
+  auto *saved_current_query_block = thd.lex->current_query_block();
+  thd.lex->set_current_query_block(query_block);
+  const nesting_map save_allow_sum_func = thd.lex->allow_sum_func;
+  thd.lex->allow_sum_func |= static_cast<nesting_map>(1)
+                             << thd.lex->current_query_block()->nest_level;
 
   if (item->fix_fields(thd, &item)) {
     return nullptr;
@@ -751,9 +751,9 @@ Item *resolve_expression(THD *thd, Item *item, Query_block *query_block) {
     return nullptr;
   }
   // Restore original state back
-  thd->want_privilege = save_old_privilege;
-  thd->lex->set_current_query_block(saved_current_query_block);
-  thd->lex->allow_sum_func = save_allow_sum_func;
+  thd.want_privilege = save_old_privilege;
+  thd.lex->set_current_query_block(saved_current_query_block);
+  thd.lex->allow_sum_func = save_allow_sum_func;
   return item;
 }
 
@@ -820,7 +820,7 @@ Item *resolve_expression(THD *thd, Item *item, Query_block *query_block) {
   Cloned object for the item.
 */
 
-Item *Query_block::clone_expression(THD *thd, Item *item,
+Item *Query_block::clone_expression(THD &thd, Item *item,
                                     Table_ref *derived_table) {
   Item *cloned_item = parse_expression(thd, item, this, derived_table);
   if (cloned_item == nullptr) return nullptr;
@@ -850,7 +850,7 @@ Item *Query_block::clone_expression(THD *thd, Item *item,
 
   @return false if successful, true if error
 */
-bool Table_ref::setup_materialized_derived(THD *thd)
+bool Table_ref::setup_materialized_derived(THD &thd)
 
 {
   return setup_materialized_derived_tmp_table(thd) ||
@@ -862,7 +862,7 @@ bool Table_ref::setup_materialized_derived(THD *thd)
   @param  thd   THD pointer
   @return false if successful, true if error
 */
-bool Table_ref::setup_materialized_derived_tmp_table(THD *thd)
+bool Table_ref::setup_materialized_derived_tmp_table(THD &thd)
 
 {
   DBUG_TRACE;
@@ -871,7 +871,7 @@ bool Table_ref::setup_materialized_derived_tmp_table(THD *thd)
 
   DBUG_PRINT("info", ("algorithm: TEMPORARY TABLE"));
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_derived(trace, is_view() ? "view" : "derived");
   trace_derived.add_utf8_table(this)
@@ -949,7 +949,7 @@ bool Table_ref::setup_materialized_derived_tmp_table(THD *thd)
   @return false if successful, true if error
 */
 
-bool Query_expression::check_materialized_derived_query_blocks(THD *thd_arg) {
+bool Query_expression::check_materialized_derived_query_blocks(THD &thd_arg) {
   for (Query_block *sl = first_query_block(); sl; sl = sl->next_query_block()) {
     // All underlying tables are read-only
     sl->set_tables_readonly();
@@ -971,7 +971,7 @@ bool Query_expression::check_materialized_derived_query_blocks(THD *thd_arg) {
     Mark_field mf(MARK_COLUMNS_READ);
     for (Item *item : sl->fields) {
       if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                     (uchar *)thd_arg))
+                     (uchar *)&thd_arg))
         return true;
       item->walk(&Item::mark_field_in_map, enum_walk::POSTFIX, (uchar *)&mf);
     }
@@ -986,14 +986,14 @@ bool Query_expression::check_materialized_derived_query_blocks(THD *thd_arg) {
 
   @return false if successful, true if error
 */
-bool Table_ref::setup_table_function(THD *thd) {
+bool Table_ref::setup_table_function(THD &thd) {
   DBUG_TRACE;
 
   assert(is_table_function());
 
   DBUG_PRINT("info", ("algorithm: TEMPORARY TABLE"));
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_derived(trace, "table_function");
   const char *func_name;
@@ -1024,13 +1024,13 @@ bool Table_ref::setup_table_function(THD *thd) {
   // Table is "nullable" if inner table of an outer_join
   if (is_inner_table_of_outer_join()) table->set_nullable();
 
-  const char *saved_where = thd->where;
-  thd->where = "a table function argument";
-  const enum_mark_columns saved_mark = thd->mark_used_columns;
-  thd->mark_used_columns = MARK_COLUMNS_READ;
+  const char *saved_where = thd.where;
+  thd.where = "a table function argument";
+  const enum_mark_columns saved_mark = thd.mark_used_columns;
+  thd.mark_used_columns = MARK_COLUMNS_READ;
   if (table_function->init_args()) return true;
 
-  thd->mark_used_columns = saved_mark;
+  thd.mark_used_columns = saved_mark;
   set_privileges(SELECT_ACL);
   /*
     Trace needs to be here as it'ss print the table, and columns have to be
@@ -1042,7 +1042,7 @@ bool Table_ref::setup_table_function(THD *thd) {
 
   query_block->end_lateral_table = nullptr;
 
-  thd->where = saved_where;
+  thd.where = saved_where;
 
   return false;
 }
@@ -1070,7 +1070,7 @@ bool Table_ref::setup_table_function(THD *thd) {
   which relies on cardinality check.
 */
 
-bool Table_ref::can_push_condition_to_derived(THD *thd) {
+bool Table_ref::can_push_condition_to_derived(THD &thd) {
   Query_expression const *unit = derived_query_expression();
   return hint_table_state(thd, this, DERIVED_CONDITION_PUSHDOWN_HINT_ENUM,
                           OPTIMIZER_SWITCH_DERIVED_CONDITION_PUSHDOWN) &&  // 1
@@ -1078,9 +1078,9 @@ bool Table_ref::can_push_condition_to_derived(THD *thd) {
          !is_inner_table_of_outer_join() &&                                // 3
          !(common_table_expr() &&
            (common_table_expr()->references.size() >= 2 ||
-            common_table_expr()->recursive)) &&     // 4
-         (thd->lex->set_var_list.elements == 0) &&  // 5
-         !unit->m_reject_multiple_rows;             // 6
+            common_table_expr()->recursive)) &&    // 4
+         (thd.lex->set_var_list.elements == 0) &&  // 5
+         !unit->m_reject_multiple_rows;            // 6
 }
 
 /**
@@ -1170,7 +1170,7 @@ bool Condition_pushdown::make_cond_for_derived() {
       m_remainder_cond->fix_fields(thd, &m_remainder_cond))
     return true;
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -1215,7 +1215,7 @@ Item *Condition_pushdown::extract_cond_for_table(Item *cond) {
   if (cond->type() == Item::COND_ITEM) {
     Item_cond *and_or_cond = down_cast<Item_cond *>(cond);
     if (and_or_cond->functype() == Item_func::COND_AND_FUNC) {
-      Item_cond_and *new_cond = new (thd->mem_root) Item_cond_and;
+      auto *new_cond = new (thd.mem_root) Item_cond_and;
       List_iterator<Item> li(*(and_or_cond)->argument_list());
       Item *item;
       uint n_marked = 0;
@@ -1237,7 +1237,7 @@ Item *Condition_pushdown::extract_cond_for_table(Item *cond) {
         }
       }
     } else {
-      Item_cond_or *new_cond = new (thd->mem_root) Item_cond_or;
+      auto *new_cond = new (thd.mem_root) Item_cond_or;
       List_iterator<Item> li(*(and_or_cond)->argument_list());
       Item *item;
       while ((item = li++)) {
@@ -1406,7 +1406,7 @@ bool Condition_pushdown::make_remainder_cond(Item *cond,
       ((down_cast<Item_cond *>(cond))->functype() ==
        Item_func::COND_AND_FUNC)) {
     /// Create new top level AND item
-    Item_cond_and *new_cond = new (thd->mem_root) Item_cond_and;
+    auto *new_cond = new (thd.mem_root) Item_cond_and;
     if (new_cond == nullptr) return true;
     List_iterator<Item> li(*(down_cast<Item_cond *>(cond))->argument_list());
     Item *item;
@@ -1593,8 +1593,8 @@ void Condition_pushdown::update_cond_count(Item *cond) {
 bool Condition_pushdown::attach_cond_to_derived(Item *derived_cond,
                                                 Item *cond_to_attach,
                                                 bool having) {
-  Query_block *saved_query_block = thd->lex->current_query_block();
-  thd->lex->set_current_query_block(m_query_block);
+  auto *saved_query_block = thd.lex->current_query_block();
+  thd.lex->set_current_query_block(m_query_block);
   const bool fix_having = m_query_block->having_fix_field;
 
   derived_cond = and_items(derived_cond, cond_to_attach);
@@ -1609,14 +1609,14 @@ bool Condition_pushdown::attach_cond_to_derived(Item *derived_cond,
   if (having) m_query_block->having_fix_field = true;
   if (!derived_cond->fixed && derived_cond->fix_fields(thd, &derived_cond)) {
     m_query_block->having_fix_field = fix_having;
-    thd->lex->set_current_query_block(saved_query_block);
+    thd.lex->set_current_query_block(saved_query_block);
     return true;
   }
   m_query_block->having_fix_field = fix_having;
   update_cond_count(cond_to_attach);
   having ? m_query_block->set_having_cond(derived_cond)
          : m_query_block->set_where_cond(derived_cond);
-  thd->lex->set_current_query_block(saved_query_block);
+  thd.lex->set_current_query_block(saved_query_block);
   return false;
 }
 
@@ -1632,7 +1632,7 @@ bool Condition_pushdown::attach_cond_to_derived(Item *derived_cond,
   @returns false if success, true if error.
 */
 
-bool Table_ref::optimize_derived(THD *thd) {
+bool Table_ref::optimize_derived(THD &thd) {
   DBUG_TRACE;
 
   Query_expression *const unit = derived_query_expression();
@@ -1654,7 +1654,7 @@ bool Table_ref::optimize_derived(THD *thd) {
   TABLE *materialization_destination = is_mv_se_available() ? nullptr : table;
   if (unit->optimize(thd, materialization_destination,
                      /*finalize_access_paths=*/true) ||
-      thd->is_error()) {
+      thd.is_error()) {
     return true;
   }
 
@@ -1662,7 +1662,7 @@ bool Table_ref::optimize_derived(THD *thd) {
   // doesn't care about const tables, though, so it prefers to do this
   // at execution time (in fact, it will get confused and crash if it has
   // already been materialized).
-  if (!thd->lex->using_hypergraph_optimizer()) {
+  if (!thd.lex->using_hypergraph_optimizer()) {
     if (materializable_is_const(thd) &&
         (create_materialized_table(thd) || materialize_derived(thd)))
       return true;
@@ -1682,7 +1682,7 @@ bool Table_ref::optimize_derived(THD *thd) {
   @returns false if success, true if error.
 */
 
-bool Table_ref::create_materialized_table(THD *thd) {
+bool Table_ref::create_materialized_table(THD &thd) {
   DBUG_TRACE;
 
   // @todo: Be able to assert !table->is_created() as well
@@ -1693,8 +1693,8 @@ bool Table_ref::create_materialized_table(THD *thd) {
     Derived_refs_iterator it(this);
     while (TABLE *t = it.get_next())
       if (t->is_created()) {
-        assert(table->in_use == nullptr || table->in_use == thd);
-        table->in_use = thd;
+        assert(table->in_use == nullptr || table->in_use == &thd);
+        table->in_use = &thd;
         if (open_tmp_table(table)) return true; /* purecov: inspected */
         break;
       }
@@ -1744,7 +1744,7 @@ bool Table_ref::create_materialized_table(THD *thd) {
   @returns false if success, true if error.
 */
 
-bool Table_ref::materialize_derived(THD *thd) {
+bool Table_ref::materialize_derived(THD &thd) {
   DBUG_TRACE;
   assert(is_view_or_derived() && uses_materialization());
   assert(table && table->is_created() && !table->materialized);

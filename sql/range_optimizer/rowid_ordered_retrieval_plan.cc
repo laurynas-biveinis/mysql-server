@@ -109,7 +109,7 @@ OverflowBitset get_needed_fields(const RANGE_OPT_PARAM *param) {
   return fields;
 }
 
-void trace_basic_info_rowid_intersection(THD *thd, const AccessPath *path,
+void trace_basic_info_rowid_intersection(THD &thd, const AccessPath *path,
                                          const RANGE_OPT_PARAM *param,
                                          Opt_trace_object *trace_object) {
   trace_object->add_alnum("type", "index_roworder_intersect")
@@ -119,7 +119,7 @@ void trace_basic_info_rowid_intersection(THD *thd, const AccessPath *path,
       .add("clustered_pk_scan",
            path->rowid_intersection().cpk_child != nullptr);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Opt_trace_array ota(trace, "intersect_of");
   for (AccessPath *child : *path->rowid_intersection().children) {
     Opt_trace_object trace_isect_idx(trace);
@@ -127,10 +127,10 @@ void trace_basic_info_rowid_intersection(THD *thd, const AccessPath *path,
   }
 }
 
-void trace_basic_info_rowid_union(THD *thd, const AccessPath *path,
+void trace_basic_info_rowid_union(THD &thd, const AccessPath *path,
                                   const RANGE_OPT_PARAM *param,
                                   Opt_trace_object *trace_object) {
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   trace_object->add_alnum("type", "index_roworder_union");
   Opt_trace_array ota(trace, "union_of");
   for (AccessPath *child : *path->rowid_union().children) {
@@ -680,7 +680,7 @@ AccessPath *MakeRowIdOrderedIndexScanAccessPath(ROR_SCAN_INFO *scan,
     NULL if out of memory or no suitable plan found.
 */
 
-AccessPath *get_best_ror_intersect(THD *thd, const RANGE_OPT_PARAM *param,
+AccessPath *get_best_ror_intersect(THD &thd, const RANGE_OPT_PARAM *param,
                                    TABLE *table,
                                    bool index_merge_intersect_allowed,
                                    SEL_TREE *tree, double cost_est,
@@ -688,7 +688,7 @@ AccessPath *get_best_ror_intersect(THD *thd, const RANGE_OPT_PARAM *param,
                                    bool reuse_handler) {
   uint idx;
   Cost_estimate min_cost;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   DBUG_TRACE;
 
   bool use_cheapest_index_merge = false;

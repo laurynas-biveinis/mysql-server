@@ -231,7 +231,7 @@ int my_sql_parser_lex(void *yylval, void *yythd);
 #define CONTEXTUALIZE(x)                                \
   do                                                    \
   {                                                     \
-    std::remove_reference<decltype(*x)>::type::context_t pc(YYTHD, Select); \
+    std::remove_reference<decltype(*x)>::type::context_t pc(*YYTHD, Select); \
     if (YYTHD->is_error() ||                                            \
         (YYTHD->lex->will_contextualize && (x)->contextualize(&pc)))    \
       MYSQL_YYABORT;                                                    \
@@ -240,7 +240,7 @@ int my_sql_parser_lex(void *yylval, void *yythd);
 #define CONTEXTUALIZE_VIEW(x)                           \
   do                                                    \
   {                                                     \
-    std::remove_reference<decltype(*x)>::type::context_t pc(YYTHD, Select); \
+    std::remove_reference<decltype(*x)>::type::context_t pc(*YYTHD, Select); \
     if (YYTHD->is_error() ||                                            \
         (YYTHD->lex->will_contextualize && (x)->contextualize(&pc)))    \
       MYSQL_YYABORT;                                                    \
@@ -254,7 +254,7 @@ int my_sql_parser_lex(void *yylval, void *yythd);
 #define ITEMIZE(x, y)                                                   \
   do                                                                    \
   {                                                                     \
-    Parse_context pc(YYTHD, Select);                                    \
+    Parse_context pc(*YYTHD, Select);                                   \
     if (YYTHD->is_error() ||                                            \
         (YYTHD->lex->will_contextualize && (x)->itemize(&pc, (y))))     \
       MYSQL_YYABORT;                                                    \
@@ -422,11 +422,11 @@ Pos     Instruction
   @param thd thread handler
 */
 
-static void case_stmt_action_case(THD *thd)
+static void case_stmt_action_case(THD &thd)
 {
-  LEX *lex= thd->lex;
-  sp_head *sp= lex->sphead;
-  sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
+  LEX *const lex= thd.lex;
+  sp_head *const sp= lex->sphead;
+  sp_pcontext *const pctx= lex->get_sp_current_parsing_ctx();
 
   sp->m_parser_data.new_cont_backpatch();
 
@@ -445,13 +445,13 @@ static void case_stmt_action_case(THD *thd)
   @param lex the parser lex context
 */
 
-static bool case_stmt_action_then(THD *thd, LEX *lex)
+static bool case_stmt_action_then(THD &thd, LEX *lex)
 {
-  sp_head *sp= lex->sphead;
-  sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
+  sp_head *const sp= lex->sphead;
+  sp_pcontext *const pctx= lex->get_sp_current_parsing_ctx();
 
-  sp_instr_jump *i =
-    new (thd->mem_root) sp_instr_jump(sp->instructions(), pctx);
+  auto *const i =
+    new (thd.mem_root) sp_instr_jump(sp->instructions(), pctx);
 
   if (!i || sp->add_instr(thd, i))
     return true;
@@ -519,24 +519,21 @@ bool my_yyoverflow(short **a, YYSTYPE **b, YYLTYPE **c, ulong *yystacksize);
 #include "sql/parse_tree_nodes.h"
 #include "sql/parse_tree_partitions.h"
 
-void warn_about_deprecated_national(THD *thd)
-{
+void warn_about_deprecated_national(THD &thd) {
   if (native_strcasecmp(national_charset_info->csname, "utf8") == 0 ||
       native_strcasecmp(national_charset_info->csname, "utf8mb3") == 0)
     push_warning(thd, ER_DEPRECATED_NATIONAL);
 }
 
-void warn_about_deprecated_binary(THD *thd)
-{
-  push_deprecated_warn(thd, "BINARY as attribute of a type",
-  "a CHARACTER SET clause with _bin collation");
+void warn_about_deprecated_binary(THD &thd) {
+  push_deprecated_warn(&thd, "BINARY as attribute of a type",
+                       "a CHARACTER SET clause with _bin collation");
 }
 
 CHARSET_INFO *warn_on_deprecated_user_defined_collation(
-    THD *thd, const LEX_STRING collation_name) {
-  if (collation_name.length == 0)
-    return nullptr;
-  CHARSET_INFO *collation = mysqld_collation_get_by_name(collation_name.str);
+    THD &thd, const LEX_STRING collation_name) {
+  if (collation_name.length == 0) return nullptr;
+  auto *collation = mysqld_collation_get_by_name(collation_name.str);
   if (collation && !(collation->state & MY_CS_COMPILED)) {
     push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
@@ -3072,17 +3069,17 @@ source_def:
             }
             if (Lex->mi.heartbeat_period > replica_net_timeout)
             {
-              push_warning(YYTHD, Sql_condition::SL_WARNING,
+              push_warning(*YYTHD, Sql_condition::SL_WARNING,
                            ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX,
-                           ER_THD(YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
+                           ER_THD(*YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
             }
             if (Lex->mi.heartbeat_period < 0.001)
             {
               if (Lex->mi.heartbeat_period != 0.0)
               {
-                push_warning(YYTHD, Sql_condition::SL_WARNING,
+                push_warning(*YYTHD, Sql_condition::SL_WARNING,
                              ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MIN,
-                             ER_THD(YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MIN));
+                             ER_THD(*YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MIN));
                 Lex->mi.heartbeat_period= 0.0;
               }
               Lex->mi.heartbeat_opt=  LEX_SOURCE_INFO::LEX_MI_DISABLE;
@@ -3371,7 +3368,7 @@ create:
         | CREATE LOGFILE_SYM GROUP_SYM ident ADD lg_undofile
           opt_logfile_group_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -3391,7 +3388,7 @@ create:
         | CREATE TABLESPACE_SYM ident opt_ts_datafile_name
           opt_logfile_group_name opt_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -3410,7 +3407,7 @@ create:
         | CREATE UNDO_SYM TABLESPACE_SYM ident ADD ts_datafile
           opt_undo_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; // OOM
 
@@ -3603,7 +3600,7 @@ event_tail:
 
             lex->sql_command= SQLCOM_CREATE_EVENT;
             assert(lex->m_sql_cmd == nullptr);
-            lex->m_sql_cmd = make_create_event_sql_cmd(thd, $3);
+            lex->m_sql_cmd = make_create_event_sql_cmd(*thd, $3);
             if (lex->m_sql_cmd == nullptr) { YYABORT; }
           }
           ON_SYM SCHEDULE_SYM ev_schedule_time
@@ -3753,9 +3750,9 @@ ev_sql_stmt:
               MYSQL_YYABORT;
             }
 
-            sp_head *sp= sp_start_parsing(thd,
-                                          enum_sp_type::EVENT,
-                                          get_event_parse_data(lex)->identifier);
+            auto *sp= sp_start_parsing(*thd,
+                                       enum_sp_type::EVENT,
+                                       get_event_parse_data(lex)->identifier);
 
             if (!sp)
               MYSQL_YYABORT;
@@ -3771,12 +3768,12 @@ ev_sql_stmt:
               Set a body start to the end of the last preprocessed token
               before ev_sql_stmt:
             */
-            sp->set_body_start(thd, @0.cpp.end);
+            sp->set_body_start(*thd, @0.cpp.end);
           }
           ev_sql_stmt_inner
           {
-            THD *thd= YYTHD;
-            LEX *lex= thd->lex;
+            auto &thd = *YYTHD;
+            auto *const lex = thd.lex;
 
             sp_finish_parsing(thd);
 
@@ -3814,7 +3811,7 @@ sp_name:
             $$= new (YYMEM_ROOT) sp_name(to_lex_cstring($1), $3, true);
             if ($$ == nullptr)
               MYSQL_YYABORT;
-            $$->init_qname(YYTHD);
+            $$->init_qname(*YYTHD);
           }
         | ident
           {
@@ -3830,7 +3827,7 @@ sp_name:
             $$= new (YYMEM_ROOT) sp_name(db, $1, false);
             if ($$ == nullptr)
               MYSQL_YYABORT;
-            $$->init_qname(thd);
+            $$->init_qname(*thd);
           }
         ;
 
@@ -3982,12 +3979,12 @@ sp_fdparam:
               MYSQL_YYABORT;
             }
 
-            sp_variable *spvar= pctx->add_variable(thd,
+            sp_variable *spvar= pctx->add_variable(*thd,
                                                    $1,
                                                    field_type,
                                                    sp_variable::MODE_IN);
 
-            if (spvar->field_def.init(thd, "", field_type,
+            if (spvar->field_def.init(*thd, "", field_type,
                                       $2->get_length(), $2->get_dec(),
                                       $2->get_type_flags(),
                                       nullptr, nullptr, &NULL_CSTR, nullptr,
@@ -4000,7 +3997,7 @@ sp_fdparam:
               MYSQL_YYABORT;
             }
 
-            if (prepare_sp_create_field(thd,
+            if (prepare_sp_create_field(*thd,
                                         &spvar->field_def))
             {
               MYSQL_YYABORT;
@@ -4043,12 +4040,12 @@ sp_pdparam:
             if (merge_sp_var_charset_and_collation(cs, $4, &cs))
               MYSQL_YYABORT;
 
-            sp_variable *spvar= pctx->add_variable(thd,
+            sp_variable *spvar= pctx->add_variable(*thd,
                                                    $2,
                                                    field_type,
                                                    (sp_variable::enum_mode) $1);
 
-            if (spvar->field_def.init(thd, "", field_type,
+            if (spvar->field_def.init(*thd, "", field_type,
                                       $3->get_length(), $3->get_dec(),
                                       $3->get_type_flags(),
                                       nullptr, nullptr, &NULL_CSTR, nullptr,
@@ -4061,7 +4058,7 @@ sp_pdparam:
               MYSQL_YYABORT;
             }
 
-            if (prepare_sp_create_field(thd,
+            if (prepare_sp_create_field(*thd,
                                         &spvar->field_def))
             {
               MYSQL_YYABORT;
@@ -4128,7 +4125,7 @@ sp_decl:
             sp_head *sp= lex->sphead;
             sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
             lex= thd->lex;
 
             pctx->declare_var_boundary($2);
@@ -4150,7 +4147,7 @@ sp_decl:
               const char *expr_start_ptr= $5.expr_start;
               if (lex->is_metadata_used())
               {
-                dflt_value_query= make_string(thd, expr_start_ptr,
+                dflt_value_query= make_string(*thd, expr_start_ptr,
                                               @5.raw.end);
                 if (!dflt_value_query.str)
                   MYSQL_YYABORT;
@@ -4178,7 +4175,7 @@ sp_decl:
               spvar->type= var_type;
               spvar->default_value= dflt_value_item;
 
-              if (spvar->field_def.init(thd, "", var_type,
+              if (spvar->field_def.init(*thd, "", var_type,
                                         $3->get_length(), $3->get_dec(),
                                         $3->get_type_flags(),
                                         nullptr, nullptr, &NULL_CSTR, nullptr,
@@ -4191,7 +4188,7 @@ sp_decl:
                 MYSQL_YYABORT;
               }
 
-              if (prepare_sp_create_field(thd, &spvar->field_def))
+              if (prepare_sp_create_field(*thd, &spvar->field_def))
                 MYSQL_YYABORT;
 
               spvar->field_def.field_name= spvar->name.str;
@@ -4206,12 +4203,12 @@ sp_decl:
                                                      dflt_value_query,
                                                      (i == num_vars - 1));
 
-              if (!is || sp->add_instr(thd, is))
+              if (!is || sp->add_instr(*thd, is))
                 MYSQL_YYABORT;
             }
 
             pctx->declare_var_boundary(0);
-            if (sp->restore_lex(thd))
+            if (sp->restore_lex(*thd))
               MYSQL_YYABORT;
             $$.vars= $2;
             $$.conds= $$.hndlrs= $$.curs= 0;
@@ -4227,7 +4224,7 @@ sp_decl:
               my_error(ER_SP_DUP_COND, MYF(0), $2.str);
               MYSQL_YYABORT;
             }
-            if(pctx->add_condition(thd, $2, $5))
+            if(pctx->add_condition(*thd, $2, $5))
               MYSQL_YYABORT;
             lex->keep_diagnostics= DA_KEEP_DIAGNOSTICS; // DECLARE COND FOR
             $$.vars= $$.hndlrs= $$.curs= 0;
@@ -4242,17 +4239,17 @@ sp_decl:
             sp_pcontext *parent_pctx= lex->get_sp_current_parsing_ctx();
 
             sp_pcontext *handler_pctx=
-              parent_pctx->push_context(thd, sp_pcontext::HANDLER_SCOPE);
+              parent_pctx->push_context(*thd, sp_pcontext::HANDLER_SCOPE);
 
             sp_handler *h=
-              parent_pctx->add_handler(thd, (sp_handler::enum_type) $2);
+              parent_pctx->add_handler(*thd, (sp_handler::enum_type) $2);
 
             lex->set_sp_current_parsing_ctx(handler_pctx);
 
             sp_instr_hpush_jump *i=
               NEW_PTN sp_instr_hpush_jump(sp->instructions(), handler_pctx, h);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
 
             if ($2 == sp_handler::CONTINUE)
@@ -4267,7 +4264,7 @@ sp_decl:
             }
 
             if (sp->m_parser_data.add_backpatch_entry(
-                  i, handler_pctx->push_label(thd, EMPTY_CSTR, 0)))
+                  i, handler_pctx->push_label(*thd, EMPTY_CSTR, 0)))
             {
               MYSQL_YYABORT;
             }
@@ -4287,7 +4284,7 @@ sp_decl:
               sp_instr_hreturn *i=
                 NEW_PTN sp_instr_hreturn(sp->instructions(), pctx);
 
-              if (!i || sp->add_instr(thd, i))
+              if (!i || sp->add_instr(*thd, i))
                 MYSQL_YYABORT;
             }
             else
@@ -4296,7 +4293,7 @@ sp_decl:
                 NEW_PTN sp_instr_hreturn(sp->instructions(), pctx);
 
               if (i == nullptr ||
-                  sp->add_instr(thd, i) ||
+                  sp->add_instr(*thd, i) ||
                   sp->m_parser_data.add_backpatch_entry(i, pctx->last_label()))
                 MYSQL_YYABORT;
             }
@@ -4317,7 +4314,7 @@ sp_decl:
             LEX *lex= Lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
             sp->m_parser_data.set_current_stmt_start_ptr(@4.raw.end);
           }
           select_stmt   /*$6*/
@@ -4339,7 +4336,7 @@ sp_decl:
             cursor_lex->m_sql_cmd->set_as_part_of_sp();
             cursor_lex->sp_lex_in_use= true;
 
-            if (sp->restore_lex(thd))
+            if (sp->restore_lex(*thd))
               MYSQL_YYABORT;
 
             LEX *lex= Lex;
@@ -4359,7 +4356,7 @@ sp_decl:
             if (cursor_lex->is_metadata_used())
             {
               cursor_query=
-                make_string(thd,
+                make_string(*thd,
                             sp->m_parser_data.get_current_stmt_start_ptr(),
                             @6.raw.end);
 
@@ -4373,7 +4370,7 @@ sp_decl:
                                      pctx->current_cursor_count());
 
             if (i == nullptr ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 pctx->add_cursor($2))
             {
               MYSQL_YYABORT;
@@ -4710,7 +4707,7 @@ simple_target_specification:
 
             $$=
               create_item_for_sp_var(
-                thd, to_lex_cstring($1), nullptr,
+                *thd, to_lex_cstring($1), nullptr,
                 sp->m_parser_data.get_current_stmt_start_ptr(),
                 @1.raw.start,
                 @1.raw.end);
@@ -4808,7 +4805,7 @@ sp_decl_idents:
               MYSQL_YYABORT;
             }
 
-            pctx->add_variable(thd,
+            pctx->add_variable(*thd,
                                $1,
                                MYSQL_TYPE_DECIMAL,
                                sp_variable::MODE_IN);
@@ -4828,7 +4825,7 @@ sp_decl_idents:
               MYSQL_YYABORT;
             }
 
-            pctx->add_variable(thd,
+            pctx->add_variable(*thd,
                                $3,
                                MYSQL_TYPE_DECIMAL,
                                sp_variable::MODE_IN);
@@ -4882,7 +4879,7 @@ sp_proc_stmt_statement:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
             sp->m_parser_data.set_current_stmt_start_ptr(yylloc.raw.start);
           }
           simple_statement
@@ -4914,7 +4911,7 @@ sp_proc_stmt_statement:
               /* Extract the query statement from the tokenizer. */
 
               LEX_CSTRING query=
-                make_string(thd,
+                make_string(*thd,
                             sp->m_parser_data.get_current_stmt_start_ptr(),
                             @2.raw.end);
 
@@ -4926,11 +4923,11 @@ sp_proc_stmt_statement:
               sp_instr_stmt *i=
                 NEW_PTN sp_instr_stmt(sp->instructions(), lex, query);
 
-              if (!i || sp->add_instr(thd, i))
+              if (!i || sp->add_instr(*thd, i))
                 MYSQL_YYABORT;
             }
 
-            if (sp->restore_lex(thd))
+            if (sp->restore_lex(*thd))
               MYSQL_YYABORT;
           }
         ;
@@ -4942,7 +4939,7 @@ sp_proc_stmt_return:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr          /*$3*/
           {             /*$4*/
@@ -4960,7 +4957,7 @@ sp_proc_stmt_return:
 
             if (lex->is_metadata_used())
             {
-              expr_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              expr_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -4984,8 +4981,8 @@ sp_proc_stmt_return:
                                        sp->m_return_field_def.sql_type);
 
             if (i == nullptr ||
-                sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->add_instr(*thd, i) ||
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -4999,7 +4996,7 @@ sp_proc_stmt_unlabeled:
             sp_head *sp= lex->sphead;
             sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
 
-            pctx->push_label(thd,
+            pctx->push_label(*thd,
                              EMPTY_CSTR,
                              sp->instructions());
           }
@@ -5047,7 +5044,7 @@ sp_proc_stmt_leave:
             {
               sp_instr_hpop *hpop= NEW_PTN sp_instr_hpop(ip++, pctx);
 
-              if (!hpop || sp->add_instr(thd, hpop))
+              if (!hpop || sp->add_instr(*thd, hpop))
                 MYSQL_YYABORT;
             }
 
@@ -5057,7 +5054,7 @@ sp_proc_stmt_leave:
             {
               sp_instr_cpop *cpop= NEW_PTN sp_instr_cpop(ip++, pctx, n);
 
-              if (!cpop || sp->add_instr(thd, cpop))
+              if (!cpop || sp->add_instr(*thd, cpop))
                 MYSQL_YYABORT;
             }
 
@@ -5066,7 +5063,7 @@ sp_proc_stmt_leave:
             if (!i ||
                 /* Jumping forward */
                 sp->m_parser_data.add_backpatch_entry(i, lab) ||
-                sp->add_instr(thd, i))
+                sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         ;
@@ -5095,7 +5092,7 @@ sp_proc_stmt_iterate:
             {
               sp_instr_hpop *hpop= NEW_PTN sp_instr_hpop(ip++, pctx);
 
-              if (!hpop || sp->add_instr(thd, hpop))
+              if (!hpop || sp->add_instr(*thd, hpop))
                 MYSQL_YYABORT;
             }
 
@@ -5106,14 +5103,14 @@ sp_proc_stmt_iterate:
             {
               sp_instr_cpop *cpop= NEW_PTN sp_instr_cpop(ip++, pctx, n);
 
-              if (!cpop || sp->add_instr(thd, cpop))
+              if (!cpop || sp->add_instr(*thd, cpop))
                 MYSQL_YYABORT;
             }
 
             /* Jump back */
             sp_instr_jump *i= NEW_PTN sp_instr_jump(ip, pctx, lab->ip);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         ;
@@ -5136,7 +5133,7 @@ sp_proc_stmt_open:
             sp_instr_copen *i= NEW_PTN sp_instr_copen(sp->instructions(), pctx,
                                                       offset);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         ;
@@ -5159,7 +5156,7 @@ sp_proc_stmt_fetch:
             sp_instr_cfetch *i= NEW_PTN sp_instr_cfetch(sp->instructions(),
                                                         pctx, offset);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
           sp_fetch_list
@@ -5184,7 +5181,7 @@ sp_proc_stmt_close:
             sp_instr_cclose *i=
               NEW_PTN sp_instr_cclose(sp->instructions(), pctx, offset);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         ;
@@ -5240,7 +5237,7 @@ sp_if:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                  /*$2*/
           {                     /*$3*/
@@ -5258,7 +5255,7 @@ sp_if:
 
             if (lex->is_metadata_used())
             {
-              expr_query= make_string(thd, expr_start_ptr, @2.raw.end);
+              expr_query= make_string(*thd, expr_start_ptr, @2.raw.end);
               if (!expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5271,10 +5268,10 @@ sp_if:
 
             if (i == nullptr ||
                 sp->m_parser_data.add_backpatch_entry(
-                  i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
+                  i, pctx->push_label(*thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->add_instr(*thd, i) ||
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5289,14 +5286,14 @@ sp_if:
 
             sp_instr_jump *i = NEW_PTN sp_instr_jump(sp->instructions(), pctx);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
 
             sp->m_parser_data.do_backpatch(pctx->pop_label(),
                                            sp->instructions());
 
             sp->m_parser_data.add_backpatch_entry(
-              i, pctx->push_label(thd, EMPTY_CSTR, 0));
+              i, pctx->push_label(*thd, EMPTY_CSTR, 0));
           }
           sp_elseifs            /*$7*/
           {                     /*$8*/
@@ -5327,9 +5324,9 @@ simple_case_stmt:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            case_stmt_action_case(thd);
+            case_stmt_action_case(*thd);
 
-            sp->reset_lex(thd); /* For CASE-expr $3 */
+            sp->reset_lex(*thd); /* For CASE-expr $3 */
           }
           expr                          /*$3*/
           {                             /*$4*/
@@ -5346,7 +5343,7 @@ simple_case_stmt:
 
             if (lex->is_metadata_used())
             {
-              case_expr_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              case_expr_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!case_expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5367,8 +5364,8 @@ simple_case_stmt:
 
             if (i == nullptr ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->add_instr(*thd, i) ||
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5385,7 +5382,7 @@ simple_case_stmt:
 searched_case_stmt:
           CASE_SYM
           {
-            case_stmt_action_case(YYTHD);
+            case_stmt_action_case(*YYTHD);
           }
           searched_when_clause_list
           else_clause_opt
@@ -5413,7 +5410,7 @@ simple_when_clause:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                          /*$3*/
           {                             /*$4*/
@@ -5433,7 +5430,7 @@ simple_when_clause:
 
             if (lex->is_metadata_used())
             {
-              when_expr_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              when_expr_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!when_expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5446,12 +5443,12 @@ simple_when_clause:
                                               $3, when_expr_query);
 
             if (i == nullptr ||
-                i->on_after_expr_parsing(thd) ||
+                i->on_after_expr_parsing(*thd) ||
                 sp->m_parser_data.add_backpatch_entry(
-                  i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
+                  i, pctx->push_label(*thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->add_instr(*thd, i) ||
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5459,7 +5456,7 @@ simple_when_clause:
           THEN_SYM                      /*$5*/
           sp_proc_stmts1                /*$6*/
           {                             /*$7*/
-            if (case_stmt_action_then(YYTHD, Lex))
+            if (case_stmt_action_then(*YYTHD, Lex))
               MYSQL_YYABORT;
           }
         ;
@@ -5471,7 +5468,7 @@ searched_when_clause:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                          /*$3*/
           {                             /*$4*/
@@ -5489,7 +5486,7 @@ searched_when_clause:
 
             if (lex->is_metadata_used())
             {
-              when_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              when_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!when_query.str)
                 MYSQL_YYABORT;
             }
@@ -5502,10 +5499,10 @@ searched_when_clause:
 
             if (i == nullptr ||
                 sp->m_parser_data.add_backpatch_entry(
-                  i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
+                  i, pctx->push_label(*thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->add_instr(*thd, i) ||
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5513,7 +5510,7 @@ searched_when_clause:
           THEN_SYM                      /*$6*/
           sp_proc_stmts1                /*$7*/
           {                             /*$8*/
-            if (case_stmt_action_then(YYTHD, Lex))
+            if (case_stmt_action_then(*YYTHD, Lex))
               MYSQL_YYABORT;
           }
         ;
@@ -5530,7 +5527,7 @@ else_clause_opt:
               NEW_PTN
                 sp_instr_error(sp->instructions(), pctx, ER_SP_CASE_NOT_FOUND);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         | ELSE sp_proc_stmts1
@@ -5551,7 +5548,7 @@ sp_labeled_control:
             }
             else
             {
-              lab= pctx->push_label(YYTHD, $1, sp->instructions());
+              lab= pctx->push_label(*YYTHD, $1, sp->instructions());
               lab->type= sp_label::ITERATION;
             }
           }
@@ -5593,7 +5590,7 @@ sp_labeled_block:
               MYSQL_YYABORT;
             }
 
-            lab= pctx->push_label(YYTHD, $1, sp->instructions());
+            lab= pctx->push_label(*YYTHD, $1, sp->instructions());
             lab->type= sp_label::BEGIN;
           }
           sp_block_content sp_opt_label
@@ -5620,7 +5617,7 @@ sp_unlabeled_block:
             sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
 
             sp_label *lab=
-              pctx->push_label(YYTHD, EMPTY_CSTR, sp->instructions());
+              pctx->push_label(*YYTHD, EMPTY_CSTR, sp->instructions());
 
             lab->type= sp_label::BEGIN;
           }
@@ -5641,7 +5638,7 @@ sp_block_content:
             sp_pcontext *parent_pctx= lex->get_sp_current_parsing_ctx();
 
             sp_pcontext *child_pctx=
-              parent_pctx->push_context(thd, sp_pcontext::REGULAR_SCOPE);
+              parent_pctx->push_context(*thd, sp_pcontext::REGULAR_SCOPE);
 
             lex->set_sp_current_parsing_ctx(child_pctx);
           }
@@ -5662,7 +5659,7 @@ sp_block_content:
             {
               sp_instr *i= NEW_PTN sp_instr_hpop(sp->instructions(), pctx);
 
-              if (!i || sp->add_instr(thd, i))
+              if (!i || sp->add_instr(*thd, i))
                 MYSQL_YYABORT;
             }
 
@@ -5671,7 +5668,7 @@ sp_block_content:
               sp_instr *i= NEW_PTN sp_instr_cpop(sp->instructions(), pctx,
                                                  $3.curs);
 
-              if (!i || sp->add_instr(thd, i))
+              if (!i || sp->add_instr(*thd, i))
                 MYSQL_YYABORT;
             }
 
@@ -5691,7 +5688,7 @@ sp_unlabeled_control:
             sp_instr_jump *i= NEW_PTN sp_instr_jump(sp->instructions(), pctx,
                                                     pctx->last_label()->ip);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         | WHILE_SYM                     /*$1*/
@@ -5700,7 +5697,7 @@ sp_unlabeled_control:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                          /*$3*/
           {                             /*$4*/
@@ -5718,7 +5715,7 @@ sp_unlabeled_control:
 
             if (lex->is_metadata_used())
             {
-              expr_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              expr_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5734,8 +5731,8 @@ sp_unlabeled_control:
                 sp->m_parser_data.add_backpatch_entry(i, pctx->last_label()) ||
                 sp->m_parser_data.new_cont_backpatch() ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->add_instr(*thd, i) ||
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5753,7 +5750,7 @@ sp_unlabeled_control:
             sp_instr_jump *i= NEW_PTN sp_instr_jump(sp->instructions(), pctx,
                                                     pctx->last_label()->ip);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
 
             sp->m_parser_data.do_cont_backpatch(sp->instructions());
@@ -5766,7 +5763,7 @@ sp_unlabeled_control:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                          /*$5*/
           {                             /*$6*/
@@ -5785,7 +5782,7 @@ sp_unlabeled_control:
 
             if (lex->is_metadata_used())
             {
-              expr_query= make_string(thd, expr_start_ptr, @5.raw.end);
+              expr_query= make_string(*thd, expr_start_ptr, @5.raw.end);
               if (!expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5797,8 +5794,8 @@ sp_unlabeled_control:
                                            pctx->last_label()->ip);
 
             if (i == nullptr ||
-                sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->add_instr(*thd, i) ||
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -6869,7 +6866,7 @@ external_files:
           }
         | file_attributes
           {
-            $$ = NEW_PTN PT_external_file_list(YYTHD);
+            $$ = NEW_PTN PT_external_file_list(*YYTHD);
             if ($$ == nullptr || $$->push_back($1))
               MYSQL_YYABORT;
           }
@@ -7126,15 +7123,15 @@ opt_stored_attribute:
 type:
           int_type opt_field_length field_options
           {
-            $$= NEW_PTN PT_numeric_type(@$, YYTHD, $1, $2, $3);
+            $$= NEW_PTN PT_numeric_type(@$, *YYTHD, $1, $2, $3);
           }
         | real_type opt_precision field_options
           {
-            $$= NEW_PTN PT_numeric_type(@$, YYTHD, $1, $2.length, $2.dec, $3);
+            $$= NEW_PTN PT_numeric_type(@$, *YYTHD, $1, $2.length, $2.dec, $3);
           }
         | numeric_type float_options field_options
           {
-            $$= NEW_PTN PT_numeric_type(@$, YYTHD, $1, $2.length, $2.dec, $3);
+            $$= NEW_PTN PT_numeric_type(@$, *YYTHD, $1, $2.length, $2.dec, $3);
           }
         | BIT_SYM %prec KEYWORD_USED_AS_KEYWORD
           {
@@ -7169,7 +7166,7 @@ type:
             if (cs == nullptr)
               MYSQL_YYABORT;
             $$= NEW_PTN PT_char_type(@$, Char_type::CHAR, $2, cs);
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | nchar opt_bin_mod
           {
@@ -7178,7 +7175,7 @@ type:
             if (cs == nullptr)
               MYSQL_YYABORT;
             $$= NEW_PTN PT_char_type(@$, Char_type::CHAR, cs);
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | BINARY_SYM field_length
           {
@@ -7200,7 +7197,7 @@ type:
             if (cs == nullptr)
               MYSQL_YYABORT;
             $$= NEW_PTN PT_char_type(@$, Char_type::VARCHAR, $2, cs);
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | VARBINARY_SYM field_length
           {
@@ -7226,9 +7223,9 @@ type:
             }
             if ($3 == UNSIGNED_FLAG)
             {
-              push_warning(YYTHD, Sql_condition::SL_WARNING,
+              push_warning(*YYTHD, Sql_condition::SL_WARNING,
                            ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                           ER_THD(YYTHD, ER_WARN_DEPRECATED_YEAR_UNSIGNED));
+                           ER_THD(*YYTHD, ER_WARN_DEPRECATED_YEAR_UNSIGNED));
             }
             // We can ignore field length and UNSIGNED/ZEROFILL attributes here.
             $$= NEW_PTN PT_year_type(@$);
@@ -7454,9 +7451,9 @@ field_option:
         | UNSIGNED_SYM { $$ = UNSIGNED_FLAG; }
         | ZEROFILL_SYM {
             $$ = ZEROFILL_FLAG;
-            push_warning(YYTHD, Sql_condition::SL_WARNING,
+            push_warning(*YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                         ER_THD(YYTHD, ER_WARN_DEPRECATED_ZEROFILL));
+                         ER_THD(*YYTHD, ER_WARN_DEPRECATED_ZEROFILL));
           }
         ;
 
@@ -7723,13 +7720,13 @@ ascii:
           $$= &my_charset_latin1;
         }
         | BINARY_SYM ASCII_SYM {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             push_deprecated_warn(YYTHD, "ASCII", "CHARACTER SET charset_name");
             $$= &my_charset_latin1_bin;
         }
         | ASCII_SYM BINARY_SYM {
             push_deprecated_warn(YYTHD, "ASCII", "CHARACTER SET charset_name");
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             $$= &my_charset_latin1_bin;
         }
         ;
@@ -7747,13 +7744,13 @@ unicode:
         | UNICODE_SYM BINARY_SYM
           {
             push_deprecated_warn(YYTHD, "UNICODE", "CHARACTER SET charset_name");
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             if (!($$= mysqld_collation_get_by_name("ucs2_bin")))
               MYSQL_YYABORT;
           }
         | BINARY_SYM UNICODE_SYM
           {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             push_deprecated_warn(YYTHD, "UNICODE", "CHARACTER SET charset_name");
             if (!($$= mysqld_collation_get_by_name("ucs2_bin")))
               my_error(ER_UNKNOWN_COLLATION, MYF(0), "ucs2_bin");
@@ -7790,13 +7787,13 @@ opt_charset_with_opt_binary:
           }
         | BINARY_SYM
           {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             $$.charset= nullptr;
             $$.force_binary= true;
           }
         | BINARY_SYM character_set charset_name
           {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             $$.charset= get_bin_collation($3);
             if ($$.charset == nullptr)
               MYSQL_YYABORT;
@@ -7807,7 +7804,7 @@ opt_charset_with_opt_binary:
 opt_bin_mod:
           %empty { $$= false; }
         | BINARY_SYM {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             $$= true;
           }
         ;
@@ -8267,7 +8264,7 @@ alter_library_stmt:
 
             lex->sql_command= SQLCOM_ALTER_LIBRARY;
             lex->spname= $3;
-            $$ = NEW_PTN PT_alter_library_stmt(@$, YYTHD, $3, $5);
+            $$ = NEW_PTN PT_alter_library_stmt(@$, *YYTHD, $3, $5);
           }
         ;
 
@@ -8322,7 +8319,7 @@ alter_event_stmt:
             */
 
             Lex->sql_command= SQLCOM_ALTER_EVENT;
-            Lex->m_sql_cmd = make_alter_event_sql_cmd(YYTHD, $4);
+            Lex->m_sql_cmd = make_alter_event_sql_cmd(*YYTHD, $4);
             if (Lex->m_sql_cmd == nullptr) { YYABORT; }
           }
           ev_alter_on_schedule_completion
@@ -8355,7 +8352,7 @@ alter_logfile_stmt:
           ALTER LOGFILE_SYM GROUP_SYM ident ADD lg_undofile
           opt_alter_logfile_group_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -8377,7 +8374,7 @@ alter_tablespace_stmt:
           ALTER TABLESPACE_SYM ident ADD ts_datafile
           opt_alter_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -8396,7 +8393,7 @@ alter_tablespace_stmt:
         | ALTER TABLESPACE_SYM ident DROP ts_datafile
           opt_alter_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -8423,7 +8420,7 @@ alter_tablespace_stmt:
           }
         | ALTER TABLESPACE_SYM ident alter_tablespace_option_list
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; // OOM
 
@@ -8446,7 +8443,7 @@ alter_undo_tablespace_stmt:
           ALTER UNDO_SYM TABLESPACE_SYM ident SET_SYM undo_tablespace_state
           opt_undo_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; // OOM
 
@@ -8788,7 +8785,7 @@ user_func:
           {
             /* empty LEX_USER means current_user */
             LEX_USER *curr_user;
-            if (!(curr_user= LEX_USER::alloc(YYTHD)))
+            if (!(curr_user= LEX_USER::alloc(*YYTHD)))
               MYSQL_YYABORT;
 
             Lex->users_list.push_back(curr_user);
@@ -9616,7 +9613,7 @@ checksum:
             lex->sql_command = SQLCOM_CHECKSUM;
             /* Will be overriden during execution. */
             YYPS->m_lock_type= TL_UNLOCK;
-            if (Select->add_tables(YYTHD, $3, TL_OPTION_UPDATING,
+            if (Select->add_tables(*YYTHD, $3, TL_OPTION_UPDATING,
                                    YYPS->m_lock_type, YYPS->m_mdl_type))
               MYSQL_YYABORT;
             Lex->check_opt.flags= $4;
@@ -9836,9 +9833,9 @@ table_to_table:
           {
             LEX *lex=Lex;
             Query_block *sl= Select;
-            if (!sl->add_table_to_list(lex->thd, $1,nullptr,TL_OPTION_UPDATING,
+            if (!sl->add_table_to_list(*lex->thd, $1,nullptr,TL_OPTION_UPDATING,
                                        TL_IGNORE, MDL_EXCLUSIVE) ||
-                !sl->add_table_to_list(lex->thd, $3,nullptr,TL_OPTION_UPDATING,
+                !sl->add_table_to_list(*lex->thd, $3,nullptr,TL_OPTION_UPDATING,
                                        TL_IGNORE, MDL_EXCLUSIVE))
               MYSQL_YYABORT;
           }
@@ -10627,7 +10624,7 @@ simple_expr:
         | simple_expr COLLATE_SYM ident_or_text %prec NEG
           {
             CHARSET_INFO *collation=
-              warn_on_deprecated_user_defined_collation(YYTHD, $3);
+              warn_on_deprecated_user_defined_collation(*YYTHD, $3);
             if (collation != nullptr)
               $$= NEW_PTN
                 Item_func_set_collation(@$, $1,
@@ -10694,13 +10691,13 @@ simple_expr:
         | BINARY_SYM simple_expr %prec NEG
           {
             push_deprecated_warn(YYTHD, "BINARY expr", "CAST");
-            $$= create_func_cast(YYTHD, @$, $2, ITEM_CAST_CHAR, &my_charset_bin);
+            $$= create_func_cast(*YYTHD, @$, $2, ITEM_CAST_CHAR, &my_charset_bin);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
         | CAST_SYM '(' expr AS cast_type opt_array_cast ')'
           {
-            $$= create_func_cast(YYTHD, @$, $3, $5, $6);
+            $$= create_func_cast(*YYTHD, @$, $3, $5, $6);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
@@ -10715,7 +10712,7 @@ simple_expr:
             Cast_type cast_type{ITEM_CAST_DATETIME, nullptr, nullptr, $11};
             auto datetime_factor =
                 NEW_PTN Item_func_at_time_zone(@3, $3, $8.str, $7);
-            $$ = create_func_cast(YYTHD, @$, datetime_factor, cast_type, false);
+            $$ = create_func_cast(*YYTHD, @$, datetime_factor, cast_type, false);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
@@ -10725,7 +10722,7 @@ simple_expr:
           }
         | CONVERT_SYM '(' expr ',' cast_type ')'
           {
-            $$= create_func_cast(YYTHD, @$, $3, $5, false);
+            $$= create_func_cast(*YYTHD, @$, $3, $5, false);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
@@ -10751,14 +10748,14 @@ simple_expr:
             Item_string *path=
               NEW_PTN Item_string(@3, $3.str, $3.length,
                                   YYTHD->variables.collation_connection);
-            $$= NEW_PTN Item_func_json_extract(YYTHD, @$, $1, path);
+            $$= NEW_PTN Item_func_json_extract(*YYTHD, @$, $1, path);
           }
          | simple_ident JSON_UNQUOTED_SEPARATOR_SYM TEXT_STRING_literal
           {
             Item_string *path=
               NEW_PTN Item_string(@3, $3.str, $3.length,
                                   YYTHD->variables.collation_connection);
-            Item *extr= NEW_PTN Item_func_json_extract(YYTHD, @$, $1, path);
+            Item *extr= NEW_PTN Item_func_json_extract(*YYTHD, @$, $1, path);
             $$= NEW_PTN Item_func_json_unquote(@$, extr);
           }
         ;
@@ -10834,14 +10831,14 @@ function_call_keyword:
               MYSQL_YYABORT;
             }
 
-            $$= NEW_PTN Item_func_json_duality_object(thd, @$, $3, $4);
+            $$= NEW_PTN Item_func_json_duality_object(*thd, @$, $3, $4);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
         | JSON_VALUE_SYM '(' simple_expr ',' text_literal
           opt_returning_type opt_on_empty_or_error ')'
           {
-            $$= create_func_json_value(YYTHD, @3, $3, $5, $6,
+            $$= create_func_json_value(*YYTHD, @3, $3, $5, $6,
                                        $7.empty.type, $7.empty.default_string,
                                        $7.error.type, $7.error.default_string);
           }
@@ -10963,7 +10960,7 @@ jdv_table_tags:
 jdv_name_value_list:
         jdv_name_value
         {
-          $$= NEW_PTN PT_jdv_name_value_list(@$, YYTHD);
+          $$= NEW_PTN PT_jdv_name_value_list(@$, *YYTHD);
           if ($$ == nullptr || $$->push_back($1))
             MYSQL_YYABORT;
         }
@@ -11836,9 +11833,9 @@ grouping_operation:
 in_expression_user_variable_assignment:
           '@' ident_or_text SET_VAR expr
           {
-            push_warning(YYTHD, Sql_condition::SL_WARNING,
+            push_warning(*YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX,
-                         ER_THD(YYTHD, ER_WARN_DEPRECATED_USER_SET_EXPR));
+                         ER_THD(*YYTHD, ER_WARN_DEPRECATED_USER_SET_EXPR));
             $$ = NEW_PTN PTI_variable_aux_set_var(@$, $2, $4);
           }
         ;
@@ -11933,7 +11930,7 @@ cast_type:
             $$.charset= national_charset_info;
             $$.length= $2;
             $$.dec= nullptr;
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | SIGNED_SYM
           {
@@ -12386,7 +12383,7 @@ derived_table:
             */
             if ($2.str == nullptr)
               my_message(ER_DERIVED_MUST_HAVE_ALIAS,
-                         ER_THD(YYTHD, ER_DERIVED_MUST_HAVE_ALIAS), MYF(0));
+                         ER_THD(*YYTHD, ER_DERIVED_MUST_HAVE_ALIAS), MYF(0));
 
             $$= NEW_PTN PT_derived_table(@$, false, $1, $2, &$3);
           }
@@ -12394,7 +12391,7 @@ derived_table:
           {
             if ($3.str == nullptr)
               my_message(ER_DERIVED_MUST_HAVE_ALIAS,
-                         ER_THD(YYTHD, ER_DERIVED_MUST_HAVE_ALIAS), MYF(0));
+                         ER_THD(*YYTHD, ER_DERIVED_MUST_HAVE_ALIAS), MYF(0));
 
             $$= NEW_PTN PT_derived_table(@$, true, $2, $3, &$4);
           }
@@ -12408,7 +12405,7 @@ table_function:
             if ($8 == NULL_CSTR)
             {
               my_message(ER_TF_MUST_HAVE_ALIAS,
-                         ER_THD(YYTHD, ER_TF_MUST_HAVE_ALIAS), MYF(0));
+                         ER_THD(*YYTHD, ER_TF_MUST_HAVE_ALIAS), MYF(0));
               MYSQL_YYABORT;
             }
 
@@ -12502,8 +12499,8 @@ opt_on_empty_or_error_json_table:
         | on_error on_empty
           {
             push_warning(
-              YYTHD, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
-              ER_THD(YYTHD, ER_WARN_DEPRECATED_JSON_TABLE_ON_ERROR_ON_EMPTY));
+              *YYTHD, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
+              ER_THD(*YYTHD, ER_WARN_DEPRECATED_JSON_TABLE_ON_ERROR_ON_EMPTY));
             $$.error = $1;
             $$.empty = $2;
           }
@@ -13237,7 +13234,7 @@ drop_table_stmt:
             lex->drop_if_exists= $4;
             YYPS->m_lock_type= TL_UNLOCK;
             YYPS->m_mdl_type= MDL_EXCLUSIVE;
-            if (Select->add_tables(YYTHD, $5, TL_OPTION_UPDATING,
+            if (Select->add_tables(*YYTHD, $5, TL_OPTION_UPDATING,
                                    YYPS->m_lock_type, YYPS->m_mdl_type))
               MYSQL_YYABORT;
 
@@ -13288,7 +13285,7 @@ drop_function_stmt:
             spname= new (YYMEM_ROOT) sp_name(to_lex_cstring($4), $6, true);
             if (spname == nullptr)
               MYSQL_YYABORT;
-            spname->init_qname(thd);
+            spname->init_qname(*thd);
             lex->spname= spname;
             MAKE_CMD_DDL_DUMMY();
           }
@@ -13321,7 +13318,7 @@ drop_function_stmt:
             spname= new (YYMEM_ROOT) sp_name(to_lex_cstring(db), $4, false);
             if (spname == nullptr)
               MYSQL_YYABORT;
-            spname->init_qname(thd);
+            spname->init_qname(*thd);
             lex->spname= spname;
             MAKE_CMD_DDL_DUMMY();
           }
@@ -13370,7 +13367,7 @@ drop_view_stmt:
             lex->drop_if_exists= $3;
             YYPS->m_lock_type= TL_UNLOCK;
             YYPS->m_mdl_type= MDL_EXCLUSIVE;
-            if (Select->add_tables(YYTHD, $4, TL_OPTION_UPDATING,
+            if (Select->add_tables(*YYTHD, $4, TL_OPTION_UPDATING,
                                    YYPS->m_lock_type, YYPS->m_mdl_type))
               MYSQL_YYABORT;
             MAKE_CMD_DDL_DUMMY();
@@ -13382,7 +13379,7 @@ drop_event_stmt:
           {
             Lex->drop_if_exists= $3;
             Lex->sql_command = SQLCOM_DROP_EVENT;
-            Lex->m_sql_cmd = make_drop_event_sql_cmd(YYTHD, $4);
+            Lex->m_sql_cmd = make_drop_event_sql_cmd(*YYTHD, $4);
             if (Lex->m_sql_cmd == nullptr) { YYABORT; }
           }
         ;
@@ -13401,7 +13398,7 @@ drop_trigger_stmt:
 drop_tablespace_stmt:
           DROP TABLESPACE_SYM ident opt_drop_ts_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -13421,7 +13418,7 @@ drop_tablespace_stmt:
 drop_undo_tablespace_stmt:
           DROP UNDO_SYM TABLESPACE_SYM ident opt_undo_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; // OOM
 
@@ -13443,7 +13440,7 @@ drop_undo_tablespace_stmt:
 drop_logfile_stmt:
           DROP LOGFILE_SYM GROUP_SYM ident opt_drop_ts_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -13675,9 +13672,9 @@ insert_lock_option:
         {
           $$= TL_WRITE_CONCURRENT_DEFAULT;
 
-          push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
+          push_warning_printf(*YYTHD, Sql_condition::SL_WARNING,
                               ER_WARN_LEGACY_SYNTAX_CONVERTED,
-                              ER_THD(YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
+                              ER_THD(*YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
                               "INSERT DELAYED", "INSERT");
         }
         | HIGH_PRIORITY { $$= TL_WRITE; }
@@ -13689,9 +13686,9 @@ replace_lock_option:
         {
           $$= TL_WRITE_DEFAULT;
 
-          push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
+          push_warning_printf(*YYTHD, Sql_condition::SL_WARNING,
                               ER_WARN_LEGACY_SYNTAX_CONVERTED,
-                              ER_THD(YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
+                              ER_THD(*YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
                               "REPLACE DELAYED", "REPLACE");
         }
         ;
@@ -14215,9 +14212,9 @@ show_errors_stmt:
 show_profiles_stmt:
           SHOW PROFILES_SYM
           {
-            push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
+            push_warning_printf(*YYTHD, Sql_condition::SL_WARNING,
                                 ER_WARN_DEPRECATED_SYNTAX,
-                                ER_THD(YYTHD, ER_WARN_DEPRECATED_SYNTAX),
+                                ER_THD(*YYTHD, ER_WARN_DEPRECATED_SYNTAX),
                                 "SHOW PROFILES", "Performance Schema");
             $$ = NEW_PTN PT_show_profiles(@$);
           }
@@ -14658,7 +14655,7 @@ flush_options:
             */
             YYPS->m_lock_type= TL_READ_NO_INSERT;
             YYPS->m_mdl_type= MDL_SHARED_HIGH_PRIO;
-            if (Select->add_tables(YYTHD, $2, TL_OPTION_UPDATING,
+            if (Select->add_tables(*YYTHD, $2, TL_OPTION_UPDATING,
                                    YYPS->m_lock_type, YYPS->m_mdl_type))
               MYSQL_YYABORT;
           }
@@ -15254,7 +15251,7 @@ text_literal:
           {
             $$= NEW_PTN PTI_text_literal_nchar_string(@$,
                 YYTHD->m_parser_state->m_lip.text_string_is_7bit(), $1);
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | UNDERSCORE_CHARSET TEXT_STRING
           {
@@ -15750,12 +15747,12 @@ role_ident_or_text:
 user_ident_or_text:
           ident_or_text
           {
-            if (!($$= LEX_USER::alloc(YYTHD, &$1, nullptr)))
+            if (!($$= LEX_USER::alloc(*YYTHD, &$1, nullptr)))
               MYSQL_YYABORT;
           }
         | ident_or_text '@' ident_or_text
           {
-            if (!($$= LEX_USER::alloc(YYTHD, &$1, &$3)))
+            if (!($$= LEX_USER::alloc(*YYTHD, &$1, &$3)))
               MYSQL_YYABORT;
           }
         ;
@@ -15767,7 +15764,7 @@ user:
           }
         | CURRENT_USER optional_braces
           {
-            if (!($$= LEX_USER::alloc(YYTHD)))
+            if (!($$= LEX_USER::alloc(*YYTHD)))
               MYSQL_YYABORT;
             /*
               empty LEX_USER means current_user and
@@ -15780,12 +15777,12 @@ user:
 role:
           role_ident_or_text
           {
-            if (!($$= LEX_USER::alloc(YYTHD, &$1, nullptr)))
+            if (!($$= LEX_USER::alloc(*YYTHD, &$1, nullptr)))
               MYSQL_YYABORT;
           }
         | role_ident_or_text '@' ident_or_text
           {
-            if (!($$= LEX_USER::alloc(YYTHD, &$1, &$3)))
+            if (!($$= LEX_USER::alloc(*YYTHD, &$1, &$3)))
               MYSQL_YYABORT;
           }
         ;
@@ -16035,9 +16032,9 @@ ident_keywords_unambiguous:
         | FULL
           {
             THD *thd= YYTHD;
-            push_warning_printf(thd, Sql_condition::SL_WARNING,
+            push_warning_printf(*thd, Sql_condition::SL_WARNING,
                                 ER_WARN_DEPRECATED_IDENT,
-                                ER_THD(thd, ER_WARN_DEPRECATED_IDENT), "FULL");
+                                ER_THD(*thd, ER_WARN_DEPRECATED_IDENT), "FULL");
           }
         | GENERAL
         | GENERATE_SYM
@@ -16813,7 +16810,7 @@ table_lock:
               mdl_lock_type= MDL_SHARED_READ_ONLY;
             }
 
-            if (!Select->add_table_to_list(YYTHD, $1, $2.str, 0, lock_type,
+            if (!Select->add_table_to_list(*YYTHD, $1, $2.str, 0, lock_type,
                                            mdl_lock_type))
               MYSQL_YYABORT;
           }
@@ -17020,7 +17017,7 @@ revoke:
             LEX *lex= Lex;
             lex->grant_if_exists = $2;
             Lex->ignore_unknown_user = $9;
-            if (apply_privileges(YYTHD, *$3))
+            if (apply_privileges(*YYTHD, *$3))
               MYSQL_YYABORT;
             lex->sql_command= (lex->grant == GLOBAL_ACLS) ? SQLCOM_REVOKE_ALL
                                                           : SQLCOM_REVOKE;
@@ -17087,7 +17084,7 @@ grant:
           {
             LEX *lex= Lex;
             lex->sql_command= SQLCOM_GRANT;
-            if (apply_privileges(YYTHD, *$2))
+            if (apply_privileges(*YYTHD, *$2))
               MYSQL_YYABORT;
 
             if ($4 != Acl_type::TABLE && !lex->columns.is_empty())
@@ -17214,7 +17211,7 @@ role_or_privilege:
               /*
                  An explicit request was made for the SUPER priv id
               */
-              push_warning(Lex->thd, Sql_condition::SL_WARNING,
+              push_warning(*Lex->thd, Sql_condition::SL_WARNING,
                            ER_WARN_DEPRECATED_SYNTAX,
                            "The SUPER privilege identifier is deprecated");
             }
@@ -17342,7 +17339,7 @@ grant_ident:
             if (tmp == nullptr)
               MYSQL_YYABORT;
             LEX *lex=Lex;
-            if (!lex->current_query_block()->add_table_to_list(lex->thd, tmp, nullptr,
+            if (!lex->current_query_block()->add_table_to_list(*lex->thd, tmp, nullptr,
                                                         TL_OPTION_UPDATING))
               MYSQL_YYABORT;
             if (lex->grant == GLOBAL_ACLS)
@@ -17356,7 +17353,7 @@ grant_ident:
             if (tmp == nullptr)
               MYSQL_YYABORT;
             LEX *lex=Lex;
-            if (!lex->current_query_block()->add_table_to_list(lex->thd, tmp, nullptr,
+            if (!lex->current_query_block()->add_table_to_list(*lex->thd, tmp, nullptr,
                                                         TL_OPTION_UPDATING))
               MYSQL_YYABORT;
             if (lex->grant == GLOBAL_ACLS)
@@ -17989,9 +17986,9 @@ query_spec_option:
         | SQL_BIG_RESULT      { $$= SELECT_BIG_RESULT; }
         | SQL_BUFFER_RESULT   { $$= OPTION_BUFFER_RESULT; }
         | SQL_CALC_FOUND_ROWS {
-            push_warning(YYTHD, Sql_condition::SL_WARNING,
+            push_warning(*YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX,
-                         ER_THD(YYTHD, ER_WARN_DEPRECATED_SQL_CALC_FOUND_ROWS));
+                         ER_THD(*YYTHD, ER_WARN_DEPRECATED_SQL_CALC_FOUND_ROWS));
             $$= OPTION_FOUND_ROWS;
           }
         | ALL                 { $$= SELECT_ALL; }
@@ -18067,7 +18064,7 @@ no_definer:
 definer:
           DEFINER_SYM EQ user
           {
-            YYTHD->lex->definer= get_current_user(YYTHD, $3);
+            YYTHD->lex->definer= get_current_user(*YYTHD, $3);
           }
         ;
 
@@ -18169,7 +18166,7 @@ view_tail:
               lex->create_info->options= HA_LEX_CREATE_IF_NOT_EXISTS;
             }
             /* first table in list is target VIEW name */
-            if (!lex->query_block->add_table_to_list(thd, $5, nullptr,
+            if (!lex->query_block->add_table_to_list(*thd, $5, nullptr,
                                                     TL_OPTION_UPDATING,
                                                     TL_IGNORE,
                                                     MDL_EXCLUSIVE))
@@ -18330,7 +18327,7 @@ trigger_tail:
               MYSQL_YYABORT;
             }
 
-            sp_head *sp= sp_start_parsing(thd, enum_sp_type::TRIGGER, $3);
+            auto *sp= sp_start_parsing(*thd, enum_sp_type::TRIGGER, $3);
 
             if (!sp)
               MYSQL_YYABORT;
@@ -18353,15 +18350,15 @@ trigger_tail:
             // Default language is SQL
             lex->sp_chistics.language = {"SQL",3};
 
-            sp->set_body_start(thd, @11.cpp.end);
+            sp->set_body_start(*thd, @11.cpp.end);
           }
           sp_proc_stmt                    /* $13 */
           {                               /* $14 */
-            THD *thd= YYTHD;
-            LEX *lex= Lex;
-            sp_head *sp= lex->sphead;
+            auto *const thd = YYTHD;
+            auto *const lex = Lex;
+            auto *const sp = lex->sphead;
 
-            sp_finish_parsing(thd);
+            sp_finish_parsing(*thd);
 
             lex->sql_command= SQLCOM_CREATE_TRIGGER;
 
@@ -18373,7 +18370,7 @@ trigger_tail:
               sp_proc_stmt alternatives are not saving/restoring LEX, so
               lex->query_tables can be wiped out.
             */
-            if (!lex->query_block->add_table_to_list(thd, $7,
+            if (!lex->query_block->add_table_to_list(*thd, $7,
                                                     nullptr,
                                                     TL_OPTION_UPDATING,
                                                     TL_READ_NO_INSERT,
@@ -18479,7 +18476,7 @@ sf_tail:
             }
 
 
-            sp_head *sp= sp_start_parsing(thd, enum_sp_type::FUNCTION, lex->spname);
+            auto *sp= sp_start_parsing(*thd, enum_sp_type::FUNCTION, lex->spname);
 
             if (!sp)
               MYSQL_YYABORT;
@@ -18519,7 +18516,7 @@ sf_tail:
               MYSQL_YYABORT;
             }
 
-            if (sp->m_return_field_def.init(YYTHD, "", field_type,
+            if (sp->m_return_field_def.init(*YYTHD, "", field_type,
                                             $10->get_length(), $10->get_dec(),
                                             $10->get_type_flags(), nullptr, nullptr, &NULL_CSTR, nullptr,
                                             $10->get_interval_list(),
@@ -18531,7 +18528,7 @@ sf_tail:
               MYSQL_YYABORT;
             }
 
-            if (prepare_sp_create_field(YYTHD,
+            if (prepare_sp_create_field(*YYTHD,
                                         &sp->m_return_field_def))
               MYSQL_YYABORT;
 
@@ -18544,7 +18541,7 @@ sf_tail:
             LEX *lex= thd->lex;
 
             lex->sphead->m_chistics= &lex->sp_chistics;
-            lex->sphead->set_body_start(thd, yylloc.cpp.start);
+            lex->sphead->set_body_start(*thd, yylloc.cpp.start);
           }
           stored_routine_body   /* $15 */
           {
@@ -18591,10 +18588,10 @@ sf_tail:
                 collisions.
                 If a collision exists, it should not be silenced but fixed.
               */
-              push_warning_printf(thd,
+              push_warning_printf(*thd,
                                   Sql_condition::SL_NOTE,
                                   ER_NATIVE_FCT_NAME_COLLISION,
-                                  ER_THD(thd, ER_NATIVE_FCT_NAME_COLLISION),
+                                  ER_THD(*thd, ER_NATIVE_FCT_NAME_COLLISION),
                                   sp->m_name.str);
             }
           }
@@ -18614,8 +18611,7 @@ stored_routine_body:
             }
             sp->code = to_lex_cstring($2);
 
-            THD *thd = YYTHD;
-            sp_finish_parsing(thd);
+            sp_finish_parsing(*YYTHD);
           }
         | sp_proc_stmt
           {
@@ -18624,8 +18620,7 @@ stored_routine_body:
               MYSQL_YYABORT;
             }
 
-            THD *thd = YYTHD;
-            sp_finish_parsing(thd);
+            sp_finish_parsing(*YYTHD);
           }
         ;
 
@@ -18645,7 +18640,7 @@ sp_tail:
 
             lex->stmt_definition_begin= @1.cpp.start;
 
-            sp_head *sp= sp_start_parsing(thd, enum_sp_type::PROCEDURE, $3);
+            auto *sp= sp_start_parsing(*thd, enum_sp_type::PROCEDURE, $3);
 
             if (!sp)
               MYSQL_YYABORT;
@@ -18674,7 +18669,7 @@ sp_tail:
             LEX *lex= thd->lex;
 
             lex->sphead->m_chistics= &lex->sp_chistics;
-            lex->sphead->set_body_start(thd, yylloc.cpp.start);
+            lex->sphead->set_body_start(*thd, yylloc.cpp.start);
           }
           stored_routine_body   /*$12*/
           {                     /*$13*/
@@ -18732,7 +18727,7 @@ create_library_stmt:
               MYSQL_YYABORT;
             }
             $$ = NEW_PTN
-              PT_create_library_stmt(@$, YYTHD, $3, $4, Lex->sp_chistics.comment,
+              PT_create_library_stmt(@$, *YYTHD, $3, $4, Lex->sp_chistics.comment,
                                      Lex->sp_chistics.language, $7,
                                      Lex->sp_chistics.is_binary);
           }
@@ -18902,7 +18897,7 @@ install_stmt:
           }
         | INSTALL_SYM COMPONENT_SYM TEXT_STRING_sys_list opt_install_set_value_list
           {
-            $$ = NEW_PTN PT_install_component(@$, YYTHD, $3, $4);
+            $$ = NEW_PTN PT_install_component(@$, *YYTHD, $3, $4);
           }
         ;
 

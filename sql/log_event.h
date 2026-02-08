@@ -1770,7 +1770,7 @@ class Xid_apply_log_event : public Log_event {
   enum_skip_reason do_shall_skip(Relay_log_info *rli) override;
   int do_apply_event(Relay_log_info const *rli) override;
   int do_apply_event_worker(Slave_worker *rli) override;
-  virtual bool do_commit(THD *thd_arg) = 0;
+  virtual bool do_commit(THD &thd_arg) = 0;
 #endif
 };
 
@@ -1807,7 +1807,7 @@ class Xid_log_event : public mysql::binlog::event::Xid_event,
 #endif
  private:
 #if defined(MYSQL_SERVER)
-  bool do_commit(THD *thd_arg) override;
+  bool do_commit(THD &thd_arg) override;
 #endif
 };
 
@@ -1862,7 +1862,7 @@ class XA_prepare_log_event : public mysql::binlog::event::XA_prepare_event,
 #endif
 #if defined(MYSQL_SERVER)
   int pack_info(Protocol *protocol) override;
-  bool do_commit(THD *thd) override;
+  bool do_commit(THD &thd) override;
 #endif
 };
 
@@ -2352,7 +2352,7 @@ class Execute_load_query_log_event
 #if defined MYSQL_SERVER
 class Load_query_generator {
  public:
-  Load_query_generator(THD *thd_arg, const sql_exchange *ex, const char *db_arg,
+  Load_query_generator(THD &thd_arg, const sql_exchange *ex, const char *db_arg,
                        const char *table_name_arg, bool is_concurrent_arg,
                        bool replace, bool ignore);
 
@@ -2363,7 +2363,7 @@ class Load_query_generator {
   String str;
   char *buf[2048];
 
-  THD *thd;
+  THD &thd;
   const sql_exchange *sql_ex;
   const char *db;
   const char *table_name;
@@ -3864,7 +3864,7 @@ class Heartbeat_log_event_v2 : public mysql::binlog::event::Heartbeat_event_v2,
    with Query-log-event into an array to execute
    them once the fate of the Query is determined for execution.
 */
-bool slave_execute_deferred_events(THD *thd);
+bool slave_execute_deferred_events(THD &thd);
 #endif
 
 int append_query_string(const THD *thd, const CHARSET_INFO *csinfo,
@@ -4604,7 +4604,7 @@ inline bool is_atomic_ddl_event(Log_event const *evt) {
   @return true   when the being created (master) or handled (slave) event
                  is 2pc-capable, @c false otherwise.
 */
-bool is_atomic_ddl(THD *thd, bool using_trans);
+bool is_atomic_ddl(THD &thd, bool using_trans);
 
 #ifdef MYSQL_SERVER
 /**

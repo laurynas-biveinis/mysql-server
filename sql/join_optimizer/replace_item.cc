@@ -28,7 +28,7 @@
 #include "sql/sql_resolver.h"
 #include "sql/temp_table_param.h"
 
-static Item *possibly_outerize_replacement(THD *thd, Item *sub_item,
+static Item *possibly_outerize_replacement(THD &thd, Item *sub_item,
                                            Item *replacement) {
   Query_block *dep_from = nullptr;
   switch (sub_item->type()) {
@@ -42,7 +42,7 @@ static Item *possibly_outerize_replacement(THD *thd, Item *sub_item,
     if (replacement->real_item()->type() == Item::FIELD_ITEM) {
       Item_field *real_field =
           down_cast<Item_field *>(replacement->real_item());
-      Item_field *res = new Item_field(current_thd, real_field);
+      Item_field *res = new Item_field(*current_thd, real_field);
       res->depended_from = dep_from;
       if (sub_item->real_item()->type() == Item::FIELD_ITEM) {
         res->m_table_ref =
@@ -56,7 +56,7 @@ static Item *possibly_outerize_replacement(THD *thd, Item *sub_item,
         // treated as an outer reference. So we create a reference to the
         // original replacement and mark it as an outer reference. See
         // used_tables() for Item_ref and Item_field.
-        Item **ref_replacement = new (thd->mem_root)(Item *);
+        Item **ref_replacement = new (thd.mem_root)(Item *);
         *ref_replacement = res;
         Item_ref *view_ref =
             new Item_ref(down_cast<Item_ref *>(sub_item)->context,
@@ -131,7 +131,7 @@ static Item *FindReplacementItem(Item *item,
 }
 
 Item *FindReplacementOrReplaceMaterializedItems(
-    THD *thd, Item *item, const Func_ptr_array &items_to_copy,
+    THD &thd, Item *item, const Func_ptr_array &items_to_copy,
     bool need_exact_match, Func_ptr_array *agg_items_to_copy) {
   Item *replacement =
       FindReplacementItem(item, items_to_copy, need_exact_match);
@@ -184,12 +184,12 @@ Item *FindReplacementOrReplaceMaterializedItems(
   return item;
 }
 
-void ReplaceMaterializedItems(THD *thd, Item *item,
+void ReplaceMaterializedItems(THD &thd, Item *item,
                               const Func_ptr_array &items_to_copy,
                               bool need_exact_match, bool window_frame_buffer) {
   bool modified = false;
   const auto replace_functor =
-      [thd, &modified, &items_to_copy, need_exact_match,
+      [&thd, &modified, &items_to_copy, need_exact_match,
        window_frame_buffer](Item *sub_item) -> ReplaceResult {
     Item *replacement = FindReplacementItem(sub_item->real_item(),
                                             items_to_copy, need_exact_match);
@@ -204,7 +204,7 @@ void ReplaceMaterializedItems(THD *thd, Item *item,
       if (sub_item->type() == Item::REF_ITEM) {
         if (Item_ref *ref_item = down_cast<Item_ref *>(sub_item);
             ref_item->ref_type() == Item_ref::NULL_HELPER_REF) {
-          Item **ref_replacement = new (thd->mem_root)(Item *);
+          Item **ref_replacement = new (thd.mem_root)(Item *);
           *ref_replacement = replacement;
           Item_ref_null_helper *null_helper =
               down_cast<Item_ref_null_helper *>(ref_item);
@@ -218,7 +218,7 @@ void ReplaceMaterializedItems(THD *thd, Item *item,
   };
 
   if (window_frame_buffer) {
-    LEX::Splitting_window_expression s(thd->lex, true);
+    LEX::Splitting_window_expression s(thd.lex, true);
     WalkAndReplace(thd, item, std::move(replace_functor));
   } else {
     WalkAndReplace(thd, item, std::move(replace_functor));
@@ -231,12 +231,12 @@ void ReplaceMaterializedItems(THD *thd, Item *item,
   }
 }
 
-Item *ReplaceSetVarItem(THD *thd, Item *item, Item *new_item) {
+Item *ReplaceSetVarItem(THD &thd, Item *item, Item *new_item) {
   Item_func_set_user_var *suv =
       new Item_func_set_user_var(thd, (Item_func_set_user_var *)item);
 
   if (!suv || !new_item) return nullptr;  // Memory issue.
-  mem_root_deque<Item *> list(thd->mem_root);
+  mem_root_deque<Item *> list(thd.mem_root);
   if (list.push_back(new_item)) return nullptr;
   if (suv->set_arguments(&list, true)) return nullptr;
   return suv;

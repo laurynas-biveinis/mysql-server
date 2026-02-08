@@ -35,7 +35,7 @@ using my_testing::Server_initializer;
 int summary_count = 0;
 char last_query[10];
 
-static bool slow_logger(THD *, const char *query, size_t, bool, ulonglong,
+static bool slow_logger(THD &, const char *query, size_t, bool, ulonglong,
                         ulonglong) {
   summary_count++;
   strcpy(last_query, query);
@@ -73,32 +73,32 @@ TEST_F(LogThrottleTest, SlowLogBasic) {
   Slow_log_throttle throttle(&threshold, &m_mutex, window, slow_logger, "%lu");
 
   // Should not be throttled
-  EXPECT_FALSE(throttle.log(thd(), true));
-  EXPECT_FALSE(throttle.log(thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), true));
 
   // Should not be throttled, not eligible
-  EXPECT_FALSE(throttle.log(thd(), false));
+  EXPECT_FALSE(throttle.log(*thd(), false));
 
   // Flush and check that summary was not printed
-  EXPECT_FALSE(throttle.flush(thd()));
+  EXPECT_FALSE(throttle.flush(*thd()));
   EXPECT_EQ(0, summary_count);
 
   // Should be throttled
-  EXPECT_TRUE(throttle.log(thd(), true));
+  EXPECT_TRUE(throttle.log(*thd(), true));
 
   // Flush and check that summary was printed
-  EXPECT_TRUE(throttle.flush(thd()));
+  EXPECT_TRUE(throttle.flush(*thd()));
   EXPECT_EQ(1, summary_count);
 
   // Flush and check that summary was not printed again
-  EXPECT_FALSE(throttle.flush(thd()));
+  EXPECT_FALSE(throttle.flush(*thd()));
   EXPECT_EQ(1, summary_count);
 
   // Get another summary printed
-  EXPECT_FALSE(throttle.log(thd(), true));
-  EXPECT_FALSE(throttle.log(thd(), true));
-  EXPECT_TRUE(throttle.log(thd(), true));
-  EXPECT_TRUE(throttle.flush(thd()));
+  EXPECT_FALSE(throttle.log(*thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), true));
+  EXPECT_TRUE(throttle.log(*thd(), true));
+  EXPECT_TRUE(throttle.flush(*thd()));
   EXPECT_EQ(2, summary_count);
 }
 
@@ -109,26 +109,26 @@ TEST_F(LogThrottleTest, SlowLogThresholdChange) {
   Slow_log_throttle throttle(&threshold, &m_mutex, window, slow_logger, "%lu");
 
   // Reach threshold
-  EXPECT_FALSE(throttle.log(thd(), true));
-  EXPECT_FALSE(throttle.log(thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), true));
 
   // Flush and check that summary was not printed
-  EXPECT_FALSE(throttle.flush(thd()));
+  EXPECT_FALSE(throttle.flush(*thd()));
   EXPECT_EQ(0, summary_count);
 
   // Reduce threshold, flush and check that summary was printed
   threshold = 1;
-  EXPECT_TRUE(throttle.flush(thd()));
+  EXPECT_TRUE(throttle.flush(*thd()));
   EXPECT_EQ(1, summary_count);
 
   // Increase threshold and reach it
   threshold = 3;
-  EXPECT_FALSE(throttle.log(thd(), true));
-  EXPECT_FALSE(throttle.log(thd(), true));
-  EXPECT_FALSE(throttle.log(thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), true));
 
   // Flush and check that summary was not printed
-  EXPECT_FALSE(throttle.flush(thd()));
+  EXPECT_FALSE(throttle.flush(*thd()));
   EXPECT_EQ(1, summary_count);
 }
 
@@ -139,21 +139,21 @@ TEST_F(LogThrottleTest, SlowLogSuppressCount) {
   Slow_log_throttle throttle(&threshold, &m_mutex, window, slow_logger, "%lu");
 
   // Suppress 3 events
-  EXPECT_FALSE(throttle.log(thd(), true));
-  EXPECT_TRUE(throttle.log(thd(), true));
-  EXPECT_TRUE(throttle.log(thd(), true));
-  EXPECT_TRUE(throttle.log(thd(), true));
-  EXPECT_TRUE(throttle.flush(thd()));
+  EXPECT_FALSE(throttle.log(*thd(), true));
+  EXPECT_TRUE(throttle.log(*thd(), true));
+  EXPECT_TRUE(throttle.log(*thd(), true));
+  EXPECT_TRUE(throttle.log(*thd(), true));
+  EXPECT_TRUE(throttle.flush(*thd()));
   EXPECT_EQ(1, summary_count);
   EXPECT_STREQ("3", last_query);
 
   // Suppress 2 events
-  EXPECT_FALSE(throttle.log(thd(), true));
-  EXPECT_FALSE(throttle.log(thd(), false));
-  EXPECT_TRUE(throttle.log(thd(), true));
-  EXPECT_TRUE(throttle.log(thd(), true));
-  EXPECT_FALSE(throttle.log(thd(), false));
-  EXPECT_TRUE(throttle.flush(thd()));
+  EXPECT_FALSE(throttle.log(*thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), false));
+  EXPECT_TRUE(throttle.log(*thd(), true));
+  EXPECT_TRUE(throttle.log(*thd(), true));
+  EXPECT_FALSE(throttle.log(*thd(), false));
+  EXPECT_TRUE(throttle.flush(*thd()));
   EXPECT_EQ(2, summary_count);
   EXPECT_STREQ("2", last_query);
 }

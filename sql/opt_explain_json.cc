@@ -1214,7 +1214,7 @@ class window_ctx : public join_ctx {
         for (; ord != nullptr; ord = ord->next) {
           String str;
           (*ord->item)
-              ->print_for_order(current_thd, &str,
+              ->print_for_order(*current_thd, &str,
                                 (enum_query_type)(QT_NO_DB | QT_NO_TABLE),
                                 ord->used_alias);
           if (ord->direction == ORDER_DESC)
@@ -2069,7 +2069,7 @@ bool Explain_format_JSON::end_context(enum_parsing_context ctx) {
 
     mem_root_deque<Item *> field_list(current_thd->mem_root);
     field_list.push_back(item);
-    ret = (item == nullptr || output->send_data(current_thd, field_list));
+    ret = (item == nullptr || output->send_data(*current_thd, field_list));
   } else if (ctx == CTX_DERIVED) {
     if (!current_context->parent->find_and_set_derived(current_context)) {
       assert(!"No derived table found!");
@@ -2089,7 +2089,7 @@ bool Explain_format_JSON::send_headers(Query_result *result) {
   if (item == nullptr) return true;
   field_list.push_back(item);
   return result->send_result_set_metadata(
-      current_thd, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF);
+      *current_thd, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF);
 }
 
 void qep_row::format_extra(Opt_trace_object *obj) {
@@ -2116,9 +2116,9 @@ std::string Explain_format_JSON::ExplainJsonToString(Json_object *json) {
   return {explain.ptr(), explain.length()};
 }
 
-bool Explain_format_JSON::is_iterator_based(THD *explain_thd,
-                                            const THD *query_thd) const {
-  return query_thd->optimizer_switch_flag(
+bool Explain_format_JSON::is_iterator_based(THD &explain_thd,
+                                            const THD &query_thd) const {
+  return query_thd.optimizer_switch_flag(
              OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER) ||
-         explain_thd->variables.explain_json_format_version == 2;
+         explain_thd.variables.explain_json_format_version == 2;
 }

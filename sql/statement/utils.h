@@ -48,14 +48,14 @@ struct CHARSET_INFO;
 
   @returns false on Success and true if multi-result can not be used.
 */
-bool set_sp_multi_result_state(THD *thd, LEX *lex);
+bool set_sp_multi_result_state(THD &thd, LEX *lex);
 
 /**
   Set query to be displayed in performance schema.
 
   @param   thd     Thread Handle.
 */
-void set_query_for_display(THD *thd);
+void set_query_for_display(THD &thd);
 
 /**
  * @brief Potentially convert a string from src charset to destination charset

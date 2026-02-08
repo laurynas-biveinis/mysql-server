@@ -45,8 +45,8 @@
   @retval true   A user doesn't have the privilege BACKUP_ADMIN
 */
 
-static bool check_backup_admin_privilege(THD *thd) {
-  Security_context *sctx = thd->security_context();
+static bool check_backup_admin_privilege(THD &thd) {
+  auto *const sctx = thd.security_context();
 
   if (!sctx->has_global_grant(STRING_WITH_LEN("BACKUP_ADMIN")).first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "BACKUP_ADMIN");
@@ -56,12 +56,12 @@ static bool check_backup_admin_privilege(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_lock_instance::execute(THD *thd) {
+bool Sql_cmd_lock_instance::execute(THD &thd) {
   if (check_backup_admin_privilege(thd) ||
       acquire_exclusive_backup_lock(
           thd,
           DBUG_EVALUATE_IF("stop_replica_dont_release_backup_lock", 5,
-                           thd->variables.lock_wait_timeout),
+                           thd.variables.lock_wait_timeout),
           false))
     return true;
 
@@ -69,7 +69,7 @@ bool Sql_cmd_lock_instance::execute(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_unlock_instance::execute(THD *thd) {
+bool Sql_cmd_unlock_instance::execute(THD &thd) {
   if (check_backup_admin_privilege(thd)) return true;
 
   release_backup_lock(thd);
@@ -78,16 +78,16 @@ bool Sql_cmd_unlock_instance::execute(THD *thd) {
   return false;
 }
 
-Shared_backup_lock_guard::Shared_backup_lock_guard(THD *thd) : m_thd(thd) {
+Shared_backup_lock_guard::Shared_backup_lock_guard(THD &thd) : m_thd(thd) {
   // If instance is locked for the backup, then even block operations requisting
   // shared backup lock. For example, PURGE BINARY LOG is not allowed even when
   // instance is locked for backup by the same session.
-  if (thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::BACKUP_LOCK, "", "",
-                                                   MDL_SHARED)) {
+  if (thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::BACKUP_LOCK, "", "",
+                                                  MDL_SHARED)) {
     m_lock_state = Shared_backup_lock_guard::Lock_result::not_locked;
     return;
   }
-  m_lock_state = try_acquire_shared_backup_lock(m_thd, false);
+  m_lock_state = try_acquire_shared_backup_lock(false);
 }
 
 Shared_backup_lock_guard::~Shared_backup_lock_guard() {
@@ -102,15 +102,14 @@ Shared_backup_lock_guard::operator Shared_backup_lock_guard::Lock_result()
 }
 
 Shared_backup_lock_guard::Lock_result
-Shared_backup_lock_guard::try_acquire_shared_backup_lock(THD *thd,
-                                                         bool for_trx) {
+Shared_backup_lock_guard::try_acquire_shared_backup_lock(bool for_trx) {
   MDL_request mdl_request;
   const enum_mdl_duration duration = (for_trx ? MDL_TRANSACTION : MDL_EXPLICIT);
 
   MDL_REQUEST_INIT(&mdl_request, MDL_key::BACKUP_LOCK, "", "",
                    MDL_INTENTION_EXCLUSIVE, duration);
 
-  if (thd->mdl_context.try_acquire_lock(&mdl_request)) {
+  if (m_thd.mdl_context.try_acquire_lock(&mdl_request)) {
     return Shared_backup_lock_guard::Lock_result::oom;
   }
   if (mdl_request.ticket == nullptr) {
@@ -132,7 +131,7 @@ Shared_backup_lock_guard::try_acquire_shared_backup_lock(THD *thd,
     @retval true  Failure
 */
 
-static bool acquire_mdl_for_backup(THD *thd, enum_mdl_type mdl_type,
+static bool acquire_mdl_for_backup(THD &thd, enum_mdl_type mdl_type,
                                    enum_mdl_duration mdl_duration,
                                    ulong lock_wait_timeout) {
   MDL_request mdl_request;
@@ -142,7 +141,7 @@ static bool acquire_mdl_for_backup(THD *thd, enum_mdl_type mdl_type,
   MDL_REQUEST_INIT(&mdl_request, MDL_key::BACKUP_LOCK, "", "", mdl_type,
                    mdl_duration);
 
-  return thd->mdl_context.acquire_lock(&mdl_request, lock_wait_timeout);
+  return thd.mdl_context.acquire_lock(&mdl_request, lock_wait_timeout);
 }
 
 /**
@@ -156,9 +155,9 @@ class Release_all_backup_locks : public MDL_release_locks_visitor {
   }
 };
 
-void release_backup_lock(THD *thd) {
+void release_backup_lock(THD &thd) {
   Release_all_backup_locks lock_visitor;
-  thd->mdl_context.release_locks(&lock_visitor);
+  thd.mdl_context.release_locks(&lock_visitor);
 }
 
 /*
@@ -174,13 +173,13 @@ void release_backup_lock(THD *thd) {
   Backup Lock and IX lock should be considered as Shared Backup Lock.
 */
 
-bool acquire_exclusive_backup_lock(THD *thd, ulong lock_wait_timeout,
+bool acquire_exclusive_backup_lock(THD &thd, ulong lock_wait_timeout,
                                    bool for_trx) {
   const enum_mdl_duration duration = (for_trx ? MDL_TRANSACTION : MDL_EXPLICIT);
   return acquire_mdl_for_backup(thd, MDL_SHARED, duration, lock_wait_timeout);
 }
 
-bool acquire_shared_backup_lock(THD *thd, ulong lock_wait_timeout,
+bool acquire_shared_backup_lock(THD &thd, ulong lock_wait_timeout,
                                 bool for_trx) {
   const enum_mdl_duration duration = (for_trx ? MDL_TRANSACTION : MDL_EXPLICIT);
   return acquire_mdl_for_backup(thd, MDL_INTENTION_EXCLUSIVE, duration,

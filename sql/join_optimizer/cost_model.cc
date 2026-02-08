@@ -97,9 +97,10 @@ using std::string;
   Note: This aggregation cost is independent of the cost of Temp table
   aggregation, and these two paths do not share any logic or cost constants.
  */
-static double AggregateCost(THD *thd, double output_rows, double input_rows,
-                            int agg_count, int group_by_field_count) {
-  if (!thd->lex->using_hypergraph_optimizer()) {
+static double AggregateCost(const THD &thd, double output_rows,
+                            double input_rows, int agg_count,
+                            int group_by_field_count) {
+  if (!thd.lex->using_hypergraph_optimizer()) {
     return kAggregateOneRowCostOldModel * std::max(0.0, input_rows);
   }
 
@@ -168,7 +169,7 @@ static double MaterializationCost(bool use_old_model, double output_rows,
   @param output_rows Number of rows that the path outputs.
   @returns The cost estimate.
  */
-static double TempTableScanCost(THD *thd, AccessPath *table_path,
+static double TempTableScanCost(THD &thd, AccessPath *table_path,
                                 double output_rows) {
   if (Overlaps(test_flags, TEST_NO_TEMP_TABLES)) {
     // Unit tests don't load any temporary table engines,
@@ -180,11 +181,11 @@ static double TempTableScanCost(THD *thd, AccessPath *table_path,
   TABLE *temp_table = table_path->table_scan().table;
   if (temp_table == nullptr) {
     // We need a dummy TABLE object to get estimates.
-    handlerton *handlerton = ha_default_temp_handlerton(thd);
+    auto *handlerton = ha_default_temp_handlerton(thd);
     dummy_table.file = handlerton->create(handlerton, /*share=*/nullptr,
-                                          /*partitioned=*/false, thd->mem_root);
+                                          /*partitioned=*/false, thd.mem_root);
     dummy_table.file->set_ha_table(&dummy_table);
-    dummy_table.init_cost_model(thd->cost_model());
+    dummy_table.init_cost_model(thd.cost_model());
     temp_table = &dummy_table;
   }
 
@@ -192,7 +193,7 @@ static double TempTableScanCost(THD *thd, AccessPath *table_path,
   // TempTable.
   temp_table->file->stats.records = min(output_rows, LLONG_MAX_DOUBLE);
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // From linear regression results, it was found that the cost does not
     // increase with number of temp table fields. Calibration was done with
     // temp table in memory. Needs further calibration for tables spilled to
@@ -212,8 +213,8 @@ static double TempTableScanCost(THD *thd, AccessPath *table_path,
          typically translates to the number of JOIN fields.
   @returns The cost estimate.
  */
-static double StreamCost(THD *thd, double output_rows, int field_count) {
-  if (!thd->lex->using_hypergraph_optimizer()) {
+static double StreamCost(const THD &thd, double output_rows, int field_count) {
+  if (!thd.lex->using_hypergraph_optimizer()) {
     return 0;
   }
 
@@ -288,7 +289,7 @@ static double AddInnodbEngineCostOverhead(
   @returns The cost estimate.
  */
 static double TempTableAggregationCost(
-    THD *thd, double output_rows, double input_rows, int agg_count,
+    THD &thd, double output_rows, double input_rows, int agg_count,
     int group_by_fields, const mem_root_deque<Item *> &join_fields) {
   // Suggested cost formula by regression analysis:
   // -17.931E3 + o * 358.04E-3 +
@@ -300,7 +301,7 @@ static double TempTableAggregationCost(
 
   // If temp table exceeds the size threshold, add InnoDB cost overhead.
   return AddInnodbEngineCostOverhead(temptable_engine_cost,
-                                     thd->variables.tmp_table_size, output_rows,
+                                     thd.variables.tmp_table_size, output_rows,
                                      join_fields);
 }
 
@@ -651,11 +652,11 @@ double EstimateIndexRangeScanCost(const TABLE *table, unsigned key_idx,
 }
 
 namespace {
-double EstimateAggregateRows(THD *thd, const AccessPath *child,
+double EstimateAggregateRows(THD &thd, const AccessPath *child,
                              const Query_block *query_block, bool rollup);
 }
 
-void EstimateSortCost(THD *thd, AccessPath *path, double distinct_rows) {
+void EstimateSortCost(THD &thd, AccessPath *path, double distinct_rows) {
   const auto &sort{path->sort()};
   assert(sort.remove_duplicates || distinct_rows == kUnknownRowCount);
 
@@ -712,7 +713,7 @@ void EstimateSortCost(THD *thd, AccessPath *path, double distinct_rows) {
   path->set_cost_before_filter(path->cost());
 }
 
-void AddCost(THD *thd, const ContainedSubquery &subquery, double num_rows,
+void AddCost(THD &thd, const ContainedSubquery &subquery, double num_rows,
              FilterCost *cost) {
   switch (subquery.strategy) {
     case ContainedSubquery::Strategy::kMaterializable: {
@@ -722,12 +723,12 @@ void AddCost(THD *thd, const ContainedSubquery &subquery, double num_rows,
       // we ask the cost model for an estimate. Longer-term, these two
       // estimates should really be guaranteed to be the same somehow.
       Cost_model_server::enum_tmptable_type tmp_table_type;
-      if (subquery.row_width * num_rows < thd->variables.max_heap_table_size) {
+      if (subquery.row_width * num_rows < thd.variables.max_heap_table_size) {
         tmp_table_type = Cost_model_server::MEMORY_TMPTABLE;
       } else {
         tmp_table_type = Cost_model_server::DISK_TMPTABLE;
       }
-      cost->cost_if_materialized += thd->cost_model()->tmptable_readwrite_cost(
+      cost->cost_if_materialized += thd.cost_model()->tmptable_readwrite_cost(
           tmp_table_type, /*write_rows=*/0,
           /*read_rows=*/num_rows);
       cost->cost_to_materialize +=
@@ -753,14 +754,14 @@ void AddCost(THD *thd, const ContainedSubquery &subquery, double num_rows,
   }
 }
 
-FilterCost EstimateFilterCost(THD *thd, double num_rows, Item *condition,
+FilterCost EstimateFilterCost(THD &thd, double num_rows, Item *condition,
                               const Query_block *outer_query_block) {
   FilterCost cost;
   cost.cost_if_not_materialized = num_rows * kApplyOneFilterCost;
   cost.cost_if_materialized = num_rows * kApplyOneFilterCost;
   FindContainedSubqueries(
       condition, outer_query_block,
-      [thd, num_rows, &cost](const ContainedSubquery &subquery) {
+      [&thd, num_rows, &cost](const ContainedSubquery &subquery) {
         AddCost(thd, subquery, num_rows, &cost);
       });
   return cost;
@@ -780,7 +781,7 @@ static void AddOperandCosts(const MaterializePathParameters::Operand &operand,
 }
 
 static void SetDistinctGroupByOutputRowsAndSubqueryCosts(
-    THD *thd, AccessPath *path, double *subquery_cost,
+    THD &thd, AccessPath *path, double *subquery_cost,
     double *cost_for_cacheable) {
   // For DISTINCT or GROUP BY there is only one operand.
   const MaterializePathParameters::Operand &operand =
@@ -877,7 +878,7 @@ static void AccummulateOutputRowsAndSubqueryCosts(AccessPath *path,
   - There is no aggregation involved in this path. Aggregation with temp table
     uses a different Access path.
 */
-void EstimateMaterializeCost(THD *thd, AccessPath *path) {
+void EstimateMaterializeCost(THD &thd, AccessPath *path) {
   AccessPath *table_path = path->materialize().table_path;
   double &subquery_cost = path->materialize().subquery_cost;
 
@@ -904,7 +905,7 @@ void EstimateMaterializeCost(THD *thd, AccessPath *path) {
   // We support hypergraph model for deduplication unless it's for SET
   // operations.
   bool use_old_cost_model =
-      !thd->lex->using_hypergraph_optimizer() ||
+      !thd.lex->using_hypergraph_optimizer() ||
       (path->materialize().param->cte != nullptr &&
        path->materialize().param->cte->recursive) ||
       (!is_distinct_or_group_by &&  // we support new model for DISTINCT
@@ -1003,7 +1004,7 @@ class AggregateRowEstimator {
  public:
   /// @param thd Current thread.
   /// @param terms The aggregation terms.
-  AggregateRowEstimator(THD *thd, TermArray terms);
+  AggregateRowEstimator(THD &thd, TermArray terms);
 
   // No copying of this type.
   AggregateRowEstimator(const AggregateRowEstimator &) = delete;
@@ -1031,7 +1032,7 @@ class AggregateRowEstimator {
       @returns The estimate, or kNoEstimate if no more suitable indexes could be
       found.
   */
-  double MakeNextEstimate(THD *thd);
+  double MakeNextEstimate(THD &thd);
 
   /// Get the set of terms for which we have found an index.
   /// Bit number corresponds to position in the 'terms' argument to the
@@ -1076,10 +1077,10 @@ class AggregateRowEstimator {
   }
 };
 
-AggregateRowEstimator::AggregateRowEstimator(THD *thd, TermArray terms)
+AggregateRowEstimator::AggregateRowEstimator(THD &thd, TermArray terms)
     : m_terms{terms},
-      m_consumed_terms{thd->mem_root, terms.size()},
-      m_prefixes{thd->mem_root} {
+      m_consumed_terms{thd.mem_root, terms.size()},
+      m_prefixes{thd.mem_root} {
   /* Find keys (indexes) for which:
      - One or more of 'terms' form a prefix of the key.
      - Records per key estimates are available for some prefix of the key.
@@ -1110,10 +1111,10 @@ AggregateRowEstimator::AggregateRowEstimator(THD *thd, TermArray terms)
             key_part_no++;
           }
 
-          m_prefixes.push_back(new (thd->mem_root) Prefix({key, key_part_no}));
+          m_prefixes.push_back(new (thd.mem_root) Prefix({key, key_part_no}));
           if (TraceStarted(thd)) {
             Trace(thd) << "Adding prefix: " << m_prefixes.back()->Print()
-                       << "\n";
+                        << "\n";
           }
         }
         key_map.clear_bit(key_idx);
@@ -1123,7 +1124,7 @@ AggregateRowEstimator::AggregateRowEstimator(THD *thd, TermArray terms)
   }
 }
 
-double AggregateRowEstimator::MakeNextEstimate(THD *thd) {
+double AggregateRowEstimator::MakeNextEstimate(THD &thd) {
   // Pick the longest prefix until we have used all terms or m_prefixes,
   // or until all prefixes have length==0.
   while (m_terms.size() >
@@ -1156,9 +1157,9 @@ double AggregateRowEstimator::MakeNextEstimate(THD *thd) {
         const Prefix shortened_prefix{prefix->m_key, key_part_no};
         if (TraceStarted(thd)) {
           Trace(thd) << "Shortening prefix " << prefix->Print() << "\n  into  "
-                     << shortened_prefix.Print() << ",\n  since field '"
-                     << field->field_name
-                     << "' is already covered by an earlier estimate.\n";
+                      << shortened_prefix.Print() << ",\n  since field '"
+                      << field->field_name
+                      << "' is already covered by an earlier estimate.\n";
         }
         *prefix = shortened_prefix;
         terms_missing = true;
@@ -1187,8 +1188,8 @@ double AggregateRowEstimator::MakeNextEstimate(THD *thd) {
 
       if (TraceStarted(thd)) {
         Trace(thd) << "Choosing longest prefix " << prefix->Print()
-                   << " with estimated distinct values: "
-                   << StringPrintf("%.1f", row_estimate) << "\n";
+                    << " with estimated distinct values: "
+                    << StringPrintf("%.1f", row_estimate) << "\n";
       }
 
       return row_estimate;
@@ -1279,7 +1280,7 @@ TermArray GetAggregationTerms(const JOIN &join) {
 @param child_rows The row estimate for the input path.
 @returns The row estimate for the aggregate operation.
 */
-double EstimateDistinctRowsFromStatistics(THD *thd, TermArray terms,
+double EstimateDistinctRowsFromStatistics(THD &thd, TermArray terms,
                                           double child_rows) {
   // Estimated number of output rows.
   double output_rows = 1.0;
@@ -1382,8 +1383,8 @@ double EstimateDistinctRowsFromStatistics(THD *thd, TermArray terms,
 
   if (TraceStarted(thd)) {
     Trace(thd) << "Estimating " << non_field_values << " distinct values for "
-               << remaining_term_cnt << " non-field terms and " << output_rows
-               << " in total.\n";
+                << remaining_term_cnt << " non-field terms and " << output_rows
+                << " in total.\n";
   }
   return output_rows;
 }
@@ -1470,7 +1471,7 @@ double EstimateRollupRowsPrimitively(double aggregate_rows,
   @param terms The group-by terms.
   @return Estimated number of rollup rows.
 */
-double EstimateRollupRowsAdvanced(THD *thd, double aggregate_rows,
+double EstimateRollupRowsAdvanced(THD &thd, double aggregate_rows,
                                   TermArray terms) {
   // Make a more accurate rollup row calculation for larger sets.
   double rollup_rows = 1.0;
@@ -1496,7 +1497,7 @@ double EstimateRollupRowsAdvanced(THD *thd, double aggregate_rows,
    @param rollup True if we should add rollup rows to the estimate.
    @returns The row estimate.
 */
-double EstimateAggregateRows(THD *thd, const AccessPath *child,
+double EstimateAggregateRows(THD &thd, const AccessPath *child,
                              const Query_block *query_block, bool rollup) {
   if (query_block->is_implicitly_grouped()) {
     // For implicit grouping there will be 1 output row.
@@ -1538,7 +1539,7 @@ double EstimateAggregateRows(THD *thd, const AccessPath *child,
         [terms](double aggregate_rows) {
           return EstimateRollupRowsPrimitively(aggregate_rows, terms.size());
         },
-        [thd, terms](double aggregate_rows) {
+        [&thd, terms](double aggregate_rows) {
           return EstimateRollupRowsAdvanced(thd, aggregate_rows, terms);
         },
         simple_rollup_limit, simple_rollup_limit * 1.1, output_rows);
@@ -1549,7 +1550,7 @@ double EstimateAggregateRows(THD *thd, const AccessPath *child,
 
 }  // Anonymous namespace.
 
-double EstimateDistinctRows(THD *thd, double child_rows, TermArray terms) {
+double EstimateDistinctRows(THD &thd, double child_rows, TermArray terms) {
   if (terms.empty()) {
     // DISTINCT/GROUP BY on a constant gives at most one row.
     return min(1.0, child_rows);
@@ -1571,14 +1572,14 @@ double EstimateDistinctRows(THD *thd, double child_rows, TermArray terms) {
   // cannot have a discrete jump at child_rows==10.0 (or any other
   // value). See also bug #34795264.
   return SmoothTransition(
-      [&](double input_rows) { return std::sqrt(input_rows); },
-      [&](double input_rows) {
+      [](double input_rows) { return std::sqrt(input_rows); },
+      [&thd, terms](double input_rows) {
         return EstimateDistinctRowsFromStatistics(thd, terms, input_rows);
       },
       simple_limit, simple_limit * 1.1, child_rows);
 }
 
-void EstimateAggregateCost(THD *thd, AccessPath *path,
+void EstimateAggregateCost(THD &thd, AccessPath *path,
                            const Query_block *query_block) {
   const AccessPath *child = path->aggregate().child;
   if (path->num_output_rows() == kUnknownRowCount) {
@@ -1650,7 +1651,7 @@ void EstimateUpdateRowsCost(AccessPath *path) {
                   child->num_output_rows()));
 }
 
-void EstimateStreamCost(THD *thd, AccessPath *path) {
+void EstimateStreamCost(THD &thd, AccessPath *path) {
   const auto &stream_path = path->stream();
   int numfields =
       (stream_path.join != nullptr && stream_path.join->fields != nullptr
@@ -1700,7 +1701,7 @@ void EstimateLimitOffsetCost(AccessPath *path) {
   }
 }
 
-void EstimateTemptableAggregateCost(THD *thd, AccessPath *path,
+void EstimateTemptableAggregateCost(THD &thd, AccessPath *path,
                                     const Query_block *query_block) {
   AccessPath *child = path->temptable_aggregate().subquery_path;
   AccessPath *table_path = path->temptable_aggregate().table_path;
@@ -1712,8 +1713,9 @@ void EstimateTemptableAggregateCost(THD *thd, AccessPath *path,
         EstimateAggregateRows(thd, child, query_block, /*rollup=*/false));
   }
 
-  double num_output_rows = path->num_output_rows();
-  double table_scan_cost = TempTableScanCost(thd, table_path, num_output_rows);
+  const auto num_output_rows = path->num_output_rows();
+  const auto table_scan_cost =
+      TempTableScanCost(thd, table_path, num_output_rows);
 
   // Add temp table initialization cost....
   double init_cost = kTempTableCreationCost;
@@ -1754,7 +1756,7 @@ void EstimateWindowCost(AccessPath *path) {
   path->set_cost(child->cost() + kWindowOneRowCost * child->num_output_rows());
 }
 
-double EstimateSemijoinFanOut(THD *thd, double right_rows,
+double EstimateSemijoinFanOut(THD &thd, double right_rows,
                               const JoinPredicate &edge) {
   // The fields from edge.expr->right that appear in the join condition.
   Prealloced_array<const Item *, 6> condition_fields(PSI_NOT_INSTRUMENTED);
@@ -1794,7 +1796,7 @@ double EstimateSemijoinFanOut(THD *thd, double right_rows,
   return std::min(1.0, distinct_rows * edge.selectivity);
 }
 
-HashJoinCost::HashJoinCost(THD *thd, const HashJoinMetrics &metrics) {
+HashJoinCost::HashJoinCost(THD &thd, const HashJoinMetrics &metrics) {
   // Size of the length field for each hash value.
   constexpr int kHashValueOverhead{10};
   // Size of the length field and other overhead for each hash key.
@@ -1815,7 +1817,7 @@ HashJoinCost::HashJoinCost(THD *thd, const HashJoinMetrics &metrics) {
   // reading a byte has the same cost as writing it.
   constexpr double kCostPerSpillByte{48.7e-6 / kUnitCostInMicroseconds};
 
-  const ulong join_buff_size{thd->variables.join_buff_size};
+  const ulong join_buff_size{thd.variables.join_buff_size};
 
   // Do a simplified calculation for small joins.
   if (metrics.build_rows *

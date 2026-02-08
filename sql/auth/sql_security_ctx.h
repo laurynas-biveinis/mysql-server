@@ -53,7 +53,8 @@ struct Grant_table_aggregate;
 
 class Security_context {
  public:
-  Security_context(THD *thd = nullptr);
+  Security_context();
+  explicit Security_context(THD &thd);
   ~Security_context();
 
   Security_context(const Security_context &src_sctx);
@@ -76,10 +77,11 @@ class Security_context {
 
   void assign_user(const char *user_arg, const size_t user_arg_length);
 
-  std::pair<bool, bool> has_global_grant(const char *priv, size_t priv_len);
+  std::pair<bool, bool> has_global_grant(const char *priv,
+                                         size_t priv_len) const;
   std::pair<bool, bool> has_global_grant(const Auth_id &auth_id,
                                          const std::string &privilege,
-                                         bool cumulative = false);
+                                         bool cumulative = false) const;
   bool can_operate_with(const Auth_id &auth_id, const std::string &privilege,
                         bool cumulative = false,
                         bool ignore_if_nonextant = true,
@@ -89,16 +91,16 @@ class Security_context {
   void clear_active_roles(void);
   List_of_auth_id_refs *get_active_roles();
   size_t get_num_active_roles() const;
-  void get_active_roles(THD *, List<LEX_USER> &);
+  void get_active_roles(THD &, List<LEX_USER> &);
   void checkout_access_maps(void);
   Access_bitmask db_acl(LEX_CSTRING db, bool use_pattern_scan = true) const;
-  static Access_bitmask check_db_level_access(THD *thd,
+  static Access_bitmask check_db_level_access(THD &thd,
                                               const Security_context *sctx,
                                               const char *host, const char *ip,
                                               const char *user, const char *db,
                                               size_t db_len,
                                               bool db_is_pattern = false);
-  Access_bitmask check_db_level_access(THD *thd, const char *db, size_t db_len,
+  Access_bitmask check_db_level_access(THD &thd, const char *db, size_t db_len,
                                        bool db_is_pattern = false) const;
   Access_bitmask procedure_acl(LEX_CSTRING db, LEX_CSTRING procedure_name);
   Access_bitmask function_acl(LEX_CSTRING db, LEX_CSTRING procedure_name);
@@ -256,7 +258,7 @@ class Security_context {
     @return True if the security context fulfills the access requirements.
   */
   bool check_access(Access_bitmask want_access, const std::string &db_name = "",
-                    bool match_any = false);
+                    bool match_any = false) const;
 
   /**
    Returns the schema level effective privileges (with applied roles)
@@ -277,11 +279,11 @@ class Security_context {
 
   void set_password_expired(bool password_expired);
 
-  bool change_security_context(THD *thd, const LEX_CSTRING &definer_user,
+  bool change_security_context(THD &thd, const LEX_CSTRING &definer_user,
                                const LEX_CSTRING &definer_host, const char *db,
                                Security_context **backup, bool force = false);
 
-  void restore_security_context(THD *thd, Security_context *backup);
+  void restore_security_context(THD &thd, Security_context *backup);
 
   bool user_matches(Security_context *);
 
@@ -313,9 +315,9 @@ class Security_context {
   bool is_in_registration_sandbox_mode();
   void set_registration_sandbox_mode(bool v);
 
-  void set_thd(THD *thd);
+  void set_thd(THD &thd);
 
-  THD *get_thd();
+  THD &get_thd();
 
  private:
   void init();
@@ -326,7 +328,7 @@ class Security_context {
   void init_restrictions(const Restrictions &restrictions);
   std::pair<bool, bool> fetch_global_grant(const ACL_USER &acl_user,
                                            const std::string &privilege,
-                                           bool cumulative = false);
+                                           bool cumulative = false) const;
   bool has_table_access(Access_bitmask priv, Table_ref *table);
 
  private:
@@ -524,8 +526,8 @@ inline void Security_context::set_registration_sandbox_mode(bool v) {
   m_registration_sandbox_mode = v;
 }
 
-inline void Security_context::set_thd(THD *thd) { m_thd = thd; }
+inline void Security_context::set_thd(THD &thd) { m_thd = &thd; }
 
-inline THD *Security_context::get_thd() { return m_thd; }
+inline THD &Security_context::get_thd() { return *m_thd; }
 
 #endif /* SQL_SECURITY_CTX_INCLUDED */

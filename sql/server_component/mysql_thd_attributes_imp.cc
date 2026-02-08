@@ -86,7 +86,7 @@ DEFINE_BOOL_METHOD(mysql_thd_attributes_imp::get,
           to obfuscate passwords etc. yet, do so now.
         */
 
-        if (t->rewritten_query().length() == 0) mysql_rewrite_query(t);
+        if (t->rewritten_query().length() == 0) mysql_rewrite_query(*t);
 
         String *res = new String[1];
         /*
@@ -102,7 +102,7 @@ DEFINE_BOOL_METHOD(mysql_thd_attributes_imp::get,
         }
         *((my_h_string *)inout_pvalue) = (my_h_string)res;
       } else if (!strcmp(name, "sql_text_string")) {
-        if (t->rewritten_query().length() == 0) mysql_rewrite_query(t);
+        if (t->rewritten_query().length() == 0) mysql_rewrite_query(*t);
 
         if (t->rewritten_query().length() > 0) {
           *reinterpret_cast<LEX_CSTRING *>(inout_pvalue) = {
@@ -205,7 +205,7 @@ DEFINE_BOOL_METHOD(mysql_thd_attributes_imp::set,
         auto status = *((uint16_t *)inout_pvalue);
         if (status == STATUS_DA_EMPTY) {
           t->get_stmt_da()->reset_diagnostics_area();
-          t->get_stmt_da()->reset_condition_info(t);
+          t->get_stmt_da()->reset_condition_info(*t);
         }
       }
       return false;

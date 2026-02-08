@@ -103,34 +103,35 @@ static void bootstrap_log_error(const char *message) {
 }
 
 struct handle_bootstrap_args {
-  THD *m_thd;
+  THD &m_thd;
   bootstrap_functor m_bootstrap_handler;
   const char *m_file_name;
   MYSQL_FILE *m_file;
   bool m_bootstrap_error;
 };
 
-static int process_iterator(THD *thd, Command_iterator *it,
+static int process_iterator(THD &thd, Command_iterator *it,
                             bool enforce_invariants);
 
 static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
   DBUG_TRACE;
 
-  THD *thd = args->m_thd;
+  auto &thd = args->m_thd;
   int rc;
+  char stack_start;
 
-  thd->thread_stack = (char *)&thd;
-  thd->security_context()->assign_user(STRING_WITH_LEN("boot"));
-  thd->security_context()->skip_grants("", "");
+  thd.thread_stack = &stack_start;
+  thd.security_context()->assign_user(STRING_WITH_LEN("boot"));
+  thd.security_context()->skip_grants("", "");
 
   /*
     Make the "client" handle multiple results. This is necessary
     to enable stored procedures with SELECTs and Dynamic SQL
     in init-file.
   */
-  thd->get_protocol_classic()->add_client_capability(CLIENT_MULTI_RESULTS);
+  thd.get_protocol_classic()->add_client_capability(CLIENT_MULTI_RESULTS);
 
-  thd->init_query_mem_roots();
+  thd.init_query_mem_roots();
 
   if (opt_initialize) {
     /*
@@ -140,7 +141,7 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
       term solution to allow SRS data to be entered by INSERT statements
       instead of CREATE statements.
     */
-    assert(thd->system_thread == SYSTEM_THREAD_SERVER_INITIALIZE);
+    assert(thd.system_thread == SYSTEM_THREAD_SERVER_INITIALIZE);
 
     sysd::notify("STATUS=Initialization of MySQL system tables in progress\n");
 
@@ -157,7 +158,7 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
     Compiled_in_command_iterator comp_iter;
     rc = process_iterator(thd, &comp_iter, true);
 
-    thd->system_thread = SYSTEM_THREAD_INIT_FILE;
+    thd.system_thread = SYSTEM_THREAD_INIT_FILE;
 
     sysd::notify("STATUS=Initialization of MySQL system tables ",
                  rc ? "unsuccessful" : "successful", "\n");
@@ -174,7 +175,7 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
       statement from an init file, we must make sure that the thread type is
       set to the appropriate value.
     */
-    assert(thd->system_thread == SYSTEM_THREAD_INIT_FILE);
+    assert(thd.system_thread == SYSTEM_THREAD_INIT_FILE);
 
     sysd::notify(
         "STATUS=Execution of SQL Commands from Init-file in progress\n");
@@ -193,16 +194,16 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
   return false;
 }
 
-static int process_iterator(THD *thd, Command_iterator *it,
+static int process_iterator(THD &thd, Command_iterator *it,
                             bool enforce_invariants [[maybe_unused]]) {
   std::string query;
   Key_length_error_handler error_handler;
   bool error = false;
 
-  const bool saved_sql_log_bin [[maybe_unused]] = thd->variables.sql_log_bin;
+  const bool saved_sql_log_bin [[maybe_unused]] = thd.variables.sql_log_bin;
   const ulonglong invariant_bits [[maybe_unused]] = OPTION_BIN_LOG;
   const ulonglong saved_option_bits [[maybe_unused]] =
-      thd->variables.option_bits & invariant_bits;
+      thd.variables.option_bits & invariant_bits;
 
   it->begin();
 
@@ -225,16 +226,16 @@ static int process_iterator(THD *thd, Command_iterator *it,
         previous query.
         We must clear the error status to report the bootstrap error.
       */
-      thd->get_stmt_da()->reset_diagnostics_area();
+      thd.get_stmt_da()->reset_diagnostics_area();
 
       it->report_error_details(bootstrap_log_error);
 
-      thd->send_statement_status();
+      thd.send_statement_status();
       error = true;
       break;
     }
 
-    char *query_copy = static_cast<char *>(thd->alloc(query.length() + 1));
+    auto *const query_copy = static_cast<char *>(thd.alloc(query.length() + 1));
     if (query_copy == nullptr) {
       /* purecov: begin inspected */
       error = true;
@@ -243,34 +244,34 @@ static int process_iterator(THD *thd, Command_iterator *it,
     }
     memcpy(query_copy, query.c_str(), query.length());
     query_copy[query.length()] = '\0';
-    thd->set_query(query_copy, query.length());
-    thd->set_query_id(next_query_id());
-    DBUG_PRINT("query", ("%-.4096s", thd->query().str));
+    thd.set_query(query_copy, query.length());
+    thd.set_query_id(next_query_id());
+    DBUG_PRINT("query", ("%-.4096s", thd.query().str));
 #if defined(ENABLED_PROFILING)
-    thd->profiling->start_new_query();
-    thd->profiling->set_query_source(thd->query().str, thd->query().length);
+    thd.profiling->start_new_query();
+    thd.profiling->set_query_source(thd.query().str, thd.query().length);
 #endif
 
-    thd->set_time();
+    thd.set_time();
     Parser_state parser_state;
-    if (parser_state.init(thd, thd->query().str, thd->query().length)) {
+    if (parser_state.init(thd, thd.query().str, thd.query().length)) {
       /* purecov: begin inspected */
-      thd->send_statement_status();
+      thd.send_statement_status();
       error = true;
       break;
       /* purecov: end */
     }
 
     // Ignore ER_TOO_LONG_KEY for system tables.
-    thd->push_internal_handler(&error_handler);
+    thd.push_internal_handler(&error_handler);
     dispatch_sql_command(thd, &parser_state);
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
 
-    error = thd->is_error();
-    thd->send_statement_status();
+    error = thd.is_error();
+    thd.send_statement_status();
 
 #if defined(ENABLED_PROFILING)
-    thd->profiling->finish_current_query();
+    thd.profiling->finish_current_query();
 #endif
 
     if (error) {
@@ -281,7 +282,7 @@ static int process_iterator(THD *thd, Command_iterator *it,
       break;
     }
 
-    thd->mem_root->ClearForReuse();
+    thd.mem_root->ClearForReuse();
 
     /*
       Make sure bootstrap statements do not change binlog options.
@@ -289,10 +290,10 @@ static int process_iterator(THD *thd, Command_iterator *it,
     */
     assert(
         !enforce_invariants ||
-        (saved_option_bits == (thd->variables.option_bits & invariant_bits)));
+        (saved_option_bits == (thd.variables.option_bits & invariant_bits)));
 
     assert(!enforce_invariants ||
-           (saved_sql_log_bin == thd->variables.sql_log_bin));
+           (saved_sql_log_bin == thd.variables.sql_log_bin));
   }
 
   it->end();
@@ -310,21 +311,21 @@ extern "C" {
 static void *handle_bootstrap(void *arg) {
   handle_bootstrap_args *args;
   args = reinterpret_cast<handle_bootstrap_args *>(arg);
-  THD *thd = args->m_thd;
+  auto *thd = &args->m_thd;
 
   mysql_thread_set_psi_id(thd->thread_id());
 
   /* The following must be called before DBUG_TRACE */
   thd->thread_stack = (char *)&thd;
   if (my_thread_init()) {
-    close_connection(thd, ER_OUT_OF_RESOURCES);
+    close_connection(*thd, ER_OUT_OF_RESOURCES);
     args->m_bootstrap_error = true;
     thd->get_protocol_classic()->end_net();
     thd->release_resources();
   } else {
     thd->store_globals();
-    Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
-    thd_manager->add_thd(thd);
+    auto *thd_manager = Global_THD_manager::get_instance();
+    thd_manager->add_thd(*thd);
 
     // Set tx_read_only to false to allow installing DD tables even
     // if the server is started with --transaction-read-only=true.
@@ -337,14 +338,14 @@ static void *handle_bootstrap(void *arg) {
 
     bootstrap_functor handler = args->m_bootstrap_handler;
     if (handler) {
-      args->m_bootstrap_error = (*handler)(thd);
+      args->m_bootstrap_error = (*handler)(*thd);
     } else {
       args->m_bootstrap_error = handle_bootstrap_impl(args);
     }
 
     thd->get_protocol_classic()->end_net();
     thd->release_resources();
-    thd_manager->remove_thd(thd);
+    thd_manager->remove_thd(*thd);
   }
   my_thread_end();
   return nullptr;
@@ -377,12 +378,7 @@ bool run_bootstrap_thread(const char *file_name, MYSQL_FILE *file,
 
   thd->set_new_thread_id();
 
-  handle_bootstrap_args args;
-
-  args.m_thd = thd;
-  args.m_bootstrap_handler = boot_handler;
-  args.m_file_name = file_name;
-  args.m_file = file;
+  handle_bootstrap_args args{*thd, boot_handler, file_name, file, false};
 
   // Set server default sql_mode irrespective of mysqld server command line
   // argument.

@@ -203,7 +203,7 @@ class Create_field {
                           uint pack_length_override,
                           const char *field_name = "");
 
-  bool init(THD *thd, const char *field_name, enum_field_types type,
+  bool init(THD &thd, const char *field_name, enum_field_types type,
             const char *length, const char *decimals, uint type_modifier,
             Item *default_value, Item *on_update_value,
             const LEX_CSTRING *comment, const char *change,

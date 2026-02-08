@@ -105,7 +105,7 @@ struct Key_field {
   uint sj_pred_no;   ///< @sa Key_use::sj_pred_no
 };
 
-bool add_key_fields(THD *thd, JOIN *join, Key_field **key_fields,
+bool add_key_fields(THD &thd, JOIN *join, Key_field **key_fields,
                     uint *and_level, Item *cond, table_map usable_tables,
                     SARGABLE_PARAM **sargables);
 

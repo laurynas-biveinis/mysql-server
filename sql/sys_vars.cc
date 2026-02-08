@@ -575,9 +575,9 @@ static Sys_var_charptr Sys_pfs_logger(
 */
 static bool performance_schema_show_processlist_update(sys_var *, THD *thd,
                                                        enum_var_type) {
-  push_warning_printf(thd, Sql_condition::SL_WARNING,
+  push_warning_printf(*thd, Sql_condition::SL_WARNING,
                       ER_WARN_DEPRECATED_WITH_NOTE,
-                      ER_THD(thd, ER_WARN_DEPRECATED_WITH_NOTE),
+                      ER_THD(*thd, ER_WARN_DEPRECATED_WITH_NOTE),
                       "@@performance_schema_show_processlist",
                       "When it is removed, SHOW PROCESSLIST will always use the"
                       " performance schema implementation.");
@@ -1225,7 +1225,7 @@ static Sys_var_bool Sys_password_require_current(
   @param setv the SET operations metadata
 */
 static bool check_partial_revokes(sys_var *self, THD *thd, set_var *setv) {
-  if (is_partial_revoke_exists(thd) && setv->save_result.ulonglong_value == 0) {
+  if (is_partial_revoke_exists(*thd) && setv->save_result.ulonglong_value == 0) {
     my_error(ER_PARTIAL_REVOKES_EXIST, MYF(0), self->name.str);
     return true;
   }
@@ -1350,9 +1350,9 @@ static bool check_explicit_defaults_for_timestamp(sys_var *self, THD *thd,
   // Deprecation warning if switching OFF explicit_defaults_for_timestamp
   if (thd->variables.explicit_defaults_for_timestamp) {
     if (!var->save_result.ulonglong_value)
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_WARN_DEPRECATED_SYNTAX,
-                          ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
+                          ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                           self->name.str);
   }
   if (thd->in_sub_stmt) {
@@ -1505,9 +1505,9 @@ static bool binlog_format_check(sys_var *self, THD *thd, set_var *var) {
          global_system_variables.binlog_row_value_options != 0) ||
         (!var->is_global_persist() &&
          thd->variables.binlog_row_value_options != 0)) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED,
-                          ER_THD(thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED),
+                          ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED),
                           "binlog_format=STATEMENT", "PARTIAL_JSON");
     }
   }
@@ -1570,9 +1570,9 @@ static bool check_binlog_row_image(sys_var *self [[maybe_unused]], THD *thd,
         (!var->is_global_persist() &&
          thd->variables.binlog_row_value_options != 0)) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING,
+          *thd, Sql_condition::SL_WARNING,
           ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES,
-          ER_THD(thd, ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES),
+          ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES),
           "binlog_row_image=FULL", "PARTIAL_JSON");
     }
   }
@@ -1636,7 +1636,7 @@ static Sys_var_uint Sys_binlog_transaction_compression_level_zstd(
     ON_CHECK(check_binlog_trx_compression), ON_UPDATE(nullptr));
 
 static bool on_session_track_gtids_update(sys_var *, THD *thd, enum_var_type) {
-  thd->session_tracker.get_tracker(SESSION_GTIDS_TRACKER)->update(thd);
+  thd->session_tracker.get_tracker(SESSION_GTIDS_TRACKER)->update(*thd);
   return false;
 }
 
@@ -1793,7 +1793,7 @@ static bool check_storage_engine(sys_var *self, THD *thd, set_var *var) {
       lex_cstring_set(
           &se_name,
           pointer_cast<const char *>(
-              down_cast<Sys_var_plugin *>(self)->global_value_ptr(thd, {})));
+              down_cast<Sys_var_plugin *>(self)->global_value_ptr(*thd, {})));
     }
 
     plugin_ref plugin;
@@ -1828,7 +1828,7 @@ static bool check_charset(sys_var *, THD *thd, set_var *var) {
         return true;
       }
       warn_on_deprecated_charset(
-          thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr),
+          *thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr),
           err.ptr());
     }
   } else  // INT_RESULT
@@ -1839,7 +1839,7 @@ static bool check_charset(sys_var *, THD *thd, set_var *var) {
       return true;
     }
     warn_on_deprecated_charset(
-        thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr),
+        *thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr),
         static_cast<const CHARSET_INFO *>(var->save_result.ptr)->m_coll_name);
   }
   return false;
@@ -1892,8 +1892,8 @@ static bool check_charset_db(sys_var *self, THD *thd, set_var *var) {
 
 static bool update_deprecated(sys_var *self, THD *thd, enum_var_type) {
   push_warning_printf(
-      thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-      ER_THD(thd, ER_WARN_DEPRECATED_SYSVAR_UPDATE), self->name.str);
+      *thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
+      ER_THD(*thd, ER_WARN_DEPRECATED_SYSVAR_UPDATE), self->name.str);
   return false;
 }
 static Sys_var_struct<CHARSET_INFO, Get_csname> Sys_character_set_database(
@@ -1988,7 +1988,7 @@ static bool check_collation_not_null(sys_var *self, THD *thd, set_var *var) {
   }
   if (var->save_result.ptr) {
     warn_on_deprecated_collation(
-        thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr));
+        *thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr));
   }
 
   return check_not_null(self, thd, var);
@@ -2452,8 +2452,8 @@ static bool check_log_error_services(sys_var *self, THD *thd, set_var *var) {
 
   if (strlen(var->save_result.string_value.str) < 1) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE,
-        ER_THD(thd, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE), self->name.str);
+        *thd, Sql_condition::SL_WARNING, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE,
+        ER_THD(*thd, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE), self->name.str);
   } else if (ret != LOG_ERROR_STACK_SUCCESS) {
     int err_code = 0;
     switch (ret) {
@@ -2468,14 +2468,14 @@ static bool check_log_error_services(sys_var *self, THD *thd, set_var *var) {
         break;
       default:
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_LOG_SERVICE,
-            ER_THD(thd, ER_CANT_SET_ERROR_LOG_SERVICE), self->name.str,
+            *thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_LOG_SERVICE,
+            ER_THD(*thd, ER_CANT_SET_ERROR_LOG_SERVICE), self->name.str,
             &((char *)var->save_result.string_value.str)[pos]);
         return true;
     }
 
-    push_warning(thd, Sql_condition::SL_NOTE, err_code,
-                 ER_THD_NONCONST(thd, err_code));
+    push_warning(*thd, Sql_condition::SL_NOTE, err_code,
+                 ER_THD_NONCONST(*thd, err_code));
     return false;
   }
 
@@ -2528,9 +2528,9 @@ static bool fix_log_error_services(sys_var *self [[maybe_unused]], THD *thd,
 
   if (log_builtins_error_stack(pipeline_config, false, &pos) < 0) {
     if (pos < strlen(pipeline_config)) /* purecov: begin inspected */
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_CANT_START_ERROR_LOG_SERVICE,
-                          ER_THD(thd, ER_CANT_START_ERROR_LOG_SERVICE),
+                          ER_THD(*thd, ER_CANT_START_ERROR_LOG_SERVICE),
                           self->name.str, &((char *)pipeline_config)[pos]);
     ret = true; /* purecov: end */
   }
@@ -2568,8 +2568,8 @@ static bool check_log_error_suppression_list(sys_var *self, THD *thd,
   if ((i = log_builtins_filter_parse_suppression_list(
            var->save_result.string_value.str, false)) < 0) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_SUPPRESSION_LIST,
-        ER_THD(thd, ER_CANT_SET_ERROR_SUPPRESSION_LIST), self->name.str,
+        *thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_SUPPRESSION_LIST,
+        ER_THD(*thd, ER_CANT_SET_ERROR_SUPPRESSION_LIST), self->name.str,
         &((char *)var->save_result.string_value.str)[-(i + 1)]);
     return true;
   }
@@ -2631,7 +2631,7 @@ static bool update_log_throttle_queries_not_using_indexes(sys_var *, THD *thd,
                                                           enum_var_type) {
   // Check if we should print a summary of any suppressed lines to the slow
   // log now since opt_log_throttle_queries_not_using_indexes was changed.
-  log_throttle_qni.flush(thd);
+  log_throttle_qni.flush(*thd);
   return false;
 }
 
@@ -2758,8 +2758,8 @@ static bool check_max_allowed_packet(sys_var *self, THD *thd, set_var *var) {
 
   val = var->save_result.ulonglong_value;
   if (val < (longlong)global_system_variables.net_buffer_length) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
-                        ER_THD(thd, WARN_OPTION_BELOW_LIMIT),
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
+                        ER_THD(*thd, WARN_OPTION_BELOW_LIMIT),
                         "max_allowed_packet", "net_buffer_length");
   }
   return false;
@@ -3046,8 +3046,8 @@ static bool check_net_buffer_length(sys_var *self, THD *thd, set_var *var) {
 
   val = var->save_result.ulonglong_value;
   if (val > (longlong)global_system_variables.max_allowed_packet) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
-                        ER_THD(thd, WARN_OPTION_BELOW_LIMIT),
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
+                        ER_THD(*thd, WARN_OPTION_BELOW_LIMIT),
                         "max_allowed_packet", "net_buffer_length");
   }
   return false;
@@ -3192,7 +3192,7 @@ static bool limit_parser_max_mem_size(sys_var *, THD *thd, set_var *var) {
     if (thd->security_context()->check_access(SUPER_ACL)) return false;
     var->save_result.ulonglong_value =
         global_system_variables.parser_max_mem_size;
-    return throw_bounds_warning(thd, "parser_max_mem_size",
+    return throw_bounds_warning(*thd, "parser_max_mem_size",
                                 true,  // fixed
                                 true,  // is_unsigned
                                 val);
@@ -3563,9 +3563,9 @@ static void event_scheduler_restart(THD *thd) {
         opt_event_scheduler should probably be unset when the
         event scheduler shuts down.
       */
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_EVENT_SET_VAR_ERROR,
-                          ER_THD(thd, ER_EVENT_SET_VAR_ERROR), evsched_errcode);
+                          ER_THD(*thd, ER_EVENT_SET_VAR_ERROR), evsched_errcode);
     }
   }
 }
@@ -3640,10 +3640,10 @@ static bool fix_read_only(sys_var *self, THD *thd, enum_var_type) {
   read_only = opt_readonly;
   mysql_mutex_unlock(&LOCK_global_system_variables);
 
-  if (thd->global_read_lock.lock_global_read_lock(thd))
+  if (thd->global_read_lock.lock_global_read_lock(*thd))
     goto end_with_mutex_unlock;
 
-  if ((result = thd->global_read_lock.make_global_read_lock_block_commit(thd)))
+  if ((result = thd->global_read_lock.make_global_read_lock_block_commit(*thd)))
     goto end_with_read_lock;
 
   /* Change the opt_readonly system variable, safe because the lock is held */
@@ -3653,7 +3653,7 @@ static bool fix_read_only(sys_var *self, THD *thd, enum_var_type) {
 
 end_with_read_lock:
   /* Release the lock */
-  thd->global_read_lock.unlock_global_read_lock(thd);
+  thd->global_read_lock.unlock_global_read_lock(*thd);
 end_with_mutex_unlock:
   mysql_mutex_lock(&LOCK_global_system_variables);
 end:
@@ -3700,17 +3700,17 @@ static bool fix_super_read_only(sys_var *, THD *thd, enum_var_type type) {
   super_read_only = opt_super_readonly;
   mysql_mutex_unlock(&LOCK_global_system_variables);
 
-  if (thd->global_read_lock.lock_global_read_lock(thd))
+  if (thd->global_read_lock.lock_global_read_lock(*thd))
     goto end_with_mutex_unlock;
 
-  if ((result = thd->global_read_lock.make_global_read_lock_block_commit(thd)))
+  if ((result = thd->global_read_lock.make_global_read_lock_block_commit(*thd)))
     goto end_with_read_lock;
   opt_super_readonly = new_super_read_only;
   result = false;
 
 end_with_read_lock:
   /* Release the lock */
-  thd->global_read_lock.unlock_global_read_lock(thd);
+  thd->global_read_lock.unlock_global_read_lock(*thd);
 end_with_mutex_unlock:
   mysql_mutex_lock(&LOCK_global_system_variables);
 end:
@@ -4071,7 +4071,7 @@ static Sys_var_bool Sys_replica_preserve_commit_order(
 static Sys_var_deprecated_alias Sys_slave_preserve_commit_order(
     "slave_preserve_commit_order", Sys_replica_preserve_commit_order);
 
-bool Sys_var_charptr::global_update(THD *, set_var *var) {
+bool Sys_var_charptr::global_update(THD &, set_var *var) {
   char *new_val, *ptr = var->save_result.string_value.str;
   const size_t len = var->save_result.string_value.length;
   if (ptr) {
@@ -4087,7 +4087,7 @@ bool Sys_var_charptr::global_update(THD *, set_var *var) {
   return false;
 }
 
-bool Sys_var_enum_binlog_checksum::global_update(THD *thd, set_var *var) {
+bool Sys_var_enum_binlog_checksum::global_update(THD &thd, set_var *var) {
   bool check_purge = false;
 
   /*
@@ -4095,7 +4095,7 @@ bool Sys_var_enum_binlog_checksum::global_update(THD *thd, set_var *var) {
     'super_read_only' options so that it can update 'mysql.gtid_executed'
     replication repository table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   mysql_mutex_lock(mysql_bin_log.get_log_lock());
   if (mysql_bin_log.is_open()) {
     const bool alg_changed =
@@ -4121,7 +4121,7 @@ bool Sys_var_enum_binlog_checksum::global_update(THD *thd, set_var *var) {
   return false;
 }
 
-bool Sys_var_gtid_next::session_update(THD *thd, set_var *var) {
+bool Sys_var_gtid_next::session_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   char buf[Gtid::MAX_TEXT_LENGTH + 1];
   // Get the value
@@ -4151,7 +4151,7 @@ bool Sys_var_gtid_next::session_update(THD *thd, set_var *var) {
 }
 
 #ifdef HAVE_GTID_NEXT_LIST
-bool Sys_var_gtid_set::session_update(THD *thd, set_var *var) {
+bool Sys_var_gtid_set::session_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   Gtid_set_or_null *gsn = (Gtid_set_or_null *)session_var_ptr(thd);
   char *value = var->save_result.string_value.str;
@@ -4227,7 +4227,7 @@ static bool is_error_gtid_mode_with_ignore_server_ids(
   Deprecation warnings are emitted after error conditions
   have been checked and only if there is no error raised.
 */
-bool Sys_var_gtid_mode::global_update(THD *thd, set_var *var) {
+bool Sys_var_gtid_mode::global_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   bool ret = true;
 
@@ -4236,7 +4236,7 @@ bool Sys_var_gtid_mode::global_update(THD *thd, set_var *var) {
     'super_read_only' options so that it can update 'mysql.gtid_executed'
     replication repository table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   /*
     Hold lock_log so that:
     - other transactions are not flushed while gtid_mode is changed;
@@ -4539,7 +4539,7 @@ err:
   return ret;
 }
 
-bool Sys_var_enforce_gtid_consistency::global_update(THD *thd, set_var *var) {
+bool Sys_var_enforce_gtid_consistency::global_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   bool ret = true;
 
@@ -4672,8 +4672,8 @@ static void check_sub_modes_of_strict_mode(sql_mode_t &sql_mode, THD *thd) {
       ((new_strict_submodes_set != new_strict_submodes) ||
        (strict_modes_set == 0))) {
     if (thd)
-      push_warning(thd, Sql_condition::SL_WARNING, ER_SQL_MODE_MERGED,
-                   ER_THD(thd, ER_SQL_MODE_MERGED));
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_SQL_MODE_MERGED,
+                   ER_THD(*thd, ER_SQL_MODE_MERGED));
     else
       LogErr(WARNING_LEVEL, ER_SQL_MODE_MERGED_WITH_STRICT_MODE);
   }
@@ -4717,8 +4717,8 @@ static bool check_sql_mode(sys_var *, THD *thd, set_var *var) {
              SBR-invoked trigger calls).
       */
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_WARN_REMOVED_SQL_MODE,
-          ER_THD(thd, ER_WARN_REMOVED_SQL_MODE),
+          *thd, Sql_condition::SL_WARNING, ER_WARN_REMOVED_SQL_MODE,
+          ER_THD(*thd, ER_WARN_REMOVED_SQL_MODE),
           static_cast<uint>(candidate_mode & ~MODE_ALLOWED_MASK));
       // ignore obsolete mode flags in case this is an old mysqlbinlog:
       candidate_mode &= MODE_ALLOWED_MASK;
@@ -4731,8 +4731,8 @@ static bool check_sql_mode(sys_var *, THD *thd, set_var *var) {
 
   if (candidate_mode & MODE_PAD_CHAR_TO_FULL_LENGTH) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SQLMODE,
-        ER_THD(thd, ER_WARN_DEPRECATED_SQLMODE), "PAD_CHAR_TO_FULL_LENGTH");
+        *thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SQLMODE,
+        ER_THD(*thd, ER_WARN_DEPRECATED_SQLMODE), "PAD_CHAR_TO_FULL_LENGTH");
   }
 
   var->save_result.ulonglong_value = candidate_mode;
@@ -4787,12 +4787,12 @@ static const char *sql_mode_names[] = {"REAL_AS_FLOAT",
                                        "TIME_TRUNCATE_FRACTIONAL",
                                        "INTERPRET_UTF8_AS_UTF8MB4",
                                        nullptr};
-export bool sql_mode_string_representation(THD *thd, sql_mode_t sql_mode,
+export bool sql_mode_string_representation(THD &thd, sql_mode_t sql_mode,
                                            LEX_STRING *ls) {
   set_to_string(thd, ls, sql_mode, sql_mode_names);
   return ls->str == nullptr;
 }
-export bool sql_mode_quoted_string_representation(THD *thd, sql_mode_t sql_mode,
+export bool sql_mode_quoted_string_representation(THD &thd, sql_mode_t sql_mode,
                                                   LEX_STRING *ls) {
   set_to_string(thd, ls, sql_mode, sql_mode_names, true);
   return ls->str == nullptr;
@@ -4996,11 +4996,11 @@ static bool check_transaction_isolation(sys_var *, THD *thd, set_var *var) {
   @retval   false   Success.
   @retval   true    Error.
 */
-bool Sys_var_transaction_isolation::session_update(THD *thd, set_var *var) {
+bool Sys_var_transaction_isolation::session_update(THD &thd, set_var *var) {
   if (var->type == OPT_SESSION && Sys_var_enum::session_update(thd, var))
     return true;
   if (var->type == OPT_DEFAULT ||
-      !(thd->in_active_multi_stmt_transaction() || thd->in_sub_stmt)) {
+      !(thd.in_active_multi_stmt_transaction() || thd.in_sub_stmt)) {
     /*
       Update the isolation level of the next transaction.
       I.e. if one did:
@@ -5065,21 +5065,21 @@ static bool check_transaction_read_only(sys_var *, THD *thd, set_var *var) {
 
   @retval   false   Success.
 */
-bool Sys_var_transaction_read_only::session_update(THD *thd, set_var *var) {
+bool Sys_var_transaction_read_only::session_update(THD &thd, set_var *var) {
   if (var->type == OPT_SESSION && Sys_var_bool::session_update(thd, var))
     return true;
   if (var->type == OPT_DEFAULT ||
-      !(thd->in_active_multi_stmt_transaction() || thd->in_sub_stmt)) {
+      !(thd.in_active_multi_stmt_transaction() || thd.in_sub_stmt)) {
     // @see Sys_var_transaction_isolation::session_update() above for the
     // rules.
-    thd->tx_read_only = var->save_result.ulonglong_value;
+    thd.tx_read_only = var->save_result.ulonglong_value;
 
-    if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-      TX_TRACKER_GET(tst);
+    if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+      TX_TRACKER_GET(thd, tst);
 
       if (var->type == OPT_DEFAULT)
         tst->set_read_flags(thd,
-                            thd->tx_read_only ? TX_READ_ONLY : TX_READ_WRITE);
+                            thd.tx_read_only ? TX_READ_ONLY : TX_READ_WRITE);
       else
         tst->set_read_flags(thd, TX_READ_INHERIT);
     }
@@ -5295,7 +5295,7 @@ static bool pre_autocommit(sys_var *self, THD *thd, set_var *var) {
       (thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT) &&
       var->save_result.ulonglong_value) {
     // Autocommit mode is about to be activated.
-    if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
+    if (trans_commit_stmt(*thd) || trans_commit(*thd)) return true;
   }
   return false;
 }
@@ -5634,7 +5634,7 @@ static Sys_var_session_special Sys_rand_seed2(
     ON_UPDATE(update_rand_seed2), ON_READ(read_rand_seed));
 
 static ulonglong read_error_count(THD *thd) {
-  return thd->get_stmt_da()->error_count(thd);
+  return thd->get_stmt_da()->error_count(*thd);
 }
 // this really belongs to the SHOW STATUS
 static Sys_var_session_special Sys_error_count(
@@ -5646,7 +5646,7 @@ static Sys_var_session_special Sys_error_count(
     ON_UPDATE(nullptr), ON_READ(read_error_count));
 
 static ulonglong read_warning_count(THD *thd) {
-  return thd->get_stmt_da()->warn_count(thd);
+  return thd->get_stmt_da()->warn_count(*thd);
 }
 
 static ulonglong read_statement_id(THD *thd) {
@@ -5914,7 +5914,7 @@ static bool fix_general_log_state(sys_var *, THD *thd, enum_var_type) {
   if (!new_state) {
     query_logger.deactivate_log_handler(QUERY_LOG_GENERAL);
   } else {
-    res = query_logger.activate_log_handler(thd, QUERY_LOG_GENERAL);
+    res = query_logger.activate_log_handler(*thd, QUERY_LOG_GENERAL);
   }
 
   mysql_mutex_lock(&LOCK_global_system_variables);
@@ -5951,7 +5951,7 @@ static bool fix_slow_log_state(sys_var *, THD *thd, enum_var_type) {
   if (!new_state) {
     query_logger.deactivate_log_handler(QUERY_LOG_SLOW);
   } else {
-    res = query_logger.activate_log_handler(thd, QUERY_LOG_SLOW);
+    res = query_logger.activate_log_handler(*thd, QUERY_LOG_SLOW);
   }
 
   mysql_mutex_lock(&LOCK_global_system_variables);
@@ -5972,9 +5972,9 @@ static bool check_slow_log_extra(sys_var *, THD *thd, set_var *) {
   // If FILE is not one of the log-targets, succeed but warn!
   if (!(log_output_options & LOG_FILE))
     push_warning(
-        thd, Sql_condition::SL_WARNING,
+        *thd, Sql_condition::SL_WARNING,
         ER_SLOW_LOG_MODE_IGNORED_WHEN_NOT_LOGGING_TO_FILE,
-        ER_THD(thd, ER_SLOW_LOG_MODE_IGNORED_WHEN_NOT_LOGGING_TO_FILE));
+        ER_THD(*thd, ER_SLOW_LOG_MODE_IGNORED_WHEN_NOT_LOGGING_TO_FILE));
 
   return false;
 }
@@ -6133,9 +6133,9 @@ static bool fix_replica_net_timeout(sys_var *, THD *thd, enum_var_type) {
                ("replica_net_timeout=%u mi->heartbeat_period=%.3f",
                 replica_net_timeout, (mi ? mi->heartbeat_period : 0.0)));
     if (mi != nullptr && replica_net_timeout < mi->heartbeat_period)
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(*thd, Sql_condition::SL_WARNING,
                    ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX,
-                   ER_THD(thd, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
+                   ER_THD(*thd, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
   }
 
   channel_map.unlock();
@@ -6166,9 +6166,9 @@ static bool check_slave_skip_counter(sys_var *, THD *thd, set_var *var) {
   if (global_gtid_mode.get() == Gtid_mode::ON &&
       var->save_result.ulonglong_value > 0)
     push_warning(
-        thd, Sql_condition::SL_WARNING,
+        *thd, Sql_condition::SL_WARNING,
         ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON,
-        ER_THD(thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
+        ER_THD(*thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
   return false;
 }
 
@@ -6338,7 +6338,7 @@ static bool check_locale(sys_var *self, THD *thd, set_var *var) {
   if (!locale->errmsgs->is_loaded()) {
     mysql_mutex_lock(&LOCK_error_messages);
     if (!locale->errmsgs->is_loaded() && locale->errmsgs->read_texts()) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                           "Can't process error message file for locale '%s'",
                           locale->name);
       mysql_mutex_unlock(&LOCK_error_messages);
@@ -6453,20 +6453,20 @@ static bool check_pseudo_replica_mode(sys_var *self, THD *thd, set_var *var) {
     } else if (previous_val && val)
       goto ineffective;
     else if (!previous_val && val)
-      push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
                    "'pseudo_replica_mode' is already ON.");
   } else {
     if (!previous_val && !val)
       goto ineffective;
     else if (previous_val && !val)
-      push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
                    "Replica applier execution mode not active, "
                    "statement ineffective.");
   }
   goto end;
 
 ineffective:
-  push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+  push_warning(*thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
                "'pseudo_replica_mode' change was ineffective.");
 
 end:
@@ -6505,7 +6505,7 @@ static bool check_gtid_next_list(sys_var *self, THD *thd, set_var *var) {
 static bool update_gtid_next_list(sys_var *self, THD *thd, enum_var_type type) {
   assert(type == OPT_SESSION);
   if (thd->get_gtid_next_list() != nullptr)
-    return gtid_acquire_ownership_multiple(thd) != 0 ? true : false;
+    return gtid_acquire_ownership_multiple(*thd) != 0 ? true : false;
   return false;
 }
 
@@ -6556,7 +6556,7 @@ static bool check_gtid_purged(sys_var *self, THD *thd, set_var *var) {
   return false;
 }
 
-bool Sys_var_gtid_purged::global_update(THD *thd, set_var *var) {
+bool Sys_var_gtid_purged::global_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   bool error = false;
   bool gtid_threshold_breach = false;
@@ -6567,14 +6567,14 @@ bool Sys_var_gtid_purged::global_update(THD *thd, set_var *var) {
     ensures the commit of the transaction started when saving the
     purged gtid set in the table
   */
-  thd->lex->autocommit = true;
+  thd.lex->autocommit = true;
 
   /*
     SET GITD_PURGED command should ignore 'read-only' and 'super_read_only'
     options so that it can update 'mysql.gtid_executed' replication repository
     table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   char *previous_gtid_executed = nullptr, *previous_gtid_purged = nullptr,
        *current_gtid_executed = nullptr, *current_gtid_purged = nullptr;
   gtid_state->get_executed_gtids()->to_string(&previous_gtid_executed);
@@ -6590,7 +6590,7 @@ bool Sys_var_gtid_purged::global_update(THD *thd, set_var *var) {
 
   if (gtid_set.contains_tags()) {
     // check tagged GTID privs
-    Security_context *sctx = thd->security_context();
+    Security_context *sctx = thd.security_context();
     if (!sctx->has_global_grant(STRING_WITH_LEN("TRANSACTION_GTID_TAG"))
              .first) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -6709,7 +6709,7 @@ static Sys_var_enum Sys_block_encryption_mode(
 static bool check_track_session_sys_vars(sys_var *, THD *thd, set_var *var) {
   DBUG_TRACE;
   return thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
-      ->check(thd, var);
+      ->check(*thd, var);
   return false;
 }
 
@@ -6719,7 +6719,7 @@ static bool update_track_session_sys_vars(sys_var *, THD *thd,
   /* Populate map only for session variable. */
   if (type == OPT_SESSION)
     return thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
-        ->update(thd);
+        ->update(*thd);
   return false;
 }
 
@@ -6735,7 +6735,7 @@ export sys_var *Sys_track_session_sys_vars_ptr = &Sys_track_session_sys_vars;
 
 static bool update_session_track_schema(sys_var *, THD *thd, enum_var_type) {
   DBUG_TRACE;
-  return thd->session_tracker.get_tracker(CURRENT_SCHEMA_TRACKER)->update(thd);
+  return thd->session_tracker.get_tracker(CURRENT_SCHEMA_TRACKER)->update(*thd);
 }
 
 static Sys_var_bool Sys_session_track_schema(
@@ -6746,8 +6746,8 @@ static Sys_var_bool Sys_session_track_schema(
 
 static bool update_session_track_tx_info(sys_var *, THD *thd, enum_var_type) {
   DBUG_TRACE;
-  TX_TRACKER_GET(tst);
-  return tst->update(thd);
+  TX_TRACKER_GET(*thd, tst);
+  return tst->update(*thd);
 }
 
 static const char *session_track_transaction_info_names[] = {
@@ -6771,7 +6771,7 @@ static bool update_session_track_state_change(sys_var *, THD *thd,
                                               enum_var_type) {
   DBUG_TRACE;
   return thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-      ->update(thd);
+      ->update(*thd);
 }
 
 static Sys_var_bool Sys_session_track_state_change(
@@ -6787,7 +6787,7 @@ static bool handle_offline_mode(sys_var *, THD *thd, enum_var_type) {
   if (mysqld_offline_mode()) {
     // Unlock the global system variable lock as kill holds LOCK_thd_data.
     mysql_mutex_unlock(&LOCK_global_system_variables);
-    killall_non_super_threads(thd);
+    killall_non_super_threads(*thd);
     mysql_mutex_lock(&LOCK_global_system_variables);
   }
 
@@ -6856,7 +6856,7 @@ static bool sysvar_check_authid_string(sys_var *, THD *thd, set_var *var) {
     var->save_result.string_value.str = const_cast<char *>("");
     var->save_result.string_value.length = 0;
   }
-  return check_authorization_id_string(thd, var->save_result.string_value);
+  return check_authorization_id_string(*thd, var->save_result.string_value);
 }
 
 static bool sysvar_update_mandatory_roles(sys_var *, THD *, enum_var_type) {
@@ -6969,14 +6969,14 @@ static bool check_binlog_row_value_options(sys_var *self, THD *thd,
       switch (code) {
         case ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED:
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, code,
-              ER_THD(thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED), msg,
+              *thd, Sql_condition::SL_WARNING, code,
+              ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED), msg,
               "PARTIAL_JSON");
           break;
         case ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES:
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, code,
-              ER_THD(thd,
+              *thd, Sql_condition::SL_WARNING, code,
+              ER_THD(*thd,
                      ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES),
               msg, "PARTIAL_JSON");
           break;
@@ -7217,14 +7217,14 @@ static bool check_binlog_encryption_admin(sys_var *, THD *thd, set_var *) {
   return false;
 }
 
-bool Sys_var_binlog_encryption::global_update(THD *thd, set_var *var) {
+bool Sys_var_binlog_encryption::global_update(THD &thd, set_var *var) {
   DBUG_TRACE;
 
   /* No-op if trying to set to current value */
   const bool new_value = var->save_result.ulonglong_value;
   if (new_value == rpl_encryption.is_enabled()) return false;
 
-  DEBUG_SYNC(thd, "after_locking_global_sys_var_set_binlog_enc");
+  DEBUG_SYNC(&thd, "after_locking_global_sys_var_set_binlog_enc");
   /* We unlock in following statement to avoid deadlock involving following
    * conditions.
    * ------------------------------------------------------------------------
@@ -7628,14 +7628,14 @@ bool restrict_fk_on_non_standard_key_check(sys_var *self, THD *thd,
                                            set_var *setv) {
   if (setv->save_result.ulonglong_value == 0)
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_WITH_NOTE,
-        ER_THD(thd, ER_WARN_DEPRECATED_WITH_NOTE), self->name.str,
+        *thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_WITH_NOTE,
+        ER_THD(*thd, ER_WARN_DEPRECATED_WITH_NOTE), self->name.str,
         "Foreign key referring to non-unique or partial keys "
         "is unsafe and may break replication.");
   else
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                        ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
+                        ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                         self->name.str);
   return false;
 }

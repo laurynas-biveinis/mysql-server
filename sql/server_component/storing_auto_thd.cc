@@ -46,12 +46,12 @@ THD *create_internal_thd_ctx(Sctx_ptr<Security_context> &ctx) {
       "TELEMETRY_LOG_ADMIN",    "PERSIST_RO_VARIABLES_ADMIN"};
   const Access_bitmask static_priv_list = (SUPER_ACL | FILE_ACL);
 
-  lex_start(thd);
+  lex_start(*thd);
   /* create security context for internal THD */
   Security_context_factory default_factory(
-      thd, "sys_session", "localhost", Default_local_authid(thd),
-      Grant_temporary_dynamic_privileges(thd, priv_list),
-      Grant_temporary_static_privileges(thd, static_priv_list),
+      *thd, "sys_session", "localhost", Default_local_authid(*thd),
+      Grant_temporary_dynamic_privileges(*thd, priv_list),
+      Grant_temporary_static_privileges(*thd, static_priv_list),
       Drop_temporary_dynamic_privileges(priv_list));
   ctx = default_factory.create();
   /* attach this ctx to current security_context */
@@ -71,9 +71,9 @@ THD *create_internal_thd_ctx(Sctx_ptr<Security_context> &ctx) {
   @param thd Pointer to THD object to be destroyed.
   @param ctx Security context smart pointer to be cleared.
 */
-void destroy_internal_thd_ctx(THD *thd, Sctx_ptr<Security_context> &ctx) {
-  thd->free_items();
-  lex_end(thd->lex);
+void destroy_internal_thd_ctx(THD &thd, Sctx_ptr<Security_context> &ctx) {
+  thd.free_items();
+  lex_end(thd.lex);
   ctx.reset(nullptr);
   destroy_internal_thd(thd);
 }

@@ -133,15 +133,15 @@ void reset_status_by_thd();
 bool is_secure_file_path(const char *path);
 ulong sql_rnd_with_mutex();
 
-struct System_status_var *get_thd_status_var(THD *thd, bool *aggregated);
+struct System_status_var *get_thd_status_var(THD &thd, bool *aggregated);
 
 #ifndef NDEBUG
-void thd_mem_cnt_alloc(THD *thd, size_t size, const char *key_name);
+void thd_mem_cnt_alloc(THD &thd, size_t size, const char *key_name);
 #else
-void thd_mem_cnt_alloc(THD *thd, size_t size);
+void thd_mem_cnt_alloc(THD &thd, size_t size);
 #endif
 
-void thd_mem_cnt_free(THD *thd, size_t size);
+void thd_mem_cnt_free(THD &thd, size_t size);
 
 // These are needed for unit testing.
 void set_remaining_args(int argc, char **argv);
@@ -806,7 +806,7 @@ bool mysqld_partial_revokes();
 */
 void set_mysqld_partial_revokes(bool value);
 
-bool check_and_update_partial_revokes_sysvar(THD *thd);
+bool check_and_update_partial_revokes_sysvar(THD &thd);
 
 #ifdef _WIN32
 

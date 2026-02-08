@@ -59,24 +59,24 @@ bool check_supported_languages(
 }  // namespace
 
 Sql_cmd_create_library::Sql_cmd_create_library(
-    THD *thd, bool if_not_exists, sp_name *name, LEX_CSTRING comment,
+    THD &thd, bool if_not_exists, sp_name *name, LEX_CSTRING comment,
     LEX_CSTRING language, LEX_STRING source_code, bool is_binary)
     : m_if_not_exists{if_not_exists},
       m_name{name},
       m_language{language},
-      m_source{thd->strmake(source_code.str, source_code.length),
+      m_source{thd.strmake(source_code.str, source_code.length),
                source_code.length},
-      m_comment{thd->strmake(comment.str, comment.length), comment.length},
+      m_comment{thd.strmake(comment.str, comment.length), comment.length},
       m_is_binary{is_binary} {}
 
-bool Sql_cmd_create_library::execute(THD *thd) {
+bool Sql_cmd_create_library::execute(THD &thd) {
   // check DB access
   if (check_access(thd, CREATE_PROC_ACL, m_name->m_db.str, nullptr, nullptr,
                    false, false)) {
     return true;
   }
 
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   // Unconditionally creates default definer, since CREATE LIBRARY does not
   // specify an explicit definer and lex->definer may be uninitialized (unlike
   // for SPs).
@@ -121,11 +121,11 @@ bool Sql_cmd_create_library::execute(THD *thd) {
     src_to_parse = mysql_cstring_with_length{sp.m_body.str, sp.m_body.length};
   } else {
     LEX_STRING body;
-    thd->convert_string(&body, &my_charset_utf8mb4_general_ci, m_source.str,
-                        m_source.length, thd->charset());
+    thd.convert_string(&body, &my_charset_utf8mb4_general_ci, m_source.str,
+                        m_source.length, thd.charset());
     sp.m_body = to_lex_cstring(body);
     LEX_STRING body_utf8;
-    thd->convert_string(&body_utf8, &my_charset_utf8mb3_general_ci, body.str,
+    thd.convert_string(&body_utf8, &my_charset_utf8mb3_general_ci, body.str,
                         body.length, &my_charset_utf8mb4_general_ci);
     sp.m_body_utf8 = to_lex_cstring(body_utf8);
 
@@ -152,10 +152,10 @@ bool Sql_cmd_create_library::execute(THD *thd) {
     Record the CURRENT_USER in binlog. The CURRENT_USER is used on slave to
     grant default privileges when sp_automatic_privileges variable is set.
   */
-  thd->binlog_invoker();
+  thd.binlog_invoker();
 
   bool sp_already_exists = false;
-  if (sp_create_routine(thd, &sp, thd->lex->definer, m_if_not_exists,
+  if (sp_create_routine(thd, &sp, thd.lex->definer, m_if_not_exists,
                         sp_already_exists)) {
     return true;
   }
@@ -169,12 +169,12 @@ bool Sql_cmd_create_library::execute(THD *thd) {
   return false;
 }
 
-Sql_cmd_alter_library::Sql_cmd_alter_library(THD *thd, sp_name *name,
+Sql_cmd_alter_library::Sql_cmd_alter_library(THD &thd, sp_name *name,
                                              LEX_STRING comment)
     : m_name{name},
-      m_comment{thd->strmake(comment.str, comment.length), comment.length} {}
+      m_comment{thd.strmake(comment.str, comment.length), comment.length} {}
 
-bool Sql_cmd_alter_library::execute(THD *thd) {
+bool Sql_cmd_alter_library::execute(THD &thd) {
   if (check_routine_access(thd, ALTER_PROC_ACL, m_name->m_db.str,
                            m_name->m_name.str, Acl_type::LIBRARY, false))
     return true;
@@ -190,14 +190,13 @@ bool Sql_cmd_alter_library::execute(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_drop_library::execute(THD *thd) {
+bool Sql_cmd_drop_library::execute(THD &thd) {
   if (check_routine_access(thd, ALTER_PROC_ACL, m_name->m_db.str,
                            m_name->m_name.str, Acl_type::LIBRARY, false)) {
     return true;
   }
 
-  const enum_sp_return_code sp_result =
-      sp_drop_routine(thd, enum_sp_type::LIBRARY, m_name);
+  const auto sp_result = sp_drop_routine(thd, enum_sp_type::LIBRARY, m_name);
 
   if (remove_automatic_sp_privileges(thd, enum_sp_type::LIBRARY,
                                      sp_result == SP_DOES_NOT_EXISTS,
@@ -215,7 +214,7 @@ bool Sql_cmd_drop_library::execute(THD *thd) {
         // binlog even if object does not exists. sp_drop_routine() does not
         // write to binlog in this case, so the statement is written to binlog
         // here.
-        if (write_bin_log(thd, true, thd->query().str, thd->query().length)) {
+        if (write_bin_log(thd, true, thd.query().str, thd.query().length)) {
           return true;
         }
         push_warning_printf(thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,

@@ -89,7 +89,7 @@ void Object_table_definition_impl::add_sql_mode_field(
     int field_number, const String_type &field_name) {
   LEX_STRING sql_mode;
   ulonglong all_sql_mode_mask = MODE_LAST - 1;
-  sql_mode_quoted_string_representation(current_thd, all_sql_mode_mask,
+  sql_mode_quoted_string_representation(*current_thd, all_sql_mode_mask,
                                         &sql_mode);
   assert(sql_mode.str);
   dd::String_type sql_modes_in_string(sql_mode.str, sql_mode.length);

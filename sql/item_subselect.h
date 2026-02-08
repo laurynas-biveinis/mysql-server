@@ -108,7 +108,7 @@ class Item_subselect : public Item_result_field {
   const Index_lookup &index_lookup() const;
   join_type get_join_type() const;
 
-  void create_iterators(THD *thd);
+  void create_iterators(THD &thd);
   virtual AccessPath *root_access_path() const { return nullptr; }
 
   enum Subquery_type {
@@ -157,17 +157,17 @@ class Item_subselect : public Item_result_field {
   void reset_value_assigned() { m_value_assigned = false; }
   enum Type type() const override;
   bool is_null() override { return update_null_value() || null_value; }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  virtual bool exec(THD *thd);
+  virtual bool exec(THD &thd);
   table_map used_tables() const override { return m_used_tables_cache; }
   table_map not_null_tables() const override { return 0; }
   /// @returns used tables for subquery (excluding any left-hand expression)
   table_map subquery_used_tables() const { return m_subquery_used_tables; }
-  Item *get_tmp_table_item(THD *thd) override;
+  Item *get_tmp_table_item(THD &thd) override;
   void update_used_tables() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   void set_indexsubquery_engine(subselect_indexsubquery_engine *eng) {
@@ -286,7 +286,7 @@ class Item_singlerow_subselect : public Item_subselect {
   Item_singlerow_subselect(const POS &pos, Query_block *query_block);
   Item_singlerow_subselect() : Item_subselect() {}
 
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void cleanup() override;
   Subquery_type subquery_type() const override { return SCALAR_SUBQUERY; }
   bool create_row(const mem_root_deque<Item *> &item_list, Item_cache **row,
@@ -306,7 +306,7 @@ class Item_singlerow_subselect : public Item_subselect {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   bool val_bool() override;
   enum Item_result result_type() const override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 
   /*
     Mark the subquery as having no rows.
@@ -413,7 +413,7 @@ class Item_maxmin_subselect final : public Item_singlerow_subselect {
   */
   Item_maxmin_subselect(Item_subselect *parent, Query_block *query_block,
                         bool max_arg);
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   void cleanup() override;
   bool has_values() const { return m_has_values; }
@@ -515,7 +515,7 @@ class Item_exists_subselect : public Item_subselect {
 
     @returns false if success, true if error
   */
-  virtual bool transformer(THD *thd, Item **transformed);
+  virtual bool transformer(THD &thd, Item **transformed);
 
   Subquery_type subquery_type() const override { return EXISTS_SUBQUERY; }
   bool is_bool_func() const override { return true; }
@@ -543,7 +543,7 @@ class Item_exists_subselect : public Item_subselect {
   }
   /// True if the IS TRUE/FALSE wasn't explicit in the query
   bool implicit_is_op = false;
-  Item *truth_transformer(THD *, enum Bool_test test) override;
+  Item *truth_transformer(THD &, enum Bool_test test) override;
   /**
     Convert result according to value_transform, null value and supplied value
 
@@ -555,15 +555,10 @@ class Item_exists_subselect : public Item_subselect {
           value of the Item.
   */
   virtual bool return_value(bool v);
-  void apply_is_true() override {
-    const bool had_is = with_is_op();
-    truth_transformer(nullptr, BOOL_IS_TRUE);
-    if (!had_is && value_transform == BOOL_IS_TRUE)
-      implicit_is_op = true;  // needn't be written by EXPLAIN
-  }
+  void apply_is_true() override;
   bool allow_table_subquery_transform() const;
   bool use_anti_join_transform() const;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   longlong val_int() override;
   double val_real() override;
   String *val_str(String *) override;
@@ -576,15 +571,15 @@ class Item_exists_subselect : public Item_subselect {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override {
     return get_datetime_from_int(dt, flags);
   }
-  bool resolve_type(THD *thd) override;
-  void print(const THD *thd, String *str,
+  bool resolve_type(THD &thd) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   friend class Query_result_exists_subquery;
 
  protected:
-  bool is_semijoin_candidate(THD *thd) const;
-  bool is_derived_candidate(THD *thd) const;
+  bool is_semijoin_candidate(THD &thd) const;
+  bool is_derived_candidate(THD &thd) const;
 
   /// value of this item (boolean: exists/not-exists)
   bool m_value{false};
@@ -639,47 +634,47 @@ class Item_in_subselect : public Item_exists_subselect {
   virtual bool process_nulls() const { return value_transform != BOOL_IS_TRUE; }
   bool return_value(bool v) override;
 
-  bool transformer(THD *thd, Item **transformed) override;
-  bool quantified_comp_transformer(THD *thd, Comp_creator *func,
+  bool transformer(THD &thd, Item **transformed) override;
+  bool quantified_comp_transformer(THD &thd, Comp_creator *func,
                                    Item **transformed);
-  bool single_value_transformer(THD *thd, Comp_creator *func,
+  bool single_value_transformer(THD &thd, Comp_creator *func,
                                 Item **transformed);
-  bool row_value_transformer(THD *thd, Item **transformed);
-  bool single_value_in_to_exists_transformer(THD *thd, Query_block *select,
+  bool row_value_transformer(THD &thd, Item **transformed);
+  bool single_value_in_to_exists_transformer(THD &thd, Query_block *select,
                                              Comp_creator *func);
-  bool row_value_in_to_exists_transformer(THD *thd, Query_block *select,
+  bool row_value_in_to_exists_transformer(THD &thd, Query_block *select,
                                           Item_in_optimizer *optimizer);
-  bool subquery_allows_materialization(THD *thd, Query_block *query_block,
+  bool subquery_allows_materialization(THD &thd, Query_block *query_block,
                                        const Query_block *outer);
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;
   Item *transform(Item_transformer transformer, uchar *arg) override;
   Item *compile(Item_analyzer analyzer, uchar **arg_p,
                 Item_transformer transformer, uchar *arg_t) override;
 
-  bool exec(THD *thd) override;
+  bool exec(THD &thd) override;
   longlong val_int() override;
   double val_real() override;
   String *val_str(String *) override;
   my_decimal *val_decimal(my_decimal *) override;
   bool val_bool() override;
   bool test_limit();
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   void update_used_tables() override;
-  bool init_left_expr_cache(THD *thd);
+  bool init_left_expr_cache(THD &thd);
 
   /**
      Once the decision to use IN->EXISTS has been taken, performs some last
      steps of this transformation.
   */
-  bool finalize_exists_transform(THD *thd, Query_block *select);
+  bool finalize_exists_transform(THD &thd, Query_block *select);
   /**
      Once the decision to use materialization has been taken, performs some
      last steps of this transformation.
   */
-  bool finalize_materialization_transform(THD *thd, JOIN *join);
+  bool finalize_materialization_transform(THD &thd, JOIN *join);
   AccessPath *root_access_path() const override;
   std::optional<ContainedSubquery> get_contained_subquery(
       const Query_block *outer_query_block) override;
@@ -798,7 +793,7 @@ class Item_allany_subselect final : public Item_in_subselect {
   }
   Comp_creator *compare_func() const { return m_compare_func; }
 
-  Item *truth_transformer(THD *, enum Bool_test test) override;
+  Item *truth_transformer(THD &, enum Bool_test test) override;
   void apply_is_true() override {
     implicit_is_op = true;
     if (value_transform == BOOL_IDENTITY) {
@@ -813,8 +808,8 @@ class Item_allany_subselect final : public Item_in_subselect {
   bool eqne_op() const;
   bool return_value(bool v) override;
 
-  bool transformer(THD *thd, Item **transformed) override;
-  void print(const THD *thd, String *str,
+  bool transformer(THD &thd, Item **transformed) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
  private:
@@ -884,18 +879,18 @@ class subselect_indexsubquery_engine {
         m_having(having),
         item(subs) {}
   virtual ~subselect_indexsubquery_engine() = default;
-  virtual bool exec(THD *thd);
-  virtual void print(const THD *thd, String *str, enum_query_type query_type);
+  virtual bool exec(THD &thd);
+  virtual void print(const THD &thd, String *str, enum_query_type query_type);
   virtual enum_engine_type engine_type() const { return INDEXSUBQUERY_ENGINE; }
   virtual void cleanup() {}
-  virtual void create_iterators(THD *) {}
+  virtual void create_iterators(THD &) {}
 };
 
 /*
   This function is actually defined in sql_parse.cc, but it depends on
   chooser_compare_func_creator defined in this file.
  */
-Item *all_any_subquery_creator(THD *thd, const POS &pos, Item *left_expr,
+Item *all_any_subquery_creator(THD &thd, const POS &pos, Item *left_expr,
                                chooser_compare_func_creator cmp, bool all,
                                Query_block *select);
 
@@ -942,17 +937,17 @@ class subselect_hash_sj_engine final : public subselect_indexsubquery_engine {
         m_query_expr(query_expr) {}
   ~subselect_hash_sj_engine() override;
 
-  bool setup(THD *thd, const mem_root_deque<Item *> &tmp_columns);
+  bool setup(THD &thd, const mem_root_deque<Item *> &tmp_columns);
   void cleanup() override;
-  bool exec(THD *thd) override;
-  void print(const THD *thd, String *str, enum_query_type query_type) override;
+  bool exec(THD &thd) override;
+  void print(const THD &thd, String *str, enum_query_type query_type) override;
   enum_engine_type engine_type() const override { return HASH_SJ_ENGINE; }
 
   TABLE *get_table() const { return table; }
   const Index_lookup &index_lookup() const { return ref; }
   enum join_type get_join_type() const { return type; }
   AccessPath *root_access_path() const { return m_root_access_path; }
-  void create_iterators(THD *thd) override;
+  void create_iterators(THD &thd) override;
 };
 
 /**

@@ -51,7 +51,7 @@ class View;
   @retval  false        On Success.
   @retval  true         On Failure.
 */
-bool create_view(THD *thd, const dd::Schema &schema, Table_ref *view);
+bool create_view(THD &thd, const dd::Schema &schema, Table_ref *view);
 
 /**
   Update view metadata in dd.views.
@@ -69,7 +69,7 @@ bool create_view(THD *thd, const dd::Schema &schema, Table_ref *view);
   @retval false       On success.
   @retval true        On failure.
 */
-bool update_view(THD *thd, dd::View *new_view, Table_ref *view);
+bool update_view(THD &thd, dd::View *new_view, Table_ref *view);
 
 /** Read view metadata from dd.views into Table_ref */
 bool read_view(Table_ref *view, const dd::View &view_ref, MEM_ROOT *mem_root);
@@ -95,7 +95,7 @@ bool read_view(Table_ref *view, const dd::View &view_ref, MEM_ROOT *mem_root);
   @retval  false        On Success.
   @retval  true         On Failure.
 */
-bool update_view_status(THD *thd, const char *schema_name,
+bool update_view_status(THD &thd, const char *schema_name,
                         const char *view_name, bool status,
                         bool commit_dd_changes);
 

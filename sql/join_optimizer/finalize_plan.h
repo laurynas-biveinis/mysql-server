@@ -35,14 +35,13 @@ class THD;
 using Func_ptr_array = Mem_root_array<Func_ptr>;
 
 // See comment in .cc file.
-bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block,
-                               AccessPath *root_path);
+bool FinalizePlanForQueryBlock(THD &thd, Query_block *query_block);
 
 // Change all items in the ORDER list to point to the temporary table.
 // This isn't important for streaming (the items would get the correct
 // value anyway -- although possibly with some extra calculations),
 // but it is for materialization.
-void ReplaceOrderItemsWithTempTableFields(THD *thd, ORDER *order,
+void ReplaceOrderItemsWithTempTableFields(THD &thd, ORDER *order,
                                           const Func_ptr_array &items_to_copy);
 
 #endif  // SQL_JOIN_OPTIMIZER_FINALIZE_PLAN_H_

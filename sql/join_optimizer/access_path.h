@@ -1384,19 +1384,19 @@ std::string_view AccessPathTypeName(AccessPath::Type type);
 
 // Trivial factory functions for all of the types of access paths above.
 
-inline AccessPath *NewTableScanAccessPath(THD *thd, TABLE *table,
+inline AccessPath *NewTableScanAccessPath(THD &thd, TABLE *table,
                                           bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::TABLE_SCAN;
   path->count_examined_rows = count_examined_rows;
   path->table_scan().table = table;
   return path;
 }
 
-inline AccessPath *NewSampleScanAccessPath(THD *thd, TABLE *table,
+inline AccessPath *NewSampleScanAccessPath(THD &thd, TABLE *table,
                                            double sampling_percentage,
                                            bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::SAMPLE_SCAN;
   path->count_examined_rows = count_examined_rows;
   path->sample_scan().table = table;
@@ -1404,10 +1404,10 @@ inline AccessPath *NewSampleScanAccessPath(THD *thd, TABLE *table,
   return path;
 }
 
-inline AccessPath *NewIndexScanAccessPath(THD *thd, TABLE *table, int idx,
+inline AccessPath *NewIndexScanAccessPath(THD &thd, TABLE *table, int idx,
                                           bool use_order, bool reverse,
                                           bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::INDEX_SCAN;
   path->count_examined_rows = count_examined_rows;
   path->index_scan().table = table;
@@ -1417,10 +1417,10 @@ inline AccessPath *NewIndexScanAccessPath(THD *thd, TABLE *table, int idx,
   return path;
 }
 
-inline AccessPath *NewRefAccessPath(THD *thd, TABLE *table, Index_lookup *ref,
+inline AccessPath *NewRefAccessPath(THD &thd, TABLE *table, Index_lookup *ref,
                                     bool use_order, bool reverse,
                                     bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::REF;
   path->count_examined_rows = count_examined_rows;
   path->ref().table = table;
@@ -1430,10 +1430,10 @@ inline AccessPath *NewRefAccessPath(THD *thd, TABLE *table, Index_lookup *ref,
   return path;
 }
 
-inline AccessPath *NewRefOrNullAccessPath(THD *thd, TABLE *table,
+inline AccessPath *NewRefOrNullAccessPath(THD &thd, TABLE *table,
                                           Index_lookup *ref, bool use_order,
                                           bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::REF_OR_NULL;
   path->count_examined_rows = count_examined_rows;
   path->ref_or_null().table = table;
@@ -1442,9 +1442,9 @@ inline AccessPath *NewRefOrNullAccessPath(THD *thd, TABLE *table,
   return path;
 }
 
-inline AccessPath *NewEQRefAccessPath(THD *thd, TABLE *table, Index_lookup *ref,
+inline AccessPath *NewEQRefAccessPath(THD &thd, TABLE *table, Index_lookup *ref,
                                       bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::EQ_REF;
   path->count_examined_rows = count_examined_rows;
   path->eq_ref().table = table;
@@ -1452,11 +1452,11 @@ inline AccessPath *NewEQRefAccessPath(THD *thd, TABLE *table, Index_lookup *ref,
   return path;
 }
 
-inline AccessPath *NewPushedJoinRefAccessPath(THD *thd, TABLE *table,
+inline AccessPath *NewPushedJoinRefAccessPath(THD &thd, TABLE *table,
                                               Index_lookup *ref, bool use_order,
                                               bool is_unique,
                                               bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::PUSHED_JOIN_REF;
   path->count_examined_rows = count_examined_rows;
   path->pushed_join_ref().table = table;
@@ -1466,12 +1466,12 @@ inline AccessPath *NewPushedJoinRefAccessPath(THD *thd, TABLE *table,
   return path;
 }
 
-inline AccessPath *NewFullTextSearchAccessPath(THD *thd, TABLE *table,
+inline AccessPath *NewFullTextSearchAccessPath(THD &thd, TABLE *table,
                                                Index_lookup *ref,
                                                Item_func_match *ft_func,
                                                bool use_order, bool use_limit,
                                                bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::FULL_TEXT_SEARCH;
   path->count_examined_rows = count_examined_rows;
   path->full_text_search().table = table;
@@ -1482,10 +1482,10 @@ inline AccessPath *NewFullTextSearchAccessPath(THD *thd, TABLE *table,
   return path;
 }
 
-inline AccessPath *NewConstTableAccessPath(THD *thd, TABLE *table,
+inline AccessPath *NewConstTableAccessPath(THD &thd, TABLE *table,
                                            Index_lookup *ref,
                                            bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::CONST_TABLE;
   path->count_examined_rows = count_examined_rows;
   path->set_num_output_rows(1.0);
@@ -1497,9 +1497,9 @@ inline AccessPath *NewConstTableAccessPath(THD *thd, TABLE *table,
   return path;
 }
 
-inline AccessPath *NewMRRAccessPath(THD *thd, TABLE *table, Index_lookup *ref,
+inline AccessPath *NewMRRAccessPath(THD &thd, TABLE *table, Index_lookup *ref,
                                     int mrr_flags) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::MRR;
   path->mrr().table = table;
   path->mrr().ref = ref;
@@ -1511,9 +1511,9 @@ inline AccessPath *NewMRRAccessPath(THD *thd, TABLE *table, Index_lookup *ref,
   return path;
 }
 
-inline AccessPath *NewFollowTailAccessPath(THD *thd, TABLE *table,
+inline AccessPath *NewFollowTailAccessPath(THD &thd, TABLE *table,
                                            bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::FOLLOW_TAIL;
   path->count_examined_rows = count_examined_rows;
   path->follow_tail().table = table;
@@ -1521,8 +1521,8 @@ inline AccessPath *NewFollowTailAccessPath(THD *thd, TABLE *table,
 }
 
 inline AccessPath *NewDynamicIndexRangeScanAccessPath(
-    THD *thd, TABLE *table, QEP_TAB *qep_tab, bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+    THD &thd, TABLE *table, QEP_TAB *qep_tab, bool count_examined_rows) {
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::DYNAMIC_INDEX_RANGE_SCAN;
   path->count_examined_rows = count_examined_rows;
   path->dynamic_index_range_scan().table = table;
@@ -1531,9 +1531,9 @@ inline AccessPath *NewDynamicIndexRangeScanAccessPath(
 }
 
 inline AccessPath *NewMaterializedTableFunctionAccessPath(
-    THD *thd, TABLE *table, Table_function *table_function,
+    THD &thd, TABLE *table, Table_function *table_function,
     AccessPath *table_path) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::MATERIALIZED_TABLE_FUNCTION;
   path->materialized_table_function().table = table;
   path->materialized_table_function().table_function = table_function;
@@ -1541,19 +1541,19 @@ inline AccessPath *NewMaterializedTableFunctionAccessPath(
   return path;
 }
 
-inline AccessPath *NewUnqualifiedCountAccessPath(THD *thd) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+inline AccessPath *NewUnqualifiedCountAccessPath(THD &thd) {
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::UNQUALIFIED_COUNT;
   return path;
 }
 
-AccessPath *NewTableValueConstructorAccessPath(const THD *thd,
+AccessPath *NewTableValueConstructorAccessPath(const THD &thd,
                                                const JOIN *join);
 
 inline AccessPath *NewNestedLoopSemiJoinWithDuplicateRemovalAccessPath(
-    THD *thd, AccessPath *outer, AccessPath *inner, const TABLE *table,
+    THD &thd, AccessPath *outer, AccessPath *inner, const TABLE *table,
     KEY *key, size_t key_len) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::NESTED_LOOP_SEMIJOIN_WITH_DUPLICATE_REMOVAL;
   path->nested_loop_semijoin_with_duplicate_removal().outer = outer;
   path->nested_loop_semijoin_with_duplicate_removal().inner = inner;
@@ -1565,9 +1565,9 @@ inline AccessPath *NewNestedLoopSemiJoinWithDuplicateRemovalAccessPath(
   return path;
 }
 
-inline AccessPath *NewFilterAccessPath(THD *thd, AccessPath *child,
+inline AccessPath *NewFilterAccessPath(THD &thd, AccessPath *child,
                                        Item *condition) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::FILTER;
   path->filter().child = child;
   path->filter().condition = condition;
@@ -1578,12 +1578,12 @@ inline AccessPath *NewFilterAccessPath(THD *thd, AccessPath *child,
 
 // Not inline, because it needs access to filesort internals
 // (which are forward-declared in this file).
-AccessPath *NewSortAccessPath(THD *thd, AccessPath *child, Filesort *filesort,
+AccessPath *NewSortAccessPath(THD &thd, AccessPath *child, Filesort *filesort,
                               ORDER *order, bool count_examined_rows);
 
-inline AccessPath *NewAggregateAccessPath(THD *thd, AccessPath *child,
+inline AccessPath *NewAggregateAccessPath(THD &thd, AccessPath *child,
                                           olap_type olap) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::AGGREGATE;
   path->aggregate().child = child;
   path->aggregate().olap = olap;
@@ -1592,10 +1592,10 @@ inline AccessPath *NewAggregateAccessPath(THD *thd, AccessPath *child,
 }
 
 inline AccessPath *NewTemptableAggregateAccessPath(
-    THD *thd, AccessPath *subquery_path, JOIN *join,
+    THD &thd, AccessPath *subquery_path, JOIN *join,
     Temp_table_param *temp_table_param, TABLE *table, AccessPath *table_path,
     int ref_slice) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::TEMPTABLE_AGGREGATE;
   path->temptable_aggregate().subquery_path = subquery_path;
   path->temptable_aggregate().join = join;
@@ -1606,13 +1606,13 @@ inline AccessPath *NewTemptableAggregateAccessPath(
   return path;
 }
 
-inline AccessPath *NewLimitOffsetAccessPath(THD *thd, AccessPath *child,
+inline AccessPath *NewLimitOffsetAccessPath(THD &thd, AccessPath *child,
                                             ha_rows limit, ha_rows offset,
                                             bool count_all_rows,
                                             bool reject_multiple_rows,
                                             ha_rows *send_records_override) {
   void EstimateLimitOffsetCost(AccessPath * path);
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::LIMIT_OFFSET;
   path->immediate_update_delete_table = child->immediate_update_delete_table;
   path->limit_offset().child = child;
@@ -1626,9 +1626,9 @@ inline AccessPath *NewLimitOffsetAccessPath(THD *thd, AccessPath *child,
   return path;
 }
 
-inline AccessPath *NewFakeSingleRowAccessPath(THD *thd,
+inline AccessPath *NewFakeSingleRowAccessPath(THD &thd,
                                               bool count_examined_rows) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::FAKE_SINGLE_ROW;
   path->count_examined_rows = count_examined_rows;
   path->set_num_output_rows(1.0);
@@ -1638,9 +1638,9 @@ inline AccessPath *NewFakeSingleRowAccessPath(THD *thd,
   return path;
 }
 
-inline AccessPath *NewZeroRowsAccessPath(THD *thd, AccessPath *child,
+inline AccessPath *NewZeroRowsAccessPath(THD &thd, AccessPath *child,
                                          const char *cause) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::ZERO_ROWS;
   path->zero_rows().child = child;
   path->zero_rows().cause = cause;
@@ -1653,13 +1653,13 @@ inline AccessPath *NewZeroRowsAccessPath(THD *thd, AccessPath *child,
   return path;
 }
 
-inline AccessPath *NewZeroRowsAccessPath(THD *thd, const char *cause) {
+inline AccessPath *NewZeroRowsAccessPath(THD &thd, const char *cause) {
   return NewZeroRowsAccessPath(thd, /*child=*/nullptr, cause);
 }
 
-inline AccessPath *NewZeroRowsAggregatedAccessPath(THD *thd,
+inline AccessPath *NewZeroRowsAggregatedAccessPath(THD &thd,
                                                    const char *cause) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::ZERO_ROWS_AGGREGATED;
   path->zero_rows_aggregated().cause = cause;
   path->set_num_output_rows(1.0);
@@ -1668,16 +1668,16 @@ inline AccessPath *NewZeroRowsAggregatedAccessPath(THD *thd,
   return path;
 }
 
-AccessPath *NewStreamingAccessPath(THD *thd, AccessPath *child, JOIN *join,
+AccessPath *NewStreamingAccessPath(THD &thd, AccessPath *child, JOIN *join,
                                    Temp_table_param *temp_table_param,
                                    TABLE *table, int ref_slice);
 
 inline Mem_root_array<MaterializePathParameters::Operand>
-SingleMaterializeQueryBlock(THD *thd, AccessPath *path, int select_number,
+SingleMaterializeQueryBlock(THD &thd, AccessPath *path, int select_number,
                             JOIN *join, bool copy_items,
                             Temp_table_param *temp_table_param) {
   assert(path != nullptr);
-  Mem_root_array<MaterializePathParameters::Operand> array(thd->mem_root, 1);
+  Mem_root_array<MaterializePathParameters::Operand> array(thd.mem_root, 1);
   MaterializePathParameters::Operand &operand = array[0];
   operand.subquery_path = path;
   operand.select_number = select_number;
@@ -1689,15 +1689,14 @@ SingleMaterializeQueryBlock(THD *thd, AccessPath *path, int select_number,
 }
 
 inline AccessPath *NewMaterializeAccessPath(
-    THD *thd, Mem_root_array<MaterializePathParameters::Operand> operands,
+    THD &thd, Mem_root_array<MaterializePathParameters::Operand> operands,
     Mem_root_array<const AccessPath *> *invalidators, TABLE *table,
     AccessPath *table_path, Common_table_expr *cte, Query_expression *unit,
     int ref_slice, bool rematerialize, ha_rows limit_rows,
     bool reject_multiple_rows,
     MaterializePathParameters::DedupType dedup_reason =
         MaterializePathParameters::NO_DEDUP) {
-  MaterializePathParameters *param =
-      new (thd->mem_root) MaterializePathParameters;
+  auto *const param = new (thd.mem_root) MaterializePathParameters;
   param->m_operands = std::move(operands);
   if (rematerialize) {
     // There's no point in adding invalidators if we're rematerializing
@@ -1726,7 +1725,7 @@ inline AccessPath *NewMaterializeAccessPath(
   }
 #endif
 
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::MATERIALIZE;
   path->materialize().table_path = table_path;
   path->materialize().param = param;
@@ -1742,8 +1741,8 @@ inline AccessPath *NewMaterializeAccessPath(
 }
 
 inline AccessPath *NewMaterializeInformationSchemaTableAccessPath(
-    THD *thd, AccessPath *table_path, Table_ref *table_list, Item *condition) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+    THD &thd, AccessPath *table_path, Table_ref *table_list, Item *condition) {
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::MATERIALIZE_INFORMATION_SCHEMA_TABLE;
   path->materialize_information_schema_table().table_path = table_path;
   path->materialize_information_schema_table().table_list = table_list;
@@ -1778,8 +1777,8 @@ inline double AddRowCount(double c1, double c2) {
 // The Mem_root_array must be allocated on a MEM_ROOT that lives at least for as
 // long as the access path.
 inline AccessPath *NewAppendAccessPath(
-    THD *thd, Mem_root_array<AppendPathParameters> *children) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+    THD &thd, Mem_root_array<AppendPathParameters> *children) {
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::APPEND;
   path->append().children = children;
   double num_output_rows = kUnknownRowCount;
@@ -1795,11 +1794,11 @@ inline AccessPath *NewAppendAccessPath(
   return path;
 }
 
-inline AccessPath *NewWindowAccessPath(THD *thd, AccessPath *child,
+inline AccessPath *NewWindowAccessPath(THD &thd, AccessPath *child,
                                        Window *window,
                                        Temp_table_param *temp_table_param,
                                        int ref_slice, bool needs_buffering) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::WINDOW;
   path->window().child = child;
   path->window().window = window;
@@ -1811,9 +1810,9 @@ inline AccessPath *NewWindowAccessPath(THD *thd, AccessPath *child,
   return path;
 }
 
-inline AccessPath *NewWeedoutAccessPath(THD *thd, AccessPath *child,
+inline AccessPath *NewWeedoutAccessPath(THD &thd, AccessPath *child,
                                         SJ_TMP_TABLE *weedout_table) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::WEEDOUT;
   path->weedout().child = child;
   path->weedout().weedout_table = weedout_table;
@@ -1823,8 +1822,8 @@ inline AccessPath *NewWeedoutAccessPath(THD *thd, AccessPath *child,
 }
 
 inline AccessPath *NewRemoveDuplicatesAccessPath(
-    THD *thd, AccessPath *child, std::span<Item *> group_items) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+    THD &thd, AccessPath *child, std::span<Item *> group_items) {
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::REMOVE_DUPLICATES;
   path->remove_duplicates().child = child;
   path->remove_duplicates().group_items() = group_items;
@@ -1833,9 +1832,9 @@ inline AccessPath *NewRemoveDuplicatesAccessPath(
 }
 
 inline AccessPath *NewRemoveDuplicatesOnIndexAccessPath(
-    THD *thd, AccessPath *child, TABLE *table, KEY *key,
+    THD &thd, AccessPath *child, TABLE *table, KEY *key,
     unsigned loosescan_key_len) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::REMOVE_DUPLICATES_ON_INDEX;
   path->remove_duplicates_on_index().child = child;
   path->remove_duplicates_on_index().table = table;
@@ -1845,10 +1844,10 @@ inline AccessPath *NewRemoveDuplicatesOnIndexAccessPath(
   return path;
 }
 
-inline AccessPath *NewAlternativeAccessPath(THD *thd, AccessPath *child,
+inline AccessPath *NewAlternativeAccessPath(THD &thd, AccessPath *child,
                                             AccessPath *table_scan_path,
                                             Index_lookup *used_ref) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::ALTERNATIVE;
   path->alternative().table_scan_path = table_scan_path;
   path->alternative().child = child;
@@ -1856,20 +1855,20 @@ inline AccessPath *NewAlternativeAccessPath(THD *thd, AccessPath *child,
   return path;
 }
 
-inline AccessPath *NewInvalidatorAccessPath(THD *thd, AccessPath *child,
+inline AccessPath *NewInvalidatorAccessPath(THD &thd, AccessPath *child,
                                             const char *name) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::CACHE_INVALIDATOR;
   path->cache_invalidator().child = child;
   path->cache_invalidator().name = name;
   return path;
 }
 
-AccessPath *NewDeleteRowsAccessPath(THD *thd, AccessPath *child,
+AccessPath *NewDeleteRowsAccessPath(THD &thd, AccessPath *child,
                                     table_map delete_tables,
                                     table_map immediate_tables);
 
-AccessPath *NewUpdateRowsAccessPath(THD *thd, AccessPath *child,
+AccessPath *NewUpdateRowsAccessPath(THD &thd, AccessPath *child,
                                     table_map update_tables,
                                     table_map immediate_tables);
 
@@ -1897,15 +1896,15 @@ AccessPath *NewUpdateRowsAccessPath(THD *thd, AccessPath *child,
 void FindTablesToGetRowidFor(AccessPath *path);
 
 unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
-    THD *thd, MEM_ROOT *mem_root, AccessPath *path, JOIN *join,
+    THD &thd, MEM_ROOT *mem_root, AccessPath *path, JOIN *join,
     bool eligible_for_batch_mode);
 
 // A short form of CreateIteratorFromAccessPath() that implicitly uses the THD's
 // MEM_ROOT for storage, which is nearly always what you want. (The only caller
 // that does anything else is DynamicRangeIterator.)
 inline unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
-    THD *thd, AccessPath *path, JOIN *join, bool eligible_for_batch_mode) {
-  return CreateIteratorFromAccessPath(thd, thd->mem_root, path, join,
+    THD &thd, AccessPath *path, JOIN *join, bool eligible_for_batch_mode) {
+  return CreateIteratorFromAccessPath(thd, thd.mem_root, path, join,
                                       eligible_for_batch_mode);
 }
 
@@ -1940,7 +1939,7 @@ bool ApplySecondaryEngineNrowsHook(
 
   @return true if nrows hook is applicable.
 */
-bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
+bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD &thd,
                                           const JoinHypergraph *graph);
 
 /**
@@ -1953,7 +1952,7 @@ bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
 
   @return true if nrows hook enabled and is applicable.
 */
-bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD *thd,
+bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD &thd,
                                               const JoinHypergraph *graph);
 
 /**
@@ -1980,7 +1979,7 @@ table_map GetUsedTableMap(const AccessPath *path, bool include_pruned_tables);
   Find the list of all tables used by this root, stopping at materializations.
   Used for knowing which tables to sort.
  */
-Mem_root_array<TABLE *> CollectTables(THD *thd, AccessPath *root_path);
+Mem_root_array<TABLE *> CollectTables(THD &thd, AccessPath *root_path);
 
 /**
   For each access path in the (sub)tree rooted at “path”, expand any use of
@@ -1991,7 +1990,7 @@ Mem_root_array<TABLE *> CollectTables(THD *thd, AccessPath *root_path);
 
   “join” is the join that “path” is part of.
  */
-void ExpandFilterAccessPaths(THD *thd, const JoinHypergraph &graph,
+void ExpandFilterAccessPaths(THD &thd, const JoinHypergraph &graph,
                              AccessPath *path, const JOIN *join);
 
 /**
@@ -2003,8 +2002,8 @@ Item *ConditionFromFilterPredicates(const Mem_root_array<Predicate> &predicates,
                                     int num_where_predicates);
 
 /// Like ExpandFilterAccessPaths(), but expands only the single access path
-/// at “path”.
-void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
+/// at "path".
+void ExpandSingleFilterAccessPath(THD &thd, const JoinHypergraph &graph,
                                   AccessPath *path, const JOIN *join);
 
 /**
@@ -2062,7 +2061,7 @@ const Mem_root_array<Item *> *GetExtraHashJoinConditions(
   In addition, the performance schema statement events NO_INDEX_USED and
   NO_GOOD_INDEX_USED are updated, if appropriate.
  */
-void CollectStatusVariables(THD *thd, const JOIN *top_join,
+void CollectStatusVariables(THD &thd, const JOIN *top_join,
                             const AccessPath &top_path);
 
 #endif  // SQL_JOIN_OPTIMIZER_ACCESS_PATH_H

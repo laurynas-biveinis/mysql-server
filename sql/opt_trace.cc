@@ -420,7 +420,7 @@ Opt_trace_struct &Opt_trace_struct::do_add(const char *key, const Item *item) {
   str.length(0);
   if (item != nullptr) {
     // QT_TO_SYSTEM_CHARSET because trace must be in UTF8
-    item->print(current_thd, &str,
+    item->print(*current_thd, &str,
                 enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                                 QT_NO_DEFAULT_DB));
     /* needs escaping */
@@ -437,7 +437,7 @@ Opt_trace_struct &Opt_trace_struct::do_add(const char *key,
 Opt_trace_struct &Opt_trace_struct::do_add_utf8_table(const Table_ref *tl) {
   if (tl != nullptr) {
     StringBuffer<32> str;
-    tl->print(current_thd, &str,
+    tl->print(*current_thd, &str,
               enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                               QT_NO_DEFAULT_DB | QT_DERIVED_TABLE_ONLY_ALIAS));
     return do_add("table", str.ptr(), str.length(), true);
@@ -1127,11 +1127,11 @@ void Opt_trace_context::Opt_trace_context_impl::restore_I_S() {
 }
 
 /// Move unstructured trace text (as used by Hypergraph) into the JSON tree.
-void Opt_trace_context::ConsumeUnstructuredTrace(THD *thd) {
-  assert(thd->opt_trace.is_started());
+void Opt_trace_context::ConsumeUnstructuredTrace(THD &thd) {
+  assert(thd.opt_trace.is_started());
   const Opt_trace_object trace_wrapper{this};
   Opt_trace_array join_optimizer{this, "join_optimizer"};
-  Mem_root_array<char> line{thd->mem_root};
+  Mem_root_array<char> line{thd.mem_root};
 
   unstructured_trace()->contents().Consume([&](char ch) {
     if (ch == '\n') {

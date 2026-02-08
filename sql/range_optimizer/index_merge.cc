@@ -54,7 +54,7 @@
 #include "sql_string.h"
 
 IndexMergeIterator::IndexMergeIterator(
-    THD *thd, MEM_ROOT *return_mem_root, TABLE *table,
+    THD &thd, MEM_ROOT *return_mem_root, TABLE *table,
     unique_ptr_destroy_only<RowIterator> pk_quick_select,
     Mem_root_array<unique_ptr_destroy_only<RowIterator>> children)
     : TableRowIterator(thd, table),
@@ -201,7 +201,7 @@ bool IndexMergeIterator::DoInit() {
   /* index_merge currently doesn't support "using index" at all */
   table()->set_keyread(false);
   read_record.reset();  // Clear out any previous iterator.
-  read_record = init_table_iterator(thd(), table(),
+  read_record = init_table_iterator(*thd(), table(),
                                     /*ignore_not_found_rows=*/false,
                                     /*count_examined_rows=*/false);
   if (read_record == nullptr) return true;

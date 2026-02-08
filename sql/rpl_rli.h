@@ -600,7 +600,7 @@ class Relay_log_info : public Rpl_info {
 
     @return a status code describing the state of the data initialization.
    */
-  enum_priv_checks_status initialize_security_context(THD *thd);
+  enum_priv_checks_status initialize_security_context(THD &thd);
   /**
     Initializes the security context associated with the `PRIVILEGE_CHECKS_USER`
     user that is to be used by the applier thread.
@@ -1038,7 +1038,7 @@ class Relay_log_info : public Rpl_info {
   int inc_group_relay_log_pos(ulonglong log_pos, bool need_data_lock,
                               bool force = false);
 
-  int wait_for_pos(THD *thd, String *log_name, longlong log_pos,
+  int wait_for_pos(THD &thd, String *log_name, longlong log_pos,
                    double timeout);
   /**
     Wait for a GTID set to be executed.
@@ -1052,7 +1052,7 @@ class Relay_log_info : public Rpl_info {
     @retval -1 There was a timeout waiting for the set
     @retval -2 There was an issue while waiting.
    */
-  int wait_for_gtid_set(THD *thd, const char *gtid, double timeout,
+  int wait_for_gtid_set(THD &thd, const char *gtid, double timeout,
                         bool update_THD_status = true);
   /**
     Wait for a GTID set to be executed.
@@ -1066,7 +1066,7 @@ class Relay_log_info : public Rpl_info {
     @retval -1 There was a timeout waiting for the set
     @retval -2 There was an issue while waiting.
   */
-  int wait_for_gtid_set(THD *thd, String *gtid, double timeout,
+  int wait_for_gtid_set(THD &thd, String *gtid, double timeout,
                         bool update_THD_status = true);
   /**
     Wait for a GTID set to be executed.
@@ -1080,7 +1080,7 @@ class Relay_log_info : public Rpl_info {
     @retval -1 There was a timeout waiting for the set
     @retval -2 There was an issue while waiting.
   */
-  int wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set, double timeout,
+  int wait_for_gtid_set(THD &thd, const Gtid_set *wait_gtid_set, double timeout,
                         bool update_THD_status = true);
 
   void close_temporary_tables();
@@ -1117,10 +1117,10 @@ class Relay_log_info : public Rpl_info {
   void cached_charset_invalidate();
   bool cached_charset_compare(char *charset) const;
 
-  void cleanup_context(THD *, bool);
-  void slave_close_thread_tables(THD *);
+  void cleanup_context(THD &, bool);
+  void slave_close_thread_tables(THD &);
   void clear_tables_to_lock();
-  int purge_relay_logs(THD *thd, const char **errmsg, bool delete_only = false);
+  int purge_relay_logs(THD &thd, const char **errmsg, bool delete_only = false);
 
   /*
     Used to defer stopping the SQL thread to give it a chance
@@ -2050,7 +2050,7 @@ class Relay_log_info : public Rpl_info {
      @retval 0      Succeeds to initialize until option object.
      @retval <> 0   A defined error number is return if any error happens.
    */
-  int init_until_option(THD *thd, const LEX_SOURCE_INFO *master_param);
+  int init_until_option(THD &thd, const LEX_SOURCE_INFO *master_param);
 
   /**
     Detaches the engine ha_data from THD. The fact
@@ -2059,7 +2059,7 @@ class Relay_log_info : public Rpl_info {
     @param  thd a reference to THD
   */
 
-  void detach_engine_ha_data(THD *thd);
+  void detach_engine_ha_data(THD &thd);
 
   /**
     Reattaches the engine ha_data to THD. The fact
@@ -2068,7 +2068,7 @@ class Relay_log_info : public Rpl_info {
     @param  thd a reference to THD
   */
 
-  void reattach_engine_ha_data(THD *thd);
+  void reattach_engine_ha_data(THD &thd);
 
   /**
     Checks whether engine ha data is detached from THD
@@ -2137,14 +2137,14 @@ bool operator!(Relay_log_info::enum_priv_checks_status status);
  */
 bool operator!(Relay_log_info::enum_require_row_status status);
 
-bool mysql_show_relaylog_events(THD *thd);
+bool mysql_show_relaylog_events(THD &thd);
 
 /**
    @param  thd a reference to THD
    @return true if thd belongs to a Worker thread and false otherwise.
 */
-inline bool is_mts_worker(const THD *thd) {
-  return thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER;
+inline bool is_mts_worker(const THD &thd) {
+  return thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER;
 }
 
 /**
@@ -2186,16 +2186,14 @@ inline bool is_committed_ddl(Log_event *ev) {
   @return true  when a slave applier thread is set to commit being processed
                 DDL query-log-event, otherwise returns false.
 */
-inline bool is_atomic_ddl_commit_on_slave(THD *thd) {
-  assert(thd);
-
-  Relay_log_info *rli = thd->rli_slave;
+inline bool is_atomic_ddl_commit_on_slave(THD &thd) {
+  auto *rli = thd.rli_slave;
 
   /* Early return is about an error in the SQL thread initialization */
   if (!rli) return false;
 
-  return ((thd->system_thread == SYSTEM_THREAD_SLAVE_SQL ||
-           thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER) &&
+  return ((thd.system_thread == SYSTEM_THREAD_SLAVE_SQL ||
+           thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER) &&
           rli->current_event)
              ? (rli->is_transactional() &&
                 /* has not yet committed */
@@ -2207,9 +2205,9 @@ inline bool is_atomic_ddl_commit_on_slave(THD *thd) {
                 !rli->ddl_not_atomic &&
                 /* slave info is not updated when a part of multi-DROP-TABLE
                    commits */
-                !thd->is_commit_in_middle_of_statement &&
+                !thd.is_commit_in_middle_of_statement &&
                 (is_atomic_ddl(thd, true) &&
-                 !thd->is_operating_substatement_implicitly) &&
+                 !thd.is_operating_substatement_implicitly) &&
                 /* error-tagged atomic DDL do not update yet slave info */
                 static_cast<Query_log_event *>(rli->current_event)
                         ->error_code == 0)
@@ -2332,7 +2330,7 @@ class MDL_lock_guard {
 
   (1)
   @code
-      Applier_security_context_guard security_context{rli, thd};
+      Applier_security_context_guard security_context{rli, *thd};
       if (!security_context.has_access({SUPER_ACL})) {
         return ER_NO_ACCESS;
       }
@@ -2340,7 +2338,7 @@ class MDL_lock_guard {
 
   (4)
   @code
-      Applier_security_context_guard security_context{rli, thd};
+      Applier_security_context_guard security_context{rli, *thd};
       if (!security_context.has_access(
               {{CREATE_ACL | INSERT_ACL | UPDATE_ACL, table},
                {SELECT_ACL, table}})) {
@@ -2359,7 +2357,7 @@ class Applier_security_context_guard {
                `PRIVILEGE_CHECKS_USER` info.
     @param thd the `THD` for which initialize the security context.
    */
-  Applier_security_context_guard(Relay_log_info const *rli, THD const *thd);
+  Applier_security_context_guard(Relay_log_info const *rli, THD const &thd);
   /**
     Destructor that restores the backed up security context, if needed.
    */
@@ -2468,7 +2466,7 @@ class Applier_security_context_guard {
   /**
     The `THD` object for which the security context will be initialized.
    */
-  THD const *m_thd;
+  THD const &m_thd;
   /** Applier security context based on `PRIVILEGE_CHECK_USER` user */
   Security_context m_applier_security_ctx;
   /** Currently in use security context */

@@ -66,29 +66,29 @@ bool One_thread_connection_handler::add_connection(Channel_info *channel_info) {
     need to know the start of the stack so that we could check for
     stack overruns.
   */
-  thd_set_thread_stack(thd, (char *)&thd);
+  thd_set_thread_stack(*thd, (char *)&thd);
   thd->store_globals();
 
   mysql_thread_set_psi_id(thd->thread_id());
   mysql_socket_set_thread_owner(
       thd->get_protocol_classic()->get_vio()->mysql_socket);
 
-  Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
-  thd_manager->add_thd(thd);
+  auto *thd_manager = Global_THD_manager::get_instance();
+  thd_manager->add_thd(*thd);
 
   bool error = false;
-  if (thd_prepare_connection(thd))
+  if (thd_prepare_connection(*thd))
     error = true;  // Returning true causes inc_aborted_connects() to be called.
   else {
     delete channel_info;
-    while (thd_connection_alive(thd)) {
-      if (do_command(thd)) break;
+    while (thd_connection_alive(*thd)) {
+      if (do_command(*thd)) break;
     }
-    end_connection(thd);
+    end_connection(*thd);
   }
-  close_connection(thd, 0, false, false);
+  close_connection(*thd, 0, false, false);
   thd->release_resources();
-  thd_manager->remove_thd(thd);
+  thd_manager->remove_thd(*thd);
   Connection_handler_manager::dec_connection_count();
   delete thd;
   return error;

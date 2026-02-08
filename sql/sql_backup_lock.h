@@ -45,7 +45,7 @@ class Sql_cmd_lock_instance : public Sql_cmd {
     @returns false on success, true on error
   */
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override {
     return SQLCOM_LOCK_INSTANCE;
@@ -66,7 +66,7 @@ class Sql_cmd_unlock_instance : public Sql_cmd {
     @returns false on success, true on error
   */
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override {
     return SQLCOM_UNLOCK_INSTANCE;
@@ -84,12 +84,12 @@ class Shared_backup_lock_guard {
   */
   enum class Lock_result { not_locked = 0, locked = 1, oom = 2 };
 
-  Shared_backup_lock_guard(THD *thd);
+  Shared_backup_lock_guard(THD &thd);
   Shared_backup_lock_guard(const Shared_backup_lock_guard &o) = delete;
-  Shared_backup_lock_guard(Shared_backup_lock_guard &&o) = default;
+  Shared_backup_lock_guard(Shared_backup_lock_guard &&o) = delete;
   Shared_backup_lock_guard &operator=(const Shared_backup_lock_guard &o) =
       delete;
-  Shared_backup_lock_guard &operator=(Shared_backup_lock_guard &&o) = default;
+  Shared_backup_lock_guard &operator=(Shared_backup_lock_guard &&o) = delete;
 
   ~Shared_backup_lock_guard();
 
@@ -99,7 +99,6 @@ class Shared_backup_lock_guard {
   /**
     Try to acquire shared backup lock.
 
-    @param[in] thd                Current thread context
     @param[in] for_trx            true if MDL duration is MDL_TRANSACTION
                                   false if MDL duration is MDL_EXPLICIT
 
@@ -112,9 +111,9 @@ class Shared_backup_lock_guard {
     not lock shared BACKUP lock.
   */
   Shared_backup_lock_guard::Lock_result try_acquire_shared_backup_lock(
-      THD *thd, bool for_trx);
+      bool for_trx);
   Shared_backup_lock_guard::Lock_result m_lock_state;
-  THD *m_thd;
+  THD &m_thd;
 };
 
 /**
@@ -130,7 +129,7 @@ class Shared_backup_lock_guard {
     @retval true  Failure
 */
 
-bool acquire_exclusive_backup_lock(THD *thd, unsigned long lock_wait_timeout,
+bool acquire_exclusive_backup_lock(THD &thd, unsigned long lock_wait_timeout,
                                    bool for_trx);
 
 /**
@@ -146,7 +145,7 @@ bool acquire_exclusive_backup_lock(THD *thd, unsigned long lock_wait_timeout,
     @retval true  Failure
 */
 
-bool acquire_shared_backup_lock(THD *thd, unsigned long lock_wait_timeout,
+bool acquire_shared_backup_lock(THD &thd, unsigned long lock_wait_timeout,
                                 bool for_trx = true);
 
 /**
@@ -155,6 +154,6 @@ bool acquire_shared_backup_lock(THD *thd, unsigned long lock_wait_timeout,
   @param[in] thd         Current thread context
 */
 
-void release_backup_lock(THD *thd);
+void release_backup_lock(THD &thd);
 
 #endif /* SQL_LOCK_INCLUDED */

@@ -43,7 +43,7 @@
 #include "sql/sql_parse.h"  // stmt_causes_implicit_commit
 #include "sql/system_variables.h"
 
-bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
+bool set_gtid_next(THD &thd, const Gtid_specification &spec) {
   DBUG_TRACE;
 
   bool is_tagged = false;
@@ -57,17 +57,17 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
   bool ret = true;
 
   // Check that we don't own a GTID or ANONYMOUS.
-  if (thd->owned_gtid.sidno > 0 ||
-      thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
+  if (thd.owned_gtid.sidno > 0 ||
+      thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
     char buf[Gtid::MAX_TEXT_LENGTH + 1];
-    if (thd->owned_gtid.sidno > 0) {
+    if (thd.owned_gtid.sidno > 0) {
 #ifndef NDEBUG
       global_tsid_lock->unlock();
       global_tsid_lock->wrlock();
       assert(gtid_state->get_owned_gtids()->thread_owns_anything(
-          thd->thread_id()));
+          thd.thread_id()));
 #endif
-      thd->owned_gtid.to_string(thd->owned_tsid, buf);
+      thd.owned_gtid.to_string(thd.owned_tsid, buf);
     } else {
       assert(gtid_state->get_anonymous_ownership_count() > 0);
       strcpy(buf, "ANONYMOUS");
@@ -77,7 +77,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
   }
 
   // At this point we should not own any GTID.
-  assert(thd->owned_gtid_is_empty());
+  assert(thd.owned_gtid_is_empty());
 
   switch (spec.type) {
     case AUTOMATIC_GTID:
@@ -90,7 +90,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
           goto err;
         }
       }
-      thd->variables.gtid_next.set(spec);
+      thd.variables.gtid_next.set(spec);
       break;
 
     case ANONYMOUS_GTID:
@@ -104,10 +104,10 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
         The 'has_gtid_consistency_violation' must not be set,
         since 'set_gtid_next' is invoked outside a transaction.
       */
-      assert(!thd->has_gtid_consistency_violation);
-      thd->variables.gtid_next.set_anonymous();
-      thd->owned_gtid.sidno = THD::OWNED_SIDNO_ANONYMOUS;
-      thd->owned_gtid.gno = 0;
+      assert(!thd.has_gtid_consistency_violation);
+      thd.variables.gtid_next.set_anonymous();
+      thd.owned_gtid.sidno = THD::OWNED_SIDNO_ANONYMOUS;
+      thd.owned_gtid.gno = 0;
       gtid_state->acquire_anonymous_ownership();
       break;
 
@@ -137,7 +137,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
 
         // GTID already logged
         if (gtid_state->is_executed(spec.gtid)) {
-          thd->variables.gtid_next = spec;
+          thd.variables.gtid_next = spec;
           /*
             Don't skip the statement here, skip it in
             gtid_pre_statement_checks.
@@ -148,10 +148,10 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
         // GTID not owned by anyone: acquire ownership
         if (!gtid_state->is_owned(spec.gtid)) {
           if (gtid_state->acquire_ownership(thd, spec.gtid)) goto err;
-          thd->variables.gtid_next = spec;
-          assert(thd->owned_gtid.sidno >= 1);
-          assert(thd->owned_gtid.gno >= 1);
-          assert(thd->owned_gtid.gno < GNO_END);
+          thd.variables.gtid_next = spec;
+          assert(thd.owned_gtid.sidno >= 1);
+          assert(thd.owned_gtid.gno >= 1);
+          assert(thd.owned_gtid.gno < GNO_END);
           break;
         }
         // GTID owned by someone (other thread)
@@ -164,17 +164,17 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
           lock_count = 0;
 
           // Check if thread was killed.
-          if (thd->killed || connection_events_loop_aborted()) {
+          if (thd.killed || connection_events_loop_aborted()) {
             goto err;
           }
           // If this thread is a slave SQL thread or slave SQL worker
           // thread, we need this additional condition to determine if it
           // has been stopped by STOP REPLICA [SQL_THREAD].
-          if ((thd->system_thread &
+          if ((thd.system_thread &
                (SYSTEM_THREAD_SLAVE_SQL | SYSTEM_THREAD_SLAVE_WORKER)) != 0) {
             // TODO: error is *not* reported on cancel
-            assert(thd->rli_slave != nullptr);
-            Relay_log_info *c_rli = thd->rli_slave->get_c_rli();
+            assert(thd.rli_slave != nullptr);
+            Relay_log_info *c_rli = thd.rli_slave->get_c_rli();
             if (c_rli->abort_slave) {
               goto err;
             }
@@ -193,7 +193,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
       if (new_spec.gtid.gno == -1) goto err;
       if (gtid_state->acquire_ownership(thd, new_spec.gtid)) goto err;
       new_spec.type = ASSIGNED_GTID;
-      thd->variables.gtid_next = new_spec;
+      thd.variables.gtid_next = new_spec;
       break;
     }
 
@@ -203,13 +203,13 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
       break;
   }
 
-  if (thd->has_incremented_gtid_automatic_count) {
+  if (thd.has_incremented_gtid_automatic_count) {
     gtid_state->decrease_gtid_automatic_tagged_count();
   }
   if (spec.is_automatic_tagged()) {
     gtid_state->increase_gtid_automatic_tagged_count();
   }
-  thd->has_incremented_gtid_automatic_count = spec.is_automatic_tagged();
+  thd.has_incremented_gtid_automatic_count = spec.is_automatic_tagged();
 
   ret = false;
 
@@ -219,7 +219,7 @@ err:
   if (lock_count >= 1) global_tsid_lock->unlock();
 
   if (!ret) gtid_set_performance_schema_values(thd);
-  thd->owned_gtid.dbug_print(nullptr, "Set owned_gtid in set_gtid_next");
+  thd.owned_gtid.dbug_print(nullptr, "Set owned_gtid in set_gtid_next");
 
   return ret;
 }
@@ -229,8 +229,8 @@ err:
   begin a commit-sequence when @@SESSION.GTID_NEXT_LIST != NULL.
 */
 #ifdef HAVE_GTID_NEXT_LIST
-int gtid_acquire_ownership_multiple(THD *thd) {
-  const Gtid_set *gtid_next_list = thd->get_gtid_next_list_const();
+int gtid_acquire_ownership_multiple(THD &thd) {
+  const Gtid_set *gtid_next_list = thd.get_gtid_next_list_const();
   rpl_sidno greatest_sidno = 0;
   DBUG_TRACE;
   // first check if we need to wait for any GTID
@@ -247,7 +247,7 @@ int gtid_acquire_ownership_multiple(THD *thd) {
         owner = gtid_state->get_owner(g);
         // break the do-loop and wait for the sid to be updated
         if (owner != 0) {
-          assert(owner != thd->id);
+          assert(owner != thd.id);
           break;
         }
       }
@@ -275,20 +275,20 @@ int gtid_acquire_ownership_multiple(THD *thd) {
 
     // at this point, we don't hold any locks. re-acquire the global
     // read lock that was held when this function was invoked
-    if (thd->killed || connection_events_loop_aborted()) return 1;
+    if (thd.killed || connection_events_loop_aborted()) return 1;
     // If this thread is a slave SQL thread or slave SQL worker
     // thread, we need this additional condition to determine if it
     // has been stopped by STOP REPLICA [SQL_THREAD].
-    if ((thd->system_thread &
+    if ((thd.system_thread &
          (SYSTEM_THREAD_SLAVE_SQL | SYSTEM_THREAD_SLAVE_WORKER)) != 0) {
-      assert(thd->rli_slave != nullptr);
-      Relay_log_info *c_rli = thd->rli_slave->get_c_rli();
+      assert(thd.rli_slave != nullptr);
+      auto *c_rli = thd.rli_slave->get_c_rli();
       if (c_rli->abort_slave) return 1;
     }
   }
 
   // global_tsid_lock is now held
-  thd->owned_gtid_set.ensure_sidno(greatest_sidno);
+  thd.owned_gtid_set.ensure_sidno(greatest_sidno);
 
   /*
     Now the following hold:
@@ -307,7 +307,7 @@ int gtid_acquire_ownership_multiple(THD *thd) {
         ret = 1;
         break;
       }
-      thd->owned_gtid_set._add_gtid(g);
+      thd.owned_gtid_set._add_gtid(g);
     }
     git.next();
     g = git.get();
@@ -329,26 +329,26 @@ int gtid_acquire_ownership_multiple(THD *thd) {
 }
 #endif
 
-bool is_already_logged_transaction(const THD *thd) {
+bool is_already_logged_transaction(const THD &thd) {
   DBUG_TRACE;
 
-  const Gtid_specification *gtid_next = &thd->variables.gtid_next;
-  const Gtid_set *gtid_next_list = thd->get_gtid_next_list_const();
+  const auto *gtid_next = &thd.variables.gtid_next;
+  const auto *gtid_next_list = thd.get_gtid_next_list_const();
 
   if (gtid_next_list == nullptr) {
     if (gtid_next->type == ASSIGNED_GTID) {
-      if (thd->owned_gtid.sidno == 0)
+      if (thd.owned_gtid.sidno == 0)
         return true;
       else
-        assert(thd->owned_gtid.equals(gtid_next->gtid));
+        assert(thd.owned_gtid.equals(gtid_next->gtid));
     } else
-      assert(thd->owned_gtid.sidno == 0 ||
-             thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS);
+      assert(thd.owned_gtid.sidno == 0 ||
+             thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS);
   } else {
 #ifdef HAVE_GTID_NEXT_LIST
     if (gtid_next->type == ASSIGNED_GTID) {
       assert(gtid_next_list->contains_gtid(gtid_next->gtid));
-      if (!thd->owned_gtid_set.contains_gtid(gtid_next->gtid)) return true;
+      if (!thd.owned_gtid_set.contains_gtid(gtid_next->gtid)) return true;
     }
 #else
     assert(0); /*NOTREACHED*/
@@ -363,14 +363,14 @@ bool is_already_logged_transaction(const THD *thd) {
 
   @param  thd     The calling thread.
 */
-static inline void skip_statement(THD *thd) {
+static inline void skip_statement(THD &thd) {
   DBUG_TRACE;
 
   DBUG_PRINT("info", ("skipping statement '%s'. "
                       "gtid_next->type=%d sql_command=%d "
                       "thd->thread_id=%u",
-                      thd->query().str, thd->variables.gtid_next.type,
-                      thd->lex->sql_command, thd->thread_id()));
+                      thd.query().str, thd.variables.gtid_next.type,
+                      thd.lex->sql_command, thd.thread_id()));
 
   /*
     Despite the transaction was skipped, there is still the need
@@ -379,18 +379,18 @@ static inline void skip_statement(THD *thd) {
   Commit_stage_manager::get_instance().finish_session_ticket(thd);
 
 #ifndef NDEBUG
-  const Gtid_set *executed_gtids = gtid_state->get_executed_gtids();
+  const auto *const executed_gtids = gtid_state->get_executed_gtids();
   global_tsid_lock->rdlock();
-  gtid_state->lock_sidno(thd->variables.gtid_next.gtid.sidno);
-  assert(executed_gtids->contains_gtid(thd->variables.gtid_next.gtid));
-  gtid_state->unlock_sidno(thd->variables.gtid_next.gtid.sidno);
+  gtid_state->lock_sidno(thd.variables.gtid_next.gtid.sidno);
+  assert(executed_gtids->contains_gtid(thd.variables.gtid_next.gtid));
+  gtid_state->unlock_sidno(thd.variables.gtid_next.gtid.sidno);
   global_tsid_lock->unlock();
 #endif
 }
 
-bool gtid_reacquire_ownership_if_anonymous(THD *thd) {
+bool gtid_reacquire_ownership_if_anonymous(THD &thd) {
   DBUG_TRACE;
-  Gtid_specification *gtid_next = &thd->variables.gtid_next;
+  Gtid_specification *gtid_next = &thd.variables.gtid_next;
   /*
     When the slave applier thread executes a
     Format_description_log_event originating from a master
@@ -402,7 +402,7 @@ bool gtid_reacquire_ownership_if_anonymous(THD *thd) {
   DBUG_PRINT("info", ("gtid_next->type=%d gtid_mode=%s", gtid_next->type,
                       global_gtid_mode.get_string()));
   if (gtid_next->type == NOT_YET_DETERMINED_GTID ||
-      (gtid_next->type == ANONYMOUS_GTID && thd->owned_gtid.sidno == 0)) {
+      (gtid_next->type == ANONYMOUS_GTID && thd.owned_gtid.sidno == 0)) {
     Gtid_specification spec;
     spec.set_anonymous();
     DBUG_PRINT("info", ("acquiring ANONYMOUS ownership"));
@@ -413,7 +413,7 @@ bool gtid_reacquire_ownership_if_anonymous(THD *thd) {
       // this can happen if gtid_mode=on
       return true;
 
-    thd->set_original_commit_timestamp_for_slave_thread();
+    thd.set_original_commit_timestamp_for_slave_thread();
   }
   return false;
 }
@@ -427,9 +427,9 @@ bool gtid_reacquire_ownership_if_anonymous(THD *thd) {
   @return true if the statement held by the THD object is acquiring table write
           locks, false otherwise.
  */
-static bool is_stmt_taking_table_wr_locks(const THD *thd) {
+static bool is_stmt_taking_table_wr_locks(const THD &thd) {
   DBUG_TRACE;
-  Table_ref *tables = thd->lex->query_tables;
+  Table_ref *tables = thd.lex->query_tables;
   for (Table_ref *table = tables; table; table = table->next_global) {
     if (table->lock_descriptor().type >= TL_WRITE_ALLOW_WRITE) {
       return true;
@@ -449,37 +449,37 @@ static bool is_stmt_taking_table_wr_locks(const THD *thd) {
   That means it is guaranteed not to cause any changes in the
   database.
 */
-static bool is_stmt_innocent(const THD *thd) {
-  LEX *lex = thd->lex;
-  enum_sql_command sql_command = lex->sql_command;
-  bool is_show = (sql_command_flags[sql_command] & CF_STATUS_COMMAND) &&
-                 (sql_command != SQLCOM_BINLOG_BASE64_EVENT);
-  bool is_set = (sql_command == SQLCOM_SET_OPTION);
-  bool is_set_role = sql_command == SQLCOM_SET_ROLE;
-  bool is_query_block =
+static bool is_stmt_innocent(const THD &thd) {
+  LEX *lex = thd.lex;
+  const auto sql_command = lex->sql_command;
+  const bool is_show = (sql_command_flags[sql_command] & CF_STATUS_COMMAND) &&
+                       (sql_command != SQLCOM_BINLOG_BASE64_EVENT);
+  const bool is_set = (sql_command == SQLCOM_SET_OPTION);
+  const bool is_set_role = sql_command == SQLCOM_SET_ROLE;
+  const bool is_query_block =
       (sql_command == SQLCOM_SELECT && !is_stmt_taking_table_wr_locks(thd));
-  bool is_do = (sql_command == SQLCOM_DO);
-  bool is_empty = (sql_command == SQLCOM_EMPTY_QUERY);
-  bool is_use = (sql_command == SQLCOM_CHANGE_DB);
+  const bool is_do = (sql_command == SQLCOM_DO);
+  const bool is_empty = (sql_command == SQLCOM_EMPTY_QUERY);
+  const bool is_use = (sql_command == SQLCOM_CHANGE_DB);
   return (is_set || is_set_role || is_query_block || is_do || is_show ||
           is_empty || is_use) &&
          !lex->uses_stored_routines();
 }
 
-enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
+enum_gtid_statement_status gtid_pre_statement_checks(THD &thd) {
   DBUG_TRACE;
 
-  Gtid_specification *gtid_next = &thd->variables.gtid_next;
+  Gtid_specification *gtid_next = &thd.variables.gtid_next;
 
   DBUG_PRINT("info",
              ("gtid_next->type=%d "
               "owned_gtid.{sidno,gno}={%d,%" PRId64 "}",
-              gtid_next->type, thd->owned_gtid.sidno, thd->owned_gtid.gno));
-  assert(gtid_next->type != AUTOMATIC_GTID || thd->owned_gtid_is_empty());
+              gtid_next->type, thd.owned_gtid.sidno, thd.owned_gtid.gno));
+  assert(gtid_next->type != AUTOMATIC_GTID || thd.owned_gtid_is_empty());
 
   if ((stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_BEGIN) ||
-       thd->lex->sql_command == SQLCOM_BEGIN) &&
-      thd->in_active_multi_stmt_transaction() &&
+       thd.lex->sql_command == SQLCOM_BEGIN) &&
+      thd.in_active_multi_stmt_transaction() &&
       gtid_next->type == ASSIGNED_GTID) {
     my_error(ER_CANT_DO_IMPLICIT_COMMIT_IN_TRX_WHEN_GTID_NEXT_IS_SET, MYF(0));
     return GTID_STATEMENT_CANCEL;
@@ -497,7 +497,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
 
     @todo: figure out how to handle SQLCOM_XA_*
   */
-  const enum_sql_command sql_command = thd->lex->sql_command;
+  const auto sql_command = thd.lex->sql_command;
   if (sql_command == SQLCOM_COMMIT || sql_command == SQLCOM_BEGIN ||
       sql_command == SQLCOM_ROLLBACK || is_stmt_innocent(thd))
     return GTID_STATEMENT_EXECUTE;
@@ -533,13 +533,13 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
     return GTID_STATEMENT_CANCEL;
   }
 
-  const Gtid_set *gtid_next_list = thd->get_gtid_next_list_const();
+  const Gtid_set *gtid_next_list = thd.get_gtid_next_list_const();
 
   DBUG_PRINT("info", ("gtid_next_list=%p gtid_next->type=%d "
-                      "thd->owned_gtid.gtid.{sidno,gno}={%d,%" PRId64 "} "
-                      "thd->thread_id=%u",
-                      gtid_next_list, gtid_next->type, thd->owned_gtid.sidno,
-                      thd->owned_gtid.gno, thd->thread_id()));
+                      "thd.owned_gtid.gtid.{sidno,gno}={%d,%" PRId64 "} "
+                      "thd.thread_id=%u",
+                      gtid_next_list, gtid_next->type, thd.owned_gtid.sidno,
+                      thd.owned_gtid.gno, thd.thread_id()));
 
   const bool skip_transaction = is_already_logged_transaction(thd);
   if (gtid_next_list == nullptr) {
@@ -574,7 +574,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
   return GTID_STATEMENT_CANCEL;
 }
 
-bool gtid_pre_statement_post_implicit_commit_checks(THD *thd) {
+bool gtid_pre_statement_post_implicit_commit_checks(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -599,33 +599,33 @@ bool gtid_pre_statement_post_implicit_commit_checks(THD *thd) {
       // this can happen if gtid_mode is on
       return true;
 
-  if (!thd->is_ddl_gtid_compatible()) return true;
+  if (!thd.is_ddl_gtid_compatible()) return true;
 
   return false;
 }
 
-void gtid_set_performance_schema_values(const THD *thd [[maybe_unused]]) {
+void gtid_set_performance_schema_values(const THD &thd [[maybe_unused]]) {
   DBUG_TRACE;
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi != nullptr) {
+  if (thd.m_transaction_psi != nullptr) {
     Gtid_specification spec;
 
     // Thread owns GTID.
-    if (thd->owned_gtid.sidno >= 1) {
-      spec.set(thd->owned_gtid.sidno, thd->owned_gtid.gno);
+    if (thd.owned_gtid.sidno >= 1) {
+      spec.set(thd.owned_gtid.sidno, thd.owned_gtid.gno);
     }
 
     // Thread owns ANONYMOUS.
-    else if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
+    else if (thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
       spec.set_anonymous();
     }
 
     // Thread does not own anything.
     else {
-      assert(thd->owned_gtid.sidno == 0);
-      spec = thd->variables.gtid_next;
+      assert(thd.owned_gtid.sidno == 0);
+      spec = thd.variables.gtid_next;
     }
-    MYSQL_SET_TRANSACTION_GTID(thd->m_transaction_psi, &thd->owned_tsid, &spec);
+    MYSQL_SET_TRANSACTION_GTID(thd.m_transaction_psi, &thd.owned_tsid, &spec);
   }
 #endif
 }

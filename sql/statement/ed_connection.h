@@ -47,7 +47,7 @@ class Ed_connection final {
               preserved by Ed_connection. One thread may have many
               Ed_connections created for it.
   */
-  Ed_connection(THD *thd);
+  Ed_connection(THD &thd);
 
   /**
     Execute one SQL statement.
@@ -128,7 +128,7 @@ class Ed_connection final {
     have a single result set, a single error, or a single OK,
     or we have a series of result sets, followed by an OK or error.
   */
-  THD *m_thd;
+  THD &m_thd;
   Ed_result_set *m_rsets;
   Ed_result_set *m_current_rset;
   friend class Protocol_local;

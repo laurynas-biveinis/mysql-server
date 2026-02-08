@@ -267,7 +267,7 @@ class Arg_comparator {
   // the function pointers that this class has set up. This can happen for DATE,
   // TIME, DATETIME and YEAR values, and the returned value is a temporal value
   // in packed format.
-  longlong extract_value_from_argument(THD *thd, Item *item, bool left_argument,
+  longlong extract_value_from_argument(THD &thd, Item *item, bool left_argument,
                                        bool *is_null) const;
 
   Item **get_left_ptr() const { return left; }
@@ -288,12 +288,12 @@ class Arg_comparator {
   /// @param is_null whether or not "item_arg" returned SQL NULL
   ///
   /// @returns a DATE/TIME/YEAR/DATETIME value, in packed format
-  longlong (*get_value_a_func)(THD *thd, Item ***item_arg, Item **cache_arg,
+  longlong (*get_value_a_func)(THD &thd, Item ***item_arg, Item **cache_arg,
                                const Item *warn_item, bool *is_null){nullptr};
 
   // This function does the same as "get_value_a_func", except that it returns
   // the value from the argument "right" (the right side of the comparison).
-  longlong (*get_value_b_func)(THD *thd, Item ***item_arg, Item **cache_arg,
+  longlong (*get_value_b_func)(THD &thd, Item ***item_arg, Item **cache_arg,
                                const Item *warn_item, bool *is_null){nullptr};
 
   // The data type that is used when comparing the two Items. I.e., if the type
@@ -327,7 +327,7 @@ class Item_bool_func : public Item_int_func {
     set_data_type_bool();
   }
 
-  Item_bool_func(THD *thd, Item_bool_func *item)
+  Item_bool_func(THD &thd, Item_bool_func *item)
       : Item_int_func(thd, item),
         m_created_by_in2exists(item->m_created_by_in2exists) {
     set_data_type_bool();
@@ -335,7 +335,7 @@ class Item_bool_func : public Item_int_func {
 
  public:
   bool is_bool_func() const override { return true; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     max_length = 1;
     return Item_int_func::resolve_type(thd);
   }
@@ -387,7 +387,7 @@ class Item_func_bool_const : public Item_bool_func {
     not_null_tables_cache = 0;
     fixed = true;
   }
-  bool fix_fields(THD *, Item **) override { return false; }
+  bool fix_fields(THD &, Item **) override { return false; }
   bool basic_const_item() const override { return true; }
   void cleanup() override { result_field = nullptr; }
 };
@@ -401,7 +401,7 @@ class Item_func_true : public Item_func_bool_const {
   const char *func_name() const override { return "true"; }
   bool val_bool() override { return true; }
   longlong val_int() override { return 1; }
-  void print(const THD *, String *str, enum_query_type) const override {
+  void print(const THD &, String *str, enum_query_type) const override {
     str->append("true");
   }
   uint64 hash() override { return HashCString("func_true"); }
@@ -417,7 +417,7 @@ class Item_func_false : public Item_func_bool_const {
   const char *func_name() const override { return "false"; }
   bool val_bool() override { return false; }
   longlong val_int() override { return 0; }
-  void print(const THD *, String *str, enum_query_type) const override {
+  void print(const THD &, String *str, enum_query_type) const override {
     str->append("false");
   }
   uint64 hash() override { return HashCString("func_false"); }
@@ -433,10 +433,10 @@ class Item_func_truth final : public Item_bool_func {
 
  public:
   longlong val_int() override;
-  bool resolve_type(THD *) override;
-  void print(const THD *thd, String *str,
+  bool resolve_type(THD &) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
-  Item *truth_transformer(THD *, Bool_test test) override {
+  Item *truth_transformer(THD &, Bool_test test) override {
     truth_test = super::bool_transform[truth_test][test];
     return this;
   }
@@ -525,13 +525,13 @@ class Item_in_optimizer final : public Item_bool_func {
       : Item_bool_func(pointer_cast<Item *>(item)) {
     set_subquery();
   }
-  bool fix_fields(THD *, Item **) override;
-  bool fix_left(THD *thd);
+  bool fix_fields(THD &, Item **) override;
+  bool fix_left(THD &thd);
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
+  bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool is_null() override;
@@ -656,7 +656,7 @@ class Le_creator : public Comp_creator {
 /// arguments are modifiers that affect how the comparison is performed.
 class Item_bool_func2 : public Item_bool_func {
  private:
-  bool convert_constant_arg(THD *thd, Item *field, Item **item,
+  bool convert_constant_arg(THD &thd, Item *field, Item **item,
                             bool *converted);
 
  protected:
@@ -682,7 +682,7 @@ class Item_bool_func2 : public Item_bool_func {
   }
 
  public:
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   /// Sets up a comparator of the correct type based on the type of the
   /// function's arguments. Also sets up caches to hold constant values
   /// converted to the type expected by the comparator. See
@@ -690,13 +690,13 @@ class Item_bool_func2 : public Item_bool_func {
   virtual bool set_cmp_func() {
     return cmp.set_cmp_func(this, args, args + 1, is_nullable());
   }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_OP; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_OP; }
   /// @returns an operator REV_OP so that "B REV_OP A" is equivalent to
   /// "A this_operator B".
   virtual enum Functype rev_functype() const { return UNKNOWN_FUNC; }
   bool have_rev_func() const override { return rev_functype() != UNKNOWN_FUNC; }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print_op(thd, str, query_type);
   }
@@ -742,7 +742,7 @@ class Item_func_comparison : public Item_bool_func2 {
     allowed_arg_cols = 0;  // Fetch this value from first argument
   }
 
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   /**
     @returns a negated (inverted) version of the comparison predicate,
              as if the predicate was prefixed with NOT.
@@ -753,7 +753,7 @@ class Item_func_comparison : public Item_bool_func2 {
   bool is_null() override;
 
   bool cast_incompatible_args(uchar *) override;
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -778,9 +778,9 @@ class Item_func_xor final : public Item_bool_func2 {
   bool do_itemize(Parse_context *pc, Item **res) override;
   longlong val_int() override;
   void apply_is_true() override {}
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   uint64_t hash() override { return Item_func::hash(true); }
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -794,11 +794,11 @@ class Item_func_not : public Item_bool_func {
   longlong val_int() override;
   enum Functype functype() const override { return NOT_FUNC; }
   const char *func_name() const override { return "not"; }
-  Item *truth_transformer(THD *, Bool_test) override;
-  void print(const THD *thd, String *str,
+  Item *truth_transformer(THD &, Bool_test) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -823,12 +823,12 @@ class Item_func_match_predicate final : public Item_bool_func {
   longlong val_int() override;
   enum Functype functype() const override { return MATCH_FUNC; }
   const char *func_name() const override { return "match"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     args[0]->print(thd, str, query_type);
   }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override {
@@ -932,7 +932,7 @@ class Item_func_trig_cond final : public Item_bool_func {
   void get_table_range(Table_ref **first_table, Table_ref **last_table) const;
   /// Get table_map of inner tables spanned by associated outer join operation
   table_map get_inner_tables() const;
-  bool fix_fields(THD *thd, Item **ref) override {
+  bool fix_fields(THD &thd, Item **ref) override {
     if (Item_bool_func::fix_fields(thd, ref)) return true;
     add_trig_func_tables();
     return false;
@@ -959,7 +959,7 @@ class Item_func_trig_cond final : public Item_bool_func {
   enum enum_trig_type get_trig_type() const { return trig_type; }
   bool *get_trig_var() { return trig_var; }
   enum_trig_type get_trig_type() { return trig_type; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   plan_idx idx() const { return m_idx; }
@@ -990,7 +990,7 @@ class Item_func_not_all : public Item_func_not {
   longlong val_int() override;
   enum Functype functype() const override { return NOT_ALL_FUNC; }
   const char *func_name() const override { return "<not>"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   void set_sum_test(Item_sum_hybrid *item) { test_sum_item = item; }
   void set_sub_test(Item_maxmin_subselect *item) { test_sub_item = item; }
@@ -1020,7 +1020,7 @@ class Item_func_not_all : public Item_func_not {
   }
   bool empty_underlying_subquery();
 
-  Item *truth_transformer(THD *, Bool_test) override {
+  Item *truth_transformer(THD &, Bool_test) override {
     // Only used after transformations, so will never need truth value change.
     assert(false);
     return nullptr;
@@ -1066,7 +1066,7 @@ class Item_eq_base : public Item_func_comparison {
   ///
   /// @returns true if this is an ordinary equality (=) predicate and the value
   /// evaluated to NULL, or false otherwise.
-  bool append_join_key_for_hash_join(THD *thd, table_map tables,
+  bool append_join_key_for_hash_join(THD &thd, table_map tables,
                                      const HashJoinCondition &join_condition,
                                      bool is_multi_column_key,
                                      String *join_key_buffer) const;
@@ -1122,7 +1122,7 @@ class Item_func_eq final : public Item_eq_base {
   Item *equality_substitution_transformer(uchar *arg) override;
   bool clean_up_after_removal(uchar *arg) override;
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1185,12 +1185,12 @@ class Item_func_equal final : public Item_eq_base {
   }
   longlong val_int() override;
   uint64_t hash() override { return Item_func::hash(true); }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   enum Functype functype() const override { return EQUAL_FUNC; }
   enum Functype rev_functype() const override { return EQUAL_FUNC; }
   cond_result eq_cmp_result() const override { return COND_TRUE; }
   const char *func_name() const override { return "<=>"; }
-  Item *truth_transformer(THD *, Bool_test) override { return nullptr; }
+  Item *truth_transformer(THD &, Bool_test) override { return nullptr; }
   bool is_null() override { return false; }
 
   // Negation is not implemented for <=>
@@ -1199,7 +1199,7 @@ class Item_func_equal final : public Item_eq_base {
     return this;
   }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1269,7 +1269,7 @@ class Item_func_reject_if : public Item_bool_func {
   bool is_valid_for_pushdown(uchar *arg [[maybe_unused]]) override {
     return true;
   }
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1318,11 +1318,11 @@ class Item_func_ne final : public Item_func_comparison {
   enum Functype functype() const override { return NE_FUNC; }
   enum Functype rev_functype() const override { return NE_FUNC; }
   cond_result eq_cmp_result() const override { return COND_FALSE; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   const char *func_name() const override { return "<>"; }
   Item_func_comparison *negate_item() override;
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1356,7 +1356,7 @@ class Item_func_opt_neg : public Item_int_func {
   inline void negate() { negated = !negated; }
   inline void apply_is_true() override { pred_level = true; }
   bool ignore_unknown() const { return pred_level; }
-  Item *truth_transformer(THD *, Bool_test test) override {
+  Item *truth_transformer(THD &, Bool_test test) override {
     if (test != BOOL_NEGATED) return nullptr;
     negated = !negated;
     return this;
@@ -1398,14 +1398,14 @@ class Item_func_between final : public Item_func_opt_neg {
         compare_as_temporal_dates(false),
         compare_as_temporal_times(false) {}
   longlong val_int() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   enum Functype functype() const override { return BETWEEN; }
   const char *func_name() const override { return "between"; }
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  bool resolve_type(THD *) override;
-  void print(const THD *thd, String *str,
+  bool resolve_type(THD &) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool is_bool_func() const override { return true; }
@@ -1415,7 +1415,7 @@ class Item_func_between final : public Item_func_opt_neg {
   uint decimal_precision() const override { return 1; }
   bool gc_subst_analyzer(uchar **) override { return true; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1437,17 +1437,17 @@ class Item_func_strcmp final : public Item_bool_func2 {
   Item_func_strcmp(const POS &pos, Item *a, Item *b)
       : Item_bool_func2(pos, a, b) {}
   longlong val_int() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NONE; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NONE; }
   const char *func_name() const override { return "strcmp"; }
   enum Functype functype() const override { return STRCMP_FUNC; }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
   // We derive (indirectly) from Item_bool_func, but this is not a true boolean.
   // Override length and unsigned_flag set by set_data_type_bool().
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_bool_func2::resolve_type(thd)) return true;
     fix_char_length(2);  // returns "1" or "0" or "-1"
     unsigned_flag = false;
@@ -1479,10 +1479,10 @@ class Item_func_interval final : public Item_int_func {
 
   bool do_itemize(Parse_context *pc, Item **res) override;
   longlong val_int() override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "interval"; }
   uint decimal_precision() const override { return 2; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   void update_used_tables() override;
 
@@ -1527,8 +1527,8 @@ class Item_func_coalesce : public Item_func_numhybrid {
   bool time_op(Time_val *time) override;
   bool datetime_op(Datetime_val *dt, my_time_flags_t flags) override;
   my_decimal *decimal_op(my_decimal *) override;
-  bool resolve_type(THD *thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type(THD &thd) override;
+  bool resolve_type_inner(THD &thd) override;
   void set_numeric_type() override {}
   enum Item_result result_type() const override { return hybrid_type; }
   const char *func_name() const override { return "coalesce"; }
@@ -1592,12 +1592,12 @@ class Item_func_if final : public Item_func {
   bool val_time(Time_val *time) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   enum Item_result result_type() const override { return cached_result_type; }
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_VARCHAR;
   }
-  bool resolve_type(THD *thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type(THD &thd) override;
+  bool resolve_type_inner(THD &thd) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   TYPELIB *get_typelib() const override;
@@ -1628,7 +1628,7 @@ class Item_bool_if final : public Item_bool_func {
     null_value = result ? false : val->null_value;
     return result;
   }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     assert(args[1]->const_item() && args[2]->const_item());
     return false;
   }
@@ -1653,8 +1653,8 @@ class Item_func_nullif final : public Item_bool_func2 {
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_VARCHAR;
   }
-  bool resolve_type(THD *thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type(THD &thd) override;
+  bool resolve_type_inner(THD &thd) override;
   TYPELIB *get_typelib() const override;
   const char *func_name() const override { return "nullif"; }
   enum Functype functype() const override { return NULLIF_FUNC; }
@@ -1662,7 +1662,7 @@ class Item_func_nullif final : public Item_bool_func2 {
   // No, we should NOT inherit from Item_bool_func2
   uint decimal_precision() const override { return Item::decimal_precision(); }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
@@ -1946,7 +1946,7 @@ class cmp_item {
 
     @returns new cmp_item_xxx object, or nullptr if error.
   */
-  static cmp_item *new_comparator(THD *thd, Item_result result_type, Item *item,
+  static cmp_item *new_comparator(THD &thd, Item_result result_type, Item *item,
                                   const CHARSET_INFO *cs);
   virtual cmp_item *make_same() = 0;
   virtual void store_value_by_template(cmp_item *, Item *item) {
@@ -2153,16 +2153,16 @@ class Item_func_case final : public Item_func {
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_time(Time_val *time) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_VARCHAR;
   }
-  bool resolve_type(THD *thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type(THD &thd) override;
+  bool resolve_type_inner(THD &thd) override;
   TYPELIB *get_typelib() const override;
   enum Item_result result_type() const override { return cached_result_type; }
   const char *func_name() const override { return "case"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   Item *find_item(String *str);
@@ -2223,10 +2223,10 @@ class Item_func_in final : public Item_func_opt_neg {
   }
   ~Item_func_in() override;
   longlong val_int() override;
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   void update_used_tables() override;
   uint decimal_precision() const override { return 1; }
 
@@ -2238,10 +2238,10 @@ class Item_func_in final : public Item_func_opt_neg {
 
     @returns false if success, true if error
   */
-  bool populate_bisection(THD *thd);
+  bool populate_bisection(THD &thd);
   void cleanup() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
-  void print(const THD *thd, String *str,
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   enum Functype functype() const override { return IN_FUNC; }
@@ -2252,7 +2252,7 @@ class Item_func_in final : public Item_func_opt_neg {
   }
   bool gc_subst_analyzer(uchar **) override { return true; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2316,7 +2316,7 @@ class cmp_item_row : public cmp_item {
   // Only used for Mem_root_array::resize()
   cmp_item_row() = default;
 
-  cmp_item_row(THD *thd, Item *item) : n(item->cols()) {
+  cmp_item_row(THD &thd, Item *item) : n(item->cols()) {
     allocate_template_comparators(thd, item);
   }
   ~cmp_item_row() override;
@@ -2350,7 +2350,7 @@ class cmp_item_row : public cmp_item {
 
     @returns false if success, true if error.
   */
-  bool allocate_template_comparators(THD *thd, Item *item);
+  bool allocate_template_comparators(THD &thd, Item *item);
 };
 
 class in_row final : public In_vector {
@@ -2401,24 +2401,24 @@ class Item_func_isnull : public Item_bool_func {
   }
   longlong val_int() override;
   enum Functype functype() const override { return ISNULL_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "isnull"; }
   /* Optimize case of not_null_column IS NULL */
   void update_used_tables() override;
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NULL; }
-  Item *truth_transformer(THD *, Bool_test test) override;
-  void print(const THD *thd, String *str,
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NULL; }
+  Item *truth_transformer(THD &, Bool_test test) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   const CHARSET_INFO *compare_collation() const override {
     return args[0]->collation.collation;
   }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
 };
 
 /* Functions used by HAVING for rewriting IN subquery */
@@ -2437,7 +2437,7 @@ class Item_is_not_null_test final : public Item_func_isnull {
   enum Functype functype() const override { return ISNOTNULLTEST_FUNC; }
   longlong val_int() override;
   const char *func_name() const override { return "<is_not_null_test>"; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   void update_used_tables() override;
   /**
     We add RAND_TABLE_BIT to prevent moving this item from HAVING to WHERE.
@@ -2447,7 +2447,7 @@ class Item_is_not_null_test final : public Item_func_isnull {
   table_map get_initial_pseudo_tables() const override {
     return RAND_TABLE_BIT;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_bool_func::print(thd, str, query_type);
   }
@@ -2462,14 +2462,14 @@ class Item_func_isnotnull final : public Item_bool_func {
 
   longlong val_int() override;
   enum Functype functype() const override { return ISNOTNULL_FUNC; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     set_nullable(false);
     return Item_bool_func::resolve_type(thd);
   }
   const char *func_name() const override { return "isnotnull"; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NULL; }
-  Item *truth_transformer(THD *, Bool_test test) override;
-  void print(const THD *thd, String *str,
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NULL; }
+  Item *truth_transformer(THD &, Bool_test test) override;
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   const CHARSET_INFO *compare_collation() const override {
@@ -2478,7 +2478,7 @@ class Item_func_isnotnull final : public Item_bool_func {
   void apply_is_true() override {
     null_on_null = true;
   }  // Same logic as for Item_func_truth's function
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2489,7 +2489,7 @@ class Item_func_like final : public Item_bool_func2 {
   bool escape_is_const = false;
   /// Tells if the escape clause has been evaluated.
   bool escape_evaluated = false;
-  bool eval_escape_clause(THD *thd);
+  bool eval_escape_clause(THD &thd);
   /// The escape character (0 if no escape character).
   int m_escape;
 
@@ -2508,17 +2508,17 @@ class Item_func_like final : public Item_bool_func2 {
 
   longlong val_int() override;
   enum Functype functype() const override { return LIKE_FUNC; }
-  optimize_type select_optimize(const THD *thd) override;
+  optimize_type select_optimize(const THD &thd) override;
   /// Result may be not equal with equal inputs if ESCAPE character is present
   cond_result eq_cmp_result() const override { return COND_OK; }
   const char *func_name() const override { return "like"; }
-  bool fix_fields(THD *thd, Item **ref) override;
-  bool resolve_type(THD *) override;
+  bool fix_fields(THD &thd, Item **ref) override;
+  bool resolve_type(THD &) override;
   void cleanup() override;
   Item *replace_scalar_subquery(uchar *) override;
   // Overridden because Item_bool_func2::print() doesn't print the ESCAPE
   // clause.
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   /**
@@ -2541,7 +2541,7 @@ class Item_func_like final : public Item_bool_func2 {
   */
   bool escape_is_evaluated() const { return escape_evaluated; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2556,7 +2556,7 @@ class Item_func_like final : public Item_bool_func2 {
     @retval true if error happens during wild string prefix calculation,
             false otherwise.
   */
-  bool check_covering_prefix_keys(THD *thd);
+  bool check_covering_prefix_keys(THD &thd);
 };
 
 class Item_cond : public Item_bool_func {
@@ -2579,7 +2579,7 @@ class Item_cond : public Item_bool_func {
     list.push_back(i2);
   }
 
-  Item_cond(THD *thd, Item_cond *item);
+  Item_cond(THD &thd, Item_cond *item);
   Item_cond(List<Item> &nlist)
       : Item_bool_func(), list(nlist), abort_on_null(false) {}
   Item_cond(const POS &pos, List<Item> &nlist)
@@ -2599,7 +2599,7 @@ class Item_cond : public Item_bool_func {
 
   bool do_itemize(Parse_context *pc, Item **res) override;
 
-  bool fix_fields(THD *, Item **ref) override;
+  bool fix_fields(THD &, Item **ref) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
 
@@ -2608,21 +2608,21 @@ class Item_cond : public Item_bool_func {
   bool eq(const Item *item) const override;
   table_map used_tables() const override { return used_tables_cache; }
   void update_used_tables() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
-  bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
+  bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
   void apply_is_true() override { abort_on_null = true; }
-  void copy_andor_arguments(THD *thd, Item_cond *item);
+  void copy_andor_arguments(THD &thd, Item_cond *item);
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;
   Item *transform(Item_transformer transformer, uchar *arg) override;
   void traverse_cond(Cond_traverser, void *arg, traverse_order order) override;
-  bool truth_transform_arguments(THD *thd, Bool_test test);
+  bool truth_transform_arguments(THD &thd, Bool_test test);
   bool subst_argument_checker(uchar **) override { return true; }
   Item *compile(Item_analyzer analyzer, uchar **arg_p,
                 Item_transformer transformer, uchar *arg_t) override;
-  bool remove_const_conds(THD *thd, Item *item, Item **new_item);
+  bool remove_const_conds(THD &thd, Item *item, Item **new_item);
   /// Treat UNKNOWN result like FALSE because callers see no difference
   bool ignore_unknown() const { return abort_on_null; }
   bool equality_substitution_analyzer(uchar **) override { return true; }
@@ -2715,7 +2715,7 @@ class Item_multi_eq final : public Item_bool_func {
   /// m_always_false to true as a field cannot be equal to different
   /// constant values at the same time.
   /// @returns false on success, true on error.
-  bool compare_const(THD *thd, Item *const_item);
+  bool compare_const(THD &thd, Item *const_item);
 
  public:
   ~Item_multi_eq() override;
@@ -2732,8 +2732,8 @@ class Item_multi_eq final : public Item_bool_func {
   /// Returns the constant Item that this multi equality is equal to(if any).
   Item *const_arg() const { return m_const_arg; }
   void set_const_arg(Item *const_item) { m_const_arg = const_item; }
-  bool add(THD *thd, Item *const_item, Item_field *field);
-  bool add(THD *thd, Item *const_item);
+  bool add(THD &thd, Item *const_item, Item_field *field);
+  bool add(THD &thd, Item *const_item);
   void add(Item_field *field);
   uint members();
   bool contains(const Item_field *field) const;
@@ -2744,12 +2744,12 @@ class Item_multi_eq final : public Item_bool_func {
   */
   Item_field *get_first() { return fields.head(); }
   Item_field *get_subst_item(const Item_field *field);
-  bool merge(THD *thd, Item_multi_eq *item);
-  bool update_const(THD *thd);
+  bool merge(THD &thd, Item_multi_eq *item);
+  bool update_const(THD &thd);
   enum Functype functype() const override { return MULTI_EQ_FUNC; }
   longlong val_int() override;
   const char *func_name() const override { return "multiple equal"; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_EQUAL; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_EQUAL; }
   bool cast_incompatible_args(uchar *) override {
     // Multiple equality nodes (Item_multi_eq) should have been
     // converted back to simple equalities (Item_func_eq) by
@@ -2823,11 +2823,11 @@ class Item_multi_eq final : public Item_bool_func {
   FieldProxy get_fields() { return FieldProxy(this); }
   ConstFieldProxy get_fields() const { return ConstFieldProxy(this); }
 
-  bool resolve_type(THD *) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool resolve_type(THD &) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void update_used_tables() override;
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool eq_specific(const Item *item) const override;
@@ -2839,7 +2839,7 @@ class Item_multi_eq final : public Item_bool_func {
 
   Item *equality_substitution_transformer(uchar *arg) override;
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2867,7 +2867,7 @@ class Item_cond_and final : public Item_cond {
   Item_cond_and(Item *i1, Item *i2) : Item_cond(i1, i2) {}
   Item_cond_and(const POS &pos, Item *i1, Item *i2) : Item_cond(pos, i1, i2) {}
 
-  Item_cond_and(THD *thd, Item_cond_and *item) : Item_cond(thd, item) {}
+  Item_cond_and(THD &thd, Item_cond_and *item) : Item_cond(thd, item) {}
   Item_cond_and(List<Item> &list_arg) : Item_cond(list_arg) {}
   Item_cond_and(const POS &pos, List<Item> &list_arg)
       : Item_cond(pos, list_arg) {}
@@ -2875,16 +2875,16 @@ class Item_cond_and final : public Item_cond {
   longlong val_int() override;
   uint64_t hash() override { return Item_func::hash(true); }
   const char *func_name() const override { return "and"; }
-  Item *copy_andor_structure(THD *thd) override {
+  Item *copy_andor_structure(THD &thd) override {
     Item_cond_and *item;
     if ((item = new Item_cond_and(thd, this)))
       item->copy_andor_arguments(thd, this);
     return item;
   }
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   bool gc_subst_analyzer(uchar **) override { return true; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2899,23 +2899,23 @@ class Item_cond_or final : public Item_cond {
   Item_cond_or(Item *i1, Item *i2) : Item_cond(i1, i2) {}
   Item_cond_or(const POS &pos, Item *i1, Item *i2) : Item_cond(pos, i1, i2) {}
 
-  Item_cond_or(THD *thd, Item_cond_or *item) : Item_cond(thd, item) {}
+  Item_cond_or(THD &thd, Item_cond_or *item) : Item_cond(thd, item) {}
   Item_cond_or(List<Item> &list_arg) : Item_cond(list_arg) {}
   Item_cond_or(const POS &pos, List<Item> &list_arg)
       : Item_cond(pos, list_arg) {}
   enum Functype functype() const override { return COND_OR_FUNC; }
   longlong val_int() override;
   const char *func_name() const override { return "or"; }
-  Item *copy_andor_structure(THD *thd) override {
+  Item *copy_andor_structure(THD &thd) override {
     Item_cond_or *item;
     if ((item = new Item_cond_or(thd, this)))
       item->copy_andor_arguments(thd, this);
     return item;
   }
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   bool gc_subst_analyzer(uchar **) override { return true; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2932,17 +2932,17 @@ inline Item *and_conds(Item *a, Item *b) {
   return item;
 }
 
-longlong get_datetime_value(THD *thd, Item ***item_arg, Item ** /* cache_arg */,
+longlong get_datetime_value(THD &thd, Item ***item_arg, Item ** /* cache_arg */,
                             const Item *warn_item, bool *is_null);
 
-longlong get_time_value(THD *thd, Item ***item_arg, Item ** /* cache_arg */,
+longlong get_time_value(THD &thd, Item ***item_arg, Item ** /* cache_arg */,
                         const Item *warn_item, bool *is_null);
 
 // TODO: the next two functions should be moved to sql_time.{h,cc}
-bool get_mysql_time_from_str_no_warn(THD *thd, String *str, MYSQL_TIME *l_time,
+bool get_mysql_time_from_str_no_warn(THD &thd, String *str, MYSQL_TIME *l_time,
                                      MYSQL_TIME_STATUS *status);
 
-bool get_mysql_time_from_str(THD *thd, String *str,
+bool get_mysql_time_from_str(THD &thd, String *str,
                              enum_mysql_timestamp_type warn_type,
                              const char *warn_name, MYSQL_TIME *l_time);
 

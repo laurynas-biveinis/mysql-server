@@ -33,7 +33,7 @@ class THD;
 struct AccessPath;
 struct MEM_ROOT;
 
-void trace_basic_info_index_merge(THD *thd, const AccessPath *path,
+void trace_basic_info_index_merge(THD &thd, const AccessPath *path,
                                   const RANGE_OPT_PARAM *param,
                                   Opt_trace_object *trace_object);
 

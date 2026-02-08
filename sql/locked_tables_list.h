@@ -118,13 +118,13 @@ class Locked_tables_list {
     unlock_locked_tables(nullptr);
     assert(m_rename_tablespace_mdls.empty());
   }
-  bool init_locked_tables(THD *thd);
+  bool init_locked_tables(THD &thd);
   Table_ref *locked_tables() const { return m_locked_tables; }
-  void unlink_from_list(const THD *thd, Table_ref *table_list,
+  void unlink_from_list(const THD &thd, Table_ref *table_list,
                         bool remove_from_locked_tables);
-  void unlink_all_closed_tables(THD *thd, MYSQL_LOCK *lock,
+  void unlink_all_closed_tables(THD &thd, MYSQL_LOCK *lock,
                                 size_t reopen_count);
-  bool reopen_tables(THD *thd);
+  bool reopen_tables(THD &thd);
   void rename_locked_table(Table_ref *old_table_list, const char *new_db,
                            const char *new_table_name,
                            MDL_ticket *target_mdl_ticket);

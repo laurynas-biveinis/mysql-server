@@ -107,7 +107,7 @@ void thd_set_scheduler_data(THD *thd, void *data) {
   @retval               Performance schema object for thread on THD
 */
 
-PSI_thread *thd_get_psi(THD *thd) { return thd->get_psi(); }
+PSI_thread *thd_get_psi(THD &thd) { return thd.get_psi(); }
 
 /**
   Get net_wait_timeout for THD object
@@ -128,7 +128,7 @@ ulong thd_get_net_wait_timeout(THD *thd) {
   @param psi            Performance schema object for thread
 */
 
-void thd_set_psi(THD *thd, PSI_thread *psi) { thd->set_psi(psi); }
+void thd_set_psi(THD &thd, PSI_thread *psi) { thd.set_psi(psi); }
 
 /**
   Set the state on connection to killed
@@ -714,9 +714,9 @@ void thd_report_lock_wait(THD *self, THD *wait_for,
   DBUG_TRACE;
   CONDITIONAL_SYNC_POINT("report_lock_collision");
 
-  if (self != nullptr && wait_for != nullptr && is_mts_worker(self) &&
-      is_mts_worker(wait_for))
-    Commit_order_manager::check_and_report_deadlock(self, wait_for);
+  if (self != nullptr && wait_for != nullptr && is_mts_worker(*self) &&
+      is_mts_worker(*wait_for))
+    Commit_order_manager::check_and_report_deadlock(*self, *wait_for);
 }
 
 /**

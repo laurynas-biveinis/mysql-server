@@ -62,7 +62,7 @@ namespace info_schema {
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_character_set_query(const POS &pos, THD *thd,
+Query_block *build_show_character_set_query(const POS &pos, THD &thd,
                                             const String *wild,
                                             Item *where_cond);
 
@@ -95,7 +95,7 @@ Query_block *build_show_character_set_query(const POS &pos, THD *thd,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_collation_query(const POS &pos, THD *thd,
+Query_block *build_show_collation_query(const POS &pos, THD &thd,
                                         const String *wild, Item *where_cond);
 
 /**
@@ -122,7 +122,7 @@ Query_block *build_show_collation_query(const POS &pos, THD *thd,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_databases_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_databases_query(const POS &pos, THD &thd, String *wild,
                                         Item *where_cond);
 
 /**
@@ -201,7 +201,7 @@ Query_block *build_show_databases_query(const POS &pos, THD *thd, String *wild,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_tables_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_tables_query(const POS &pos, THD &thd, String *wild,
                                      Item *where_cond,
                                      bool include_status_fields);
 
@@ -262,7 +262,7 @@ Query_block *build_show_tables_query(const POS &pos, THD *thd, String *wild,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_columns_query(const POS &pos, THD *thd,
+Query_block *build_show_columns_query(const POS &pos, THD &thd,
                                       Table_ident *table_ident,
                                       const String *wild, Item *where_cond);
 
@@ -328,7 +328,7 @@ Query_block *build_show_columns_query(const POS &pos, THD *thd,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_keys_query(const POS &pos, THD *thd,
+Query_block *build_show_keys_query(const POS &pos, THD &thd,
                                    Table_ident *table_ident, Item *where_cond);
 
 /**
@@ -384,7 +384,7 @@ Query_block *build_show_keys_query(const POS &pos, THD *thd,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_triggers_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_triggers_query(const POS &pos, THD &thd, String *wild,
                                        Item *where_cond);
 
 /**
@@ -440,7 +440,7 @@ Query_block *build_show_triggers_query(const POS &pos, THD *thd, String *wild,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_procedures_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_procedures_query(const POS &pos, THD &thd, String *wild,
                                          Item *where_cond);
 
 /**
@@ -484,7 +484,7 @@ Query_block *build_show_procedures_query(const POS &pos, THD *thd, String *wild,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_library_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_library_query(const POS &pos, THD &thd, String *wild,
                                       Item *where_cond);
 
 /**
@@ -546,7 +546,7 @@ Query_block *build_show_library_query(const POS &pos, THD *thd, String *wild,
 
   @returns pointer to Query_block on success, NULL otherwise.
 */
-Query_block *build_show_events_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_events_query(const POS &pos, THD &thd, String *wild,
                                      Item *where_cond);
 
 }  // namespace info_schema

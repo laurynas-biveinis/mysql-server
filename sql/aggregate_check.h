@@ -534,7 +534,7 @@ class Distinct_check : public Item_tree_walker {
   Distinct_check(const Distinct_check &) = delete;
   Distinct_check &operator=(const Distinct_check &) = delete;
 
-  bool check_query(THD *thd);
+  bool check_query(THD &thd);
 
  private:
   /// Query block which we are validating
@@ -593,8 +593,8 @@ class Group_check : public Item_tree_walker {
   Group_check(const Group_check &) = delete;
   Group_check &operator=(const Group_check &) = delete;
 
-  bool check_query(THD *thd);
-  void to_opt_trace(THD *thd);
+  bool check_query(THD &thd);
+  void to_opt_trace(THD &thd);
 
  private:
   /// Query block which we are validating
@@ -679,7 +679,7 @@ class Group_check : public Item_tree_walker {
         mat_tables(root) {
     assert(table);
   }
-  bool check_expression(THD *thd, Item *expr, bool in_select_list);
+  bool check_expression(THD &thd, Item *expr, bool in_select_list);
   /// Shortcut for common use of Item::local_column()
   bool local_column(Item *item) const {
     return item->local_column(select).is_true();

@@ -264,7 +264,7 @@ enum_view_type get_sql_view_type(String_type dd_view_type) {
   @retval true      On failure.
 */
 
-static bool fill_dd_view_columns(THD *thd, View *view_obj,
+static bool fill_dd_view_columns(THD &thd, View *view_obj,
                                  const Table_ref *view) {
   DBUG_TRACE;
 
@@ -272,18 +272,18 @@ static bool fill_dd_view_columns(THD *thd, View *view_obj,
   // delete handler created for dummy table.
   class Context_handler {
    public:
-    Context_handler(THD *thd, handler *file) : m_thd(thd), m_file(file) {
-      m_sql_mode = m_thd->variables.sql_mode;
-      m_thd->variables.sql_mode = 0;
+    Context_handler(THD &thd, handler *file) : m_thd(thd), m_file(file) {
+      m_sql_mode = m_thd.variables.sql_mode;
+      m_thd.variables.sql_mode = 0;
     }
     ~Context_handler() {
-      m_thd->variables.sql_mode = m_sql_mode;
+      m_thd.variables.sql_mode = m_sql_mode;
       if (m_file != nullptr) ::destroy_at(m_file);
     }
 
    private:
     // Thread Handle.
-    THD *m_thd;
+    THD &m_thd;
 
     // Handler object of dummy table.
     handler *m_file;
@@ -299,8 +299,8 @@ static bool fill_dd_view_columns(THD *thd, View *view_obj,
   TABLE_SHARE share;
   init_tmp_table_share(thd, &share, "", 0, "", "", nullptr);
   table.s = &share;
-  handler *file = get_new_handler(&share, false, thd->mem_root,
-                                  ha_default_temp_handlerton(thd));
+  auto *const file = get_new_handler(&share, false, thd.mem_root,
+                                     ha_default_temp_handlerton(thd));
   if (file == nullptr) {
     my_error(ER_STORAGE_ENGINE_NOT_LOADED, MYF(0), view->db, view->table_name);
     return true;
@@ -317,7 +317,7 @@ static bool fill_dd_view_columns(THD *thd, View *view_obj,
   */
   List<Create_field> create_fields;
   uint i = 0;
-  for (Item *item : VisibleFields(*(thd->lex->unit->get_unit_column_types()))) {
+  for (Item *item : VisibleFields(*(thd.lex->unit->get_unit_column_types()))) {
     i++;
     bool is_sp_func_item = false;
     // Create temporary Field object from the item.
@@ -332,7 +332,7 @@ static bool fill_dd_view_columns(THD *thd, View *view_obj,
         */
         if (is_sp_func_item == false && item->result_type() == INT_RESULT &&
             item->max_char_length() >= (MY_INT32_NUM_DECIMAL_DIGITS - 1)) {
-          tmp_field = new (thd->mem_root)
+          tmp_field = new (thd.mem_root)
               Field_longlong(item->max_char_length(), item->is_nullable(),
                              item->item_name.ptr(), item->unsigned_flag);
           if (tmp_field) tmp_field->init(&table);
@@ -347,7 +347,7 @@ static bool fill_dd_view_columns(THD *thd, View *view_obj,
             // Packlength is not set for blobs as per the length in
             // tmp_table_field_from_field_type, so creating the blob field by
             // passing set_packlenth value as "true" here.
-            tmp_field = new (thd->mem_root) Field_blob(
+            tmp_field = new (thd.mem_root) Field_blob(
                 item->max_length, item->is_nullable(), item->item_name.ptr(),
                 item->collation.collation, true);
 
@@ -377,8 +377,8 @@ static bool fill_dd_view_columns(THD *thd, View *view_obj,
       orig_field = ((Item_field *)item)->field;
 
     // Create object of type Create_field from the tmp_field.
-    Create_field *cr_field =
-        new (thd->mem_root) Create_field(tmp_field, orig_field);
+    auto *const cr_field =
+        new (thd.mem_root) Create_field(tmp_field, orig_field);
     if (cr_field == nullptr) {
       my_error(ER_OUT_OF_RESOURCES, MYF(ME_FATALERROR));
       return true;
@@ -391,18 +391,18 @@ static bool fill_dd_view_columns(THD *thd, View *view_obj,
       char *name = nullptr;
       if (!names_dict.get(String_type(i_s.begin(), i_s.end()), &value)) {
         name = static_cast<char *>(
-            strmake_root(thd->mem_root, value.c_str(), value.length()));
+            strmake_root(thd.mem_root, value.c_str(), value.length()));
       }
       if (!name) return true; /* purecov: inspected */
       cr_field->field_name = name;
-    } else if (thd->lex->unit->is_set_operation()) {
+    } else if (thd.lex->unit->is_set_operation()) {
       /*
         If view query has any duplicate column names then generated unique name
         is stored only with the first Query_block. So when Create_field instance
         is created with type holder item, store name from first Query_block.
       */
       cr_field->field_name =
-          GetNthVisibleField(thd->lex->query_block->fields, i - 1)
+          GetNthVisibleField(thd.lex->query_block->fields, i - 1)
               ->item_name.ptr();
     }
 
@@ -521,7 +521,7 @@ static void fill_dd_view_routines(View *view_obj,
   @retval true         On failure.
 */
 
-static bool fill_dd_view_definition(THD *thd, View *view_obj, Table_ref *view) {
+static bool fill_dd_view_definition(THD &thd, View *view_obj, Table_ref *view) {
   // View name.
   view_obj->set_name(view->table_name);
 
@@ -612,39 +612,39 @@ static bool fill_dd_view_definition(THD *thd, View *view_obj, Table_ref *view) {
     metadata stored with column information. Fill view columns only when view
     metadata is stored with column information.
   */
-  if (!thd->lex->query_block->field_list_is_empty() &&
+  if (!thd.lex->query_block->field_list_is_empty() &&
       fill_dd_view_columns(thd, view_obj, view))
     return true;
 
   // Fill view tables information in View object.
-  fill_dd_view_tables(view_obj, view, thd->lex->query_tables);
+  fill_dd_view_tables(view_obj, view, thd.lex->query_tables);
 
   /*
     Fill view routines information in View object. It is important that
     THD::lex points to the view's LEX at this point, so information about
     directly used routines in it is correct.
   */
-  fill_dd_view_routines(view_obj, thd->lex);
+  fill_dd_view_routines(view_obj, thd.lex);
 
   return false;
 }
 
-bool update_view(THD *thd, dd::View *new_view, Table_ref *view) {
+bool update_view(THD &thd, dd::View *new_view, Table_ref *view) {
   // Clear the columns, tables and routines since it will be added later.
   new_view->remove_children();
 
   // Get statement start time.
   // Set last altered time.
   new_view->set_last_altered(
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs()));
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs()));
 
   if (fill_dd_view_definition(thd, new_view, view)) return true;
 
   // Update DD tables.
-  return thd->dd_client()->update(new_view);
+  return thd.dd_client()->update(new_view);
 }
 
-bool create_view(THD *thd, const dd::Schema &schema, Table_ref *view) {
+bool create_view(THD &thd, const dd::Schema &schema, Table_ref *view) {
   // Create dd::View object.
   bool hidden_system_view = false;
   std::unique_ptr<dd::View> view_obj;
@@ -661,7 +661,7 @@ bool create_view(THD *thd, const dd::Schema &schema, Table_ref *view) {
   if (fill_dd_view_definition(thd, view_obj.get(), view)) return true;
 
   // Store info in DD views table.
-  return thd->dd_client()->store(view_obj.get());
+  return thd.dd_client()->store(view_obj.get());
 }
 
 bool read_view(Table_ref *view, const dd::View &view_obj, MEM_ROOT *mem_root) {
@@ -765,10 +765,10 @@ bool read_view(Table_ref *view, const dd::View &view_obj, MEM_ROOT *mem_root) {
   return false;
 }
 
-bool update_view_status(THD *thd, const char *schema_name,
+bool update_view_status(THD &thd, const char *schema_name,
                         const char *view_name, bool status,
                         bool commit_dd_changes) {
-  dd::cache::Dictionary_client *client = thd->dd_client();
+  auto *client = thd.dd_client();
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
   dd::View *new_view = nullptr;
   if (client->acquire_for_modification(schema_name, view_name, &new_view))
@@ -776,7 +776,7 @@ bool update_view_status(THD *thd, const char *schema_name,
   if (new_view == nullptr) return false;
 
   // Update view error status.
-  dd::Properties *view_options = &new_view->options();
+  auto *view_options = &new_view->options();
   view_options->set("view_valid", status);
 
   Implicit_substatement_state_guard substatement_guard(thd);

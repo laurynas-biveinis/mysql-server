@@ -260,7 +260,7 @@ static dberr_t row_quiesce_write_dropped_col_metadata(
   ut_ad(col->is_instant_dropped());
 
   const dd::Table *dd_table = nullptr;
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   /* Find schema and table name */

@@ -59,7 +59,7 @@ bool resource_group_exists(dd::cache::Dictionary_client *dd_client,
   @retval false Resource group creation succeeded.
 */
 
-bool create_resource_group(THD *thd,
+bool create_resource_group(THD &thd,
                            const resourcegroups::Resource_group &res_grp_ref);
 
 /**
@@ -73,7 +73,7 @@ bool create_resource_group(THD *thd,
   @retval false  Updating Resource group succeeded.
 */
 
-bool update_resource_group(THD *thd, const String_type &resource_grp_name,
+bool update_resource_group(THD &thd, const String_type &resource_grp_name,
                            const resourcegroups::Resource_group &res_grp_ref);
 
 /**
@@ -86,6 +86,6 @@ bool update_resource_group(THD *thd, const String_type &resource_grp_name,
   @retval false if resource group drop succeeded.
 */
 
-bool drop_resource_group(THD *thd, const String_type resource_grp_name);
+bool drop_resource_group(THD &thd, const String_type resource_grp_name);
 }  // namespace dd
 #endif  // DD_RESOURCE_GROUP_INCLUDED

@@ -108,18 +108,18 @@ class Event_queue {
 
   /* Methods for queue management follow */
 
-  bool create_event(THD *thd, Event_queue_element *new_element, bool *created);
+  bool create_event(THD &thd, Event_queue_element *new_element, bool *created);
 
-  void update_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
+  void update_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name,
                     Event_queue_element *new_element);
 
-  void drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name);
+  void drop_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name);
 
   void drop_schema_events(LEX_CSTRING schema);
 
-  void recalculate_activation_times(THD *thd);
+  void recalculate_activation_times(THD &thd);
 
-  bool get_top_for_execution_if_time(THD *thd,
+  bool get_top_for_execution_if_time(THD &thd,
                                      Event_queue_element_for_exec **event_name);
 
   void dump_internal_status();
@@ -133,7 +133,7 @@ class Event_queue {
 
   void unlock_data(const char *func, uint line);
 
-  void cond_wait(THD *thd, struct timespec *abstime,
+  void cond_wait(THD &thd, struct timespec *abstime,
                  const PSI_stage_info *stage, const char *src_func,
                  const char *src_file, uint src_line);
 

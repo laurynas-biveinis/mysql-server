@@ -43,7 +43,7 @@ class PT_handler_open final : public Parse_tree_root {
   PT_handler_open(Table_ident *table, const LEX_CSTRING &opt_table_alias)
       : m_table(table), m_opt_table_alias(opt_table_alias.str) {}
 
-  Sql_cmd *make_cmd(THD *thd) override;
+  Sql_cmd *make_cmd(THD &thd) override;
 
  private:
   Table_ident *const m_table;
@@ -56,7 +56,7 @@ class PT_handler_close final : public Parse_tree_root {
  public:
   explicit PT_handler_close(const LEX_CSTRING &table) : m_table(table) {}
 
-  Sql_cmd *make_cmd(THD *thd) override;
+  Sql_cmd *make_cmd(THD &thd) override;
 
  private:
   const LEX_CSTRING m_table;
@@ -95,7 +95,7 @@ class PT_handler_table_scan final : public PT_handler_read_base {
       : super(table, opt_where_clause, opt_limit_clause),
         m_direction(direction) {}
 
-  Sql_cmd *make_cmd(THD *thd) override;
+  Sql_cmd *make_cmd(THD &thd) override;
 
  private:
   const enum_ha_read_modes m_direction;
@@ -114,7 +114,7 @@ class PT_handler_index_scan final : public PT_handler_read_base {
     assert(direction != enum_ha_read_modes::RKEY);
   }
 
-  Sql_cmd *make_cmd(THD *thd) override;
+  Sql_cmd *make_cmd(THD &thd) override;
 
  private:
   const char *const m_index;
@@ -136,7 +136,7 @@ class PT_handler_index_range_scan final : public PT_handler_read_base {
         m_key_function(key_function),
         m_keypart_values(keypart_values) {}
 
-  Sql_cmd *make_cmd(THD *thd) override;
+  Sql_cmd *make_cmd(THD &thd) override;
 
  private:
   const char *const m_index;

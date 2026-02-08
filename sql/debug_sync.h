@@ -59,13 +59,13 @@ extern MYSQL_PLUGIN_IMPORT uint opt_debug_sync_timeout;
 /* Debug Sync prototypes. See debug_sync.cc. */
 extern int debug_sync_init(void);
 extern void debug_sync_end(void);
-extern void debug_sync_init_thread(THD *thd);
-extern void debug_sync_claim_memory_ownership(THD *thd, bool claim);
-extern void debug_sync_end_thread(THD *thd);
+extern void debug_sync_init_thread(THD &thd);
+extern void debug_sync_claim_memory_ownership(THD &thd, bool claim);
+extern void debug_sync_end_thread(THD &thd);
 extern void debug_sync(THD *thd, const char *sync_point_name, size_t name_len);
-extern bool debug_sync_set_action(THD *thd, const char *action_str, size_t len);
-extern bool debug_sync_update(THD *thd, char *val_str);
-extern uchar *debug_sync_value_ptr(THD *thd);
+extern bool debug_sync_set_action(THD &thd, const char *action_str, size_t len);
+extern bool debug_sync_update(THD &thd, char *val_str);
+extern uchar *debug_sync_value_ptr(THD &thd);
 extern void conditional_sync_point_for_timestamp(const std::string &name);
 extern void conditional_sync_point(const std::string &name,
                                    unsigned short timeout = 0);
@@ -74,10 +74,10 @@ extern void conditional_sync_point(const std::string &name,
   This macro simplifies when a DBUG_EXECUTE_IF will generate a given
   signal and then will wait for another signal to continue.
 */
-#define DBUG_SIGNAL_WAIT_FOR(T, A, B, C)                     \
-  DBUG_EXECUTE_IF(A, {                                       \
-    const char act[] = "now SIGNAL " B " WAIT_FOR " C;       \
-    assert(!debug_sync_set_action(T, STRING_WITH_LEN(act))); \
+#define DBUG_SIGNAL_WAIT_FOR(T, A, B, C)                      \
+  DBUG_EXECUTE_IF(A, {                                        \
+    const char act[] = "now SIGNAL " B " WAIT_FOR " C;        \
+    assert(!debug_sync_set_action(*(T), STRING_WITH_LEN(act))); \
   };)
 
 /**

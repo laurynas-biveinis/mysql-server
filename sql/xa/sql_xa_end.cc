@@ -35,7 +35,7 @@ enum_sql_command Sql_cmd_xa_end::sql_command_code() const {
   return SQLCOM_XA_END;
 }
 
-bool Sql_cmd_xa_end::execute(THD *thd) {
+bool Sql_cmd_xa_end::execute(THD &thd) {
   bool st = trans_xa_end(thd);
 
   if (!st) my_ok(thd);
@@ -43,8 +43,8 @@ bool Sql_cmd_xa_end::execute(THD *thd) {
   return st;
 }
 
-bool Sql_cmd_xa_end::trans_xa_end(THD *thd) {
-  XID_STATE *xid_state = thd->get_transaction()->xid_state();
+bool Sql_cmd_xa_end::trans_xa_end(THD &thd) {
+  auto *xid_state = thd.get_transaction()->xid_state();
   DBUG_TRACE;
 
   /* TODO: SUSPEND and FOR MIGRATE are not supported yet. */
@@ -57,12 +57,12 @@ bool Sql_cmd_xa_end::trans_xa_end(THD *thd) {
     my_error(ER_XAER_NOTA, MYF(0));
   else if (!xid_state->xa_trans_rolled_back()) {
     xid_state->set_state(XID_STATE::XA_IDLE);
-    MYSQL_SET_TRANSACTION_XA_STATE(thd->m_transaction_psi,
+    MYSQL_SET_TRANSACTION_XA_STATE(thd.m_transaction_psi,
                                    (int)xid_state->get_state());
   } else {
-    MYSQL_SET_TRANSACTION_XA_STATE(thd->m_transaction_psi,
+    MYSQL_SET_TRANSACTION_XA_STATE(thd.m_transaction_psi,
                                    (int)xid_state->get_state());
   }
 
-  return thd->is_error() || !xid_state->has_state(XID_STATE::XA_IDLE);
+  return thd.is_error() || !xid_state->has_state(XID_STATE::XA_IDLE);
 }

@@ -60,19 +60,19 @@
   @retval true on error
 */
 
-bool Sql_cmd_get_diagnostics::execute(THD *thd) {
+bool Sql_cmd_get_diagnostics::execute(THD &thd) {
   bool rc;
   Diagnostics_area new_stmt_da(false);
-  Diagnostics_area *first_da = thd->get_stmt_da();
-  const Diagnostics_area *second_da = thd->get_stacked_da();
+  Diagnostics_area *first_da = thd.get_stmt_da();
+  const Diagnostics_area *second_da = thd.get_stacked_da();
   DBUG_TRACE;
 
   // Set preparation and execution state for current statement:
-  if (!thd->lex->unit->is_prepared()) thd->lex->unit->set_prepared();
-  thd->lex->set_exec_started();
+  if (!thd.lex->unit->is_prepared()) thd.lex->unit->set_prepared();
+  thd.lex->set_exec_started();
 
   /* Push new Diagnostics Area, execute statement and pop. */
-  thd->push_diagnostics_area(&new_stmt_da);
+  thd.push_diagnostics_area(&new_stmt_da);
   /*
     Reset the condition counter.
     This statement has just started and has not generated any conditions
@@ -85,18 +85,18 @@ bool Sql_cmd_get_diagnostics::execute(THD *thd) {
 
   if (m_info->get_which_da() == Diagnostics_information::STACKED_AREA) {
     // STACKED_AREA only allowed inside handlers
-    if (!thd->sp_runtime_ctx || !thd->sp_runtime_ctx->current_handler_frame()) {
+    if (!thd.sp_runtime_ctx || !thd.sp_runtime_ctx->current_handler_frame()) {
       my_error(ER_GET_STACKED_DA_WITHOUT_ACTIVE_HANDLER, MYF(ME_FATALERROR));
       rc = true;
     } else
       rc = m_info->aggregate(thd, second_da);
   } else
     rc = m_info->aggregate(thd, first_da);
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   /* Bail out early if statement succeeded. */
   if (!rc) {
-    thd->get_stmt_da()->set_ok_status(0, 0, nullptr);
+    thd.get_stmt_da()->set_ok_status(0, 0, nullptr);
     return false;
   }
 
@@ -106,7 +106,7 @@ bool Sql_cmd_get_diagnostics::execute(THD *thd) {
   const char *sqlstate = new_stmt_da.returned_sqlstate();
 
   /* In case of a fatal error, set it into the original DA.*/
-  if (thd->is_fatal_error()) {
+  if (thd.is_fatal_error()) {
     first_da->set_error_status(sql_errno, message, sqlstate);
     return true;
   }
@@ -116,7 +116,7 @@ bool Sql_cmd_get_diagnostics::execute(THD *thd) {
                          message);
 
   /* Appending might have failed. */
-  if (!(rc = thd->is_error())) thd->get_stmt_da()->set_ok_status(0, 0, nullptr);
+  if (!(rc = thd.is_error())) thd.get_stmt_da()->set_ok_status(0, 0, nullptr);
 
   return rc;
 }
@@ -131,7 +131,7 @@ bool Sql_cmd_get_diagnostics::execute(THD *thd) {
   @retval true on error.
 */
 
-bool Diagnostics_information_item::set_value(THD *thd, Item **value) {
+bool Diagnostics_information_item::set_value(THD &thd, Item **value) {
   bool rc;
   Settable_routine_parameter *srp;
   DBUG_TRACE;
@@ -142,7 +142,7 @@ bool Diagnostics_information_item::set_value(THD *thd, Item **value) {
   assert(srp);
 
   /* Set variable/parameter value. */
-  rc = srp->set_value(thd, thd->sp_runtime_ctx, value);
+  rc = srp->set_value(thd, thd.sp_runtime_ctx, value);
 
   return rc;
 }
@@ -157,7 +157,7 @@ bool Diagnostics_information_item::set_value(THD *thd, Item **value) {
   @retval true on error
 */
 
-bool Statement_information::aggregate(THD *thd, const Diagnostics_area *da) {
+bool Statement_information::aggregate(THD &thd, const Diagnostics_area *da) {
   bool rv = false;
   Statement_information_item *stmt_info_item;
   List_iterator<Statement_information_item> it(*m_items);
@@ -185,7 +185,7 @@ bool Statement_information::aggregate(THD *thd, const Diagnostics_area *da) {
   @retval NULL on error.
 */
 
-Item *Statement_information_item::get_value(THD *thd,
+Item *Statement_information_item::get_value(THD &thd,
                                             const Diagnostics_area *da) {
   Item *value = nullptr;
   DBUG_TRACE;
@@ -197,7 +197,7 @@ Item *Statement_information_item::get_value(THD *thd,
     */
     case NUMBER: {
       const ulong count = da->cond_count();
-      value = new (thd->mem_root) Item_uint(count);
+      value = new (thd.mem_root) Item_uint(count);
       break;
     }
     /*
@@ -206,7 +206,7 @@ Item *Statement_information_item::get_value(THD *thd,
       REPLACE, LOAD).
     */
     case ROW_COUNT:
-      value = new (thd->mem_root) Item_int(thd->get_row_count_func());
+      value = new (thd.mem_root) Item_int(thd.get_row_count_func());
       break;
   }
 
@@ -223,12 +223,12 @@ Item *Statement_information_item::get_value(THD *thd,
   @retval true on error
 */
 
-bool Condition_information::aggregate(THD *thd, const Diagnostics_area *da) {
+bool Condition_information::aggregate(THD &thd, const Diagnostics_area *da) {
   bool rv = false;
   longlong cond_number;
   const Sql_condition *cond = nullptr;
   Condition_information_item *cond_info_item;
-  Diagnostics_area::Sql_condition_iterator it_conds = da->sql_conditions();
+  auto it_conds = da->sql_conditions();
   List_iterator_fast<Condition_information_item> it_items(*m_items);
   DBUG_TRACE;
 
@@ -276,7 +276,7 @@ bool Condition_information::aggregate(THD *thd, const Diagnostics_area *da) {
   @return Pointer to an string item, NULL on failure.
 */
 
-Item *Condition_information_item::make_utf8_string_item(THD *thd,
+Item *Condition_information_item::make_utf8_string_item(THD &thd,
                                                         const String *str) {
   /* Default is utf8mb3 character set and utf8mb3_general_ci collation. */
   const CHARSET_INFO *to_cs = &my_charset_utf8mb3_general_ci;
@@ -304,7 +304,7 @@ Item *Condition_information_item::make_utf8_string_item(THD *thd,
   @retval NULL on error.
 */
 
-Item *Condition_information_item::get_value(THD *thd,
+Item *Condition_information_item::get_value(THD &thd,
                                             const Sql_condition *cond) {
   String str;
   Item *value = nullptr;
@@ -345,7 +345,7 @@ Item *Condition_information_item::get_value(THD *thd,
       value = make_utf8_string_item(thd, &(cond->m_message_text));
       break;
     case MYSQL_ERRNO:
-      value = new (thd->mem_root) Item_uint(cond->m_mysql_errno);
+      value = new (thd.mem_root) Item_uint(cond->m_mysql_errno);
       break;
     case RETURNED_SQLSTATE:
       str.set_ascii(cond->returned_sqlstate(),

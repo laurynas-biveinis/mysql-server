@@ -58,14 +58,14 @@
   @param spn the name extracted in the parser
 */
 
-void Event_parse_data::init_name(THD *thd, sp_name *spn) {
+void Event_parse_data::init_name(THD &thd, sp_name *spn) {
   DBUG_TRACE;
 
   /* We have to copy strings to get them into the right memroot */
   dbname.length = spn->m_db.length;
-  dbname.str = thd->strmake(spn->m_db.str, spn->m_db.length);
+  dbname.str = thd.strmake(spn->m_db.str, spn->m_db.length);
   name.length = spn->m_name.length;
-  name.str = thd->strmake(spn->m_name.str, spn->m_name.length);
+  name.str = thd.strmake(spn->m_name.str, spn->m_name.length);
 
   if (spn->m_qname.length == 0) spn->init_qname(thd);
 }
@@ -90,8 +90,8 @@ void Event_parse_data::init_name(THD *thd, sp_name *spn) {
   @return true on error, false otherwise
 */
 
-bool Event_parse_data::check_if_in_the_past(THD *thd, my_time_t ltime_utc) {
-  if (ltime_utc >= (my_time_t)thd->query_start_in_secs()) return false;
+bool Event_parse_data::check_if_in_the_past(THD &thd, my_time_t ltime_utc) {
+  if (ltime_utc >= (my_time_t)thd.query_start_in_secs()) return false;
 
   /*
     We'll come back later when we have the real on_completion value
@@ -101,7 +101,7 @@ bool Event_parse_data::check_if_in_the_past(THD *thd, my_time_t ltime_utc) {
   if (on_completion == Event_parse_data::ON_COMPLETION_DROP) {
     do_not_create = true;
 
-    if (thd->lex->sql_command == SQLCOM_CREATE_EVENT) {
+    if (thd.lex->sql_command == SQLCOM_CREATE_EVENT) {
       push_warning(thd, Sql_condition::SL_NOTE,
                    ER_EVENT_CANNOT_CREATE_IN_THE_PAST,
                    ER_THD(thd, ER_EVENT_CANNOT_CREATE_IN_THE_PAST));
@@ -135,7 +135,7 @@ bool Event_parse_data::check_if_in_the_past(THD *thd, my_time_t ltime_utc) {
 
   @return true on error, false otherwise
 */
-bool Event_parse_data::check_dates(THD *thd,
+bool Event_parse_data::check_dates(THD &thd,
                                    enum_on_completion previous_on_completion) {
   if (on_completion == Event_parse_data::ON_COMPLETION_DEFAULT) {
     on_completion = previous_on_completion;
@@ -150,7 +150,7 @@ bool Event_parse_data::check_dates(THD *thd,
 }
 
 /// Resolves an item and checks that it returns a single column.
-static bool ResolveScalarItem(THD *thd, Item **item) {
+static bool ResolveScalarItem(THD &thd, Item **item) {
   if (!(*item)->fixed) {
     if ((*item)->fix_fields(thd, item)) {
       return true;
@@ -171,7 +171,7 @@ static bool ResolveScalarItem(THD *thd, Item **item) {
   @return true on error, false otherwise
 */
 
-bool Event_parse_data::init_execute_at(THD *thd) {
+bool Event_parse_data::init_execute_at(THD &thd) {
   Datetime_val dt;
   my_time_t ltime_utc = 0;
 
@@ -194,7 +194,7 @@ bool Event_parse_data::init_execute_at(THD *thd) {
   }
 
   bool is_in_dst_gap_ignored;
-  ltime_utc = thd->time_zone()->TIME_to_gmt_sec(&dt, &is_in_dst_gap_ignored);
+  ltime_utc = thd.time_zone()->TIME_to_gmt_sec(&dt, &is_in_dst_gap_ignored);
 
   if (!ltime_utc) {
     DBUG_PRINT("error", ("Execute AT after year 2037"));
@@ -218,7 +218,7 @@ bool Event_parse_data::init_execute_at(THD *thd) {
   @return true on error, false otherwise
 */
 
-bool Event_parse_data::init_interval(THD *thd) {
+bool Event_parse_data::init_interval(THD &thd) {
   DBUG_TRACE;
   if (item_expression == nullptr) return false;
 
@@ -321,7 +321,7 @@ bool Event_parse_data::init_interval(THD *thd) {
    @return true on error, false otherwise
 */
 
-bool Event_parse_data::init_starts(THD *thd) {
+bool Event_parse_data::init_starts(THD &thd) {
   Datetime_val dt;
   my_time_t ltime_utc = 0;
 
@@ -338,14 +338,14 @@ bool Event_parse_data::init_starts(THD *thd) {
   }
 
   bool is_in_dst_gap_ignored;
-  ltime_utc = thd->time_zone()->TIME_to_gmt_sec(&dt, &is_in_dst_gap_ignored);
+  ltime_utc = thd.time_zone()->TIME_to_gmt_sec(&dt, &is_in_dst_gap_ignored);
 
   if (ltime_utc == 0) {
     report_bad_value(thd, "STARTS", item_starts);
     return true;
   }
 
-  DBUG_PRINT("info", ("now: %ld  starts: %ld", (long)thd->query_start_in_secs(),
+  DBUG_PRINT("info", ("now: %ld  starts: %ld", (long)thd.query_start_in_secs(),
                       (long)ltime_utc));
 
   starts_null = false;
@@ -368,7 +368,7 @@ bool Event_parse_data::init_starts(THD *thd) {
   @return true on error, false otherwise
 */
 
-bool Event_parse_data::init_ends(THD *thd) {
+bool Event_parse_data::init_ends(THD &thd) {
   Datetime_val dt;
   my_time_t ltime_utc = 0;
 
@@ -387,7 +387,7 @@ bool Event_parse_data::init_ends(THD *thd) {
   }
 
   bool is_in_dst_gap_ignored = false;
-  ltime_utc = thd->time_zone()->TIME_to_gmt_sec(&dt, &is_in_dst_gap_ignored);
+  ltime_utc = thd.time_zone()->TIME_to_gmt_sec(&dt, &is_in_dst_gap_ignored);
   if (ltime_utc == 0) {
     my_error(ER_EVENT_ENDS_BEFORE_STARTS, MYF(0));
     return true;
@@ -417,14 +417,14 @@ bool Event_parse_data::init_ends(THD *thd) {
   @param item_name The name of the parameter
   @param bad_item  The parameter
 */
-void Event_parse_data::report_bad_value(THD *thd, const char *item_name,
+void Event_parse_data::report_bad_value(THD &thd, const char *item_name,
                                         Item *bad_item) {
   /// Don't proceed to val_str() if an error has already been raised.
-  if (thd->is_error()) return;
+  if (thd.is_error()) return;
 
   char buff[120];
   String str(buff, sizeof(buff), system_charset_info);
-  String *str2 = bad_item->fixed ? bad_item->val_str(&str) : nullptr;
+  auto *str2 = bad_item->fixed ? bad_item->val_str(&str) : nullptr;
   my_error(ER_WRONG_VALUE, MYF(0), item_name,
            str2 ? str2->c_ptr_safe() : "NULL");
 }
@@ -436,7 +436,7 @@ void Event_parse_data::report_bad_value(THD *thd, const char *item_name,
   @param thd THD
   @return true on error, false otherwise.
 */
-bool Event_parse_data::resolve(THD *thd) {
+bool Event_parse_data::resolve(THD &thd) {
   DBUG_TRACE;
 
   // Validate event comment string
@@ -454,7 +454,7 @@ bool Event_parse_data::resolve(THD *thd) {
 
   // Only if a definer clause is present (found by the parser). Otherwise defer
   // the init of the definer to execution time.
-  if (thd->lex->definer != nullptr) init_definer(thd);
+  if (thd.lex->definer != nullptr) init_definer(thd);
 
   if (init_execute_at(thd) || init_interval(thd) || init_starts(thd) ||
       init_ends(thd)) {
@@ -471,7 +471,7 @@ bool Event_parse_data::resolve(THD *thd) {
   @param thd THD
   @return true on error, false otherwise.
  */
-bool Event_parse_data::check_for_execute(THD *thd) {
+bool Event_parse_data::check_for_execute(THD &thd) {
   if (definer.str == nullptr) init_definer(thd);
   check_originator_id(thd);
   return false;
@@ -483,24 +483,24 @@ bool Event_parse_data::check_for_execute(THD *thd) {
   @param thd  Thread
 */
 
-void Event_parse_data::init_definer(THD *thd) {
+void Event_parse_data::init_definer(THD &thd) {
   DBUG_TRACE;
 
-  assert(thd->lex->definer);
+  assert(thd.lex->definer);
 
-  const char *definer_user = thd->lex->definer->user.str;
-  const char *definer_host = thd->lex->definer->host.str;
-  const size_t definer_user_len = thd->lex->definer->user.length;
-  const size_t definer_host_len = thd->lex->definer->host.length;
+  const auto *definer_user = thd.lex->definer->user.str;
+  const auto *definer_host = thd.lex->definer->host.str;
+  const auto definer_user_len = thd.lex->definer->user.length;
+  const auto definer_host_len = thd.lex->definer->host.length;
 
-  DBUG_PRINT("info", ("init definer_user thd->mem_root: %p  "
+  DBUG_PRINT("info", ("init definer_user thd.mem_root: %p  "
                       "definer_user: %p",
-                      thd->mem_root, definer_user));
+                      thd.mem_root, definer_user));
 
   /* + 1 for @ */
   DBUG_PRINT("info", ("init definer as whole"));
   definer.length = definer_user_len + definer_host_len + 1;
-  char *buf = pointer_cast<char *>(thd->alloc(definer.length + 1));
+  auto *buf = pointer_cast<char *>(thd.alloc(definer.length + 1));
   definer.str = buf;
 
   DBUG_PRINT("info", ("copy the user"));
@@ -522,18 +522,18 @@ void Event_parse_data::init_definer(THD *thd) {
 
   @param thd Thread
 */
-void Event_parse_data::check_originator_id(THD *thd) {
+void Event_parse_data::check_originator_id(THD &thd) {
   /* Disable replicated events on slave. */
-  if ((thd->system_thread == SYSTEM_THREAD_SLAVE_SQL) ||
-      (thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER) ||
-      (thd->system_thread == SYSTEM_THREAD_SLAVE_IO)) {
+  if ((thd.system_thread == SYSTEM_THREAD_SLAVE_SQL) ||
+      (thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER) ||
+      (thd.system_thread == SYSTEM_THREAD_SLAVE_IO)) {
     DBUG_PRINT("info", ("Invoked object status set to REPLICA_SIDE_DISABLED."));
     if ((status == Event_parse_data::ENABLED) ||
         (status == Event_parse_data::DISABLED)) {
       status = Event_parse_data::REPLICA_SIDE_DISABLED;
       status_changed = true;
     }
-    originator = thd->server_id;
+    originator = thd.server_id;
   } else
     originator = server_id;
 }
@@ -544,8 +544,8 @@ namespace {
   Check and report error if event schedule expression
   contains subqueries or stored function calls.
 */
-bool check_event_schedule_expression(THD *thd) {
-  if (thd->lex->table_or_sp_used()) {
+bool check_event_schedule_expression(THD &thd) {
+  if (thd.lex->table_or_sp_used()) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
              "Event schedule expressions which contain subqueries or stored "
              "function calls");
@@ -571,11 +571,11 @@ template <enum_sql_command SQLCOM>
 struct Sql_cmd_event : public Sql_cmd_event_base {
   enum_sql_command sql_command_code() const override { return SQLCOM; }
 
-  bool execute(THD *thd) override {
+  bool execute(THD &thd) override {
     if constexpr (SQLCOM == SQLCOM_DROP_EVENT) {
       auto &id = event_parse_data.identifier;
       if (Events::drop_event(thd, id->m_db, to_lex_cstring(id->m_name),
-                             thd->lex->drop_if_exists)) {
+                             thd.lex->drop_if_exists)) {
         return true;
       }
       // Don't bother checking killed flag here...
@@ -599,10 +599,10 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
       if (event_parse_data.body_changed) {
         // When body_changed is true the parser has completed parsing an event
         // body and updated thd->lex->sphead to refer to it.
-        event_parse_data.event_body = thd->lex->sphead;
+        event_parse_data.event_body = thd.lex->sphead;
       }
     } else {
-      assert(thd->lex->sphead == nullptr);
+      assert(thd.lex->sphead == nullptr);
     }
 
     // Event schedule expression cannot contain subqueries or stored function
@@ -612,16 +612,16 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
     }
 
     // Use the hypergraph optimizer if it's enabled.
-    thd->lex->set_using_hypergraph_optimizer(
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+    thd.lex->set_using_hypergraph_optimizer(
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
     if (sp_process_definer(thd)) {
       return true;
     }
 
     if constexpr (SQLCOM == SQLCOM_CREATE_EVENT) {
-      const bool if_not_exists =
-          (thd->lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS) != 0U;
+      const auto if_not_exists =
+          (thd.lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS) != 0U;
 
       if (Events::create_event(thd, &event_parse_data, if_not_exists)) {
         return true;
@@ -629,34 +629,34 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
     }
     if constexpr (SQLCOM == SQLCOM_ALTER_EVENT) {
       LEX_CSTRING name_lex_str = NULL_CSTR;
-      if (thd->lex->spname != nullptr) {
-        name_lex_str.str = thd->lex->spname->m_name.str;
-        name_lex_str.length = thd->lex->spname->m_name.length;
+      if (thd.lex->spname != nullptr) {
+        name_lex_str.str = thd.lex->spname->m_name.str;
+        name_lex_str.length = thd.lex->spname->m_name.length;
       }
 
       if (Events::update_event(
               thd, &event_parse_data,
-              thd->lex->spname != nullptr ? &thd->lex->spname->m_db : nullptr,
-              thd->lex->spname != nullptr ? &name_lex_str : nullptr)) {
+              thd.lex->spname != nullptr ? &thd.lex->spname->m_db : nullptr,
+              thd.lex->spname != nullptr ? &name_lex_str : nullptr)) {
         return true;
       }
     }
 
-    if (thd->killed == THD::NOT_KILLED) my_ok(thd);
+    if (thd.killed == THD::NOT_KILLED) my_ok(thd);
     return false;
   }
 
-  bool prepare(THD *thd) override {
+  bool prepare(THD &thd) override {
     if constexpr (SQLCOM != SQLCOM_DROP_EVENT) {
       if (event_parse_data.body_changed) {
         // When body_changed is true the parser has completed parsing an event
         // body and updated thd->lex->sphead to refer to it.
-        event_parse_data.event_body = thd->lex->sphead;
+        event_parse_data.event_body = thd.lex->sphead;
 
         // Prevents lex_end() from destroying event body sp_head
         // so that it can be destroyed by ~Prepared_statement()
         // instead.
-        thd->lex->sphead = nullptr;
+        thd.lex->sphead = nullptr;
       }
       Prepared_stmt_arena_holder ps_arena_holder{thd};
 
@@ -680,8 +680,8 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
   Factory function used by the parser to create the actual Sql_cmd for create
   event, since no Parse_tree node is created for EVENT statements.
  */
-Sql_cmd *make_create_event_sql_cmd(THD *thd, sp_name *event_ident) {
-  auto *cmd = new (thd->mem_root) Sql_cmd_event<SQLCOM_CREATE_EVENT>();
+Sql_cmd *make_create_event_sql_cmd(THD &thd, sp_name *event_ident) {
+  auto *cmd = new (thd.mem_root) Sql_cmd_event<SQLCOM_CREATE_EVENT>();
   cmd->event_parse_data.identifier = event_ident;
   cmd->event_parse_data.on_completion = Event_parse_data::ON_COMPLETION_DROP;
   return cmd;
@@ -691,8 +691,8 @@ Sql_cmd *make_create_event_sql_cmd(THD *thd, sp_name *event_ident) {
   Factory function used by the parser to create the actual Sql_cmd for alter
   event, since no Parse_tree node is created for EVENT statements.
  */
-Sql_cmd *make_alter_event_sql_cmd(THD *thd, sp_name *event_ident) {
-  auto *cmd = new (thd->mem_root) Sql_cmd_event<SQLCOM_ALTER_EVENT>();
+Sql_cmd *make_alter_event_sql_cmd(THD &thd, sp_name *event_ident) {
+  auto *cmd = new (thd.mem_root) Sql_cmd_event<SQLCOM_ALTER_EVENT>();
   cmd->event_parse_data.identifier = event_ident;
   return cmd;
 }
@@ -701,8 +701,8 @@ Sql_cmd *make_alter_event_sql_cmd(THD *thd, sp_name *event_ident) {
   Factory function used by the parser to create the actual Sql_cmd for drop
   event, since no Parse_tree node is created for EVENT statements.
  */
-Sql_cmd *make_drop_event_sql_cmd(THD *thd, sp_name *event_ident) {
-  auto *cmd = new (thd->mem_root) Sql_cmd_event<SQLCOM_DROP_EVENT>();
+Sql_cmd *make_drop_event_sql_cmd(THD &thd, sp_name *event_ident) {
+  auto *cmd = new (thd.mem_root) Sql_cmd_event<SQLCOM_DROP_EVENT>();
   cmd->event_parse_data.identifier = event_ident;
   return cmd;
 }

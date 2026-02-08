@@ -217,7 +217,7 @@ bool log_group_action_result_message(Group_action_diagnostics *result_area,
       my_stpcpy(result_message, result_area->get_execution_message().c_str());
       *length = result_area->get_execution_message().length();
       if (current_thd)
-        push_warning(current_thd, Sql_condition::SL_WARNING,
+        push_warning(*current_thd, Sql_condition::SL_WARNING,
                      ER_GRP_RPL_UDF_ERROR,
                      result_area->get_warning_message().c_str());
       break;

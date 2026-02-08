@@ -153,7 +153,7 @@
 #include "thr_lock.h"
 
 /* @see dynamic_privileges_table.cc */
-bool iterate_all_dynamic_privileges(THD *thd,
+bool iterate_all_dynamic_privileges(THD &thd,
                                     std::function<bool(const char *)> action);
 using std::max;
 using std::min;
@@ -198,37 +198,37 @@ static const char *grant_names[] = {
 TYPELIB grant_types = {sizeof(grant_names) / sizeof(char **), "grant_types",
                        grant_names, nullptr};
 
-static void store_key_options(THD *thd, String *packet, TABLE *table,
+static void store_key_options(THD &thd, String *packet, TABLE *table,
                               KEY *key_info);
 
-static void get_cs_converted_string_value(THD *thd, String *input_str,
+static void get_cs_converted_string_value(THD &thd, String *input_str,
                                           String *output_str,
                                           const CHARSET_INFO *cs, bool use_hex);
 
 static void append_algorithm(Table_ref *table, String *buff);
 
-static void view_store_create_info(const THD *thd, Table_ref *table,
+static void view_store_create_info(const THD &thd, Table_ref *table,
                                    String *buff);
 
-bool Sql_cmd_show::check_privileges(THD *thd) {
+bool Sql_cmd_show::check_privileges(THD &thd) {
   // If SHOW command is represented by a plan, ensure user has privileges:
   if (lex->query_tables == nullptr) return false;
   return check_table_access(thd, SELECT_ACL, lex->query_tables, false, UINT_MAX,
                             false);
 }
 
-bool Sql_cmd_show::execute(THD *thd) {
-  lex = thd->lex;
+bool Sql_cmd_show::execute(THD &thd) {
+  lex = thd.lex;
   if (check_parameters(thd)) {
     return true;
   }
   return Sql_cmd_select::execute(thd);
 }
 
-bool Sql_cmd_show_schema_base::set_metadata_lock(THD *thd) {
+bool Sql_cmd_show_schema_base::set_metadata_lock(THD &thd) {
   LEX_STRING lex_str_db;
-  LEX *lex = thd->lex;
-  if (lex_string_strmake(thd->mem_root, &lex_str_db, lex->query_block->db,
+  auto *lex = thd.lex;
+  if (lex_string_strmake(thd.mem_root, &lex_str_db, lex->query_block->db,
                          strlen(lex->query_block->db)))
     return true;
 
@@ -236,19 +236,19 @@ bool Sql_cmd_show_schema_base::set_metadata_lock(THD *thd) {
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::SCHEMA, lex_str_db.str, "",
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
   return false;
 }
 
-bool Sql_cmd_show_schema_base::check_privileges(THD *thd) {
-  Table_ref *const tables = thd->lex->query_tables;
+bool Sql_cmd_show_schema_base::check_privileges(THD &thd) {
+  Table_ref *const tables = thd.lex->query_tables;
 
   if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
     return true;
 
-  const char *dst_db_name = thd->lex->query_block->db;
+  const char *dst_db_name = thd.lex->query_block->db;
   assert(dst_db_name != nullptr);
 
   // Get user's global and db-level privileges.
@@ -261,8 +261,8 @@ bool Sql_cmd_show_schema_base::check_privileges(THD *thd) {
   // table/column/routine.
   if (!(global_db_privs & DB_OP_ACLS) && check_grant_db(thd, dst_db_name)) {
     my_error(ER_DBACCESS_DENIED_ERROR, MYF(0),
-             thd->security_context()->priv_user().str,
-             thd->security_context()->priv_host().str, dst_db_name);
+             thd.security_context()->priv_user().str,
+             thd.security_context()->priv_host().str, dst_db_name);
     return true;
   }
   if (set_metadata_lock(thd)) {
@@ -271,10 +271,10 @@ bool Sql_cmd_show_schema_base::check_privileges(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_schema_base::check_parameters(THD *thd) {
+bool Sql_cmd_show_schema_base::check_parameters(THD &thd) {
   // Check that given database exists.
   LEX_STRING lex_str_db;
-  if (lex_string_strmake(thd->mem_root, &lex_str_db, lex->query_block->db,
+  if (lex_string_strmake(thd.mem_root, &lex_str_db, lex->query_block->db,
                          strlen(lex->query_block->db)))
     return true;
 
@@ -288,8 +288,8 @@ bool Sql_cmd_show_schema_base::check_parameters(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
-  Table_ref *const table = thd->lex->query_tables;
+bool Sql_cmd_show_table_base::check_privileges(THD &thd) {
+  Table_ref *const table = thd.lex->query_tables;
 
   if (check_table_access(thd, SELECT_ACL, table, false, UINT_MAX, false))
     return true;
@@ -313,23 +313,23 @@ bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_binlog_events::check_privileges(THD *thd) {
+bool Sql_cmd_show_binlog_events::check_privileges(THD &thd) {
   return check_global_access(thd, REPL_SLAVE_ACL);
 }
 
-bool Sql_cmd_show_binlog_events::execute_inner(THD *thd) {
+bool Sql_cmd_show_binlog_events::execute_inner(THD &thd) {
   return mysql_show_binlog_events(thd);
 }
 
-bool Sql_cmd_show_binlogs::check_privileges(THD *thd) {
+bool Sql_cmd_show_binlogs::check_privileges(THD &thd) {
   return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
-bool Sql_cmd_show_binlogs::execute_inner(THD *thd) { return show_binlogs(thd); }
+bool Sql_cmd_show_binlogs::execute_inner(THD &thd) { return show_binlogs(thd); }
 
-bool Sql_cmd_show_create_database::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_database::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_database::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_database::execute_inner(THD &thd) {
   DBUG_EXECUTE_IF("4x_server_emul", my_error(ER_UNKNOWN_ERROR, MYF(0));
                   return true;);
   if (check_and_convert_db_name(&lex->name, true) != Ident_name_check::OK)
@@ -337,44 +337,44 @@ bool Sql_cmd_show_create_database::execute_inner(THD *thd) {
   return mysqld_show_create_db(thd, lex->name.str, lex->create_info);
 }
 
-bool Sql_cmd_show_create_event::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_event::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_event::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_event::execute_inner(THD &thd) {
   return Events::show_create_event(thd, lex->spname->m_db,
                                    to_lex_cstring(lex->spname->m_name));
 }
 
-bool Sql_cmd_show_create_function::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_function::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_function::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_function::execute_inner(THD &thd) {
   return sp_show_create_routine(thd, enum_sp_type::FUNCTION, lex->spname);
 }
 
-bool Sql_cmd_show_create_library::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_library::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_library::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_library::execute_inner(THD &thd) {
   return sp_show_create_routine(thd, enum_sp_type::LIBRARY, lex->spname);
 }
 
-bool Sql_cmd_show_create_procedure::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_procedure::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_procedure::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_procedure::execute_inner(THD &thd) {
   return sp_show_create_routine(thd, enum_sp_type::PROCEDURE, lex->spname);
 }
 
-bool Sql_cmd_show_create_table::check_privileges(THD *) {
+bool Sql_cmd_show_create_table::check_privileges(THD &) {
   // Privilege check for this command is placed in execute_inner() function
   return false;
 }
 
-bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_table::execute_inner(THD &thd) {
   // Prepare a local LEX object for expansion of table/view
-  LEX *old_lex = thd->lex;
+  LEX *old_lex = thd.lex;
   LEX local_lex;
 
   const Pushed_lex_guard lex_guard(thd, &local_lex);
 
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
 
   lex->only_view = m_is_view;
   lex->sql_command = old_lex->sql_command;
@@ -400,8 +400,8 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
     if (check_table_access(thd, SELECT_ACL, tbl, false, 1, false)) {
       DBUG_PRINT("debug", ("check_table_access failed"));
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "SHOW",
-               thd->security_context()->priv_user().str,
-               thd->security_context()->host_or_ip().str, tbl->alias);
+               thd.security_context()->priv_user().str,
+               thd.security_context()->host_or_ip().str, tbl->alias);
       return true;
     }
     DBUG_PRINT("debug", ("check_table_access succeeded"));
@@ -425,8 +425,8 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
     if (check_some_access(thd, TABLE_OP_ACLS, tbl) ||
         (tbl->grant.privilege & TABLE_OP_ACLS) == 0) {
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "SHOW",
-               thd->security_context()->priv_user().str,
-               thd->security_context()->host_or_ip().str, tbl->alias);
+               thd.security_context()->priv_user().str,
+               thd.security_context()->host_or_ip().str, tbl->alias);
       return true;
     }
   }
@@ -436,9 +436,9 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_create_trigger::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_trigger::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_trigger::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_trigger::execute_inner(THD &thd) {
   if (lex->spname->m_name.length > NAME_LEN) {
     my_error(ER_TOO_LONG_IDENT, MYF(0), lex->spname->m_name.str);
     return true;
@@ -447,11 +447,11 @@ bool Sql_cmd_show_create_trigger::execute_inner(THD *thd) {
   return show_create_trigger(thd, lex->spname);
 }
 
-bool Sql_cmd_show_create_user::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_user::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_user::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_user::execute_inner(THD &thd) {
   LEX_USER *show_user = get_current_user(thd, lex->grant_user);
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   const bool are_both_users_same =
       !strcmp(sctx->priv_user().str, show_user->user.str) &&
       !my_strcasecmp(system_charset_info, show_user->host.str,
@@ -462,8 +462,8 @@ bool Sql_cmd_show_create_user::execute_inner(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_databases::check_privileges(THD *thd) {
-  Table_ref *const table = thd->lex->query_tables;
+bool Sql_cmd_show_databases::check_privileges(THD &thd) {
+  Table_ref *const table = thd.lex->query_tables;
 
   if (check_table_access(thd, SELECT_ACL, table, false, UINT_MAX, false))
     return true;
@@ -472,32 +472,32 @@ bool Sql_cmd_show_databases::check_privileges(THD *thd) {
          check_global_access(thd, SHOW_DB_ACL);
 }
 
-bool Sql_cmd_show_engine_logs::check_privileges(THD *thd) {
+bool Sql_cmd_show_engine_logs::check_privileges(THD &thd) {
   return check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false);
 }
 
-bool Sql_cmd_show_engine_logs::execute_inner(THD *thd) {
+bool Sql_cmd_show_engine_logs::execute_inner(THD &thd) {
   return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_LOGS);
 }
 
-bool Sql_cmd_show_engine_mutex::check_privileges(THD *thd) {
+bool Sql_cmd_show_engine_mutex::check_privileges(THD &thd) {
   return check_global_access(thd, PROCESS_ACL);
 }
 
-bool Sql_cmd_show_engine_mutex::execute_inner(THD *thd) {
+bool Sql_cmd_show_engine_mutex::execute_inner(THD &thd) {
   return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_MUTEX);
 }
 
-bool Sql_cmd_show_engine_status::check_privileges(THD *thd) {
+bool Sql_cmd_show_engine_status::check_privileges(THD &thd) {
   return check_global_access(thd, PROCESS_ACL);
 }
 
-bool Sql_cmd_show_engine_status::execute_inner(THD *thd) {
+bool Sql_cmd_show_engine_status::execute_inner(THD &thd) {
   return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_STATUS);
 }
 
-bool Sql_cmd_show_events::check_privileges(THD *thd) {
-  const char *db = thd->lex->query_block->db;
+bool Sql_cmd_show_events::check_privileges(THD &thd) {
+  const char *db = thd.lex->query_block->db;
   assert(db != nullptr);
   /*
     Nobody has EVENT_ACL for I_S and P_S,
@@ -523,12 +523,12 @@ bool Sql_cmd_show_events::check_privileges(THD *thd) {
   return Sql_cmd_show_schema_base::check_privileges(thd);
 }
 
-bool Sql_cmd_show_grants::check_privileges(THD *) {
+bool Sql_cmd_show_grants::check_privileges(THD &) {
   // Checked inside Sql_cmd_show_grants::execute_inner()
   return false;
 }
 
-bool Sql_cmd_show_grants::execute_inner(THD *thd) {
+bool Sql_cmd_show_grants::execute_inner(THD &thd) {
   DBUG_TRACE;
   const bool show_mandatory_roles = (for_user == nullptr);
   bool have_using_clause =
@@ -540,19 +540,19 @@ bool Sql_cmd_show_grants::execute_inner(THD *thd) {
     get_default_definer(thd, &current_user);
     if (!have_using_clause) {
       const List_of_auth_id_refs *active_list =
-          thd->security_context()->get_active_roles();
+          thd.security_context()->get_active_roles();
       return mysql_show_grants(thd, &current_user, *active_list,
                                show_mandatory_roles, have_using_clause);
     }
-  } else if (strcmp(thd->security_context()->priv_user().str,
+  } else if (strcmp(thd.security_context()->priv_user().str,
                     for_user->user.str) != 0) {
     Table_ref table("mysql", "user", nullptr, TL_READ);
     if (!is_granted_table_access(thd, SELECT_ACL, &table)) {
       char command[128];
       get_privilege_desc(command, sizeof(command), SELECT_ACL);
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), command,
-               thd->security_context()->priv_user().str,
-               thd->security_context()->host_or_ip().str, "user");
+               thd.security_context()->priv_user().str,
+               thd.security_context()->host_or_ip().str, "user");
       return false;
     }
   }
@@ -569,72 +569,72 @@ bool Sql_cmd_show_grants::execute_inner(THD *thd) {
                            have_using_clause);
 }
 
-bool Sql_cmd_show_binary_log_status::check_privileges(THD *thd) {
+bool Sql_cmd_show_binary_log_status::check_privileges(THD &thd) {
   return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
-bool Sql_cmd_show_binary_log_status::execute_inner(THD *thd) {
+bool Sql_cmd_show_binary_log_status::execute_inner(THD &thd) {
   return show_binary_log_status(thd);
 }
 
-bool Sql_cmd_show_profiles::execute_inner(THD *thd [[maybe_unused]]) {
+bool Sql_cmd_show_profiles::execute_inner(THD &thd [[maybe_unused]]) {
 #if defined(ENABLED_PROFILING)
-  thd->profiling->discard_current_query();
-  return thd->profiling->show_profiles();
+  thd.profiling->discard_current_query();
+  return thd.profiling->show_profiles();
 #else
   my_error(ER_FEATURE_DISABLED, MYF(0), "SHOW PROFILES", "enable-profiling");
   return true;
 #endif
 }
 
-bool Sql_cmd_show_privileges::execute_inner(THD *thd) {
+bool Sql_cmd_show_privileges::execute_inner(THD &thd) {
   return mysqld_show_privileges(thd);
 }
 
-bool Sql_cmd_show_processlist::check_privileges(THD *thd) {
-  if (!thd->security_context()->priv_user().str[0] &&
+bool Sql_cmd_show_processlist::check_privileges(THD &thd) {
+  if (!thd.security_context()->priv_user().str[0] &&
       check_global_access(thd, PROCESS_ACL))
     return true;
   return Sql_cmd_show::check_privileges(thd);
 }
 
-bool Sql_cmd_show_processlist::execute_inner(THD *thd) {
+bool Sql_cmd_show_processlist::execute_inner(THD &thd) {
   /*
     If the Performance Schema is configured to support SHOW PROCESSLIST,
     then execute a query on performance_schema.processlist. Otherwise,
     fall back to the legacy method.
   */
   if (use_pfs()) {
-    DEBUG_SYNC(thd, "pfs_show_processlist_performance_schema");
+    DEBUG_SYNC(&thd, "pfs_show_processlist_performance_schema");
     return Sql_cmd_show::execute_inner(thd);
   } else {
-    DEBUG_SYNC(thd, "pfs_show_processlist_legacy");
+    DEBUG_SYNC(&thd, "pfs_show_processlist_legacy");
     mysqld_list_processes(thd,
-                          thd->security_context()->check_access(PROCESS_ACL)
+                          thd.security_context()->check_access(PROCESS_ACL)
                               ? NullS
-                              : thd->security_context()->priv_user().str,
+                              : thd.security_context()->priv_user().str,
                           m_verbose, true);
     return false;
   }
 }
 
-bool Sql_cmd_show_relaylog_events::check_privileges(THD *thd) {
+bool Sql_cmd_show_relaylog_events::check_privileges(THD &thd) {
   return check_global_access(thd, REPL_SLAVE_ACL);
 }
 
-bool Sql_cmd_show_relaylog_events::execute_inner(THD *thd) {
+bool Sql_cmd_show_relaylog_events::execute_inner(THD &thd) {
   return mysql_show_relaylog_events(thd);
 }
-bool Sql_cmd_show_routine_code::check_privileges(THD *) {
+bool Sql_cmd_show_routine_code::check_privileges(THD &) {
   // Actual privilege check is within sp_head::show_routine_code
   return false;
 }
 
-bool Sql_cmd_show_routine_code::execute_inner(THD *thd) {
+bool Sql_cmd_show_routine_code::execute_inner(THD &thd) {
 #ifndef NDEBUG
-  const enum_sp_type sp_type = m_sql_command == SQLCOM_SHOW_PROC_CODE
-                                   ? enum_sp_type::PROCEDURE
-                                   : enum_sp_type::FUNCTION;
+  const auto sp_type = m_sql_command == SQLCOM_SHOW_PROC_CODE
+                           ? enum_sp_type::PROCEDURE
+                           : enum_sp_type::FUNCTION;
   sp_head *sp;
   if (sp_cache_routine(thd, sp_type, m_routine_name, false, &sp)) {
     return true;
@@ -648,26 +648,26 @@ bool Sql_cmd_show_routine_code::execute_inner(THD *thd) {
   }
   return false;
 #else
-  if (thd == nullptr) return false;  // To guide an overly eager compiler
+  (void)thd;  // To guide an overly eager compiler
   my_error(ER_FEATURE_DISABLED, MYF(0), "SHOW PROCEDURE|FUNCTION CODE",
            "--with-debug");
   return true;
 #endif  // ifndef NDEBUG
 }
 
-bool Sql_cmd_show_replicas::check_privileges(THD *thd) {
+bool Sql_cmd_show_replicas::check_privileges(THD &thd) {
   return check_global_access(thd, REPL_SLAVE_ACL);
 }
 
-bool Sql_cmd_show_replicas::execute_inner(THD *thd) {
+bool Sql_cmd_show_replicas::execute_inner(THD &thd) {
   return show_replicas(thd);
 }
 
-bool Sql_cmd_show_replica_status::check_privileges(THD *thd) {
+bool Sql_cmd_show_replica_status::check_privileges(THD &thd) {
   return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
-bool Sql_cmd_show_replica_status::execute_inner(THD *thd) {
+bool Sql_cmd_show_replica_status::execute_inner(THD &thd) {
   return show_slave_status_cmd(thd);
 }
 
@@ -692,7 +692,7 @@ bool Sql_cmd_show_replica_status::execute_inner(THD *thd) {
   @retval true   Some error occurred (probably thread was killed).
 */
 
-static bool try_acquire_high_prio_shared_mdl_lock(THD *thd, Table_ref *table,
+static bool try_acquire_high_prio_shared_mdl_lock(THD &thd, Table_ref *table,
                                                   bool can_deadlock) {
   bool error;
   MDL_REQUEST_INIT(&table->mdl_request, MDL_key::TABLE, table->db,
@@ -710,20 +710,20 @@ static bool try_acquire_high_prio_shared_mdl_lock(THD *thd, Table_ref *table,
       deadlock detector. To avoid such situation, when there are
       other locked tables, we prefer not to wait on a conflicting lock.
     */
-    error = thd->mdl_context.try_acquire_lock(&table->mdl_request);
+    error = thd.mdl_context.try_acquire_lock(&table->mdl_request);
   } else {
-    error = thd->mdl_context.acquire_lock(&table->mdl_request,
-                                          thd->variables.lock_wait_timeout);
+    error = thd.mdl_context.acquire_lock(&table->mdl_request,
+                                         thd.variables.lock_wait_timeout);
   }
   return error;
 }
 
-bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
+bool Sql_cmd_show_table_base::check_parameters(THD &thd) {
   // No MDL lock required for temporary tables
   if (m_temporary) return false;
-  bool can_deadlock = thd->mdl_context.has_locks();
-  Table_ref *table = thd->lex->query_tables;
-  Table_ref *dst_table = table->schema_query_block->get_table_list();
+  bool can_deadlock = thd.mdl_context.has_locks();
+  auto *table = thd.lex->query_tables;
+  auto *dst_table = table->schema_query_block->get_table_list();
   if (try_acquire_high_prio_shared_mdl_lock(thd, dst_table, can_deadlock)) {
     /*
       Some error occurred (most probably we have been killed while
@@ -747,10 +747,10 @@ bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
 
   // Stop if given database does not exist.
   dd::Schema_MDL_locker mdl_handler(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   if (mdl_handler.ensure_locked(dst_table->db) ||
-      thd->dd_client()->acquire(dst_table->db, &schema))
+      thd.dd_client()->acquire(dst_table->db, &schema))
     return true;
 
   if (schema == nullptr) {
@@ -759,7 +759,7 @@ bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
   }
 
   const dd::Abstract_table *at = nullptr;
-  if (thd->dd_client()->acquire(dst_table->db, dst_table->table_name, &at))
+  if (thd.dd_client()->acquire(dst_table->db, dst_table->table_name, &at))
     return true;
   if (at == nullptr) {
     my_error(ER_NO_SUCH_TABLE, MYF(0), dst_table->db, dst_table->table_name);
@@ -768,20 +768,20 @@ bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_status::execute(THD *thd) {
-  System_status_var old_status_var = thd->status_var;
-  thd->initial_status_var = &old_status_var;
+bool Sql_cmd_show_status::execute(THD &thd) {
+  System_status_var old_status_var = thd.status_var;
+  thd.initial_status_var = &old_status_var;
 
   const bool status = Sql_cmd_show::execute(thd);
 
   // Don't log SHOW STATUS commands to slow query log
-  thd->server_status &=
+  thd.server_status &=
       ~(SERVER_QUERY_NO_INDEX_USED | SERVER_QUERY_NO_GOOD_INDEX_USED);
   // Restore status variables, as we don't want 'show status' to cause changes
   mysql_mutex_lock(&LOCK_status);
-  add_diff_to_status(&global_status_var, &thd->status_var, &old_status_var);
-  thd->status_var = old_status_var;
-  thd->initial_status_var = nullptr;
+  add_diff_to_status(&global_status_var, &thd.status_var, &old_status_var);
+  thd.status_var = old_status_var;
+  thd.initial_status_var = nullptr;
   mysql_mutex_unlock(&LOCK_status);
 
   return status;
@@ -897,13 +897,13 @@ static bool show_plugins(THD *thd, plugin_ref plugin, void *arg) {
       strlen(global_plugin_typelib_names[plugin_load_option(plugin)]), cs);
   mysql_mutex_unlock(&LOCK_plugin);
 
-  return schema_table_store_record(thd, table);
+  return schema_table_store_record(*thd, table);
 }
 
-static int fill_plugins(THD *thd, Table_ref *tables, Item *) {
+static int fill_plugins(THD &thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
-  if (plugin_foreach_with_mask(thd, show_plugins, MYSQL_ANY_PLUGIN,
+  if (plugin_foreach_with_mask(&thd, show_plugins, MYSQL_ANY_PLUGIN,
                                ~PLUGIN_IS_FREED, tables->table))
     return 1;
 
@@ -965,17 +965,17 @@ static struct show_privileges_st sys_privileges[] = {
     {"Usage", "Server Admin", "No privileges - allow connect only"},
     {NullS, NullS, NullS}};
 
-bool mysqld_show_privileges(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
+bool mysqld_show_privileges(THD &thd) {
+  Protocol *protocol = thd.get_protocol();
   DBUG_TRACE;
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Privilege", 10));
   field_list.push_back(new Item_empty_string("Context", 15));
   field_list.push_back(new Item_empty_string("Comment", NAME_CHAR_LEN));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   show_privileges_st *privilege = sys_privileges;
@@ -1036,12 +1036,12 @@ class Show_create_error_handler : public Internal_error_handler {
      @param top_view The view. We do not verify at this point that top_view is
      in fact a view since, alas, these things do not stay constant.
   */
-  explicit Show_create_error_handler(THD *thd, Table_ref *top_view)
+  explicit Show_create_error_handler(THD &thd, Table_ref *top_view)
       : m_top_view(top_view),
         m_handling(false),
         m_view_access_denied_message_ptr(nullptr) {
     m_sctx = (m_top_view->security_ctx != nullptr) ? m_top_view->security_ctx
-                                                   : thd->security_context();
+                                                   : thd.security_context();
   }
 
  private:
@@ -1059,7 +1059,7 @@ class Show_create_error_handler : public Internal_error_handler {
     if (!m_view_access_denied_message_ptr) {
       m_view_access_denied_message_ptr = m_view_access_denied_message;
       snprintf(m_view_access_denied_message, MYSQL_ERRMSG_SIZE,
-               ER_THD(thd, ER_TABLEACCESS_DENIED_ERROR), "SHOW VIEW",
+               ER_THD(*thd, ER_TABLEACCESS_DENIED_ERROR), "SHOW VIEW",
                m_sctx->priv_user().str, m_sctx->host_or_ip().str,
                m_top_view->get_table_name());
     }
@@ -1067,7 +1067,7 @@ class Show_create_error_handler : public Internal_error_handler {
   }
 
  public:
-  bool handle_condition(THD *thd, uint sql_errno, const char *,
+  bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     /*
@@ -1082,7 +1082,7 @@ class Show_create_error_handler : public Internal_error_handler {
 
     switch (sql_errno) {
       case ER_TABLEACCESS_DENIED_ERROR:
-        if (!strcmp(get_view_access_denied_message(thd), msg)) {
+        if (!strcmp(get_view_access_denied_message(&thd), msg)) {
           /* Access to top view is not granted, don't interfere. */
           is_handled = false;
           break;
@@ -1117,10 +1117,10 @@ class Show_create_error_handler : public Internal_error_handler {
   }
 };
 
-bool mysqld_show_create(THD *thd, Table_ref *table_list) {
-  Protocol *protocol = thd->get_protocol();
+bool mysqld_show_create(THD &thd, Table_ref *table_list) {
+  auto *protocol = thd.get_protocol();
   char buff[2048];
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   String buffer(buff, sizeof(buff), system_charset_info);
   bool error = true;
   DBUG_TRACE;
@@ -1131,10 +1131,10 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
     Metadata locks taken during SHOW CREATE should be released when
     the statmement completes as it is an information statement.
   */
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
   /* We want to preserve the tree for views. */
-  thd->lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
+  thd.lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
 
   {
     /*
@@ -1148,7 +1148,7 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
       for the rest of the processing of the SHOW statement.
     */
     Show_create_error_handler view_error_suppressor(thd, table_list);
-    thd->push_internal_handler(&view_error_suppressor);
+    thd.push_internal_handler(&view_error_suppressor);
 
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
     uint counter;
@@ -1173,8 +1173,8 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
         table_list->derived_query_expression()->set_prepared();
       }
     }
-    thd->pop_internal_handler();
-    if (open_error && (thd->killed || thd->is_error())) goto exit;
+    thd.pop_internal_handler();
+    if (open_error && (thd.killed || thd.is_error())) goto exit;
 
     /*
       Table_function::print() only works after the table function has been
@@ -1195,7 +1195,7 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
   }
 
   /* TODO: add environment variables show when it become possible */
-  if (thd->lex->only_view && !table_list->is_view()) {
+  if (thd.lex->only_view && !table_list->is_view()) {
     my_error(ER_WRONG_OBJECT, MYF(0), table_list->db, table_list->table_name,
              "VIEW");
     goto exit;
@@ -1228,8 +1228,8 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
         "Create Table", max<size_t>(buffer.length(), 1024U)));
   }
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     goto exit;
 
   protocol->start_row();
@@ -1268,20 +1268,20 @@ exit:
   }
   close_thread_tables(thd);
   /* Release any metadata locks taken during SHOW CREATE. */
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
   return error;
 }
 
-bool mysqld_show_create_db(THD *thd, char *dbname,
+bool mysqld_show_create_db(THD &thd, char *dbname,
                            HA_CREATE_INFO *create_info) {
   char buff[2048], orig_dbname[NAME_LEN];
   String buffer(buff, sizeof(buff), system_charset_info);
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   Access_bitmask db_access;
   HA_CREATE_INFO create;
   bool schema_read_only{false};
   const uint create_options = create_info ? create_info->options : 0;
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   strcpy(orig_dbname, dbname);
@@ -1310,10 +1310,10 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
   } else {
     dd::Schema_MDL_locker mdl_handler(thd);
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
     const dd::Schema *schema = nullptr;
     if (mdl_handler.ensure_locked(dbname) ||
-        thd->dd_client()->acquire(dbname, &schema))
+        thd.dd_client()->acquire(dbname, &schema))
       return true;
 
     if (schema == nullptr) {
@@ -1322,23 +1322,23 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
     }
 
     if (get_default_db_collation(*schema, &create.default_table_charset)) {
-      assert(thd->is_error() || thd->killed);
+      assert(thd.is_error() || thd.killed);
       return true;
     }
 
     schema_read_only = schema->read_only();
 
     if (create.default_table_charset == nullptr)
-      create.default_table_charset = thd->collation();
+      create.default_table_charset = thd.collation();
 
     is_encrypted_schema = schema->default_encryption();
   }
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Database", NAME_CHAR_LEN));
   field_list.push_back(new Item_empty_string("Create Database", 1024));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   protocol->start_row();
@@ -1385,7 +1385,7 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
   Return only fields for API mysql_list_fields
   Use "show table wildcard" in mysql instead of this
 ****************************************************************************/
-void mysqld_list_fields(THD *thd, Table_ref *table_list, const char *wild) {
+void mysqld_list_fields(THD &thd, Table_ref *table_list, const char *wild) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: %s", table_list->table_name));
   if (open_tables_for_query(thd, table_list,
@@ -1399,7 +1399,7 @@ void mysqld_list_fields(THD *thd, Table_ref *table_list, const char *wild) {
       return; /* purecov: inspected */
   }
   TABLE *table = table_list->table;
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   Field **ptr, *field;
   for (ptr = table->field; (field = *ptr); ptr++) {
     if (!wild || !wild[0] ||
@@ -1417,7 +1417,7 @@ void mysqld_list_fields(THD *thd, Table_ref *table_list, const char *wild) {
   }
   restore_record(table, s->default_values);  // Get empty record
   table->use_all_columns();
-  if (thd->send_result_metadata(field_list, Protocol::SEND_DEFAULTS)) return;
+  if (thd.send_result_metadata(field_list, Protocol::SEND_DEFAULTS)) return;
   if (table_list->is_view_or_derived()) {
     close_tmp_table(table);
     free_tmp_table(table);
@@ -1519,11 +1519,9 @@ void append_identifier_with_backtick(String *packet, const char *name,
   @param to_cs                 Charset information about the target string
 */
 
-void append_identifier(const THD *thd, String *packet, const char *name,
+void append_identifier(const THD &thd, String *packet, const char *name,
                        size_t length, const CHARSET_INFO *from_cs,
                        const CHARSET_INFO *to_cs) {
-  if (thd == nullptr)
-    return append_identifier_with_backtick(packet, name, length);
   const char *name_end;
   char quote_char;
   int q;
@@ -1607,27 +1605,27 @@ void append_identifier(const THD *thd, String *packet, const char *name,
     #	  Quote character
 */
 
-int get_quote_char_for_identifier(const THD *thd, const char *name,
+int get_quote_char_for_identifier(const THD &thd, const char *name,
                                   size_t length) {
   if (length && !is_keyword(name, length) && !require_quotes(name, length) &&
-      !(thd->variables.option_bits & OPTION_QUOTE_SHOW_CREATE))
+      !(thd.variables.option_bits & OPTION_QUOTE_SHOW_CREATE))
     return EOF;
-  if (thd->variables.sql_mode & MODE_ANSI_QUOTES) return '"';
+  if (thd.variables.sql_mode & MODE_ANSI_QUOTES) return '"';
   return '`';
 }
 
 /* Append directory name (if exists) to CREATE INFO */
 
-static void append_directory(THD *thd, String *packet, const char *dir_type,
+static void append_directory(THD &thd, String *packet, const char *dir_type,
                              const char *filename) {
-  if (filename && !(thd->variables.sql_mode & MODE_NO_DIR_IN_CREATE)) {
+  if (filename && !(thd.variables.sql_mode & MODE_NO_DIR_IN_CREATE)) {
     const size_t length = dirname_length(filename);
     packet->append(' ');
     packet->append(dir_type);
     packet->append(STRING_WITH_LEN(" DIRECTORY='"));
 #ifdef _WIN32
     /* Convert \ to / to be able to create table on unix */
-    char *winfilename = (char *)thd->memdup(filename, length);
+    char *winfilename = (char *)thd.memdup(filename, length);
     char *pos, *end;
     for (pos = winfilename, end = pos + length; pos < end; pos++) {
       if (*pos == '\\') *pos = '/';
@@ -1679,7 +1677,7 @@ static bool print_on_update_clause(Field *field, String *val, bool lcase) {
                            Caller should initialize the value to 'false'.
   @return                  true if field has a DEFAULT value, false otherwise.
 */
-static bool print_default_clause(THD *thd, Field *field, String *def_value,
+static bool print_default_clause(THD &thd, Field *field, String *def_value,
                                  bool quoted, bool *as_a_comment) {
   const enum enum_field_types field_type = field->type();
   const bool has_default = (!field->is_flag_set(NO_DEFAULT_VALUE_FLAG) &&
@@ -1828,7 +1826,7 @@ static bool print_default_clause(THD *thd, Field *field, String *def_value,
 
   @returns true if ENCRYPTION clause should be printed, else false.
 */
-static bool should_print_encryption_clause(THD *thd, TABLE_SHARE *share,
+static bool should_print_encryption_clause(THD &thd, TABLE_SHARE *share,
                                            bool *print) {
   // Don't print for temporary
   if (share->tmp_table) {
@@ -1838,10 +1836,10 @@ static bool should_print_encryption_clause(THD *thd, TABLE_SHARE *share,
 
   // Find schema encryption default.
   dd::Schema_MDL_locker mdl_handler(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   if (mdl_handler.ensure_locked(share->db.str) ||
-      thd->dd_client()->acquire(share->db.str, &schema))
+      thd.dd_client()->acquire(share->db.str, &schema))
     return true;
   if (schema == nullptr) {
     my_error(ER_BAD_DB_ERROR, MYF(0), share->db.str);
@@ -1866,7 +1864,7 @@ static bool should_print_encryption_clause(THD *thd, TABLE_SHARE *share,
   @param[in,out]  packet      Pointer to a string where CREATE TABLE statement
                               describing the table is being constructed.
 */
-static void print_foreign_key_info(THD *thd, const LEX_CSTRING *db,
+static void print_foreign_key_info(THD &thd, const LEX_CSTRING *db,
                                    const dd::Table *table_obj, String *packet) {
   if (!table_obj) return;
 
@@ -2205,7 +2203,7 @@ static bool can_use_sql_for_engine_attribute(Json_object *engine_attr_obj) {
 
   @returns true if error, false otherwise.
 */
-static bool generate_sql_from_engine_attribute(THD *thd, String *packet,
+static bool generate_sql_from_engine_attribute(THD &thd, String *packet,
                                                Json_object *engine_attr_obj,
                                                LEX_CSTRING table_name,
                                                bool redact_par) {
@@ -2361,7 +2359,7 @@ static bool generate_sql_from_engine_attribute(THD *thd, String *packet,
   @returns true if error, false otherwise.
 */
 
-bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
+bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
                        HA_CREATE_INFO *create_info_arg, bool show_database,
                        bool for_show_create_stmt) {
   char tmp[MAX_FIELD_WIDTH], buff[128], def_value_buf[MAX_FIELD_WIDTH];
@@ -2376,7 +2374,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   TABLE_SHARE *share = table->s;
   HA_CREATE_INFO create_info;
   bool show_table_options = false;
-  const bool foreign_db_mode = (thd->variables.sql_mode & MODE_ANSI) != 0;
+  const bool foreign_db_mode = (thd.variables.sql_mode & MODE_ANSI) != 0;
   my_bitmap_map *old_map;
   bool error = false;
   DBUG_TRACE;
@@ -2413,7 +2411,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   const LEX_CSTRING *const db =
       table_list->schema_table ? &INFORMATION_SCHEMA_NAME : &table->s->db;
   if (show_database) {
-    if (!thd->db().str || strcmp(db->str, thd->db().str)) {
+    if (!thd.db().str || strcmp(db->str, thd.db().str)) {
       append_identifier(thd, packet, db->str, db->length);
       packet->append(STRING_WITH_LEN("."));
     }
@@ -2429,12 +2427,12 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   old_map = tmp_use_all_columns(table, table->read_set);
   auto grd = create_scope_guard(
       [&]() { tmp_restore_column_map(table->read_set, old_map); });
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Table *table_obj = nullptr;
   if (share->tmp_table)
     table_obj = table->s->tmp_table_def;
   else {
-    if (thd->dd_client()->acquire(dd::String_type(share->db.str),
+    if (thd.dd_client()->acquire(dd::String_type(share->db.str),
                                   dd::String_type(share->table_name.str),
                                   &table_obj))
       return true;
@@ -2453,7 +2451,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   const bool skip_gipk =
       (for_show_create_stmt &&
        table_has_generated_invisible_primary_key(table) &&
-       !thd->variables.show_gipk_in_create_table_and_information_schema);
+       !thd.variables.show_gipk_in_create_table_and_information_schema);
 
   Field **first_field = table->field;
   /*
@@ -2792,7 +2790,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
     adding GIPK information on a table without primary key when
     sql_generate_invisible_primary_key is enabled).
   */
-  if ((!thd->lex->query_block->field_list_is_empty()  // contains SELECT clause
+  if ((!thd.lex->query_block->field_list_is_empty()  // contains SELECT clause
        &&
        (create_info_arg->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL))  // case a
       || (create_info_arg && create_info_arg->m_transactional_ddl)    // case b
@@ -2964,7 +2962,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
       row format is used. Otherwise only the explicitly mentioned
       row format would be displayed.
     */
-    if (thd->variables.show_create_table_verbosity) {
+    if (thd.variables.show_create_table_verbosity) {
       packet->append(STRING_WITH_LEN(" ROW_FORMAT="));
       packet->append(ha_row_type[(uint)share->real_row_type]);
     } else if (create_info.row_type != ROW_TYPE_DEFAULT) {
@@ -3024,7 +3022,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
                        share->connect_string.length);
     }
     if (share->has_secondary_engine() &&
-        !thd->variables.show_create_table_skip_secondary_engine &&
+        !thd.variables.show_create_table_skip_secondary_engine &&
         share->tmp_table == NO_TMP_TABLE) {
       packet->append(" SECONDARY_ENGINE=");
       packet->append(share->secondary_engine.str,
@@ -3139,9 +3137,9 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   return error;
 }
 
-static void store_key_options(THD *thd, String *packet, TABLE *table,
+static void store_key_options(THD &thd, String *packet, TABLE *table,
                               KEY *key_info) {
-  const bool foreign_db_mode = (thd->variables.sql_mode & MODE_ANSI) != 0;
+  const bool foreign_db_mode = (thd.variables.sql_mode & MODE_ANSI) != 0;
   char *end, buff[32];
 
   if (!foreign_db_mode) {
@@ -3197,7 +3195,7 @@ static void store_key_options(THD *thd, String *packet, TABLE *table,
   }
 }
 
-void view_store_options(const THD *thd, Table_ref *table, String *buff) {
+void view_store_options(const THD &thd, Table_ref *table, String *buff) {
   append_algorithm(table, buff);
   if (table->is_mv_se_materialized()) {
     buff->append(STRING_WITH_LEN("MATERIALIZED /*(BY ENGINE="));
@@ -3245,7 +3243,7 @@ static void append_algorithm(Table_ref *table, String *buff) {
   @param definer_host  host name part of definer
 */
 
-void append_definer(const THD *thd, String *buffer,
+void append_definer(const THD &thd, String *buffer,
                     const LEX_CSTRING &definer_user,
                     const LEX_CSTRING &definer_host) {
   buffer->append(STRING_WITH_LEN("DEFINER="));
@@ -3255,13 +3253,13 @@ void append_definer(const THD *thd, String *buffer,
   buffer->append(' ');
 }
 
-static void view_store_create_info(const THD *thd, Table_ref *table,
+static void view_store_create_info(const THD &thd, Table_ref *table,
                                    String *buff) {
-  const bool foreign_db_mode = (thd->variables.sql_mode & MODE_ANSI) != 0;
+  const bool foreign_db_mode = (thd.variables.sql_mode & MODE_ANSI) != 0;
 
   // Print compact view name if the view belongs to the current database
   const bool compact_view_name =
-      thd->db().str != nullptr && (!strcmp(thd->db().str, table->db));
+      thd.db().str != nullptr && (!strcmp(thd.db().str, table->db));
 
   buff->append(STRING_WITH_LEN("CREATE "));
   if (!foreign_db_mode) {
@@ -3333,18 +3331,18 @@ class thread_info_compare {
   }
 };
 
-static const char *thread_state_info(THD *invoking_thd, THD *inspected_thd) {
+static const char *thread_state_info(THD &invoking_thd, THD &inspected_thd) {
   DBUG_TRACE;
-  if (inspected_thd->get_protocol_rw_status()) {
-    if (inspected_thd->get_protocol_rw_status() == 2)
+  if (inspected_thd.get_protocol_rw_status()) {
+    if (inspected_thd.get_protocol_rw_status() == 2)
       return "Sending to client";
-    if (inspected_thd->get_command() == COM_SLEEP) return "";
+    if (inspected_thd.get_command() == COM_SLEEP) return "";
     return "Receiving from client";
   } else {
-    MUTEX_LOCK(lock, &inspected_thd->LOCK_current_cond);
-    const char *proc_info = inspected_thd->proc_info_session(invoking_thd);
+    MUTEX_LOCK(lock, &inspected_thd.LOCK_current_cond);
+    const char *proc_info = inspected_thd.proc_info_session(invoking_thd);
     if (proc_info) return proc_info;
-    if (inspected_thd->current_cond.load()) return "Waiting on cond";
+    if (inspected_thd.current_cond.load()) return "Waiting on cond";
     return nullptr;
   }
 }
@@ -3360,32 +3358,32 @@ class List_process_list : public Do_THD_Impl {
   const char *m_user;
   Thread_info_array *m_thread_infos;
   /* THD of connected client. */
-  THD *m_client_thd;
+  THD &m_client_thd;
   size_t m_max_query_length;
 
  public:
   List_process_list(const char *user_value, Thread_info_array *thread_infos,
-                    THD *thd_value, size_t max_query_length)
+                    THD &thd_value, size_t max_query_length)
       : m_user(user_value),
         m_thread_infos(thread_infos),
         m_client_thd(thd_value),
         m_max_query_length(max_query_length) {
-    push_deprecated_warn(m_client_thd, "INFORMATION_SCHEMA.PROCESSLIST",
+    push_deprecated_warn(&m_client_thd, "INFORMATION_SCHEMA.PROCESSLIST",
                          "performance_schema.processlist");
 
     deprecated_use_i_s_processlist_last_timestamp = my_micro_time();
     deprecated_use_i_s_processlist_count++;
   }
 
-  void operator()(THD *inspect_thd) override {
+  void operator()(THD &inspect_thd) override {
     DBUG_TRACE;
 
     thread_info *thd_info = nullptr;
 
     {
-      MUTEX_LOCK(grd_secctx, &inspect_thd->LOCK_thd_security_ctx);
+      MUTEX_LOCK(grd_secctx, &inspect_thd.LOCK_thd_security_ctx);
 
-      Security_context *inspect_sctx = inspect_thd->security_context();
+      Security_context *inspect_sctx = inspect_thd.security_context();
 
       const LEX_CSTRING inspect_sctx_user = inspect_sctx->user();
       const LEX_CSTRING inspect_sctx_host = inspect_sctx->host();
@@ -3397,81 +3395,81 @@ class List_process_list : public Do_THD_Impl {
         may get a value that is slightly outdated, but we will not get a crash
         due to reading invalid memory at least.
       */
-      if (!inspect_thd->is_connected(true) ||
-          (m_user && (inspect_thd->system_thread || !inspect_sctx_user.str ||
+      if (!inspect_thd.is_connected(true) ||
+          (m_user && (inspect_thd.system_thread || !inspect_sctx_user.str ||
                       strcmp(inspect_sctx_user.str, m_user)))) {
         return;
       }
 
       DBUG_EXECUTE_IF(
           "enable_debug_sync_after_reading_sp_sctx",
-          if (inspect_thd->sp_runtime_ctx != nullptr &&
-              (strcmp(inspect_thd->sp_runtime_ctx->sp->m_name.str, "proc") ==
+          if (inspect_thd.sp_runtime_ctx != nullptr &&
+              (strcmp(inspect_thd.sp_runtime_ctx->sp->m_name.str, "proc") ==
                0)) {
-            DEBUG_SYNC(m_client_thd, "after_reading_security_context");
+            DEBUG_SYNC(&m_client_thd, "after_reading_security_context");
           });
 
-      thd_info = new (m_client_thd->mem_root) thread_info;
+      thd_info = new (m_client_thd.mem_root) thread_info;
 
       /* ID */
-      thd_info->thread_id = inspect_thd->thread_id();
+      thd_info->thread_id = inspect_thd.thread_id();
 
       /* USER */
       if (inspect_sctx_user.str)
-        thd_info->user = m_client_thd->mem_strdup(inspect_sctx_user.str);
-      else if (inspect_thd->system_thread)
+        thd_info->user = m_client_thd.mem_strdup(inspect_sctx_user.str);
+      else if (inspect_thd.system_thread)
         thd_info->user = "system user";
       else
         thd_info->user = "unauthenticated user";
 
       /* HOST */
-      if (inspect_thd->peer_port &&
+      if (inspect_thd.peer_port &&
           (inspect_sctx_host.length || inspect_sctx->ip().length) &&
-          m_client_thd->security_context()->host_or_ip().str[0]) {
+          m_client_thd.security_context()->host_or_ip().str[0]) {
         char *host =
-            static_cast<char *>(m_client_thd->alloc(HOST_AND_PORT_LENGTH + 1));
+            static_cast<char *>(m_client_thd.alloc(HOST_AND_PORT_LENGTH + 1));
         if (host)
           snprintf(host, HOST_AND_PORT_LENGTH + 1, "%s:%u",
-                   inspect_sctx_host_or_ip.str, inspect_thd->peer_port);
+                   inspect_sctx_host_or_ip.str, inspect_thd.peer_port);
         thd_info->host = host;
       } else
-        thd_info->host = m_client_thd->mem_strdup(
+        thd_info->host = m_client_thd.mem_strdup(
             inspect_sctx_host_or_ip.str[0] ? inspect_sctx_host_or_ip.str
             : inspect_sctx_host.length     ? inspect_sctx_host.str
                                            : "");
     }  // We've copied the security context, so release the lock.
 
     DBUG_EXECUTE_IF("processlist_acquiring_dump_threads_LOCK_thd_data", {
-      if (inspect_thd->get_command() == COM_BINLOG_DUMP ||
-          inspect_thd->get_command() == COM_BINLOG_DUMP_GTID)
-        DEBUG_SYNC(m_client_thd,
+      if (inspect_thd.get_command() == COM_BINLOG_DUMP ||
+          inspect_thd.get_command() == COM_BINLOG_DUMP_GTID)
+        DEBUG_SYNC(&m_client_thd,
                    "processlist_after_LOCK_thd_list_before_LOCK_thd_data");
     });
     /* DB */
-    mysql_mutex_lock(&inspect_thd->LOCK_thd_data);
-    const char *db = inspect_thd->db().str;
-    if (db) thd_info->db = m_client_thd->mem_strdup(db);
+    mysql_mutex_lock(&inspect_thd.LOCK_thd_data);
+    const char *db = inspect_thd.db().str;
+    if (db) thd_info->db = m_client_thd.mem_strdup(db);
 
     /* COMMAND */
-    if (inspect_thd->killed == THD::KILL_CONNECTION)
+    if (inspect_thd.killed == THD::KILL_CONNECTION)
       thd_info->proc_info = "Killed";
-    thd_info->command = (int)inspect_thd->get_command();  // Used for !killed.
+    thd_info->command = (int)inspect_thd.get_command();  // Used for !killed.
 
     /* STATE */
     thd_info->state_info = thread_state_info(m_client_thd, inspect_thd);
 
-    mysql_mutex_unlock(&inspect_thd->LOCK_thd_data);
+    mysql_mutex_unlock(&inspect_thd.LOCK_thd_data);
 
     /* INFO */
-    mysql_mutex_lock(&inspect_thd->LOCK_thd_query);
+    mysql_mutex_lock(&inspect_thd.LOCK_thd_query);
     {
       const char *query_str = nullptr;
       size_t query_length = 0;
 
       /* If a rewritten query exists, use that. */
-      if (inspect_thd->rewritten_query().length() > 0) {
-        query_length = inspect_thd->rewritten_query().length();
-        query_str = inspect_thd->rewritten_query().ptr();
+      if (inspect_thd.rewritten_query().length() > 0) {
+        query_length = inspect_thd.rewritten_query().length();
+        query_str = inspect_thd.rewritten_query().ptr();
       }
       /*
         Otherwise, use the original query. If the query contains password in
@@ -3480,14 +3478,14 @@ class List_process_list : public Do_THD_Impl {
         rewrite is done and in such case we should not display the plain text
         password.
       */
-      else if (inspect_thd->safe_to_display()) {
-        query_length = inspect_thd->query().length;
-        query_str = inspect_thd->query().str;
+      else if (inspect_thd.safe_to_display()) {
+        query_length = inspect_thd.query().length;
+        query_str = inspect_thd.query().str;
       }
 
       /* In the stand-alone server, add "PLUGIN" as needed. */
       String buf;
-      if (inspect_thd->is_a_srv_session()) {
+      if (inspect_thd.is_a_srv_session()) {
         buf.append(query_length ? "PLUGIN: " : "PLUGIN");
 
         if (query_length) buf.append(query_str, query_length);
@@ -3499,16 +3497,16 @@ class List_process_list : public Do_THD_Impl {
       /* If we managed to create query info, set a copy on thd_info. */
       if (query_str) {
         const size_t width = min<size_t>(m_max_query_length, query_length);
-        const char *q = m_client_thd->strmake(query_str, width);
+        const char *q = m_client_thd.strmake(query_str, width);
         /* Safety: in case strmake failed, we set length to 0. */
         thd_info->query_string =
-            CSET_STRING(q, q ? width : 0, inspect_thd->charset());
+            CSET_STRING(q, q ? width : 0, inspect_thd.charset());
       }
     }
-    mysql_mutex_unlock(&inspect_thd->LOCK_thd_query);
+    mysql_mutex_unlock(&inspect_thd.LOCK_thd_query);
 
     /* MYSQL_TIME */
-    thd_info->start_time_in_secs = inspect_thd->query_start_in_secs();
+    thd_info->start_time_in_secs = inspect_thd.query_start_in_secs();
 
     m_thread_infos->push_back(thd_info);
   }
@@ -3525,14 +3523,14 @@ class List_process_list : public Do_THD_Impl {
                     explicitly with my_eof() call.
 */
 
-void mysqld_list_processes(THD *thd, const char *user, bool verbose,
+void mysqld_list_processes(THD &thd, const char *user, bool verbose,
                            bool has_cursor) {
   Item *field;
-  mem_root_deque<Item *> field_list(thd->mem_root);
-  Thread_info_array thread_infos(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
+  Thread_info_array thread_infos(thd.mem_root);
   size_t max_query_length =
-      (verbose ? thd->variables.max_allowed_packet : PROCESS_LIST_WIDTH);
-  Protocol *protocol = thd->get_protocol();
+      (verbose ? thd.variables.max_allowed_packet : PROCESS_LIST_WIDTH);
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   field_list.push_back(
@@ -3548,11 +3546,11 @@ void mysqld_list_processes(THD *thd, const char *user, bool verbose,
   field->set_nullable(true);
   field_list.push_back(field = new Item_empty_string("Info", max_query_length));
   field->set_nullable(true);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return;
 
-  if (!thd->killed) {
+  if (!thd.killed) {
     thread_infos.reserve(Global_THD_manager::get_instance()->get_thd_count());
     List_process_list list_process_list(user, &thread_infos, thd,
                                         max_query_length);
@@ -3594,7 +3592,7 @@ void mysqld_list_processes(THD *thd, const char *user, bool verbose,
     when this function is called as part of Sql_cmd execution.
   */
   if (has_cursor)
-    thd->lex->unit->query_result()->send_eof(thd);
+    thd.lex->unit->query_result()->send_eof(thd);
   else
     my_eof(thd);
 }
@@ -3606,14 +3604,14 @@ void mysqld_list_processes(THD *thd, const char *user, bool verbose,
 class Fill_process_list : public Do_THD_Impl {
  private:
   /* THD of connected client. */
-  THD *m_client_thd;
+  THD &m_client_thd;
   /* Information of each process is added as records into this table. */
   Table_ref *m_tables;
 
  public:
-  Fill_process_list(THD *thd_value, Table_ref *tables_value)
+  Fill_process_list(THD &thd_value, Table_ref *tables_value)
       : m_client_thd(thd_value), m_tables(tables_value) {
-    push_deprecated_warn(m_client_thd, "INFORMATION_SCHEMA.PROCESSLIST",
+    push_deprecated_warn(&m_client_thd, "INFORMATION_SCHEMA.PROCESSLIST",
                          "performance_schema.processlist");
 
     deprecated_use_i_s_processlist_last_timestamp = my_micro_time();
@@ -3622,28 +3620,28 @@ class Fill_process_list : public Do_THD_Impl {
 
   ~Fill_process_list() override {
     DBUG_EXECUTE_IF("test_fill_proc_with_x_root",
-                    { DEBUG_SYNC(m_client_thd, "fill_proc_list_ended"); });
+                    { DEBUG_SYNC(&m_client_thd, "fill_proc_list_ended"); });
   }
 
-  void operator()(THD *inspect_thd) override {
+  void operator()(THD &inspect_thd) override {
     DBUG_TRACE;
 
     TABLE *table;
     const char *val = nullptr;
 
     {
-      MUTEX_LOCK(grd_secctx, &inspect_thd->LOCK_thd_security_ctx);
+      MUTEX_LOCK(grd_secctx, &inspect_thd.LOCK_thd_security_ctx);
 
-      Security_context *inspect_sctx = inspect_thd->security_context();
+      Security_context *inspect_sctx = inspect_thd.security_context();
 
       const LEX_CSTRING inspect_sctx_user = inspect_sctx->user();
       const LEX_CSTRING inspect_sctx_host = inspect_sctx->host();
       const LEX_CSTRING inspect_sctx_host_or_ip = inspect_sctx->host_or_ip();
 
       const char *client_priv_user =
-          m_client_thd->security_context()->priv_user().str;
+          m_client_thd.security_context()->priv_user().str;
       const char *user =
-          m_client_thd->security_context()->check_access(PROCESS_ACL)
+          m_client_thd.security_context()->check_access(PROCESS_ACL)
               ? NullS
               : client_priv_user;
 
@@ -3653,48 +3651,48 @@ class Fill_process_list : public Do_THD_Impl {
         may get a value that is slightly outdated, but we will not get a crash
         due to reading invalid memory at least.
       */
-      if (!inspect_thd->is_connected(true) ||
-          (user && (inspect_thd->system_thread || !inspect_sctx_user.str ||
+      if (!inspect_thd.is_connected(true) ||
+          (user && (inspect_thd.system_thread || !inspect_sctx_user.str ||
                     strcmp(inspect_sctx_user.str, user)))) {
         return;
       }
 
       DBUG_EXECUTE_IF(
           "enable_debug_sync_after_reading_sp_sctx",
-          if (inspect_thd->sp_runtime_ctx != nullptr &&
-              (strcmp(inspect_thd->sp_runtime_ctx->sp->m_name.str, "proc") ==
+          if (inspect_thd.sp_runtime_ctx != nullptr &&
+              (strcmp(inspect_thd.sp_runtime_ctx->sp->m_name.str, "proc") ==
                0)) {
-            DEBUG_SYNC(m_client_thd, "after_reading_security_context");
+            DEBUG_SYNC(&m_client_thd, "after_reading_security_context");
           });
 
       DBUG_EXECUTE_IF(
           "test_fill_proc_with_x_root",
           if (0 == strcmp(inspect_sctx_user.str, "x_root")) {
-            DEBUG_SYNC(m_client_thd, "fill_proc_list_with_x_root");
+            DEBUG_SYNC(&m_client_thd, "fill_proc_list_with_x_root");
           });
 
       table = m_tables->table;
       restore_record(table, s->default_values);
 
       /* ID */
-      table->field[0]->store((ulonglong)inspect_thd->thread_id(), true);
+      table->field[0]->store((ulonglong)inspect_thd.thread_id(), true);
 
       /* USER */
       if (inspect_sctx_user.str)
         val = inspect_sctx_user.str;
-      else if (inspect_thd->system_thread)
+      else if (inspect_thd.system_thread)
         val = "system user";
       else
         val = "unauthenticated user";
       table->field[1]->store(val, strlen(val), system_charset_info);
 
       /* HOST */
-      if (inspect_thd->peer_port &&
+      if (inspect_thd.peer_port &&
           (inspect_sctx_host.length || inspect_sctx->ip().length) &&
-          m_client_thd->security_context()->host_or_ip().str[0]) {
+          m_client_thd.security_context()->host_or_ip().str[0]) {
         char host[HOST_AND_PORT_LENGTH + 1];
         snprintf(host, HOST_AND_PORT_LENGTH + 1, "%s:%u",
-                 inspect_sctx_host_or_ip.str, inspect_thd->peer_port);
+                 inspect_sctx_host_or_ip.str, inspect_thd.peer_port);
         table->field[2]->store(host, strlen(host), system_charset_info);
       } else
         table->field[2]->store(inspect_sctx_host_or_ip.str,
@@ -3703,27 +3701,27 @@ class Fill_process_list : public Do_THD_Impl {
     }  // We've copied the security context, so release the lock.
 
     DBUG_EXECUTE_IF("processlist_acquiring_dump_threads_LOCK_thd_data", {
-      if (inspect_thd->get_command() == COM_BINLOG_DUMP ||
-          inspect_thd->get_command() == COM_BINLOG_DUMP_GTID)
-        DEBUG_SYNC(m_client_thd,
+      if (inspect_thd.get_command() == COM_BINLOG_DUMP ||
+          inspect_thd.get_command() == COM_BINLOG_DUMP_GTID)
+        DEBUG_SYNC(&m_client_thd,
                    "processlist_after_LOCK_thd_list_before_LOCK_thd_data");
     });
 
     /* DB */
-    mysql_mutex_lock(&inspect_thd->LOCK_thd_data);
-    const char *db = inspect_thd->db().str;
+    mysql_mutex_lock(&inspect_thd.LOCK_thd_data);
+    const char *db = inspect_thd.db().str;
     if (db) {
       table->field[3]->store(db, strlen(db), system_charset_info);
       table->field[3]->set_notnull();
     }
 
     /* COMMAND */
-    if (inspect_thd->killed == THD::KILL_CONNECTION) {
+    if (inspect_thd.killed == THD::KILL_CONNECTION) {
       val = "Killed";
       table->field[4]->store(val, strlen(val), system_charset_info);
     } else {
       const std::string &cn =
-          Command_names::str_session(inspect_thd->get_command());
+          Command_names::str_session(inspect_thd.get_command());
       table->field[4]->store(cn.c_str(), cn.length(), system_charset_info);
     }
 
@@ -3734,18 +3732,18 @@ class Fill_process_list : public Do_THD_Impl {
       table->field[6]->set_notnull();
     }
 
-    mysql_mutex_unlock(&inspect_thd->LOCK_thd_data);
+    mysql_mutex_unlock(&inspect_thd.LOCK_thd_data);
 
     /* INFO */
-    mysql_mutex_lock(&inspect_thd->LOCK_thd_query);
+    mysql_mutex_lock(&inspect_thd.LOCK_thd_query);
     {
       const char *query_str = nullptr;
       size_t query_length = 0;
 
       /* If a rewritten query exists, use that. */
-      if (inspect_thd->rewritten_query().length() > 0) {
-        query_length = inspect_thd->rewritten_query().length();
-        query_str = inspect_thd->rewritten_query().ptr();
+      if (inspect_thd.rewritten_query().length() > 0) {
+        query_length = inspect_thd.rewritten_query().length();
+        query_str = inspect_thd.rewritten_query().ptr();
       }
       /*
         Otherwise, use the original query. If the query contains password in
@@ -3754,14 +3752,14 @@ class Fill_process_list : public Do_THD_Impl {
         rewrite is done and in such case we should not display the plain text
         password.
       */
-      else if (inspect_thd->safe_to_display()) {
-        query_length = inspect_thd->query().length;
-        query_str = inspect_thd->query().str;
+      else if (inspect_thd.safe_to_display()) {
+        query_length = inspect_thd.query().length;
+        query_str = inspect_thd.query().str;
       }
 
       /* In the stand-alone server, add "PLUGIN" as needed. */
       String buf;
-      if (inspect_thd->is_a_srv_session()) {
+      if (inspect_thd.is_a_srv_session()) {
         buf.append(query_length ? "PLUGIN: " : "PLUGIN");
 
         if (query_length) buf.append(query_str, query_length);
@@ -3773,16 +3771,16 @@ class Fill_process_list : public Do_THD_Impl {
       /* If we managed to create query info, set a copy on thd_info. */
       if (query_str) {
         const size_t width = min<size_t>(PROCESS_LIST_INFO_WIDTH, query_length);
-        table->field[7]->store(query_str, width, inspect_thd->charset());
+        table->field[7]->store(query_str, width, inspect_thd.charset());
         table->field[7]->set_notnull();
       }
     }
-    mysql_mutex_unlock(&inspect_thd->LOCK_thd_query);
+    mysql_mutex_unlock(&inspect_thd.LOCK_thd_query);
 
     /* MYSQL_TIME */
-    if (inspect_thd->query_start_in_secs())
+    if (inspect_thd.query_start_in_secs())
       table->field[5]->store((longlong)(my_micro_time() / 1000000 -
-                                        inspect_thd->query_start_in_secs()),
+                                        inspect_thd.query_start_in_secs()),
                              false);
     else
       table->field[5]->store(0, false);
@@ -3791,11 +3789,11 @@ class Fill_process_list : public Do_THD_Impl {
   }
 };
 
-static int fill_schema_processlist(THD *thd, Table_ref *tables, Item *) {
+static int fill_schema_processlist(THD &thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
   Fill_process_list fill_process_list(thd, tables);
-  if (!thd->killed) {
+  if (!thd.killed) {
     Global_THD_manager::get_instance()->do_for_all_thd_copy(&fill_process_list);
   }
   return 0;
@@ -3948,14 +3946,14 @@ void free_status_vars() {
     @retval        false      if variable is not found in the list
     @retval        true       if variable is found in the list
 */
-static bool get_recursive_status_var_inner(THD *thd, SHOW_VAR *list,
+static bool get_recursive_status_var_inner(THD &thd, SHOW_VAR *list,
                                            bool is_a_list, const char *name,
                                            char *const value,
                                            enum_var_type var_type,
                                            size_t *length,
                                            const CHARSET_INFO **charset) {
   for (; list->name; list++) {
-    const int res = strcmp(list->name, name);
+    const auto res = strcmp(list->name, name);
     if (res == 0) {
       /*
         if var->type is SHOW_FUNC, call the function.
@@ -3963,11 +3961,11 @@ static bool get_recursive_status_var_inner(THD *thd, SHOW_VAR *list,
        */
       SHOW_VAR tmp;
       for (; list->type == SHOW_FUNC; list = &tmp)
-        ((mysql_show_var_func)(list->value))(thd, &tmp, value);
+        ((mysql_show_var_func)(list->value))(&thd, &tmp, value);
 
-      const char *ret = get_one_variable(
+      const auto *const ret = get_one_variable(
           thd, list, var_type, list->type,
-          var_type == OPT_SESSION ? &thd->status_var : &global_status_var,
+          var_type == OPT_SESSION ? &thd.status_var : &global_status_var,
           charset, value, length);
       if (ret != value && *length != 0) memcpy(value, ret, *length + 1);
       return true;
@@ -4008,7 +4006,7 @@ static bool get_recursive_status_var_inner(THD *thd, SHOW_VAR *list,
     @retval        false      if variable is not found in the list
     @retval        true       if variable is found in the list
 */
-bool get_recursive_status_var(THD *thd, const char *name, char *const value,
+bool get_recursive_status_var(THD &thd, const char *name, char *const value,
                               enum_var_type var_type, size_t *length,
                               const CHARSET_INFO **charset) {
   MUTEX_LOCK(lock, status_vars_inited ? &LOCK_status : nullptr);
@@ -4085,7 +4083,7 @@ void remove_status_vars(SHOW_VAR *list) {
   @returns              Pointer to the value buffer.
 */
 
-const char *get_one_variable(THD *thd, const SHOW_VAR *variable,
+const char *get_one_variable(THD &thd, const SHOW_VAR *variable,
                              enum_var_type value_type, SHOW_TYPE show_type,
                              System_status_var *status_var,
                              const CHARSET_INFO **charset, char *buff,
@@ -4112,7 +4110,7 @@ const char *get_one_variable(THD *thd, const SHOW_VAR *variable,
   @returns               Pointer to the value buffer.
 */
 
-const char *get_one_variable_ext(THD *running_thd, THD *target_thd,
+const char *get_one_variable_ext(THD &running_thd, THD &target_thd,
                                  const SHOW_VAR *variable,
                                  enum_var_type value_type, SHOW_TYPE show_type,
                                  System_status_var *status_var,
@@ -4287,9 +4285,9 @@ const char *get_one_variable_ext(THD *running_thd, THD *target_thd,
 class Add_status : public Do_THD_Impl {
  public:
   Add_status(System_status_var *value) : m_stat_var(value) {}
-  void operator()(THD *thd) override {
-    if (!thd->status_var_aggregated)
-      add_to_status(m_stat_var, &thd->status_var);
+  void operator()(THD &thd) override {
+    if (!thd.status_var_aggregated)
+      add_to_status(m_stat_var, &thd.status_var);
   }
 
  private:
@@ -4323,7 +4321,7 @@ extern ST_SCHEMA_TABLE schema_tables[];
     1	                  error
 */
 
-bool schema_table_store_record(THD *thd, TABLE *table) {
+bool schema_table_store_record(THD &thd, TABLE *table) {
   int error;
   if ((error = table->file->ha_write_row(table->record[0]))) {
     if (create_ondisk_from_heap(thd, table, error, /*insert_last_record=*/true,
@@ -4344,7 +4342,7 @@ bool schema_table_store_record(THD *thd, TABLE *table) {
   @return 0 on success
   @return error code on failure.
 */
-int schema_table_store_record2(THD *thd, TABLE *table, bool make_ondisk) {
+int schema_table_store_record2(THD &thd, TABLE *table, bool make_ondisk) {
   int error;
   if ((error = table->file->ha_write_row(table->record[0]))) {
     if (!make_ondisk) return error;
@@ -4362,7 +4360,7 @@ int schema_table_store_record2(THD *thd, TABLE *table, bool make_ondisk) {
   @param[in] error   the error code returned previously.
   @return false on success, true on error.
 */
-bool convert_heap_table_to_ondisk(THD *thd, TABLE *table, int error) {
+bool convert_heap_table_to_ondisk(THD &thd, TABLE *table, int error) {
   return (create_ondisk_from_heap(
       thd, table, error, /*insert_last_record=*/true,
       /*ignore_last_dup=*/false, /*is_duplicate=*/nullptr));
@@ -4379,10 +4377,10 @@ bool convert_heap_table_to_ondisk(THD *thd, TABLE *table, int error) {
   @returns true on failure.
            false on success.
 */
-bool make_table_list(THD *thd, Query_block *sel, const LEX_CSTRING &db_name,
+bool make_table_list(THD &thd, Query_block *sel, const LEX_CSTRING &db_name,
                      const LEX_CSTRING &table_name) {
-  Table_ident *table_ident = new (thd->mem_root)
-      Table_ident(thd->get_protocol(), db_name, table_name, true);
+  Table_ident *table_ident = new (thd.mem_root)
+      Table_ident(thd.get_protocol(), db_name, table_name, true);
   if (!sel->add_table_to_list(thd, table_ident, nullptr, 0, TL_READ,
                               MDL_SHARED_READ))
     return true;
@@ -4400,7 +4398,7 @@ enum enum_schema_tables get_schema_table_idx(ST_SCHEMA_TABLE *schema_table) {
  * @param tables        Table to fill with data
  */
 
-static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
+static int show_temporary_tables(THD &thd, Table_ref *tables, Item *) {
   TABLE *table = tables->table;
   Query_block *lsel = tables->schema_query_block;
   ST_SCHEMA_TABLE *schema_table = tables->schema_table;
@@ -4411,8 +4409,8 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     This code is now only used for SHOW statements for temporary tables
     and not for any I_S queries.
   */
-  assert(thd->lex->sql_command == SQLCOM_SHOW_KEYS ||
-         thd->lex->sql_command == SQLCOM_SHOW_FIELDS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_KEYS ||
+         thd.lex->sql_command == SQLCOM_SHOW_FIELDS);
   assert(lsel && lsel->get_table_list());
 
   /*
@@ -4424,7 +4422,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     To avoid them we don't wait if conflicting metadata lock is
     encountered and skip table with emitting an appropriate warning.
   */
-  bool can_deadlock = thd->mdl_context.has_locks();
+  bool can_deadlock = thd.mdl_context.has_locks();
 
   /*
     We should not introduce deadlocks even if we already have some
@@ -4433,7 +4431,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     tables by using high-priority requests for shared metadata locks.
   */
   Open_tables_backup open_tables_state_backup;
-  thd->reset_n_backup_open_tables_state(&open_tables_state_backup, 0);
+  thd.reset_n_backup_open_tables_state(&open_tables_state_backup, 0);
 
   /*
     When a view is opened its structures are allocated on a permanent
@@ -4448,17 +4446,17 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     Use temporary arena instead of statement permanent arena. Also make
     it active arena and save original one for successive restoring.
   */
-  Query_arena i_s_arena(thd->mem_root, Query_arena::STMT_REGULAR_EXECUTION);
-  Query_arena *old_arena = thd->stmt_arena;
-  thd->stmt_arena = &i_s_arena;
+  Query_arena i_s_arena(thd.mem_root, Query_arena::STMT_REGULAR_EXECUTION);
+  Query_arena *old_arena = thd.stmt_arena;
+  thd.stmt_arena = &i_s_arena;
   Query_arena backup_arena;
-  thd->swap_query_arena(i_s_arena, &backup_arena);
+  thd.swap_query_arena(i_s_arena, &backup_arena);
 
   /* Prepare temporary LEX. */
   LEX temp_lex;
   LEX *lex = &temp_lex;
-  LEX *old_lex = thd->lex;
-  thd->lex = lex;
+  LEX *old_lex = thd.lex;
+  thd.lex = lex;
   lex_start(thd);
 
   /* Disable constant subquery evaluation as we won't be locking tables. */
@@ -4480,10 +4478,10 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     are passed to process_table() functions.
   */
   LEX_CSTRING db_name_lex_cstr, table_name_lex_cstr;
-  if (lex_string_strmake(thd->mem_root, &db_name_lex_cstr,
+  if (lex_string_strmake(thd.mem_root, &db_name_lex_cstr,
                          lsel->get_table_list()->db,
                          lsel->get_table_list()->db_length) ||
-      lex_string_strmake(thd->mem_root, &table_name_lex_cstr,
+      lex_string_strmake(thd.mem_root, &table_name_lex_cstr,
                          lsel->get_table_list()->table_name,
                          lsel->get_table_list()->table_name_length))
     goto end;
@@ -4504,7 +4502,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     Restore thd->temporary_tables to be able to process
     temporary tables (only for 'show index' & 'show columns').
   */
-  thd->temporary_tables = open_tables_state_backup.temporary_tables;
+  thd.temporary_tables = open_tables_state_backup.temporary_tables;
 
   result = open_temporary_tables(thd, table_list);
 
@@ -4536,25 +4534,25 @@ end:
   lex->cleanup(true);
 
   /* Restore original LEX value, statement's arena and THD arena values. */
-  lex_end(thd->lex);
+  lex_end(thd.lex);
 
   // Free items, before restoring backup_arena below.
   assert(i_s_arena.item_list() == nullptr);
-  thd->free_items();
+  thd.free_items();
 
   /*
     For safety reset list of open temporary tables before closing
     all tables open within this Open_tables_state.
   */
-  thd->temporary_tables = nullptr;
+  thd.temporary_tables = nullptr;
   close_thread_tables(thd);
 
-  thd->lex = old_lex;
+  thd.lex = old_lex;
 
-  thd->stmt_arena = old_arena;
-  thd->swap_query_arena(backup_arena, &i_s_arena);
+  thd.stmt_arena = old_arena;
+  thd.swap_query_arena(backup_arena, &i_s_arena);
 
-  thd->restore_backup_open_tables_state(&open_tables_state_backup);
+  thd.restore_backup_open_tables_state(&open_tables_state_backup);
 
   return result;
 }
@@ -4571,17 +4569,17 @@ end:
 #define TMP_TABLE_COLUMNS_COLUMN_COMMENT 8
 #define TMP_TABLE_COLUMNS_GENERATION_EXPRESSION 9
 
-static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
+static int get_schema_tmp_table_columns_record(THD &thd, Table_ref *tables,
                                                TABLE *table, bool res,
                                                LEX_CSTRING db_name,
                                                LEX_CSTRING table_name) {
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_SHOW_FIELDS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_FIELDS);
 
   if (res) return res;
 
-  const char *wild = thd->lex->wild ? thd->lex->wild->ptr() : nullptr;
+  const char *wild = thd.lex->wild ? thd.lex->wild->ptr() : nullptr;
   CHARSET_INFO *cs = system_charset_info;
   TABLE *show_table = tables->table;
   Field **ptr = show_table->field;
@@ -4595,7 +4593,7 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
     show_gipk_in_create_table_and_information_schema is set to OFF.
   */
   if (table_has_generated_invisible_primary_key(show_table) &&
-      !thd->variables.show_gipk_in_create_table_and_information_schema) {
+      !thd.variables.show_gipk_in_create_table_and_information_schema) {
     /*
       Generated invisible primary key column is placed at the first position.
       So skip first column.
@@ -4725,7 +4723,7 @@ static bool iter_schema_engines(THD *thd, plugin_ref plugin, void *ptable) {
   handlerton *hton = plugin_data<handlerton *>(plugin);
   const char *wild = thd->lex->wild ? thd->lex->wild->ptr() : NullS;
   CHARSET_INFO *scs = system_charset_info;
-  handlerton *default_type = ha_default_handlerton(thd);
+  auto *default_type = ha_default_handlerton(*thd);
   DBUG_TRACE;
 
   /* Disabled plugins */
@@ -4737,7 +4735,7 @@ static bool iter_schema_engines(THD *thd, plugin_ref plugin, void *ptable) {
       table->field[0]->store(plug->name, strlen(plug->name), scs);
       table->field[1]->store(STRING_WITH_LEN("NO"), scs);
       table->field[2]->store(plug->descr, strlen(plug->descr), scs);
-      if (schema_table_store_record(thd, table)) return true;
+      if (schema_table_store_record(*thd, table)) return true;
     }
     return false;
   }
@@ -4769,15 +4767,15 @@ static bool iter_schema_engines(THD *thd, plugin_ref plugin, void *ptable) {
       table->field[5]->store(tmp->str, tmp->length, scs);
       table->field[5]->set_notnull();
 
-      if (schema_table_store_record(thd, table)) return true;
+      if (schema_table_store_record(*thd, table)) return true;
     }
   }
   return false;
 }
 
-static int fill_schema_engines(THD *thd, Table_ref *tables, Item *) {
+static int fill_schema_engines(THD &thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
-  if (plugin_foreach_with_mask(thd, iter_schema_engines,
+  if (plugin_foreach_with_mask(&thd, iter_schema_engines,
                                MYSQL_STORAGE_ENGINE_PLUGIN, ~PLUGIN_IS_FREED,
                                tables->table))
     return 1;
@@ -4802,12 +4800,12 @@ static int fill_schema_engines(THD *thd, Table_ref *tables, Item *) {
 #define TMP_TABLE_KEYS_IS_VISIBLE 14
 #define TMP_TABLE_KEYS_EXPRESSION 15
 
-static int get_schema_tmp_table_keys_record(THD *thd, Table_ref *tables,
+static int get_schema_tmp_table_keys_record(THD &thd, Table_ref *tables,
                                             TABLE *table, bool res, LEX_CSTRING,
                                             LEX_CSTRING table_name) {
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_SHOW_KEYS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_KEYS);
 
   if (res) return res;
 
@@ -4825,7 +4823,7 @@ static int get_schema_tmp_table_keys_record(THD *thd, Table_ref *tables,
     show_gipk_in_create_table_and_information_schema is set to OFF.
   */
   if (table_has_generated_invisible_primary_key(show_table) &&
-      !thd->variables.show_gipk_in_create_table_and_information_schema) {
+      !thd.variables.show_gipk_in_create_table_and_information_schema) {
     /*
       Primary key is always at the first position in the keys list. Skip
       printing primary key definition.
@@ -4997,7 +4995,7 @@ static int get_schema_tmp_table_keys_record(THD *thd, Table_ref *tables,
     false                          Ok
 */
 
-bool get_cs_converted_part_value_from_string(THD *thd, Item *item,
+bool get_cs_converted_part_value_from_string(THD &thd, Item *item,
                                              String *input_str,
                                              String *output_str,
                                              const CHARSET_INFO *cs,
@@ -5015,14 +5013,14 @@ bool get_cs_converted_part_value_from_string(THD *thd, Item *item,
   return false;
 }
 
-static int fill_open_tables(THD *thd, Table_ref *tables, Item *) {
+static int fill_open_tables(THD &thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
-  const char *wild = thd->lex->wild ? thd->lex->wild->ptr() : NullS;
+  const char *wild = thd.lex->wild ? thd.lex->wild->ptr() : NullS;
   TABLE *table = tables->table;
   CHARSET_INFO *cs = system_charset_info;
   OPEN_TABLE_LIST *open_list;
-  if (!(open_list = list_open_tables(thd, thd->lex->query_block->db, wild)) &&
-      thd->is_fatal_error())
+  if (!(open_list = list_open_tables(thd, thd.lex->query_block->db, wild)) &&
+      thd.is_fatal_error())
     return 1;
 
   for (; open_list; open_list = open_list->next) {
@@ -5082,9 +5080,9 @@ static bool find_schema_table_in_plugin(THD *, plugin_ref plugin,
     #   pointer to 'schema_tables' element
 */
 
-ST_SCHEMA_TABLE *find_schema_table(THD *thd, const char *table_name) {
+ST_SCHEMA_TABLE *find_schema_table(THD &thd, const char *table_name) {
   schema_table_ref schema_table_a;
-  ST_SCHEMA_TABLE *schema_table = schema_tables;
+  auto *schema_table = schema_tables;
   DBUG_TRACE;
 
   for (; schema_table->table_name; schema_table++) {
@@ -5094,7 +5092,7 @@ ST_SCHEMA_TABLE *find_schema_table(THD *thd, const char *table_name) {
   }
 
   schema_table_a.table_name = table_name;
-  if (plugin_foreach(thd, find_schema_table_in_plugin,
+  if (plugin_foreach(&thd, find_schema_table_in_plugin,
                      MYSQL_INFORMATION_SCHEMA_PLUGIN, &schema_table_a))
     return schema_table_a.schema_table;
 
@@ -5125,10 +5123,10 @@ ST_SCHEMA_TABLE *get_schema_table(enum enum_schema_tables schema_table_idx) {
   @retval  NULL           Can't create table
 */
 
-static TABLE *create_schema_table(THD *thd, Table_ref *table_list) {
-  int field_count = 0;
+static TABLE *create_schema_table(THD &thd, Table_ref *table_list) {
+  auto field_count = 0;
   TABLE *table;
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   ST_SCHEMA_TABLE *schema_table = table_list->schema_table;
   ST_FIELD_INFO *fields_info = schema_table->fields_info;
   CHARSET_INFO *cs = system_charset_info;
@@ -5214,13 +5212,13 @@ static TABLE *create_schema_table(THD *thd, Table_ref *table_list) {
     item->set_nullable(fields_info->field_flags & MY_I_S_MAYBE_NULL);
     field_count++;
   }
-  Temp_table_param *tmp_table_param = new (thd->mem_root) Temp_table_param;
+  auto *tmp_table_param = new (thd.mem_root) Temp_table_param;
   if (!tmp_table_param) return nullptr;
 
   tmp_table_param->table_charset = cs;
   tmp_table_param->func_count = field_count;
   tmp_table_param->schema_table = true;
-  Query_block *query_block = thd->lex->current_query_block();
+  auto *query_block = thd.lex->current_query_block();
   if (!(table = create_tmp_table(
             thd, tmp_table_param, fields, /*group=*/nullptr, false, false,
             query_block->active_options() | TMP_TABLE_ALL_COLUMNS, HA_POS_ERROR,
@@ -5231,8 +5229,8 @@ static TABLE *create_schema_table(THD *thd, Table_ref *table_list) {
   // they are always identical, and always have all bits set. For information
   // schema tables we need to distinguish between read and write, so break the
   // link between them here.
-  my_bitmap_map *bitmaps =
-      (my_bitmap_map *)thd->alloc(bitmap_buffer_size(field_count));
+  auto *bitmaps =
+      static_cast<my_bitmap_map *>(thd.alloc(bitmap_buffer_size(field_count)));
   bitmap_init(&table->def_read_set, bitmaps, field_count);
   table->read_set = &table->def_read_set;
   table->read_set_internal = table->def_read_set;
@@ -5255,9 +5253,9 @@ static TABLE *create_schema_table(THD *thd, Table_ref *table_list) {
    0	success
 */
 
-static int make_old_format(THD *thd, ST_SCHEMA_TABLE *schema_table) {
+static int make_old_format(THD &thd, ST_SCHEMA_TABLE *schema_table) {
   ST_FIELD_INFO *field_info = schema_table->fields_info;
-  Name_resolution_context *context = &thd->lex->query_block->context;
+  Name_resolution_context *context = &thd.lex->query_block->context;
   for (; field_info->field_name; field_info++) {
     if (field_info->old_name) {
       Item_field *field =
@@ -5271,7 +5269,7 @@ static int make_old_format(THD *thd, ST_SCHEMA_TABLE *schema_table) {
   return 0;
 }
 
-static int make_tmp_table_columns_format(THD *thd,
+static int make_tmp_table_columns_format(THD &thd,
                                          ST_SCHEMA_TABLE *schema_table) {
   int fields_arr[] = {
       TMP_TABLE_COLUMNS_COLUMN_NAME,    TMP_TABLE_COLUMNS_COLUMN_TYPE,
@@ -5281,11 +5279,11 @@ static int make_tmp_table_columns_format(THD *thd,
       TMP_TABLE_COLUMNS_COLUMN_COMMENT, -1};
   int *field_num = fields_arr;
   ST_FIELD_INFO *field_info;
-  Name_resolution_context *context = &thd->lex->query_block->context;
+  Name_resolution_context *context = &thd.lex->query_block->context;
 
   for (; *field_num >= 0; field_num++) {
     field_info = &schema_table->fields_info[*field_num];
-    if (!thd->lex->verbose && (*field_num == TMP_TABLE_COLUMNS_COLLATION_NAME ||
+    if (!thd.lex->verbose && (*field_num == TMP_TABLE_COLUMNS_COLLATION_NAME ||
                                *field_num == TMP_TABLE_COLUMNS_PRIVILEGES ||
                                *field_num == TMP_TABLE_COLUMNS_COLUMN_COMMENT))
       continue;
@@ -5309,9 +5307,9 @@ static int make_tmp_table_columns_format(THD *thd,
   @return true on error, false otherwise.
 */
 
-bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
+bool mysql_schema_table(THD &thd, LEX *lex, Table_ref *table_list) {
   DBUG_TRACE;
-  TABLE *table = create_schema_table(thd, table_list);
+  auto *table = create_schema_table(thd, table_list);
   if (table == nullptr) return true;
 
   table->s->tmp_table = SYSTEM_TMP_TABLE;
@@ -5336,11 +5334,10 @@ bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
     Query_block *sel = lex->current_query_block();
     Field_translator *transl;
 
-    const Access_bitmask want_privilege_saved = thd->want_privilege;
-    thd->want_privilege = SELECT_ACL;
-    const enum enum_mark_columns save_mark_used_columns =
-        thd->mark_used_columns;
-    thd->mark_used_columns = MARK_COLUMNS_READ;
+    const Access_bitmask want_privilege_saved = thd.want_privilege;
+    thd.want_privilege = SELECT_ACL;
+    const enum enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
+    thd.mark_used_columns = MARK_COLUMNS_READ;
 
     if (table_list->field_translation) {
       Field_translator *end = table_list->field_translation_end;
@@ -5350,12 +5347,12 @@ bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
           return true;
       }
 
-      thd->want_privilege = want_privilege_saved;
-      thd->mark_used_columns = save_mark_used_columns;
+      thd.want_privilege = want_privilege_saved;
+      thd.mark_used_columns = save_mark_used_columns;
 
       return false;
     }
-    if (!(transl = (Field_translator *)(thd->stmt_arena->alloc(
+    if (!(transl = (Field_translator *)(thd.stmt_arena->alloc(
               sel->fields.size() * sizeof(Field_translator))))) {
       return true;
     }
@@ -5369,8 +5366,8 @@ bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
       ++transl;
     }
 
-    thd->want_privilege = want_privilege_saved;
-    thd->mark_used_columns = save_mark_used_columns;
+    thd.want_privilege = want_privilege_saved;
+    thd.mark_used_columns = save_mark_used_columns;
     table_list->field_translation = org_transl;
     table_list->field_translation_end = transl;
   }
@@ -5388,9 +5385,9 @@ bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
   @return true on error, false otherwise
 */
 
-bool make_schema_query_block(THD *thd, Query_block *sel,
+bool make_schema_query_block(THD &thd, Query_block *sel,
                              enum enum_schema_tables schema_table_idx) {
-  ST_SCHEMA_TABLE *schema_table = get_schema_table(schema_table_idx);
+  auto *schema_table = get_schema_table(schema_table_idx);
   LEX_STRING db{nullptr, 0}, table{nullptr, 0};
   DBUG_TRACE;
   DBUG_PRINT("enter",
@@ -5399,9 +5396,9 @@ bool make_schema_query_block(THD *thd, Query_block *sel,
      We have to make non const db_name & table_name
      because of lower_case_table_names
   */
-  lex_string_strmake(thd->mem_root, &db, INFORMATION_SCHEMA_NAME.str,
+  lex_string_strmake(thd.mem_root, &db, INFORMATION_SCHEMA_NAME.str,
                      INFORMATION_SCHEMA_NAME.length);
-  lex_string_strmake(thd->mem_root, &table, schema_table->table_name,
+  lex_string_strmake(thd.mem_root, &table, schema_table->table_name,
                      strlen(schema_table->table_name));
 
   if (schema_table->old_format(thd, schema_table)) { /* Handle old syntax */
@@ -5410,8 +5407,8 @@ bool make_schema_query_block(THD *thd, Query_block *sel,
 
   Table_ref *const schema_tlist = sel->add_table_to_list(
       thd,
-      new (thd->mem_root) Table_ident(thd->get_protocol(), to_lex_cstring(db),
-                                      to_lex_cstring(table), false),
+      new (thd.mem_root) Table_ident(thd.get_protocol(), to_lex_cstring(db),
+                                     to_lex_cstring(table), false),
       nullptr, 0, TL_READ, MDL_SHARED_READ);
 
   if (schema_tlist == nullptr) {
@@ -5459,7 +5456,7 @@ bool make_schema_query_block(THD *thd, Query_block *sel,
   @retval true Error.
   @retval false Success.
 */
-bool do_fill_information_schema_table(THD *thd, Table_ref *table_list,
+bool do_fill_information_schema_table(THD &thd, Table_ref *table_list,
                                       Item *condition) {
   /*
     Return if there is already an error reported.
@@ -5469,7 +5466,7 @@ bool do_fill_information_schema_table(THD *thd, Table_ref *table_list,
     mentioned in Bug#25642468. The following check would
     be removed by fix for Bug#25642468.
   */
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   // NOTE: fill_table() may generate many "useless" warnings, which will be
   // ignored afterwards. On the other hand, there might be "useful"
@@ -5479,17 +5476,17 @@ bool do_fill_information_schema_table(THD *thd, Table_ref *table_list,
   // Diagnostics_area, so "useful warnings" get rejected. In order to avoid
   // that problem we create a Diagnostics_area instance, which is capable of
   // storing "unlimited" number of warnings.
-  Diagnostics_area *da = thd->get_stmt_da();
+  auto *da = thd.get_stmt_da();
   Diagnostics_area tmp_da(true);
 
   // Don't copy existing conditions from the old DA so we don't get them twice
   // when we call copy_non_errors_from_da below.
-  thd->push_diagnostics_area(&tmp_da, false);
+  thd.push_diagnostics_area(&tmp_da, false);
 
   const bool res =
       table_list->schema_table->fill_table(thd, table_list, condition);
 
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   // Pass an error if any.
   if (tmp_da.is_error()) {
@@ -5724,8 +5721,8 @@ int finalize_schema_table(st_plugin_int *plugin) {
     @retval false Success.
 */
 
-static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
-  Protocol *p = thd->get_protocol();
+static bool show_create_trigger_impl(THD &thd, Trigger *trigger) {
+  Protocol *p = thd.get_protocol();
 
   // Construct sql_mode string.
 
@@ -5756,7 +5753,7 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
 
   // Send header.
 
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   fields.push_back(new Item_empty_string("Trigger", NAME_LEN));
   fields.push_back(new Item_empty_string("sql_mode", sql_mode_str.length));
   fields.push_back(stmt_fld);
@@ -5769,8 +5766,8 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
   fields.push_back(
       new Item_temporal(MYSQL_TYPE_TIMESTAMP,
                         Name_string("Created", sizeof("created") - 1), 0, 0));
-  if (thd->send_result_metadata(fields,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(fields,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   // Resolve trigger client character set.
@@ -5839,13 +5836,13 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
     - do not update Lex::query_tables in add_table_to_list().
 */
 
-static Table_ref *get_trigger_table(THD *thd, const sp_name *trg_name) {
+static Table_ref *get_trigger_table(THD &thd, const sp_name *trg_name) {
   LEX_CSTRING db;
   LEX_STRING tbl_name;
 
   dd::Schema_MDL_locker mdl_locker(thd);
 
-  dd::cache::Dictionary_client *dd_client = thd->dd_client();
+  dd::cache::Dictionary_client *dd_client = thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser(dd_client);
 
   const dd::Schema *sch_obj = nullptr;
@@ -5869,7 +5866,7 @@ static Table_ref *get_trigger_table(THD *thd, const sp_name *trg_name) {
   }
 
   db = trg_name->m_db;
-  db.str = thd->strmake(db.str, db.length);
+  db.str = thd.strmake(db.str, db.length);
 
   char lc_table_name[NAME_LEN + 1];
   const char *table_name_ptr = table_name.c_str();
@@ -5882,13 +5879,13 @@ static Table_ref *get_trigger_table(THD *thd, const sp_name *trg_name) {
 
   const size_t table_name_length = strlen(table_name_ptr);
 
-  tbl_name.str = thd->strmake(table_name_ptr, table_name_length);
+  tbl_name.str = thd.strmake(table_name_ptr, table_name_length);
   tbl_name.length = table_name_length;
 
   if (db.str == nullptr || tbl_name.str == nullptr) return nullptr;
 
   /* We need to reset statement table list to be PS/SP friendly. */
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Table_ref(db.str, db.length, tbl_name.str, tbl_name.length, tbl_name.str,
                 TL_IGNORE);
 }
@@ -5905,14 +5902,14 @@ static Table_ref *get_trigger_table(THD *thd, const sp_name *trg_name) {
     @retval false Success.
 */
 
-static bool acquire_mdl_for_table(THD *thd, const char *db_name,
+static bool acquire_mdl_for_table(THD &thd, const char *db_name,
                                   const char *table_name) {
   MDL_request table_request;
   MDL_REQUEST_INIT(&table_request, MDL_key::TABLE, db_name, table_name,
                    MDL_SHARED, MDL_TRANSACTION);
 
-  if (thd->mdl_context.acquire_lock(&table_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&table_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
 
   return false;
@@ -5955,7 +5952,7 @@ static Trigger *find_trigger_in_share(TABLE_SHARE *share,
     @retval false Success.
 */
 
-bool show_create_trigger(THD *thd, const sp_name *trg_name) {
+bool show_create_trigger(THD &thd, const sp_name *trg_name) {
   uint num_tables; /* NOTE: unused, only to pass to open_tables(). */
   bool error = true;
   Trigger *trigger;
@@ -5964,7 +5961,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
     Metadata locks taken during SHOW CREATE TRIGGER should be released when
     the statement completes as it is an information statement.
   */
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
   if (acquire_shared_mdl_for_trigger(thd, trg_name->m_db.str,
                                      trg_name->m_name.str))
@@ -5979,7 +5976,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
     return true;
   }
 
-  DEBUG_SYNC(thd, "show_create_trigger_before_table_lock");
+  DEBUG_SYNC(&thd, "show_create_trigger_before_table_lock");
 
   if (acquire_mdl_for_table(thd, trg_name->m_db.str, lst->table_name))
     return true;
@@ -6022,7 +6019,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
 exit:
   close_thread_tables(thd);
   /* Release any metadata locks taken during SHOW CREATE TRIGGER. */
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
   return error;
 }
 
@@ -6063,7 +6060,7 @@ void initialize_information_schema_acl() {
     No return value
 */
 
-static void get_cs_converted_string_value(THD *thd, String *input_str,
+static void get_cs_converted_string_value(THD &thd, String *input_str,
                                           String *output_str,
                                           const CHARSET_INFO *cs,
                                           bool use_hex) {
@@ -6083,7 +6080,7 @@ static void get_cs_converted_string_value(THD *thd, String *input_str,
     uint try_conv_error = 0;
 
     try_val.copy(input_str->ptr(), input_str->length(), cs,
-                 thd->variables.character_set_client, &try_conv_error);
+                 thd.variables.character_set_client, &try_conv_error);
     if (!try_conv_error) {
       String val;
       uint conv_error = 0;

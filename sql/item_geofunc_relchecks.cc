@@ -97,8 +97,8 @@ longlong Item_func_spatial_relation::val_int() {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), res1, &srs1, &g1) ||
-      gis::parse_geometry(current_thd, func_name(), res2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), res1, &srs1, &g1) ||
+      gis::parse_geometry(*current_thd, func_name(), res2, &srs2, &g2)) {
     return error_int();
   }
 

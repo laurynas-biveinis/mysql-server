@@ -128,7 +128,7 @@ DD_properties::DD_properties() : m_properties() {
 }
 
 // Read all properties from disk and populate the cache.
-bool DD_properties::init_cached_properties(THD *thd) {
+bool DD_properties::init_cached_properties(THD &thd) {
   // Early exit in case the properties are already initialized.
   if (!m_properties.empty()) return false;
 
@@ -171,7 +171,7 @@ bool DD_properties::init_cached_properties(THD *thd) {
 }
 
 // Flush all properties from the cache to disk.
-bool DD_properties::flush_cached_properties(THD *thd) {
+bool DD_properties::flush_cached_properties(THD &thd) {
   assert(!m_properties.empty());
 
   Update_dictionary_tables_ctx ctx(thd);
@@ -224,7 +224,7 @@ bool DD_properties::flush_cached_properties(THD *thd) {
   Initialize the cache, and read the property value for the given key
   without checking or validating the key.
 */
-bool DD_properties::unchecked_get(THD *thd, const String_type &key,
+bool DD_properties::unchecked_get(THD &thd, const String_type &key,
                                   String_type *value, bool *exists) {
   if (init_cached_properties(thd)) return true;
 
@@ -244,7 +244,7 @@ bool DD_properties::unchecked_get(THD *thd, const String_type &key,
   without checking or validating the key. Flush the cache to disk in
   order to make the value persistent.
 */
-bool DD_properties::unchecked_set(THD *thd, const String_type &key,
+bool DD_properties::unchecked_set(THD &thd, const String_type &key,
                                   const String_type &value) {
   // Read cached properties from disk, if not existing.
   if (init_cached_properties(thd)) return true;
@@ -255,7 +255,7 @@ bool DD_properties::unchecked_set(THD *thd, const String_type &key,
 }
 
 // Read the integer property for the given key.
-bool DD_properties::get(THD *thd, const String_type &key, uint *value,
+bool DD_properties::get(THD &thd, const String_type &key, uint *value,
                         bool *exists) {
   assert(m_property_desc.find(key) != m_property_desc.end() &&
          m_property_desc[key] == Property_type::UNSIGNED_INT_32);
@@ -265,14 +265,14 @@ bool DD_properties::get(THD *thd, const String_type &key, uint *value,
 }
 
 // Set the integer property for the given key.
-bool DD_properties::set(THD *thd, const String_type &key, uint value) {
+bool DD_properties::set(THD &thd, const String_type &key, uint value) {
   assert(m_property_desc.find(key) != m_property_desc.end() &&
          m_property_desc[key] == Property_type::UNSIGNED_INT_32);
   return unchecked_set(thd, key, dd::Properties::to_str(value));
 }
 
 // Read the character string property for the given key.
-bool DD_properties::get(THD *thd, const String_type &key, String_type *value,
+bool DD_properties::get(THD &thd, const String_type &key, String_type *value,
                         bool *exists) {
   assert(m_property_desc.find(key) != m_property_desc.end() &&
          m_property_desc[key] == Property_type::CHARACTER_STRING);
@@ -280,7 +280,7 @@ bool DD_properties::get(THD *thd, const String_type &key, String_type *value,
 }
 
 // Set the character string property for the given key.
-bool DD_properties::set(THD *thd, const String_type &key,
+bool DD_properties::set(THD &thd, const String_type &key,
                         const String_type &value) {
   assert(m_property_desc.find(key) != m_property_desc.end() &&
          m_property_desc[key] == Property_type::CHARACTER_STRING);
@@ -288,7 +288,7 @@ bool DD_properties::set(THD *thd, const String_type &key,
 }
 
 // Read the properties object for the given key.
-bool DD_properties::get(THD *thd, const String_type &key,
+bool DD_properties::get(THD &thd, const String_type &key,
                         std::unique_ptr<Properties> *properties, bool *exists) {
   assert(m_property_desc.find(key) != m_property_desc.end() &&
          m_property_desc[key] == Property_type::PROPERTIES);
@@ -301,7 +301,7 @@ bool DD_properties::get(THD *thd, const String_type &key,
 }
 
 // Set the property object for the given key.
-bool DD_properties::set(THD *thd, const String_type &key,
+bool DD_properties::set(THD &thd, const String_type &key,
                         const dd::Properties &properties) {
   assert(m_property_desc.find(key) != m_property_desc.end() &&
          m_property_desc[key] == Property_type::PROPERTIES);
@@ -309,7 +309,7 @@ bool DD_properties::set(THD *thd, const String_type &key,
 }
 
 // Initialize the cache, and remove the submitted key if it exists.
-bool DD_properties::remove(THD *thd, const String_type &key) {
+bool DD_properties::remove(THD &thd, const String_type &key) {
   // Read cached properties from disk, if not existing.
   if (init_cached_properties(thd)) return true;
 

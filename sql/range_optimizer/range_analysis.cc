@@ -81,15 +81,15 @@ static SEL_TREE null_sel_tree(SEL_TREE::IMPOSSIBLE, &null_root, 0);
 
 static uchar is_null_string[2] = {1, 0};
 
-static SEL_TREE *get_mm_parts(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_mm_parts(THD &thd, RANGE_OPT_PARAM *param,
                               table_map prev_tables, table_map read_tables,
                               Item_func *cond_func, Field *field,
                               Item_func::Functype type, Item *value);
-static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
+static SEL_ROOT *get_mm_leaf(THD &thd, RANGE_OPT_PARAM *param, Item *cond_func,
                              Field *field, KEY_PART *key_part,
                              Item_func::Functype type, Item *value,
                              bool *inexact);
-static SEL_TREE *get_full_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_full_func_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
                                        table_map prev_tables,
                                        table_map read_tables,
                                        table_map current_table,
@@ -107,11 +107,11 @@ static SEL_ROOT *sel_add(SEL_ROOT *key1, SEL_ROOT *key2);
    @param key_num    Key number
    @param field      Field in the predicate
  */
-static void warn_index_not_applicable(THD *thd, const RANGE_OPT_PARAM *param,
+static void warn_index_not_applicable(THD &thd, const RANGE_OPT_PARAM *param,
                                       const uint key_num, const Field *field) {
   if (param->using_real_indexes &&
-      (thd->lex->is_explain() ||
-       thd->variables.option_bits & OPTION_SAFE_UPDATES))
+      (thd.lex->is_explain() ||
+       thd.variables.option_bits & OPTION_SAFE_UPDATES))
     push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_INDEX_NOT_APPLICABLE,
                         ER_THD(thd, ER_WARN_INDEX_NOT_APPLICABLE), "range",
@@ -137,7 +137,7 @@ static void warn_index_not_applicable(THD *thd, const RANGE_OPT_PARAM *param,
     #  Pointer to tree built tree
     0  on error
 */
-static SEL_TREE *get_ne_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_ne_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
                                 table_map prev_tables, table_map read_tables,
                                 bool remove_jump_scans, Item_func *cond_func,
                                 Field *field, Item *lt_value, Item *gt_value) {
@@ -169,7 +169,7 @@ static SEL_TREE *get_ne_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
   @param is_negated If true, the operator is NOT IN, otherwise IN.
 */
 static SEL_TREE *get_func_mm_tree_from_in_predicate(
-    THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
+    THD &thd, RANGE_OPT_PARAM *param, table_map prev_tables,
     table_map read_tables, bool remove_jump_scans, Item *predicand,
     Item_func_in *op, bool is_negated) {
   if (param->has_errors()) return nullptr;
@@ -226,10 +226,10 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
         Create one Item_type constant object. We'll need it as
         get_mm_parts only accepts constant values wrapped in Item_Type
         objects.
-        We create the Item on thd->mem_root which points to
+        We create the Item on thd.mem_root which points to
         per-statement mem_root.
       */
-      Item *value_item = op->m_const_array->create_item(thd->mem_root);
+      Item *value_item = op->m_const_array->create_item(thd.mem_root);
       if (value_item == nullptr) return nullptr;
 
       /* Get a SEL_TREE for "(-inf|NULL) < X < c_0" interval.  */
@@ -249,7 +249,7 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
         return nullptr;
       SEL_TREE *tree2 = nullptr;
       Item *previous_range_value =
-          op->m_const_array->create_item(thd->mem_root);
+          op->m_const_array->create_item(thd.mem_root);
       for (; i < op->m_const_array->m_used_size; i++) {
         // Check if the value stored in the field for the previous range
         // is greater, lesser or equal to the actual value specified in the
@@ -257,7 +257,7 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
         // correctly (as the max value for the previous range will become
         // the min value for the current range).
         op->m_const_array->value_to_item(i - 1, previous_range_value);
-        int cmp_value =
+        const int cmp_value =
             stored_field_cmp_to_item(thd, field, previous_range_value);
         if (op->m_const_array->compare_elems(i, i - 1)) {
           /* Get a SEL_TREE for "-inf < X < c_i" interval */
@@ -461,7 +461,7 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
 */
 
 static SEL_TREE *get_func_mm_tree_from_json_overlaps_contains(
-    THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
+    THD &thd, RANGE_OPT_PARAM *param, table_map prev_tables,
     table_map read_tables, bool remove_jump_scans, Item *predicand,
     Item_func *op) {
   if (param->has_errors()) return nullptr;
@@ -550,7 +550,7 @@ static SEL_TREE *get_func_mm_tree_from_json_overlaps_contains(
   @todo Remove the appaling hack that 'value' can be a 1 cast to an Item*.
 */
 
-static SEL_TREE *get_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_func_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
                                   table_map prev_tables, table_map read_tables,
                                   bool remove_jump_scans, Item *predicand,
                                   Item_func *cond_func, Item *value, bool inv) {
@@ -746,7 +746,7 @@ static SEL_TREE *get_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
     Pointer to the tree representing the built conjunction of SEL_TREEs
 */
 
-static SEL_TREE *get_full_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_full_func_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
                                        table_map prev_tables,
                                        table_map read_tables,
                                        table_map current_table,
@@ -842,7 +842,7 @@ static SEL_TREE *get_full_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
   condition (with different parts ANDed together) in one go, since it never
   subsumes anything anyway.
  */
-SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
+SEL_TREE *get_mm_tree(THD &thd, RANGE_OPT_PARAM *param, table_map prev_tables,
                       table_map read_tables, table_map current_table,
                       bool remove_jump_scans, Item *cond) {
   SEL_TREE *ftree = nullptr;
@@ -901,7 +901,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
       cond_func->functype() == Item_func::IN_FUNC)
     inv = ((Item_func_opt_neg *)cond_func)->negated;
   else {
-    Item_func::optimize_type opt_type = cond_func->select_optimize(thd);
+    auto opt_type = cond_func->select_optimize(thd);
     if (opt_type == Item_func::OPTIMIZE_NONE) return nullptr;
   }
 
@@ -1072,7 +1072,7 @@ static bool is_spatial_operator(Item_func::Functype op_type) {
   }
 }
 
-static SEL_TREE *get_mm_parts(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_mm_parts(THD &thd, RANGE_OPT_PARAM *param,
                               table_map prev_tables, table_map read_tables,
                               Item_func *cond_func, Field *field,
                               Item_func::Functype type, Item *value) {
@@ -1391,7 +1391,7 @@ impossible_cond:
   return true;
 }
 
-static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
+static SEL_ROOT *get_mm_leaf(THD &thd, RANGE_OPT_PARAM *param, Item *cond_func,
                              Field *field, KEY_PART *key_part,
                              Item_func::Functype type, Item *value,
                              bool *inexact) {
@@ -1719,8 +1719,8 @@ static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
 
 end:
   if (impossible_cond_cause != nullptr) {
-    Opt_trace_object wrapper(&thd->opt_trace);
-    Opt_trace_object(&thd->opt_trace, "impossible_condition",
+    Opt_trace_object wrapper(&thd.opt_trace);
+    Opt_trace_object(&thd.opt_trace, "impossible_condition",
                      Opt_trace_context::RANGE_OPTIMIZER)
         .add_alnum("cause", impossible_cond_cause);
   }

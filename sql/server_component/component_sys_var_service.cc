@@ -593,7 +593,7 @@ DEFINE_BOOL_METHOD(mysql_component_sys_variable_imp::register_variable,
         // ignore the SET PERSIST errors, as they're reported into the log
         class Error_to_warning_error_handler : public Internal_error_handler {
          public:
-          bool handle_condition(THD *, uint, const char *,
+          bool handle_condition(THD &, uint, const char *,
                                 Sql_condition::enum_severity_level *level,
                                 const char *) override {
             if (*level == Sql_condition::SL_ERROR)
@@ -627,6 +627,7 @@ DEFINE_BOOL_METHOD(mysql_component_sys_variable_imp::register_variable,
 
 const char *get_variable_value(THD *thd, sys_var *system_var, char *val_buf,
                                enum_var_type var_type, size_t *val_length) {
+  if (thd == nullptr) return nullptr;
   char show_var_buffer[sizeof(SHOW_VAR)];
   SHOW_VAR *show = (SHOW_VAR *)show_var_buffer;
   const CHARSET_INFO *fromcs;
@@ -657,7 +658,7 @@ const char *get_variable_value(THD *thd, sys_var *system_var, char *val_buf,
 
   mysql_mutex_lock(&LOCK_global_system_variables);
   const char *variable_value =
-      get_one_variable(thd, show, var_type, show->type, nullptr, &fromcs,
+      get_one_variable(*thd, show, var_type, show->type, nullptr, &fromcs,
                        variable_data_buffer, &out_variable_data_length);
 
   /*

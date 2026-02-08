@@ -143,7 +143,7 @@ namespace bootstrap {
   @return       Upon failure, return true, otherwise false.
 */
 
-bool initialize(THD *thd);
+bool initialize(THD &thd);
 
 /**
   Initialize the dictionary while restarting the server.
@@ -212,7 +212,7 @@ bool initialize(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool restart_dictionary(THD *thd);
+bool restart_dictionary(THD &thd);
 
 /**
   Iterate through all the plugins, and store IS table meta data
@@ -222,7 +222,7 @@ bool restart_dictionary(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool store_plugin_IS_table_metadata(THD *thd);
+bool store_plugin_IS_table_metadata(THD &thd);
 
 /**
   Initialization and verification of dictionary objects
@@ -231,7 +231,7 @@ bool store_plugin_IS_table_metadata(THD *thd);
 
   @param thd    Thread context
 */
-bool setup_dd_objects_and_collations(THD *thd);
+bool setup_dd_objects_and_collations(THD &thd);
 
 /**
   Initialize InnoDB for
@@ -248,7 +248,7 @@ bool setup_dd_objects_and_collations(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool DDSE_dict_init(THD *thd, dict_init_mode_t dict_init_mode, uint version);
+bool DDSE_dict_init(THD &thd, dict_init_mode_t dict_init_mode, uint version);
 
 /**
   Create mysql schema. Create dictionary tables inside InnoDB.
@@ -265,7 +265,7 @@ bool DDSE_dict_init(THD *thd, dict_init_mode_t dict_init_mode, uint version);
   @return       Upon failure, return true, otherwise false.
 
 */
-bool initialize_dictionary(THD *thd, Dictionary_impl *d);
+bool initialize_dictionary(THD &thd, Dictionary_impl *d);
 
 }  // namespace bootstrap
 
@@ -274,14 +274,14 @@ bool initialize_dictionary(THD *thd, Dictionary_impl *d);
 
   @param thd    Thread context.
 */
-void store_predefined_tablespace_metadata(THD *thd);
+void store_predefined_tablespace_metadata(THD &thd);
 
 /**
   Executes SQL queries to create and use the dictionary schema.
 
   @param thd    Thread context.
 */
-bool create_dd_schema(THD *thd);
+bool create_dd_schema(THD &thd);
 
 /**
   During --initialize, we create the dd_properties table. During restart,
@@ -289,7 +289,7 @@ bool create_dd_schema(THD *thd);
 
   @param thd    Thread context.
 */
-bool initialize_dd_properties(THD *thd);
+bool initialize_dd_properties(THD &thd);
 
 /**
   Predicate to check if a table type is a non-inert DD or a DDSE table.
@@ -350,7 +350,7 @@ bool is_non_inert_dd_or_ddse_table(System_tables::Types table_type);
 
   @returns false if success, otherwise true.
 */
-bool create_tables(THD *thd, const std::set<String_type> *create_set);
+bool create_tables(THD &thd, const std::set<String_type> *create_set);
 
 /**
   Acquire the DD schema, tablespace and table objects. Read the persisted
@@ -359,7 +359,7 @@ bool create_tables(THD *thd, const std::set<String_type> *create_set);
 
   @param thd    Thread context.
 */
-bool sync_meta_data(THD *thd);
+bool sync_meta_data(THD &thd);
 
 /**
   Update properties in the DD_properties table. Note that upon failure, we
@@ -375,7 +375,7 @@ bool sync_meta_data(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool update_properties(THD *thd, const std::set<String_type> *create_set,
+bool update_properties(THD &thd, const std::set<String_type> *create_set,
                        const std::set<String_type> *remove_set,
                        const String_type &target_table_schema_name);
 
@@ -387,7 +387,7 @@ bool update_properties(THD *thd, const std::set<String_type> *create_set,
 
   @return       Upon failure, return true, otherwise false.
 */
-bool update_versions(THD *thd);
+bool update_versions(THD &thd);
 
 }  // namespace dd
 #endif  // DD__BOOTSTRAPPER_INCLUDED

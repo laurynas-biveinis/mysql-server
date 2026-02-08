@@ -34,9 +34,9 @@
 Sql_cmd_xa_second_phase::Sql_cmd_xa_second_phase(xid_t *xid_arg)
     : m_xid(xid_arg) {}
 
-bool Sql_cmd_xa_second_phase::find_and_initialize_xa_context(THD *thd) {
+bool Sql_cmd_xa_second_phase::find_and_initialize_xa_context(THD &thd) {
   // XID_STATE object used in the TC_LOG/handler execution stack
-  auto thd_xs = thd->get_transaction()->xid_state();
+  auto *thd_xs = thd.get_transaction()->xid_state();
   this->m_detached_trx_context =
       find_trn_for_recover_and_check_its_state(thd, this->m_xid, thd_xs);
 
@@ -47,10 +47,10 @@ bool Sql_cmd_xa_second_phase::find_and_initialize_xa_context(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_xa_second_phase::acquire_locks(THD *thd) {
+bool Sql_cmd_xa_second_phase::acquire_locks(THD &thd) {
   assert(this->m_detached_trx_context != nullptr);
-  auto thd_xs = thd->get_transaction()->xid_state();
-  auto detached_xs = this->m_detached_trx_context->xid_state();
+  auto *thd_xs = thd.get_transaction()->xid_state();
+  auto *detached_xs = this->m_detached_trx_context->xid_state();
 
   /*
     Metadata locks taken during XA COMMIT should be released when
@@ -62,9 +62,9 @@ bool Sql_cmd_xa_second_phase::acquire_locks(THD *thd) {
     status of metadata locks i.e. rollback to savepoint, before the retry
     attempt to ensure order for applier threads.
   */
-  this->m_mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  this->m_mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
-  DEBUG_SYNC(thd, "detached_xa_commit_before_acquire_xa_lock");
+  DEBUG_SYNC(&thd, "detached_xa_commit_before_acquire_xa_lock");
   /*
     Acquire XID_STATE::m_xa_lock to prevent concurrent running of two
     XA COMMIT/XA ROLLBACK statements. Without acquiring this lock an attempt
@@ -101,7 +101,7 @@ bool Sql_cmd_xa_second_phase::acquire_locks(THD *thd) {
     return (this->m_result = true);
   }
 
-  DEBUG_SYNC(thd, "detached_xa_commit_after_acquire_commit_lock");
+  DEBUG_SYNC(&thd, "detached_xa_commit_after_acquire_commit_lock");
 
   return false;
 }
@@ -112,10 +112,10 @@ void Sql_cmd_xa_second_phase::release_locks() const {
   detached_xs->get_xa_lock().unlock();
 }
 
-void Sql_cmd_xa_second_phase::setup_thd_context(THD *thd) {
+void Sql_cmd_xa_second_phase::setup_thd_context(THD &thd) {
   assert(this->m_detached_trx_context != nullptr);
-  auto thd_xs = thd->get_transaction()->xid_state();
-  auto detached_xs = this->m_detached_trx_context->xid_state();
+  auto *thd_xs = thd.get_transaction()->xid_state();
+  auto *detached_xs = this->m_detached_trx_context->xid_state();
 
   std::tie(this->m_gtid_error, this->m_need_clear_owned_gtid) =
       commit_owned_gtids(thd, true);
@@ -134,8 +134,8 @@ void Sql_cmd_xa_second_phase::setup_thd_context(THD *thd) {
     thd_xs->unset_binlogged();
 }
 
-bool Sql_cmd_xa_second_phase::enter_commit_order(THD *thd) {
-  auto thd_xs = thd->get_transaction()->xid_state();
+bool Sql_cmd_xa_second_phase::enter_commit_order(THD &thd) {
+  auto *thd_xs = thd.get_transaction()->xid_state();
 
   if (Commit_order_manager::wait(
           thd)) {  // Ensure externalization order for applier threads
@@ -146,27 +146,27 @@ bool Sql_cmd_xa_second_phase::enter_commit_order(THD *thd) {
 
     gtid_state_commit_or_rollback(thd, /* needs_to */ true,
                                   /* do_commit */ false);
-    thd->mdl_context.rollback_to_savepoint(this->m_mdl_savepoint);
+    thd.mdl_context.rollback_to_savepoint(this->m_mdl_savepoint);
     thd_xs->unset_binlogged();
     return (this->m_result = true);
   }
   return false;
 }
 
-void Sql_cmd_xa_second_phase::assign_xid_to_thd(THD *thd) const {
+void Sql_cmd_xa_second_phase::assign_xid_to_thd(THD &thd) const {
   assert(this->m_detached_trx_context != nullptr);
-  auto thd_xs = thd->get_transaction()->xid_state();
+  auto *thd_xs = thd.get_transaction()->xid_state();
   thd_xs->start_detached_xa(this->m_xid, thd_xs->is_binlogged());
 }
 
-void Sql_cmd_xa_second_phase::exit_commit_order(THD *thd) const {
+void Sql_cmd_xa_second_phase::exit_commit_order(THD &thd) const {
   Commit_order_manager::wait_and_finish(
       thd, this->m_result);  // Remove from the commit order queue (no-op for
                              // non-applier threads).
 }
 
-void Sql_cmd_xa_second_phase::cleanup_context(THD *thd) const {
-  auto thd_xs = thd->get_transaction()->xid_state();
+void Sql_cmd_xa_second_phase::cleanup_context(THD &thd) const {
+  auto *thd_xs = thd.get_transaction()->xid_state();
 
   // Restoring the binlogged status of the thd_xid_state after borrowing it
   // to pass the binlogged flag to binlog_xa_commit().

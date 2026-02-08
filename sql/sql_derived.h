@@ -60,7 +60,7 @@ struct NESTED_JOIN;
 
 class Condition_pushdown {
  public:
-  Condition_pushdown(Item *cond, Table_ref *derived, THD *thd_arg,
+  Condition_pushdown(Item *cond, Table_ref *derived, THD &thd_arg,
                      Opt_trace_context *trace_arg)
       : m_cond_to_check(cond),
         m_derived_table(derived),
@@ -158,7 +158,7 @@ class Condition_pushdown {
   enum_checking_purpose m_checking_purpose{CHECK_FOR_DERIVED};
 
   /// Current thread
-  THD *thd;
+  THD &thd;
 
   /// Optimizer trace context
   Opt_trace_context *trace;
@@ -180,7 +180,7 @@ class Condition_pushdown {
 
   @returns A copy of the original item (unresolved) on success else nullptr.
 */
-Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
+Item *parse_expression(THD &thd, Item *item, Query_block *query_block,
                        Table_ref *derived_table);
 
 #endif /* SQL_DERIVED_INCLUDED */

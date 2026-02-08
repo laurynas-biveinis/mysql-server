@@ -42,7 +42,7 @@ namespace dd {
   @retval false  Success.
   @retval true   Error.
 */
-bool execute_query(THD *thd, const dd::String_type &q_buf);
+bool execute_query(THD &thd, const dd::String_type &q_buf);
 
 ///////////////////////////////////////////////////////////////////////////
 
@@ -170,7 +170,7 @@ bool is_string_in_lowercase(const String_type &str, const CHARSET_INFO *cs);
 
   @returns false on success, otherwise true.
 */
-bool end_transaction(THD *thd, bool error);
+bool end_transaction(THD &thd, bool error);
 
 }  // namespace dd
 

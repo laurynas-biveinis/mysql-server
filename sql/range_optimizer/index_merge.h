@@ -101,7 +101,7 @@ class IndexMergeIterator final : public TableRowIterator {
   // NOTE: Both pk_quick_select (if non-nullptr) and all children must be
   // of the type IndexRangeScanIterator, possibly wrapped in a TimingIterator.
   IndexMergeIterator(
-      THD *thd, MEM_ROOT *mem_root, TABLE *table,
+      THD &thd, MEM_ROOT *mem_root, TABLE *table,
       unique_ptr_destroy_only<RowIterator> pk_quick_select,
       Mem_root_array<unique_ptr_destroy_only<RowIterator>> children);
   ~IndexMergeIterator() override;

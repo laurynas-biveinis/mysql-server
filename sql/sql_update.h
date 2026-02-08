@@ -50,7 +50,7 @@ class Table_ref;
 
 bool records_are_comparable(const TABLE *table);
 bool compare_records(const TABLE *table);
-bool should_switch_to_multi_table_if_subqueries(const THD *thd,
+bool should_switch_to_multi_table_if_subqueries(const THD &thd,
                                                 const Query_block *select,
                                                 const Table_ref *table_list);
 
@@ -110,16 +110,16 @@ class Query_result_update final : public Query_result_interceptor {
                       mem_root_deque<Item *> *value_list)
       : Query_result_interceptor(), fields(field_list), values(value_list) {}
   bool need_explain_interceptor() const override { return true; }
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
   bool optimize();
-  bool start_execution(THD *thd) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  bool do_updates(THD *thd);
-  bool send_eof(THD *thd) override;
+  bool start_execution(THD &thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  bool do_updates(THD &thd);
+  bool send_eof(THD &thd) override;
   void cleanup() override;
   unique_ptr_destroy_only<RowIterator> create_iterator(
-      THD *thd, MEM_ROOT *mem_root,
+      THD &thd, MEM_ROOT *mem_root,
       unique_ptr_destroy_only<RowIterator> source);
 };
 
@@ -137,25 +137,25 @@ class Sql_cmd_update final : public Sql_cmd_dml {
   bool is_single_table_plan() const override { return !multitable; }
 
  protected:
-  bool precheck(THD *thd) override;
-  bool check_privileges(THD *thd) override;
+  bool precheck(THD &thd) override;
+  bool check_privileges(THD &thd) override;
 
-  bool prepare_inner(THD *thd) override;
+  bool prepare_inner(THD &thd) override;
 
-  bool execute_inner(THD *thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
-  bool update_single_table(THD *thd);
+  bool update_single_table(THD &thd);
 
   bool multitable;
 
   /// Bitmap of all tables which are to be updated
   table_map tables_for_update{0};
 
-  bool accept(THD *thd, Select_lex_visitor *visitor) override;
+  bool accept(THD &thd, Select_lex_visitor *visitor) override;
 
   /// Convert list of fields to update to base table fields
-  bool make_base_table_fields(THD *thd, mem_root_deque<Item *> *items);
+  bool make_base_table_fields(THD &thd, mem_root_deque<Item *> *items);
 
  public:
   /// The original list of fields to update, used for privilege checking
@@ -185,7 +185,7 @@ bool FinalizeOptimizationForUpdate(JOIN *join);
 /// Creates an UpdateRowsIterator which updates the rows returned by the given
 /// "source" iterator.
 unique_ptr_destroy_only<RowIterator> CreateUpdateRowsIterator(
-    THD *thd, MEM_ROOT *mem_root, JOIN *join,
+    THD &thd, MEM_ROOT *mem_root, JOIN *join,
     unique_ptr_destroy_only<RowIterator> source);
 
 #endif /* SQL_UPDATE_INCLUDED */

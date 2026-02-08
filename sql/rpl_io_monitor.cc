@@ -56,7 +56,7 @@
 
   @return true if IO thread was restarted, false otherwise.
 */
-static bool restart_io_thread(THD *thd, const std::string &channel_name,
+static bool restart_io_thread(THD &thd, const std::string &channel_name,
                               bool force_sender_with_highest_weight);
 
 /*
@@ -183,11 +183,11 @@ Source_IO_monitor::~Source_IO_monitor() {
   mysql_cond_destroy(&m_run_cond);
 }
 
-bool Source_IO_monitor::is_monitor_killed(THD *thd, Master_info *) {
+bool Source_IO_monitor::is_monitor_killed(THD &thd, Master_info *) {
   DBUG_TRACE;
-  assert(m_monitor_thd == thd);
+  assert(m_monitor_thd == &thd);
 
-  return m_abort_monitor || connection_events_loop_aborted() || thd->killed;
+  return m_abort_monitor || connection_events_loop_aborted() || thd.killed;
 }
 
 bool Source_IO_monitor::launch_monitoring_process(PSI_thread_key thread_key) {
@@ -236,18 +236,18 @@ void Source_IO_monitor::source_monitor_handler() {
 #ifdef HAVE_PSI_THREAD_INTERFACE
   // save the instrumentation for IO thread in mi->info_thd
   struct PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-  thd_set_psi(thd, psi);
+  thd_set_psi(*thd, psi);
 #endif
   thd->thread_stack = (char *)&thd;  // remember where our stack is
 
-  if (init_replica_thread(thd, SLAVE_THD_IO)) {
+  if (init_replica_thread(*thd, SLAVE_THD_IO)) {
     my_error(ER_REPLICA_FATAL_ERROR, MYF(0),
              "Failed during Replica IO Monitor thread initialization ");
     goto err;
   }
 
   thd->security_context()->skip_grants();
-  Global_THD_manager::get_instance()->add_thd(thd);
+  Global_THD_manager::get_instance()->add_thd(*thd);
 
   mysql_mutex_lock(&m_run_lock);
   m_monitor_thd_state.set_running();
@@ -257,9 +257,9 @@ void Source_IO_monitor::source_monitor_handler() {
   mysql_cond_broadcast(&m_run_cond);
   mysql_mutex_unlock(&m_run_lock);
 
-  while (!is_monitor_killed(thd, nullptr) &&
+  while (!is_monitor_killed(*thd, nullptr) &&
          !is_group_replication_member_secondary()) {
-    sync_senders_details(thd);
+    sync_senders_details(*thd);
 
     THD_STAGE_INFO(thd, stage_rpl_failover_wait_before_next_fetch);
     set_timespec(&waittime, m_retry_monitor_wait);
@@ -280,7 +280,7 @@ err:
   thd->release_resources();
 
   THD_CHECK_SENTRY(thd);
-  Global_THD_manager::get_instance()->remove_thd(thd);
+  Global_THD_manager::get_instance()->remove_thd(*thd);
 
   delete thd;
 
@@ -336,7 +336,7 @@ std::tuple<bool, std::string> Source_IO_monitor::write_rows(
   return std::make_tuple(err_val, err_msg);
 }
 
-int Source_IO_monitor::connect_senders(THD *thd,
+int Source_IO_monitor::connect_senders(THD &thd,
                                        const std::string &channel_name) {
   std::vector<SENDER_CONN_MERGE_TUPLE> failover_table_detail_list{};
   std::vector<RPL_FAILOVER_SOURCE_TUPLE> source_conn_detail_list{};
@@ -434,7 +434,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
     uint mi_port = mi->port;
     const std::string mi_network_namespace(mi->network_namespace_str());
 
-    THD_STAGE_INFO(thd, stage_connecting_to_source);
+    THD_STAGE_INFO(&thd, stage_connecting_to_source);
     Mysql_connection *conn =
         new Mysql_connection(thd, mi, host, port, mi_network_namespace);
     if (!conn->is_connected()) {
@@ -450,7 +450,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
       3.3. Get group membership details for ONLINE, RECOVERING, UNREACHABLE
            members.
     */
-    THD_STAGE_INFO(thd, stage_rpl_failover_fetching_source_member_details);
+    THD_STAGE_INFO(&thd, stage_rpl_failover_fetching_source_member_details);
     std::vector<RPL_FAILOVER_SOURCE_TUPLE> group_membership_list{};
     int err{0};
     bool conn_member_needs_to_change{false}, conn_member_quorum_lost{false};
@@ -479,7 +479,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
       3.4. Store gathered membership details to
            replication_asynchronous_connection_failover table.
     */
-    THD_STAGE_INFO(thd, stage_rpl_failover_updating_source_member_details);
+    THD_STAGE_INFO(&thd, stage_rpl_failover_updating_source_member_details);
     if (!err && !group_membership_list.empty() &&
         !save_group_members(channel, managed_name, group_membership_list)) {
       /*
@@ -584,7 +584,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
 }
 
 bool Source_IO_monitor::check_connection_and_run_query(
-    THD *thd, Master_info *mi, RPL_FAILOVER_SOURCE_TUPLE &conn_detail) {
+    THD &thd, Master_info *mi, RPL_FAILOVER_SOURCE_TUPLE &conn_detail) {
   uint query_failed{1};
   uint port{0};
   std::string host{""};
@@ -798,7 +798,7 @@ bool Source_IO_monitor::has_primary_lost_contact_with_majority() {
 
 std::tuple<int, bool, bool, std::tuple<std::string, std::string, uint>>
 Source_IO_monitor::get_online_members(
-    THD *thd, Master_info *mi, const Mysql_connection *conn,
+    THD &thd, Master_info *mi, const Mysql_connection *conn,
     SENDER_CONN_MERGE_TUPLE failover_table_detail,
     std::vector<RPL_FAILOVER_SOURCE_TUPLE> &group_membership_list,
     uint &curr_highest_group_weight, uint &curr_conn_weight) {
@@ -935,7 +935,7 @@ Source_IO_monitor::get_online_members(
                          conn_member_quorum_lost_details);
 }
 
-int Source_IO_monitor::sync_senders_details(THD *thd) {
+int Source_IO_monitor::sync_senders_details(THD &thd) {
   bool primary_lost_contact_with_majority =
       has_primary_lost_contact_with_majority();
 
@@ -1093,7 +1093,7 @@ Source_IO_monitor *Source_IO_monitor::get_instance() {
   return rpl_source_io_monitor;
 }
 
-static bool restart_io_thread(THD *thd, const std::string &channel_name,
+static bool restart_io_thread(THD &thd, const std::string &channel_name,
                               bool force_sender_with_highest_weight) {
   if (channel_map.trywrlock()) {
     return false;
@@ -1129,7 +1129,7 @@ static bool restart_io_thread(THD *thd, const std::string &channel_name,
 
   int thread_mask = 0;
   thread_mask |= REPLICA_IO;
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
 
   if (terminate_slave_threads(mi, thread_mask, rpl_stop_replica_timeout,
                               false /*need_lock_term=false*/)) {
@@ -1143,7 +1143,7 @@ static bool restart_io_thread(THD *thd, const std::string &channel_name,
            "starting", channel_name.c_str());
   }
 
-  thd->reset_skip_readonly_check();
+  thd.reset_skip_readonly_check();
   unlock_slave_threads(mi);
   mi->channel_unlock();
   channel_map.unlock();

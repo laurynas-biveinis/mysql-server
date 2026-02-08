@@ -269,7 +269,7 @@ bool JOIN::create_intermediate_table(
                       tab->tmp_table_param->m_window->is_last()));
 
   TABLE *table = create_tmp_table(
-      thd, tab->tmp_table_param, tmp_table_fields, tmp_table_group.order,
+      *thd, tab->tmp_table_param, tmp_table_fields, tmp_table_group.order,
       distinct_arg, save_sum_fields, query_block->active_options(),
       tmp_rows_limit, (alias != nullptr ? alias : ""));
   if (!table) return true;
@@ -319,7 +319,7 @@ bool JOIN::create_intermediate_table(
         !(tab->range_scan() &&
           tab->range_scan()->type == AccessPath::GROUP_INDEX_SKIP_SCAN);
     if (prepare_sum_aggregators(sum_funcs, need_distinct)) goto err;
-    if (setup_sum_funcs(thd, sum_funcs)) goto err;
+    if (setup_sum_funcs(*thd, sum_funcs)) goto err;
     group_list.clean();
   } else {
     if (make_sum_func_list(*fields, false)) goto err;
@@ -327,7 +327,7 @@ bool JOIN::create_intermediate_table(
         !(tab->range_scan() &&
           tab->range_scan()->type == AccessPath::GROUP_INDEX_SKIP_SCAN);
     if (prepare_sum_aggregators(sum_funcs, need_distinct)) goto err;
-    if (setup_sum_funcs(thd, sum_funcs)) goto err;
+    if (setup_sum_funcs(*thd, sum_funcs)) goto err;
 
     // In many cases, we can resolve ORDER BY for a query, if requested, by
     // sorting this temporary table. However, we cannot do so if the sort is
@@ -449,9 +449,9 @@ bool prepare_sum_aggregators(Item_sum **sum_funcs, bool need_distinct) {
     true   error
 */
 
-bool setup_sum_funcs(THD *thd, Item_sum **func_ptr) {
-  Item_sum *func;
+bool setup_sum_funcs(THD &thd, Item_sum **func_ptr) {
   DBUG_TRACE;
+  Item_sum *func;
   while ((func = *(func_ptr++))) {
     if (func->aggregator_setup(thd)) return true;
   }
@@ -490,7 +490,7 @@ void update_tmptable_sum_func(Item_sum **func_ptr,
   @retval
     true on error
 */
-bool copy_funcs(Temp_table_param *param, const THD *thd, Copy_func_type type) {
+bool copy_funcs(Temp_table_param *param, const THD &thd, Copy_func_type type) {
   DBUG_TRACE;
   if (param->items_to_copy == nullptr) {
     return false;
@@ -506,7 +506,7 @@ bool copy_funcs(Temp_table_param *param, const THD *thd, Copy_func_type type) {
         TODO: change it for a real status check when Item::val_xxx()
         are extended to return status code.
       */
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
     }
   }
   return false;
@@ -526,7 +526,7 @@ bool copy_funcs(Temp_table_param *param, const THD *thd, Copy_func_type type) {
   @param tab        constant table that has been read
 */
 
-static bool update_const_equal_items(THD *thd, Item *cond, JOIN_TAB *tab) {
+static bool update_const_equal_items(THD &thd, Item *cond, JOIN_TAB *tab) {
   if (!(cond->used_tables() & tab->table_ref->map())) return false;
 
   if (cond->type() == Item::COND_ITEM) {
@@ -536,15 +536,15 @@ static bool update_const_equal_items(THD *thd, Item *cond, JOIN_TAB *tab) {
   } else if (cond->type() == Item::FUNC_ITEM &&
              down_cast<Item_func *>(cond)->functype() ==
                  Item_func::MULTI_EQ_FUNC) {
-    Item_multi_eq *item_equal = down_cast<Item_multi_eq *>(cond);
+    auto *const item_equal = down_cast<Item_multi_eq *>(cond);
     const bool contained_const = item_equal->const_arg() != nullptr;
     if (item_equal->update_const(thd)) return true;
     if (!contained_const && item_equal->const_arg()) {
       /* Update keys for range analysis */
       for (Item_field &item_field : item_equal->get_fields()) {
-        const Field *field = item_field.field;
-        JOIN_TAB *stat = field->table->reginfo.join_tab;
-        Key_map possible_keys = field->key_start;
+        const auto *const field = item_field.field;
+        auto *const stat = field->table->reginfo.join_tab;
+        auto possible_keys = field->key_start;
         possible_keys.intersect(field->table->keys_in_use_for_query);
         stat[0].const_keys.merge(possible_keys);
         stat[0].keys().merge(possible_keys);
@@ -555,7 +555,7 @@ static bool update_const_equal_items(THD *thd, Item *cond, JOIN_TAB *tab) {
           that key part in const_key_parts.
         */
         if (!possible_keys.is_clear_all()) {
-          TABLE *const table = field->table;
+          auto *const table = field->table;
           for (Key_use *use = stat->keyuse();
                use && use->table_ref == item_field.m_table_ref; use++) {
             if (possible_keys.is_set(use->key) &&
@@ -832,7 +832,7 @@ Item *CreateConjunction(List<Item> *items) {
   the given iterator back.
  */
 AccessPath *PossiblyAttachFilter(AccessPath *path,
-                                 const vector<Item *> &conditions, THD *thd,
+                                 const vector<Item *> &conditions, THD &thd,
                                  table_map *conditions_depend_on_outer_tables) {
   // See if any of the sub-conditions are known to be always false,
   // and filter out any conditions that are known to be always true.
@@ -868,10 +868,10 @@ AccessPath *PossiblyAttachFilter(AccessPath *path,
   return filter_path;
 }
 
-AccessPath *CreateNestedLoopAccessPath(THD *thd, AccessPath *outer,
+AccessPath *CreateNestedLoopAccessPath(THD &thd, AccessPath *outer,
                                        AccessPath *inner, JoinType join_type,
                                        bool pfs_batch_mode) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::NESTED_LOOP_JOIN;
   path->nested_loop_join().outer = outer;
   path->nested_loop_join().inner = inner;
@@ -888,19 +888,18 @@ AccessPath *CreateNestedLoopAccessPath(THD *thd, AccessPath *outer,
 }
 
 static AccessPath *NewInvalidatorAccessPathForTable(
-    THD *thd, AccessPath *path, QEP_TAB *qep_tab,
+    THD &thd, AccessPath *path, QEP_TAB *qep_tab,
     plan_idx table_index_to_invalidate) {
-  AccessPath *invalidator =
-      NewInvalidatorAccessPath(thd, path, qep_tab->table()->alias);
+  auto *invalidator = NewInvalidatorAccessPath(thd, path, qep_tab->table()->alias);
 
   // Copy costs.
   invalidator->set_num_output_rows(path->num_output_rows());
   invalidator->set_cost(path->cost());
 
-  QEP_TAB *tab2 = &qep_tab->join()->qep_tab[table_index_to_invalidate];
+  auto *tab2 = &qep_tab->join()->qep_tab[table_index_to_invalidate];
   if (tab2->invalidators == nullptr) {
     tab2->invalidators =
-        new (thd->mem_root) Mem_root_array<const AccessPath *>(thd->mem_root);
+        new (thd.mem_root) Mem_root_array<const AccessPath *>(thd.mem_root);
   }
   tab2->invalidators->push_back(invalidator);
   return invalidator;
@@ -915,7 +914,7 @@ static table_map ConvertQepTabMapToTableMap(JOIN *join, qep_tab_map tables) {
   return map;
 }
 
-AccessPath *CreateBKAAccessPath(THD *thd, JOIN *join, AccessPath *outer_path,
+AccessPath *CreateBKAAccessPath(THD &thd, JOIN *join, AccessPath *outer_path,
                                 qep_tab_map left_tables, AccessPath *inner_path,
                                 qep_tab_map right_tables, TABLE *table,
                                 Table_ref *table_list, Index_lookup *ref,
@@ -952,7 +951,7 @@ AccessPath *CreateBKAAccessPath(THD *thd, JOIN *join, AccessPath *outer_path,
     }
   }
 
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::BKA_JOIN;
   path->bka_join().outer = outer_path;
   path->bka_join().inner = inner_path;
@@ -971,7 +970,7 @@ AccessPath *CreateBKAAccessPath(THD *thd, JOIN *join, AccessPath *outer_path,
 }
 
 static AccessPath *PossiblyAttachFilter(
-    AccessPath *path, const vector<PendingCondition> &conditions, THD *thd,
+    AccessPath *path, const vector<PendingCondition> &conditions, THD &thd,
     table_map *conditions_depend_on_outer_tables) {
   vector<Item *> stripped_conditions;
   for (const PendingCondition &cond : conditions) {
@@ -1297,10 +1296,10 @@ static void MarkUnhandledDuplicates(SJ_TMP_TABLE *weedout,
   *unhandled_duplicates |= weedout_range;
 }
 
-static AccessPath *CreateWeedoutOrLimitAccessPath(THD *thd, AccessPath *path,
+static AccessPath *CreateWeedoutOrLimitAccessPath(THD &thd, AccessPath *path,
                                                   SJ_TMP_TABLE *weedout_table) {
   if (weedout_table->is_confluent) {
-    // A “confluent” weedout is one that deduplicates on all the
+    // A "confluent" weedout is one that deduplicates on all the
     // fields. If so, we can drop the complexity of the WeedoutIterator
     // and simply insert a LIMIT 1.
     return NewLimitOffsetAccessPath(thd, path,
@@ -1309,14 +1308,15 @@ static AccessPath *CreateWeedoutOrLimitAccessPath(THD *thd, AccessPath *path,
                                     /*reject_multiple_rows=*/false,
                                     /*send_records_override=*/nullptr);
   } else {
-    AccessPath *weedout_path = NewWeedoutAccessPath(thd, path, weedout_table);
+    AccessPath *const weedout_path =
+        NewWeedoutAccessPath(thd, path, weedout_table);
     FindTablesToGetRowidFor(weedout_path);
     return weedout_path;
   }
 }
 
 static AccessPath *NewWeedoutAccessPathForTables(
-    THD *thd, const qep_tab_map tables_to_deduplicate, QEP_TAB *qep_tabs,
+    THD &thd, const qep_tab_map tables_to_deduplicate, QEP_TAB *qep_tabs,
     uint primary_tables, AccessPath *path) {
   Prealloced_array<SJ_TMP_TABLE_TAB, MAX_TABLES> sj_tabs(PSI_NOT_INSTRUMENTED);
   for (uint i = 0; i < primary_tables; ++i) {
@@ -1354,8 +1354,8 @@ static AccessPath *NewWeedoutAccessPathForTables(
     }
   }
 
-  JOIN *join = qep_tabs[0].join();
-  SJ_TMP_TABLE *sjtbl =
+  JOIN *const join = qep_tabs[0].join();
+  SJ_TMP_TABLE *const sjtbl =
       create_sj_tmp_table(thd, join, &sj_tabs[0], &sj_tabs[0] + sj_tabs.size());
   return CreateWeedoutOrLimitAccessPath(thd, path, sjtbl);
 }
@@ -1554,7 +1554,7 @@ static bool IsTableScan(AccessPath *path) {
   return path->type == AccessPath::TABLE_SCAN;
 }
 
-static AccessPath *GetAccessPathForDerivedTable(THD *thd, QEP_TAB *qep_tab,
+static AccessPath *GetAccessPathForDerivedTable(THD &thd, QEP_TAB *qep_tab,
                                                 AccessPath *table_path) {
   return GetAccessPathForDerivedTable(
       thd, qep_tab->table_ref, qep_tab->table(), qep_tab->rematerialize,
@@ -1567,7 +1567,7 @@ static AccessPath *GetAccessPathForDerivedTable(THD *thd, QEP_TAB *qep_tab,
    @param path the access path for which we update the cost numbers.
    @param outer_query_block the query block to which 'path' belongs.
 */
-static void RecalculateTablePathCost(THD *thd, AccessPath *path,
+static void RecalculateTablePathCost(THD &thd, AccessPath *path,
                                      const Query_block &outer_query_block) {
   switch (path->type) {
     case AccessPath::FILTER: {
@@ -1619,16 +1619,16 @@ static void RecalculateTablePathCost(THD *thd, AccessPath *path,
 }
 
 AccessPath *MoveCompositeIteratorsFromTablePath(
-    THD *thd, AccessPath *path, const Query_block &outer_query_block) {
+    THD &thd, AccessPath *path, const Query_block &outer_query_block) {
   assert(path->cost() >= 0.0);
   AccessPath *table_path = path->materialize().table_path;
   AccessPath *bottom_of_table_path = nullptr;
   // For EXPLAIN, we recalculate the cost to reflect the new order of
   // AccessPath objects.
-  const bool explain = thd->lex->is_explain();
+  const bool explain = thd.lex->is_explain();
   Prealloced_array<AccessPath *, 4> ancestor_paths{PSI_NOT_INSTRUMENTED};
 
-  const auto scan_functor = [&bottom_of_table_path, &ancestor_paths, thd, path,
+  const auto scan_functor = [&bottom_of_table_path, &ancestor_paths, &thd, path,
                              explain](AccessPath *sub_path, const JOIN *) {
     switch (sub_path->type) {
       case AccessPath::TABLE_SCAN:
@@ -1760,7 +1760,7 @@ static AccessPath *GetTablePathBottom(AccessPath *table_path) {
 }
 
 AccessPath *GetAccessPathForDerivedTable(
-    THD *thd, Table_ref *table_ref, TABLE *table, bool rematerialize,
+    THD &thd, Table_ref *table_ref, TABLE *table, bool rematerialize,
     Mem_root_array<const AccessPath *> *invalidators, bool need_rowid,
     AccessPath *table_path) {
   // Make a new path if none is cached.
@@ -1788,7 +1788,7 @@ AccessPath *GetAccessPathForDerivedTable(
       tmp_table_param = &subjoin->tmp_table_param;
       select_number = qb->select_number;
     } else {
-      tmp_table_param = new (thd->mem_root) Temp_table_param;
+      tmp_table_param = new (thd.mem_root) Temp_table_param;
       select_number = query_expression->first_query_block()->select_number;
     }
     ConvertItemsToCopy(*query_expression->get_field_list(),
@@ -1865,7 +1865,7 @@ AccessPath *GetAccessPathForDerivedTable(
     return path;
   }};
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // For the Hypergraph optimizer there may be several alternative table paths
     // cached.
     AccessPath *const table_path_bottom{GetTablePathBottom(table_path)};
@@ -1892,7 +1892,7 @@ AccessPath *GetAccessPathForDerivedTable(
   Get the RowIterator used for scanning the given table, with any required
   materialization operations done first.
  */
-static AccessPath *GetTableAccessPath(THD *thd, QEP_TAB *qep_tab,
+static AccessPath *GetTableAccessPath(THD &thd, QEP_TAB *qep_tab,
                                       QEP_TAB *qep_tabs) {
   AccessPath *table_path;
   if (qep_tab->materialize_table == QEP_TAB::MATERIALIZE_DERIVED) {
@@ -2131,7 +2131,7 @@ static table_map GetPrunedTables(const AccessPath *path) {
 // disk. In general, we reject spill to disk if the query has a LIMIT and no
 // aggregation or grouping. See comments inside the function for justification.
 static AccessPath *CreateHashJoinAccessPath(
-    THD *thd, QEP_TAB *qep_tab, AccessPath *build_path,
+    THD &thd, QEP_TAB *qep_tab, AccessPath *build_path,
     qep_tab_map build_tables, AccessPath *probe_path, qep_tab_map probe_tables,
     JoinType join_type, vector<Item *> *join_conditions,
     table_map *conditions_depend_on_outer_tables) {
@@ -2148,7 +2148,7 @@ static AccessPath *CreateHashJoinAccessPath(
   for (Item *outer_item : *join_conditions) {
     // We can encounter conditions that are AND'ed together (i.e. a condition
     // that originally was Item_cond_and inside a Item_trig_cond).
-    Mem_root_array<Item *> condition_parts(thd->mem_root);
+    Mem_root_array<Item *> condition_parts(thd.mem_root);
     ExtractConditions(outer_item, &condition_parts);
     for (Item *inner_item : condition_parts) {
       if (ConditionIsAlwaysTrue(inner_item)) {
@@ -2177,7 +2177,7 @@ static AccessPath *CreateHashJoinAccessPath(
             // Make a hash join condition for this equality comparison.
             // This may entail allocating type cast nodes; see the comments
             // on HashJoinCondition for more details.
-            hash_join_conditions.emplace_back(join_condition, thd->mem_root);
+            hash_join_conditions.emplace_back(join_condition, thd.mem_root);
             continue;
           }
         }
@@ -2256,7 +2256,7 @@ static AccessPath *CreateHashJoinAccessPath(
   // entire result set anyways.
   const bool allow_spill_to_disk = !has_limit || has_grouping || has_order_by;
 
-  RelationalExpression *expr = new (thd->mem_root) RelationalExpression(thd);
+  RelationalExpression *expr = new (thd.mem_root) RelationalExpression(thd);
   expr->left = expr->right =
       nullptr;  // Only used in the hypergraph join optimizer.
   switch (join_type) {
@@ -2310,10 +2310,10 @@ static AccessPath *CreateHashJoinAccessPath(
     expr->equijoin_conditions.clear();
   }
 
-  JoinPredicate *pred = new (thd->mem_root) JoinPredicate;
+  JoinPredicate *pred = new (thd.mem_root) JoinPredicate;
   pred->expr = expr;
 
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  AccessPath *path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::HASH_JOIN;
   path->hash_join().outer = probe_path;
   path->hash_join().inner = build_path;
@@ -2326,7 +2326,7 @@ static AccessPath *CreateHashJoinAccessPath(
   path->has_group_skip_scan =
       probe_path->has_group_skip_scan || build_path->has_group_skip_scan;
 
-  SetCostOnHashJoinAccessPath(*thd->cost_model(), qep_tab->position(), path);
+  SetCostOnHashJoinAccessPath(*thd.cost_model(), qep_tab->position(), path);
 
   return path;
 }
@@ -2430,7 +2430,7 @@ void PickOutConditionsForTableIndex(int table_idx,
 }
 
 AccessPath *FinishPendingOperations(
-    THD *thd, AccessPath *path, QEP_TAB *remove_duplicates_loose_scan_qep_tab,
+    THD &thd, AccessPath *path, QEP_TAB *remove_duplicates_loose_scan_qep_tab,
     const vector<PendingCondition> &pending_conditions,
     table_map *conditions_depend_on_outer_tables) {
   path = PossiblyAttachFilter(path, pending_conditions, thd,
@@ -2519,7 +2519,7 @@ AccessPath *FinishPendingOperations(
     when evaluating its conditions.
  */
 AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
-                         plan_idx last_idx, QEP_TAB *qep_tabs, THD *thd,
+                         plan_idx last_idx, QEP_TAB *qep_tabs, THD &thd,
                          CallingContext calling_context,
                          vector<PendingCondition> *pending_conditions,
                          vector<PendingInvalidator> *pending_invalidators,
@@ -2757,7 +2757,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
           path = NewNestedLoopSemiJoinWithDuplicateRemovalAccessPath(
               thd, path, subtree_path, prev_qep_tab->table(), key,
               prev_qep_tab->loosescan_key_len);
-          SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
+          SetCostOnNestedLoopAccessPath(*thd.cost_model(), qep_tab->position(),
                                         path);
         } else {
           // We were originally in a semijoin, even if it didn't win in
@@ -2772,7 +2772,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
 
           path = CreateNestedLoopAccessPath(thd, path, subtree_path, join_type,
                                             pfs_batch_mode);
-          SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
+          SetCostOnNestedLoopAccessPath(*thd.cost_model(), qep_tab->position(),
                                         path);
         }
       } else if (path == nullptr) {
@@ -2817,7 +2817,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
 
         path = CreateNestedLoopAccessPath(thd, path, subtree_path, join_type,
                                           pfs_batch_mode);
-        SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
+        SetCostOnNestedLoopAccessPath(*thd.cost_model(), qep_tab->position(),
                                       path);
       }
 
@@ -2847,7 +2847,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
         path =
             CreateNestedLoopAccessPath(thd, path, subtree_path, JoinType::INNER,
                                        /*pfs_batch_mode=*/false);
-        SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
+        SetCostOnNestedLoopAccessPath(*thd.cost_model(), qep_tab->position(),
                                       path);
       }
 
@@ -2870,7 +2870,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
       path =
           CreateNestedLoopAccessPath(thd, path, subtree_path, JoinType::INNER,
                                      /*pfs_batch_mode=*/false);
-      SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
+      SetCostOnNestedLoopAccessPath(*thd.cost_model(), qep_tab->position(),
                                     path);
       i = qep_tab->match_tab + 1;
       continue;
@@ -2919,7 +2919,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
       table_path =
           NewMRRAccessPath(thd, qep_tab->table(), &ref,
                            qep_tab->position()->table->join_cache_flags);
-      SetCostOnTableAccessPath(*thd->cost_model(), qep_tab->position(),
+      SetCostOnTableAccessPath(*thd.cost_model(), qep_tab->position(),
                                /*is_after_filter=*/false, table_path);
 
       for (unsigned key_part_idx = 0; key_part_idx < ref.key_parts;
@@ -2943,7 +2943,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
       POSITION *pos = qep_tab->position();
       if (expected_rows >= 0.0 && !predicates_below_join.empty() &&
           pos != nullptr) {
-        SetCostOnTableAccessPath(*thd->cost_model(), pos,
+        SetCostOnTableAccessPath(*thd.cost_model(), pos,
                                  /*is_after_filter=*/true, table_path);
       }
     } else {
@@ -3049,7 +3049,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
         path = CreateNestedLoopAccessPath(
             thd, path, table_path, JoinType::INNER,
             qep_tab->pfs_batch_update(qep_tab->join()));
-        SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
+        SetCostOnNestedLoopAccessPath(*thd.cost_model(), qep_tab->position(),
                                       path);
       }
     }
@@ -3110,12 +3110,12 @@ AccessPath *JOIN::attach_access_path_for_update_or_delete(
   if (command == SQLCOM_UPDATE_MULTI) {
     const table_map target_tables = get_update_or_delete_target_tables(this);
     path = NewUpdateRowsAccessPath(
-        thd, path, target_tables,
+        *thd, path, target_tables,
         GetImmediateUpdateTable(this, std::has_single_bit(target_tables)));
   } else if (command == SQLCOM_DELETE_MULTI) {
     const table_map target_tables = get_update_or_delete_target_tables(this);
     path =
-        NewDeleteRowsAccessPath(thd, path, target_tables,
+        NewDeleteRowsAccessPath(*thd, path, target_tables,
                                 GetImmediateDeleteTables(this, target_tables));
     EstimateDeleteRowsCost(path);
   }
@@ -3133,16 +3133,16 @@ void JOIN::create_access_paths() {
   m_root_access_path = path;
 }
 
-static AccessPath *add_filter_access_path(THD *thd, AccessPath *path,
+static AccessPath *add_filter_access_path(THD &thd, AccessPath *path,
                                           Item *condition,
                                           const Query_block *query_block) {
-  AccessPath *filter_path = NewFilterAccessPath(thd, path, condition);
+  auto *const filter_path = NewFilterAccessPath(thd, path, condition);
   CopyBasicProperties(*path, filter_path);
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // We cannot call EstimateFilterCost() in the pre-hypergraph optimizer,
     // as on repeated execution of a prepared query, the condition may contain
     // references to subqueries that are destroyed and not re-optimized yet.
-    const FilterCost filter_cost = EstimateFilterCost(
+    const auto filter_cost = EstimateFilterCost(
         thd, filter_path->num_output_rows(), condition, query_block);
     filter_path->set_cost(filter_path->cost() +
                           filter_cost.cost_if_not_materialized);
@@ -3154,30 +3154,30 @@ static AccessPath *add_filter_access_path(THD *thd, AccessPath *path,
 
 AccessPath *JOIN::create_root_access_path_for_join() {
   if (select_count) {
-    return NewUnqualifiedCountAccessPath(thd);
+    return NewUnqualifiedCountAccessPath(*thd);
   }
 
   // OK, so we're good. Go through the tables and make the join access paths.
   AccessPath *path = nullptr;
   if (query_block->is_table_value_constructor) {
     best_rowcount = query_block->row_value_list->size();
-    path = NewTableValueConstructorAccessPath(thd, this);
+    path = NewTableValueConstructorAccessPath(*thd, this);
     path->set_num_output_rows(best_rowcount);
     path->set_cost(0.0);
     path->set_init_cost(0.0);
     // Table value constructors may get a synthetic WHERE clause from an
     // IN-to-EXISTS transformation. If so, add a filter for it.
     if (where_cond != nullptr) {
-      path = add_filter_access_path(thd, path, where_cond, query_block);
+      path = add_filter_access_path(*thd, path, where_cond, query_block);
     }
   } else if (const_tables == primary_tables) {
     // Only const tables, so add a fake single row to join in all
     // the const tables (only inner-joined tables are promoted to
     // const tables in the optimizer).
-    path = NewFakeSingleRowAccessPath(thd, /*count_examined_rows=*/true);
+    path = NewFakeSingleRowAccessPath(*thd, /*count_examined_rows=*/true);
     qep_tab_map conditions_depend_on_outer_tables = 0;
     if (where_cond != nullptr) {
-      path = PossiblyAttachFilter(path, vector<Item *>{where_cond}, thd,
+      path = PossiblyAttachFilter(path, vector<Item *>{where_cond}, *thd,
                                   &conditions_depend_on_outer_tables);
     }
 
@@ -3190,19 +3190,19 @@ AccessPath *JOIN::create_root_access_path_for_join() {
       if (qep_tab->op_type == QEP_TAB::OT_MATERIALIZE) {
         qep_tab->table()->alias = "<temporary>";
         AccessPath *table_path = create_table_access_path(
-            thd, qep_tab->table(), qep_tab->range_scan(), qep_tab->table_ref,
+            *thd, qep_tab->table(), qep_tab->range_scan(), qep_tab->table_ref,
             qep_tab->position(),
             /*count_examined_rows=*/false);
         path = NewMaterializeAccessPath(
-            thd,
+            *thd,
             SingleMaterializeQueryBlock(
-                thd, path, query_block->select_number, this,
+                *thd, path, query_block->select_number, this,
                 /*copy_items=*/true, qep_tab->tmp_table_param),
             qep_tab->invalidators, qep_tab->table(), table_path,
             /*cte=*/nullptr, query_expression(), qep_tab->ref_item_slice,
             /*rematerialize=*/true, qep_tab->tmp_table_param->end_write_records,
             /*reject_multiple_rows=*/false);
-        EstimateMaterializeCost(thd, path);
+        EstimateMaterializeCost(*thd, path);
       }
     }
   } else {
@@ -3211,7 +3211,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     vector<PendingInvalidator> pending_invalidators;
     path = ConnectJoins(
         /*upper_first_idx=*/NO_PLAN_IDX, const_tables, primary_tables, qep_tab,
-        thd, TOP_LEVEL, nullptr, &pending_invalidators,
+        *thd, TOP_LEVEL, nullptr, &pending_invalidators,
         /*pending_join_conditions=*/nullptr, &unhandled_duplicates,
         &conditions_depend_on_outer_tables);
 
@@ -3220,7 +3220,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     // but were not), handle them now at the very end.
     if (unhandled_duplicates != 0) {
       AccessPath *const child = path;
-      path = NewWeedoutAccessPathForTables(thd, unhandled_duplicates, qep_tab,
+      path = NewWeedoutAccessPathForTables(*thd, unhandled_duplicates, qep_tab,
                                            primary_tables, child);
 
       CopyBasicProperties(*child, path);
@@ -3243,8 +3243,8 @@ AccessPath *JOIN::create_root_access_path_for_join() {
       // (We can also aggregate as we go after the materialization step;
       // see below. We won't be aggregating twice, though.)
       if (!qep_tab->tmp_table_param->precomputed_group_by) {
-        path = NewAggregateAccessPath(thd, path, query_block->olap);
-        EstimateAggregateCost(thd, path, query_block);
+        path = NewAggregateAccessPath(*thd, path, query_block->olap);
+        EstimateAggregateCost(*thd, path, query_block);
       }
     }
 
@@ -3265,7 +3265,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     // and then remove the code that moves HAVING onto qep_tab->condition().
     if (qep_tab->having != nullptr &&
         qep_tab->op_type != QEP_TAB::OT_AGGREGATE_INTO_TMP_TABLE) {
-      path = NewFilterAccessPath(thd, path, qep_tab->having);
+      path = NewFilterAccessPath(*thd, path, qep_tab->having);
     }
 
     // Sorting comes after the materialization (which we're about to add),
@@ -3306,8 +3306,8 @@ AccessPath *JOIN::create_root_access_path_for_join() {
       mem_root_deque<Item *> *select_list =
           (rollup_state == RollupState::NONE) ? &query_block->fields : fields;
 
-      ORDER *order = create_order_from_distinct(
-          thd, ref_items[qep_tab->ref_item_slice], desired_order, select_list,
+      auto *const order = create_order_from_distinct(
+          *thd, ref_items[qep_tab->ref_item_slice], desired_order, select_list,
           /*skip_aggregates=*/false, &all_order_fields_used);
       if (order == nullptr) {
         // Only const fields.
@@ -3346,7 +3346,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
         // correct items from order_arg.
         const Switch_ref_item_slice slice_switch(this, qep_tab->ref_item_slice);
         dup_filesort = new (thd->mem_root) Filesort(
-            thd, {qep_tab->table()}, /*keep_buffers=*/false, order,
+            *thd, {qep_tab->table()}, /*keep_buffers=*/false, order,
             HA_POS_ERROR, /*remove_duplicates=*/true, force_sort_rowids,
             /*unwrap_rollup=*/false);
         dup_filesort_order = order;
@@ -3356,7 +3356,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
           // reuse its Filesort object, as it would get the wrong slice and
           // potentially addon fields. Create a new one.
           filesort = new (thd->mem_root) Filesort(
-              thd, {qep_tab->table()}, /*keep_buffers=*/false, desired_order,
+              *thd, {qep_tab->table()}, /*keep_buffers=*/false, desired_order,
               HA_POS_ERROR, /*remove_duplicates=*/false, force_sort_rowids,
               /*unwrap_rollup=*/false);
           filesort_order = desired_order;
@@ -3365,35 +3365,35 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     }
 
     AccessPath *table_path =
-        create_table_access_path(thd, qep_tab->table(), qep_tab->range_scan(),
+        create_table_access_path(*thd, qep_tab->table(), qep_tab->range_scan(),
                                  qep_tab->table_ref, qep_tab->position(),
                                  /*count_examined_rows=*/false);
     qep_tab->table()->alias = "<temporary>";
 
     if (qep_tab->op_type == QEP_TAB::OT_WINDOWING_FUNCTION) {
       path = NewWindowAccessPath(
-          thd, path, qep_tab->tmp_table_param->m_window,
+          *thd, path, qep_tab->tmp_table_param->m_window,
           qep_tab->tmp_table_param, qep_tab->ref_item_slice,
           qep_tab->tmp_table_param->m_window->needs_buffering());
       if (!qep_tab->tmp_table_param->m_window->short_circuit()) {
         path = NewMaterializeAccessPath(
-            thd,
+            *thd,
             SingleMaterializeQueryBlock(
-                thd, path, query_block->select_number, this,
+                *thd, path, query_block->select_number, this,
                 /*copy_items=*/false, qep_tab->tmp_table_param),
             qep_tab->invalidators, qep_tab->table(), table_path,
             /*cte=*/nullptr, query_expression(),
             /*ref_slice=*/-1,
             /*rematerialize=*/true, tmp_table_param.end_write_records,
             /*reject_multiple_rows=*/false);
-        EstimateMaterializeCost(thd, path);
+        EstimateMaterializeCost(*thd, path);
       }
     } else if (qep_tab->op_type == QEP_TAB::OT_AGGREGATE_INTO_TMP_TABLE) {
       path = NewTemptableAggregateAccessPath(
-          thd, path, /*join=*/this, qep_tab->tmp_table_param, qep_tab->table(),
+          *thd, path, /*join=*/this, qep_tab->tmp_table_param, qep_tab->table(),
           table_path, qep_tab->ref_item_slice);
       if (qep_tab->having != nullptr) {
-        path = NewFilterAccessPath(thd, path, qep_tab->having);
+        path = NewFilterAccessPath(*thd, path, qep_tab->having);
       }
     } else {
       assert(qep_tab->op_type == QEP_TAB::OT_MATERIALIZE ||
@@ -3419,40 +3419,40 @@ AccessPath *JOIN::create_root_access_path_for_join() {
       if (first_sort != nullptr && first_sort->using_addon_fields() &&
           !MaterializeIsDoingDeduplication(qep_tab->table())) {
         path = NewStreamingAccessPath(
-            thd, path, /*join=*/this, qep_tab->tmp_table_param,
+            *thd, path, /*join=*/this, qep_tab->tmp_table_param,
             qep_tab->table(), qep_tab->ref_item_slice);
         CopyBasicProperties(*old_path, path);
       } else {
         path = NewMaterializeAccessPath(
-            thd,
-            SingleMaterializeQueryBlock(thd, path, query_block->select_number,
+            *thd,
+            SingleMaterializeQueryBlock(*thd, path, query_block->select_number,
                                         this, /*copy_items=*/true,
                                         qep_tab->tmp_table_param),
             qep_tab->invalidators, qep_tab->table(), table_path,
             /*cte=*/nullptr, query_expression(), qep_tab->ref_item_slice,
             /*rematerialize=*/true, qep_tab->tmp_table_param->end_write_records,
             /*reject_multiple_rows=*/false);
-        EstimateMaterializeCost(thd, path);
+        EstimateMaterializeCost(*thd, path);
       }
     }
 
     if (qep_tab->condition() != nullptr) {
-      path = NewFilterAccessPath(thd, path, qep_tab->condition());
+      path = NewFilterAccessPath(*thd, path, qep_tab->condition());
       qep_tab->mark_condition_as_pushed_to_sort();
     }
 
     if (limit_1_for_dup_filesort) {
-      path = NewLimitOffsetAccessPath(thd, path, /*limit=*/1,
+      path = NewLimitOffsetAccessPath(*thd, path, /*limit=*/1,
                                       /*offset=*/0,
                                       /*count_all_rows=*/false,
                                       /*reject_multiple_rows=*/false,
                                       /*send_records_override=*/nullptr);
     } else if (dup_filesort != nullptr) {
-      path = NewSortAccessPath(thd, path, dup_filesort, dup_filesort_order,
+      path = NewSortAccessPath(*thd, path, dup_filesort, dup_filesort_order,
                                /*count_examined_rows=*/true);
     }
     if (filesort != nullptr) {
-      path = NewSortAccessPath(thd, path, filesort, filesort_order,
+      path = NewSortAccessPath(*thd, path, filesort, filesort_order,
                                /*count_examined_rows=*/true);
     }
   }
@@ -3486,8 +3486,8 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     }
 #endif
     if (!tmp_table_param.precomputed_group_by) {
-      path = NewAggregateAccessPath(thd, path, query_block->olap);
-      EstimateAggregateCost(thd, path, query_block);
+      path = NewAggregateAccessPath(*thd, path, query_block->olap);
+      EstimateAggregateCost(*thd, path, query_block);
     }
   }
 
@@ -3502,12 +3502,12 @@ AccessPath *JOIN::attach_access_paths_for_having_qualify_limit(
   // We don't currently bother with materializing subqueries
   // in HAVING, as they should be rare.
   if (having_cond != nullptr) {
-    path = add_filter_access_path(thd, path, having_cond, query_block);
+    path = add_filter_access_path(*thd, path, having_cond, query_block);
   }
 
   if (Item *qualify_cond = query_block->qualify_cond();
       qualify_cond != nullptr) {
-    path = add_filter_access_path(thd, path, qualify_cond, query_block);
+    path = add_filter_access_path(*thd, path, qualify_cond, query_block);
   }
 
   Query_expression *const qe = query_expression();
@@ -3530,7 +3530,7 @@ AccessPath *JOIN::attach_access_paths_for_having_qualify_limit(
   if ((qe->select_limit_cnt != HA_POS_ERROR && !skip_limit) ||
       qe->offset_limit_cnt != 0) {
     path =
-        NewLimitOffsetAccessPath(thd, path, qe->select_limit_cnt,
+        NewLimitOffsetAccessPath(*thd, path, qe->select_limit_cnt,
                                  qe->offset_limit_cnt, calc_found_rows, false,
                                  /*send_records_override=*/nullptr);
   }
@@ -3542,16 +3542,16 @@ void JOIN::create_access_paths_for_index_subquery() {
   QEP_TAB *first_qep_tab = &qep_tab[0];
   AccessPath *path = first_qep_tab->access_path();
   if (first_qep_tab->condition() != nullptr) {
-    path = NewFilterAccessPath(thd, path, first_qep_tab->condition());
+    path = NewFilterAccessPath(*thd, path, first_qep_tab->condition());
   }
 
   Table_ref *const tl = qep_tab->table_ref;
   if (tl && tl->uses_materialization()) {
     if (tl->is_table_function()) {
-      path = NewMaterializedTableFunctionAccessPath(thd, first_qep_tab->table(),
+      path = NewMaterializedTableFunctionAccessPath(*thd, first_qep_tab->table(),
                                                     tl->table_function, path);
     } else {
-      path = GetAccessPathForDerivedTable(thd, first_qep_tab, path);
+      path = GetAccessPathForDerivedTable(*thd, first_qep_tab, path);
     }
   }
 
@@ -3578,7 +3578,7 @@ void JOIN::create_access_paths_for_index_subquery() {
     0   The row combination is not a duplicate (continue)
 */
 
-int do_sj_dups_weedout(THD *thd, SJ_TMP_TABLE *sjtbl) {
+int do_sj_dups_weedout(THD &thd, SJ_TMP_TABLE *sjtbl) {
   int error;
   SJ_TMP_TABLE_TAB *tab = sjtbl->tabs;
   SJ_TMP_TABLE_TAB *tab_end = sjtbl->tabs_end;
@@ -3678,13 +3678,13 @@ int report_handler_error(TABLE *table, int error) {
 int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
   int error;
   DBUG_TRACE;
-  TABLE *table = tab->table();
-  THD *const thd = tab->join()->thd;
+  auto *const table = tab->table();
+  auto &thd = *tab->join()->thd;
   table->const_table = true;
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   if (table->reginfo.lock_type >= TL_WRITE_ALLOW_WRITE) {
-    const enum_sql_command sql_command = tab->join()->thd->lex->sql_command;
+    const auto sql_command = thd.lex->sql_command;
     if (sql_command == SQLCOM_UPDATE_MULTI || sql_command == SQLCOM_UPDATE ||
         sql_command == SQLCOM_DELETE_MULTI || sql_command == SQLCOM_DELETE) {
       /*
@@ -3728,7 +3728,7 @@ int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
 
   if (error) {
     // Promote error to fatal if an actual error was reported
-    if (thd->is_error()) error = 1;
+    if (thd.is_error()) error = 1;
     /* Mark for EXPLAIN that the row was not found */
     pos->filter_effect = 1.0;
     pos->rows_fetched = 0.0;
@@ -3741,11 +3741,11 @@ int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
     // We cannot handle outer-joined tables with expensive join conditions here:
     assert(!tab->join_cond()->cost().IsExpensive());
     if (tab->join_cond()->val_int() == 0) table->set_null_row();
-    if (thd->is_error()) return 1;
+    if (thd.is_error()) return 1;
   }
 
   /* Check appearance of new constant items in Item_multi_eq objects */
-  JOIN *const join = tab->join();
+  auto *const join = tab->join();
   if (join->where_cond && update_const_equal_items(thd, join->where_cond, tab))
     return 1;
   Table_ref *tbl;
@@ -3813,7 +3813,7 @@ int read_const(TABLE *table, Index_lookup *ref) {
   if (!table->is_started())  // If first read
   {
     /* Perform "Late NULLs Filtering" (see internals manual for explanations) */
-    if (ref->impossible_null_ref() || construct_lookup(current_thd, table, ref))
+    if (ref->impossible_null_ref() || construct_lookup(*current_thd, table, ref))
       error = HA_ERR_KEY_NOT_FOUND;
     else {
       error = table->file->ha_index_init(ref->key, false);
@@ -3902,40 +3902,40 @@ AccessPath *QEP_TAB::access_path() {
   switch (type()) {
     case JT_REF:
       // May later change to a PushedJoinRefAccessPath if 'pushed'
-      path = NewRefAccessPath(join()->thd, table(), &ref(), use_order(),
+      path = NewRefAccessPath(*join()->thd, table(), &ref(), use_order(),
                               m_reversed_access,
                               /*count_examined_rows=*/true);
       used_ref = &ref();
       break;
 
     case JT_REF_OR_NULL:
-      path = NewRefOrNullAccessPath(join()->thd, table(), &ref(), use_order(),
+      path = NewRefOrNullAccessPath(*join()->thd, table(), &ref(), use_order(),
                                     /*count_examined_rows=*/true);
       used_ref = &ref();
       break;
 
     case JT_CONST:
-      path = NewConstTableAccessPath(join()->thd, table(), &ref(),
+      path = NewConstTableAccessPath(*join()->thd, table(), &ref(),
                                      /*count_examined_rows=*/true);
       break;
 
     case JT_EQ_REF:
       // May later change to a PushedJoinRefAccessPath if 'pushed'
-      path = NewEQRefAccessPath(join()->thd, table(), &ref(),
+      path = NewEQRefAccessPath(*join()->thd, table(), &ref(),
                                 /*count_examined_rows=*/true);
       used_ref = &ref();
       break;
 
     case JT_FT:
       path = NewFullTextSearchAccessPath(
-          join()->thd, table(), &ref(), ft_func(), use_order(),
+          *join()->thd, table(), &ref(), ft_func(), use_order(),
           ft_func()->get_hints()->get_limit() != HA_POS_ERROR,
           /*count_examined_rows=*/true);
       used_ref = &ref();
       break;
 
     case JT_INDEX_SCAN:
-      path = NewIndexScanAccessPath(join()->thd, table(), index(), use_order(),
+      path = NewIndexScanAccessPath(*join()->thd, table(), index(), use_order(),
                                     m_reversed_access,
                                     /*count_examined_rows=*/true);
       break;
@@ -3943,10 +3943,10 @@ AccessPath *QEP_TAB::access_path() {
     case JT_RANGE:
     case JT_INDEX_MERGE:
       if (using_dynamic_range) {
-        path = NewDynamicIndexRangeScanAccessPath(join()->thd, table(), this,
+        path = NewDynamicIndexRangeScanAccessPath(*join()->thd, table(), this,
                                                   /*count_examined_rows=*/true);
       } else {
-        path = create_table_access_path(join()->thd, table(), range_scan(),
+        path = create_table_access_path(*join()->thd, table(), range_scan(),
                                         table_ref, position(),
                                         /*count_examined_rows=*/true);
       }
@@ -4001,11 +4001,11 @@ AccessPath *QEP_TAB::access_path() {
         // At least one condition guard is relevant, so we need to use
         // the AlternativeIterator.
         AccessPath *table_scan_path = NewTableScanAccessPath(
-            join()->thd, table(), /*count_examined_rows=*/true);
+            *join()->thd, table(), /*count_examined_rows=*/true);
         table_scan_path->set_num_output_rows(table()->file->stats.records);
         table_scan_path->set_cost(
             table()->file->table_scan_cost().total_cost());
-        path = NewAlternativeAccessPath(join()->thd, path, table_scan_path,
+        path = NewAlternativeAccessPath(*join()->thd, path, table_scan_path,
                                         used_ref);
         break;
       }
@@ -4023,14 +4023,14 @@ AccessPath *QEP_TAB::access_path() {
                       /*semi_join_table_idx=*/NO_PLAN_IDX, /*left_tables=*/0);
 
       table_map conditions_depend_on_outer_tables = 0;
-      path = PossiblyAttachFilter(path, predicates_below_join, join()->thd,
+      path = PossiblyAttachFilter(path, predicates_below_join, *join()->thd,
                                   &conditions_depend_on_outer_tables);
       mark_condition_as_pushed_to_sort();
     }
 
     // Wrap the chosen RowIterator in a SortingIterator, so that we get
     // sorted results out.
-    path = NewSortAccessPath(join()->thd, path, filesort, filesort_pushed_order,
+    path = NewSortAccessPath(*join()->thd, path, filesort, filesort_pushed_order,
                              /*count_examined_rows=*/true);
   }
 
@@ -4257,29 +4257,29 @@ bool check_unique_fields(TABLE *table) {
   return true;
 }
 
-bool construct_lookup(THD *thd, TABLE *table, Index_lookup *ref) {
+bool construct_lookup(THD &thd, TABLE *table, Index_lookup *ref) {
   const enum enum_check_fields save_check_for_truncated_fields =
-      thd->check_for_truncated_fields;
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
-  my_bitmap_map *old_map = dbug_tmp_use_all_columns(table, table->write_set);
+      thd.check_for_truncated_fields;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  auto *const old_map = dbug_tmp_use_all_columns(table, table->write_set);
   bool result = false;
 
   for (uint part_no = 0; part_no < ref->key_parts; part_no++) {
-    store_key *s_key = ref->key_copy[part_no];
+    auto *const s_key = ref->key_copy[part_no];
     if (!s_key) continue;
 
     /*
       copy() can return STORE_KEY_OK even when there are errors so need to
-      check thd->is_error().
+      check thd.is_error().
       @todo This is due to missing handling of error return value from
       Field::store().
     */
-    if (s_key->copy() != store_key::STORE_KEY_OK || thd->is_error()) {
+    if (s_key->copy() != store_key::STORE_KEY_OK || thd.is_error()) {
       result = true;
       break;
     }
   }
-  thd->check_for_truncated_fields = save_check_for_truncated_fields;
+  thd.check_for_truncated_fields = save_check_for_truncated_fields;
   dbug_tmp_restore_column_map(table->write_set, old_map);
   return result;
 }
@@ -4318,7 +4318,7 @@ bool make_group_fields(JOIN *main_join, JOIN *curr_join) {
 static bool alloc_group_fields(JOIN *join, ORDER *group) {
   if (group) {
     for (; group; group = group->next) {
-      Cached_item *tmp = new_Cached_item(join->thd, *group->item);
+      Cached_item *tmp = new_Cached_item(*join->thd, *group->item);
       if (!tmp || join->group_fields.push_front(tmp)) return true;
     }
   }
@@ -4386,13 +4386,13 @@ size_t compute_ria_idx(const mem_root_deque<Item *> &fields, size_t i,
   @returns false if OK, true on error.
 */
 
-bool copy_fields(Temp_table_param *param, const THD *thd, bool reverse_copy) {
+bool copy_fields(Temp_table_param *param, const THD &thd, bool reverse_copy) {
   DBUG_TRACE;
 
   DBUG_PRINT("enter", ("for param %p", param));
   for (Copy_field &ptr : param->copy_fields) ptr.invoke_do_copy(reverse_copy);
 
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   return false;
 }
 
@@ -4408,11 +4408,11 @@ bool copy_fields(Temp_table_param *param, const THD *thd, bool reverse_copy) {
   group item.
  */
 static bool replace_embedded_rollup_references_with_tmp_fields(
-    THD *thd, Item *item, mem_root_deque<Item *> *fields) {
+    THD &thd, Item *item, mem_root_deque<Item *> *fields) {
   if (!item->has_grouping_set_dep()) {
     return false;
   }
-  const auto replace_functor = [thd, item,
+  const auto replace_functor = [&thd, item,
                                 fields](Item *sub_item) -> ReplaceResult {
     if (!is_rollup_group_wrapper(sub_item)) {
       return {ReplaceResult::KEEP_TRAVERSING, nullptr};
@@ -4420,7 +4420,7 @@ static bool replace_embedded_rollup_references_with_tmp_fields(
     for (Item *other_item : *fields) {
       if (other_item->eq(sub_item)) {
         Field *field = other_item->get_tmp_table_field();
-        Item *item_field = new (thd->mem_root) Item_field(field);
+        Item *item_field = new (thd.mem_root) Item_field(field);
         if (item_field == nullptr) return {ReplaceResult::ERROR, nullptr};
         item_field->item_name = item->item_name;
         return {ReplaceResult::REPLACE, item_field};
@@ -4456,7 +4456,7 @@ static bool replace_embedded_rollup_references_with_tmp_fields(
   @returns false if success, true if error
 */
 
-bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
+bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD &thd,
                               Ref_item_array ref_item_array,
                               mem_root_deque<Item *> *res_fields,
                               size_t added_non_hidden_fields, bool windowing) {
@@ -4479,7 +4479,8 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
     else if (item->type() == Item::FIELD_ITEM)
       new_item = item->get_tmp_table_item(thd);
     else if (item->type() == Item::FUNC_ITEM &&
-             ((Item_func *)item)->functype() == Item_func::SUSERVAR_FUNC &&
+             down_cast<Item_func *>(item)->functype() ==
+                 Item_func::SUSERVAR_FUNC &&
              (!windowing || item->has_wf())) {
       field = item->get_tmp_table_field();
       if (field != nullptr) {
@@ -4498,7 +4499,7 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
         new_item = down_cast<Item_sum *>(item)->result_item(field);
         assert(new_item != nullptr);
       } else {
-        new_item = new (thd->mem_root) Item_field(field);
+        new_item = new (thd.mem_root) Item_field(field);
         if (new_item == nullptr) return true;
       }
       new_item->item_name = item->item_name;
@@ -4554,11 +4555,11 @@ static Item_rollup_group_item *find_rollup_item_in_group_list(
   Which temporary field to use is found by looking at the Query_block's group
   items, and looking up their (previously set) result fields.
  */
-bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD *thd,
+bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD &thd,
                                                          Query_block *select,
                                                          Item *item_arg) {
   return WalkAndReplace(
-      thd, item_arg, [thd, select](Item *item) -> ReplaceResult {
+      thd, item_arg, [&thd, select](Item *item) -> ReplaceResult {
         if (!is_rollup_group_wrapper(item)) {
           return {ReplaceResult::KEEP_TRAVERSING, nullptr};
         }
@@ -4568,7 +4569,7 @@ bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD *thd,
         Item_rollup_group_item *group_rollup_item =
             find_rollup_item_in_group_list(rollup_item, select);
         assert(group_rollup_item != nullptr);
-        Item_rollup_group_item *new_item = new Item_rollup_group_item(
+        auto *const new_item = new Item_rollup_group_item(
             rollup_item->min_rollup_level(),
             group_rollup_item->inner_item()->get_tmp_table_item(thd));
         if (new_item == nullptr ||
@@ -4604,7 +4605,7 @@ bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD *thd,
 */
 
 bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
-                                          THD *thd, Query_block *select,
+                                          THD &thd, Query_block *select,
                                           Ref_item_array ref_item_array,
                                           mem_root_deque<Item *> *res_fields,
                                           size_t added_non_hidden_fields) {
@@ -4717,7 +4718,7 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
       // on the lower level, but also pointless.
       Item *unwrapped_item = unwrap_rollup_group(item);
       unwrapped_item->hidden = item->hidden;
-      thd->change_item_tree(&*it, unwrapped_item);
+      thd.change_item_tree(&*it, unwrapped_item);
 
     } else if ((select->is_implicitly_grouped() &&
                 ((item->used_tables() & ~(RAND_TABLE_BIT | INNER_TABLE_BIT)) ==
@@ -4765,7 +4766,7 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
     }
   }
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -4918,7 +4919,7 @@ void set_count_examined_rows(AccessPath *path, bool count_examined_rows) {
   @param count_examined_rows
     See AccessPath::count_examined_rows.
  */
-AccessPath *create_table_access_path(THD *thd, TABLE *table,
+AccessPath *create_table_access_path(THD &thd, TABLE *table,
                                      AccessPath *range_scan,
                                      Table_ref *table_ref, POSITION *position,
                                      bool count_examined_rows) {
@@ -4932,14 +4933,14 @@ AccessPath *create_table_access_path(THD *thd, TABLE *table,
     path = NewTableScanAccessPath(thd, table, count_examined_rows);
   }
   if (position != nullptr) {
-    SetCostOnTableAccessPath(*thd->cost_model(), position,
+    SetCostOnTableAccessPath(*thd.cost_model(), position,
                              /*is_after_filter=*/false, path);
   }
   return path;
 }
 
 unique_ptr_destroy_only<RowIterator> init_table_iterator(
-    THD *thd, TABLE *table, AccessPath *range_scan, Table_ref *table_ref,
+    THD &thd, TABLE *table, AccessPath *range_scan, Table_ref *table_ref,
     POSITION *position, bool ignore_not_found_rows, bool count_examined_rows) {
   unique_ptr_destroy_only<RowIterator> iterator;
 
@@ -4949,7 +4950,7 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
       my_b_inited(table->unique_result.io_cache)) {
     DBUG_PRINT("info", ("using SortFileIndirectIterator"));
     iterator = NewIterator<SortFileIndirectIterator>(
-        thd, thd->mem_root, Mem_root_array<TABLE *>{table},
+        thd, thd.mem_root, Mem_root_array<TABLE *>{table},
         table->unique_result.io_cache, ignore_not_found_rows,
         /*has_null_flags=*/false,
         /*examined_rows=*/nullptr);
@@ -4963,7 +4964,7 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
     assert(!table->unique_result.sorted_result_in_fsbuf);
     DBUG_PRINT("info", ("using SortBufferIndirectIterator (unique)"));
     iterator = NewIterator<SortBufferIndirectIterator>(
-        thd, thd->mem_root, Mem_root_array<TABLE *>{table},
+        thd, thd.mem_root, Mem_root_array<TABLE *>{table},
         &table->unique_result, ignore_not_found_rows, /*has_null_flags=*/false,
         /*examined_rows=*/nullptr);
   } else {

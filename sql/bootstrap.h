@@ -33,7 +33,7 @@ class THD;
 namespace bootstrap {
 
 /* Bootstrap handler functor */
-typedef bool (*bootstrap_functor)(THD *thd);
+typedef bool (*bootstrap_functor)(THD &thd);
 
 bool run_bootstrap_thread(const char *filename, MYSQL_FILE *file,
                           bootstrap_functor boot_handler,

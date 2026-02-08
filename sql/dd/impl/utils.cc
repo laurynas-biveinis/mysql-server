@@ -41,10 +41,10 @@
 
 namespace dd {
 // Execute a single SQL query.
-bool execute_query(THD *thd, const dd::String_type &q_buf) {
+bool execute_query(THD &thd, const dd::String_type &q_buf) {
   Ed_connection con(thd);
   LEX_STRING str;
-  lex_string_strmake(thd->mem_root, &str, q_buf.c_str(), q_buf.length());
+  lex_string_strmake(thd.mem_root, &str, q_buf.c_str(), q_buf.length());
   if (con.execute_direct(str)) {
     // Report error to log file during bootstrap.
     if (dd::bootstrap::DD_bootstrap_ctx::instance().get_stage() <
@@ -178,7 +178,7 @@ bool is_string_in_lowercase(const String_type &str, const CHARSET_INFO *cs) {
 
 ///////////////////////////////////////////////////////////////////////////
 // Helper function to do rollback or commit, depending on error.
-bool end_transaction(THD *thd, bool error) {
+bool end_transaction(THD &thd, bool error) {
   if (error) {
     // Rollback the statement before we can rollback the real transaction.
     trans_rollback_stmt(thd);
@@ -190,7 +190,7 @@ bool end_transaction(THD *thd, bool error) {
 
   // Close tables etc. and release MDL locks, regardless of error.
   close_thread_tables(thd);
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
   return error;
 }
 

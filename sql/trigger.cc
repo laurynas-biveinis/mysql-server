@@ -77,11 +77,11 @@ class Deprecated_trigger_syntax_handler : public Internal_error_handler {
  public:
   Deprecated_trigger_syntax_handler() : m_trigger_name(nullptr) {}
 
-  bool handle_condition(THD *thd, uint sql_errno, const char *,
+  bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *message) override {
     if (sql_errno != EE_OUTOFMEMORY && sql_errno != ER_OUT_OF_RESOURCES) {
-      if (thd->lex->spname) m_trigger_name = &thd->lex->spname->m_name;
+      if (thd.lex->spname) m_trigger_name = &thd.lex->spname->m_name;
       if (m_trigger_name)
         snprintf(m_message, sizeof(m_message),
                  ER_THD(thd, ER_ERROR_IN_TRIGGER_BODY), m_trigger_name->str,
@@ -126,9 +126,9 @@ static bool construct_definer_value(MEM_ROOT *mem_root, LEX_CSTRING *definer,
 }
 
 bool Trigger::construct_create_trigger_stmt_with_definer(
-    THD *thd, String *binlog_query, const LEX_CSTRING &def_user,
+    THD &thd, String *binlog_query, const LEX_CSTRING &def_user,
     const LEX_CSTRING &def_host) {
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
 
   if (binlog_query->append(STRING_WITH_LEN("CREATE "))) return true;  // OOM
 
@@ -179,9 +179,9 @@ const LEX_CSTRING &Trigger::get_event_as_string() const {
   @return Pointer to a new Trigger instance, NULL in case of error.
 */
 
-Trigger *Trigger::create_from_parser(THD *thd, TABLE *subject_table,
+Trigger *Trigger::create_from_parser(THD &thd, TABLE *subject_table,
                                      String *binlog_create_trigger_stmt) {
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
 
   /*
     Fill character set information:
@@ -198,19 +198,19 @@ Trigger *Trigger::create_from_parser(THD *thd, TABLE *subject_table,
   const CHARSET_INFO *default_db_cl = nullptr;
 
   if (get_default_db_collation(thd, subject_table->s->db.str, &default_db_cl)) {
-    assert(thd->is_error() || thd->killed);
+    assert(thd.is_error() || thd.killed);
     return nullptr;
   }
 
-  default_db_cl = default_db_cl ? default_db_cl : thd->collation();
+  default_db_cl = default_db_cl ? default_db_cl : thd.collation();
 
   if (lex_string_strmake(&subject_table->mem_root, &client_cs_name,
-                         thd->charset()->csname,
-                         strlen(thd->charset()->csname)) ||
+                         thd.charset()->csname,
+                         strlen(thd.charset()->csname)) ||
       lex_string_strmake(
           &subject_table->mem_root, &connection_cl_name,
-          thd->variables.collation_connection->m_coll_name,
-          strlen(thd->variables.collation_connection->m_coll_name)) ||
+          thd.variables.collation_connection->m_coll_name,
+          strlen(thd.variables.collation_connection->m_coll_name)) ||
       lex_string_strmake(&subject_table->mem_root, &db_cl_name,
                          default_db_cl->m_coll_name,
                          strlen(default_db_cl->m_coll_name)))
@@ -254,10 +254,10 @@ Trigger *Trigger::create_from_parser(THD *thd, TABLE *subject_table,
   // Create a new Trigger instance.
 
   const my_timeval created_timestamp_not_set = {0, 0};
-  Trigger *t = new (&subject_table->mem_root) Trigger(
+  auto *t = new (&subject_table->mem_root) Trigger(
       trigger_name, &subject_table->mem_root, subject_table->s->db,
       subject_table->s->table_name, definition, definition_utf8,
-      thd->variables.sql_mode, definer_user, definer_host, client_cs_name,
+      thd.variables.sql_mode, definer_user, definer_host, client_cs_name,
       connection_cl_name, db_cl_name, lex->sphead->m_trg_chistics.event,
       lex->sphead->m_trg_chistics.action_time,
       0,  // Unspecified action order. Actual value of action order
@@ -385,19 +385,18 @@ Trigger::~Trigger() { sp_head::destroy(m_sp); }
     @retval false  Success
 */
 
-bool Trigger::execute(THD *thd) {
+bool Trigger::execute(THD &thd) {
   if (has_parse_error()) return true;
 
   bool err_status;
   Sub_statement_state statement_state;
   Query_block *save_current_query_block;
 
-  thd->reset_sub_statement_state(&statement_state, SUB_STMT_TRIGGER);
+  thd.reset_sub_statement_state(&statement_state, SUB_STMT_TRIGGER);
 
-  Secondary_engine_optimization saved_state =
-      thd->secondary_engine_optimization();
+  const auto saved_state = thd.secondary_engine_optimization();
 
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_TENTATIVELY);
 
   /*
@@ -405,21 +404,21 @@ bool Trigger::execute(THD *thd) {
     restore it after return from one. This way error is set
     in case of failure during trigger execution.
   */
-  save_current_query_block = thd->lex->current_query_block();
-  thd->lex->set_current_query_block(nullptr);
+  save_current_query_block = thd.lex->current_query_block();
+  thd.lex->set_current_query_block(nullptr);
   err_status = m_sp->execute_trigger(thd, m_db_name, m_subject_table_name,
                                      &m_subject_table_grant);
-  thd->lex->set_current_query_block(save_current_query_block);
+  thd.lex->set_current_query_block(save_current_query_block);
 
-  thd->restore_sub_statement_state(&statement_state);
+  thd.restore_sub_statement_state(&statement_state);
 
-  thd->set_secondary_engine_optimization(saved_state);
+  thd.set_secondary_engine_optimization(saved_state);
 
   return err_status;
 }
 
 bool Trigger::create_full_trigger_definition(
-    const THD *thd, String *full_trg_definition) const {
+    const THD &thd, String *full_trg_definition) const {
   bool ret = full_trg_definition->append(STRING_WITH_LEN("CREATE "));
   append_definer(thd, full_trg_definition, get_definer_user(),
                  get_definer_host());
@@ -453,9 +452,9 @@ bool Trigger::create_full_trigger_definition(
   still return true in this case).
 */
 
-bool Trigger::parse(THD *thd, bool is_upgrade) {
-  const sql_mode_t sql_mode_saved = thd->variables.sql_mode;
-  thd->variables.sql_mode = m_sql_mode;
+bool Trigger::parse(THD &thd, bool is_upgrade) {
+  const auto sql_mode_saved = thd.variables.sql_mode;
+  thd.variables.sql_mode = m_sql_mode;
 
   Parser_state parser_state;
   String full_trigger_definition;
@@ -464,11 +463,11 @@ bool Trigger::parse(THD *thd, bool is_upgrade) {
   if (is_upgrade) {
     if (full_trigger_definition.append(get_definition().str,
                                        get_definition().length)) {
-      thd->variables.sql_mode = sql_mode_saved;
+      thd.variables.sql_mode = sql_mode_saved;
       return true;
     }
   } else if (create_full_trigger_definition(thd, &full_trigger_definition)) {
-    thd->variables.sql_mode = sql_mode_saved;
+    thd.variables.sql_mode = sql_mode_saved;
     return true;
   }
 
@@ -483,43 +482,42 @@ bool Trigger::parse(THD *thd, bool is_upgrade) {
 
   if (parser_state.init(thd, m_full_trigger_definition.str,
                         m_full_trigger_definition.length)) {
-    thd->variables.sql_mode = sql_mode_saved;
+    thd.variables.sql_mode = sql_mode_saved;
     return true;
   }
 
-  LEX *lex_saved = thd->lex;
+  auto *lex_saved = thd.lex;
 
   LEX lex;
-  thd->lex = &lex;
+  thd.lex = &lex;
   lex_start(thd);
 
-  const LEX_CSTRING current_db_name_saved = thd->db();
-  thd->reset_db(m_db_name);
+  const auto current_db_name_saved = thd.db();
+  thd.reset_db(m_db_name);
 
   Deprecated_trigger_syntax_handler error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
 
-  sp_rcontext *sp_runtime_ctx_saved = thd->sp_runtime_ctx;
-  thd->sp_runtime_ctx = nullptr;
+  auto *sp_runtime_ctx_saved = thd.sp_runtime_ctx;
+  thd.sp_runtime_ctx = nullptr;
 
-  sql_digest_state *digest_saved = thd->m_digest;
-  PSI_statement_locker *statement_locker_saved = thd->m_statement_psi;
-  thd->m_digest = nullptr;
-  thd->m_statement_psi = nullptr;
+  auto *digest_saved = thd.m_digest;
+  auto *statement_locker_saved = thd.m_statement_psi;
+  thd.m_digest = nullptr;
+  thd.m_statement_psi = nullptr;
 
-  Trigger_creation_ctx *creation_ctx = Trigger_creation_ctx::create(
+  auto *creation_ctx = Trigger_creation_ctx::create(
       thd, m_db_name, m_subject_table_name, m_client_cs_name,
       m_connection_cl_name, m_db_cl_name);
   bool parse_error = false;
-  if (creation_ctx != nullptr)
-    parse_error = parse_sql(thd, &parser_state, creation_ctx);
+  if (creation_ctx != nullptr) parse_error = parse_sql(thd, &parser_state, creation_ctx);
 
-  thd->m_digest = digest_saved;
-  thd->m_statement_psi = statement_locker_saved;
-  thd->sp_runtime_ctx = sp_runtime_ctx_saved;
-  thd->variables.sql_mode = sql_mode_saved;
+  thd.m_digest = digest_saved;
+  thd.m_statement_psi = statement_locker_saved;
+  thd.sp_runtime_ctx = sp_runtime_ctx_saved;
+  thd.variables.sql_mode = sql_mode_saved;
 
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   bool fatal_error = false;
   if (creation_ctx == nullptr) {
@@ -629,8 +627,8 @@ bool Trigger::parse(THD *thd, bool is_upgrade) {
 
 cleanup:
   lex_end(&lex);
-  thd->reset_db(current_db_name_saved);
-  thd->lex = lex_saved;
+  thd.reset_db(current_db_name_saved);
+  thd.lex = lex_saved;
 
   return fatal_error;
 }
@@ -644,12 +642,12 @@ cleanup:
   @param [in]     table_list        Table_ref for the table
 */
 
-void Trigger::add_tables_and_routines(THD *thd,
+void Trigger::add_tables_and_routines(THD &thd,
                                       Query_tables_list *prelocking_ctx,
                                       Table_ref *table_list) {
   if (has_parse_error()) return;
 
-  if (sp_add_used_routine(prelocking_ctx, thd->stmt_arena,
+  if (sp_add_used_routine(prelocking_ctx, thd.stmt_arena,
                           Sroutine_hash_entry::TRIGGER, m_sp->m_db.str,
                           m_sp->m_db.length, m_sp->m_name.str,
                           m_sp->m_name.length,
@@ -687,7 +685,7 @@ void Trigger::add_tables_and_routines(THD *thd,
   @param [in]  thd        Thread handle.
 */
 
-void Trigger::print_upgrade_warning(THD *thd) {
+void Trigger::print_upgrade_warning(THD &thd) {
   if (!is_created_timestamp_null()) return;
 
   push_warning_printf(

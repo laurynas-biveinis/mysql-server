@@ -1596,16 +1596,16 @@ struct SP_TABLE {
 
   @param thd  Thread context.
 */
-static void reset_start_time_for_sp(THD *thd) {
-  if (thd->in_sub_stmt) return;
+static void reset_start_time_for_sp(THD &thd) {
+  if (thd.in_sub_stmt) return;
 
   /*
     First investigate if there is a cached time stamp
   */
-  if (thd->user_time.tv_sec || thd->user_time.tv_usec)
-    thd->start_time = thd->user_time;
+  if (thd.user_time.tv_sec || thd.user_time.tv_usec)
+    thd.start_time = thd.user_time;
   else
-    my_micro_time_to_timeval(my_micro_time(), &thd->start_time);
+    my_micro_time_to_timeval(my_micro_time(), &thd.start_time);
 }
 
 /**
@@ -1675,11 +1675,11 @@ sp_name::sp_name(const Sroutine_hash_entry *rt, char *qname_buff) {
 /**
   Init the qualified name from the db and name.
 */
-void sp_name::init_qname(THD *thd) {
+void sp_name::init_qname(THD &thd) {
   const uint dot = !!m_db.length;
   /* m_qname format: [database + dot] + name + '\0' */
   m_qname.length = m_db.length + dot + m_name.length;
-  if (!(m_qname.str = (char *)thd->alloc(m_qname.length + 1))) return;
+  if (!(m_qname.str = (char *)thd.alloc(m_qname.length + 1))) return;
   sprintf(m_qname.str, "%.*s%.*s%.*s", (int)m_db.length,
           (m_db.length ? m_db.str : ""), dot, ".", (int)m_name.length,
           m_name.str);
@@ -1750,7 +1750,7 @@ sp_head::sp_head(MEM_ROOT &&mem_root, enum_sp_type type)
   m_trg_chistics.anchor_trigger_name = NULL_CSTR;
 }
 
-void sp_head::init_sp_name(THD *thd, sp_name *spname) {
+void sp_head::init_sp_name(THD &thd, sp_name *spname) {
   /* Must be initialized in the parser. */
 
   assert(spname && spname->m_db.str && spname->m_db.length);
@@ -1758,29 +1758,29 @@ void sp_head::init_sp_name(THD *thd, sp_name *spname) {
   /* We have to copy strings to get them into the right memroot. */
 
   m_db.length = spname->m_db.length;
-  m_db.str = strmake_root(thd->mem_root, spname->m_db.str, spname->m_db.length);
+  m_db.str = strmake_root(thd.mem_root, spname->m_db.str, spname->m_db.length);
 
   m_name.length = spname->m_name.length;
   m_name.str =
-      strmake_root(thd->mem_root, spname->m_name.str, spname->m_name.length);
+      strmake_root(thd.mem_root, spname->m_name.str, spname->m_name.length);
 
   m_explicit_name = spname->m_explicit_name;
 
   if (spname->m_qname.length == 0) spname->init_qname(thd);
 
   m_qname.length = spname->m_qname.length;
-  m_qname.str = (char *)memdup_root(thd->mem_root, spname->m_qname.str,
+  m_qname.str = (char *)memdup_root(thd.mem_root, spname->m_qname.str,
                                     spname->m_qname.length + 1);
 }
 
-void sp_head::set_body_start(THD *thd, const char *begin_ptr) {
+void sp_head::set_body_start(THD &thd, const char *begin_ptr) {
   m_parser_data.set_body_start_ptr(begin_ptr);
 
-  thd->m_parser_state->m_lip.body_utf8_start(thd, begin_ptr);
+  thd.m_parser_state->m_lip.body_utf8_start(thd, begin_ptr);
 }
 
-void sp_head::set_body_end(THD *thd) {
-  Lex_input_stream *lip = &thd->m_parser_state->m_lip; /* shortcut */
+void sp_head::set_body_end(THD &thd) {
+  auto *const lip = &thd.m_parser_state->m_lip; /* shortcut */
 
   const char *end_ptr = is_sql() ? lip->get_cpp_ptr() : code.str + code.length;
 
@@ -1792,25 +1792,25 @@ void sp_head::set_body_end(THD *thd) {
 
     if (p_start && p_end) {
       m_params.length = p_end - p_start;
-      m_params.str = thd->strmake(p_start, m_params.length);
+      m_params.str = thd.strmake(p_start, m_params.length);
     }
   }
 
   /* Remember end pointer for further dumping of whole statement. */
 
-  thd->lex->stmt_definition_end = end_ptr;
+  thd.lex->stmt_definition_end = end_ptr;
 
   /* Make the string of body (in the original character set). */
 
   LEX_STRING body;
   if (is_sql()) {
     body.length = end_ptr - m_parser_data.get_body_start_ptr();
-    body.str = thd->strmake(m_parser_data.get_body_start_ptr(), body.length);
-    trim_whitespace(thd->charset(), &body);
+    body.str = thd.strmake(m_parser_data.get_body_start_ptr(), body.length);
+    trim_whitespace(thd.charset(), &body);
   } else {
     // For external languages, we only support utf8mb4
-    thd->convert_string(&body, &my_charset_utf8mb4_general_ci, code.str,
-                        code.length, thd->charset());
+    thd.convert_string(&body, &my_charset_utf8mb4_general_ci, code.str,
+                       code.length, thd.charset());
   }
   m_body = to_lex_cstring(body);
 
@@ -1819,24 +1819,22 @@ void sp_head::set_body_end(THD *thd) {
   if (is_sql()) {
     lip->body_utf8_append(end_ptr);
     body_utf8.length = lip->get_body_utf8_length();
-    body_utf8.str = thd->strmake(lip->get_body_utf8_str(), body_utf8.length);
-    trim_whitespace(thd->charset(), &body_utf8);
+    body_utf8.str = thd.strmake(lip->get_body_utf8_str(), body_utf8.length);
+    trim_whitespace(thd.charset(), &body_utf8);
   } else {
-    thd->convert_string(&body_utf8, &my_charset_utf8mb3_general_ci, body.str,
-                        body.length, &my_charset_utf8mb4_general_ci);
+    thd.convert_string(&body_utf8, &my_charset_utf8mb3_general_ci, body.str,
+                       body.length, &my_charset_utf8mb4_general_ci);
   }
   m_body_utf8 = to_lex_cstring(body_utf8);
 }
 
-bool sp_head::setup_trigger_fields(THD *thd, Table_trigger_field_support *tfs,
+bool sp_head::setup_trigger_fields(THD &thd, Table_trigger_field_support *tfs,
                                    GRANT_INFO *subject_table_grant,
                                    bool need_fix_fields) {
-  for (SQL_I_List<Item_trigger_field> *trig_field_list =
-           m_list_of_trig_fields_item_lists.first;
+  for (auto *trig_field_list = m_list_of_trig_fields_item_lists.first;
        trig_field_list;
        trig_field_list = trig_field_list->first->next_trig_field_list) {
-    for (Item_trigger_field *f = trig_field_list->first; f;
-         f = f->next_trg_field) {
+    for (auto *f = trig_field_list->first; f; f = f->next_trg_field) {
       f->setup_field(tfs, subject_table_grant);
 
       if (!need_fix_fields || f->fixed) continue;
@@ -1921,11 +1919,11 @@ sp_head::~sp_head() {
     string parsing and execution will be stopped anyway.
   */
   while ((lex = m_parser_data.pop_lex())) {
-    THD *thd = lex->thd;
-    thd->lex->sphead = nullptr;
-    lex_end(thd->lex);
-    delete thd->lex;
-    thd->lex = lex;
+    auto &thd = *lex->thd;
+    thd.lex->sphead = nullptr;
+    lex_end(thd.lex);
+    delete thd.lex;
+    thd.lex = lex;
   }
 
   sp_head::destroy(m_next_cached_sp);
@@ -1938,7 +1936,7 @@ sp_head::~sp_head() {
   this->m_language_stored_program = nullptr;
 }
 
-Field *sp_head::create_result_field(THD *thd, size_t field_max_length,
+Field *sp_head::create_result_field(THD &thd, size_t field_max_length,
                                     const char *field_name_or_null,
                                     TABLE *table) const {
   assert(!m_return_field_def.is_array);
@@ -1952,13 +1950,13 @@ Field *sp_head::create_result_field(THD *thd, size_t field_max_length,
     // sp_head could have a different lifespan than the Field, so we copy the
     // name to the same MEM_ROOT as the Field to ensure that it stays alive as
     // long as the Field itself.
-    field_name = thd->strmake(m_name.str, m_name.length);
+    field_name = thd.strmake(m_name.str, m_name.length);
     if (field_name == nullptr) return nullptr;
   }
 
   // Add 1 for null byte.
   table->record[0] =
-      thd->mem_root->ArrayAlloc<uchar>(m_return_field_def.pack_length() + 1);
+      thd.mem_root->ArrayAlloc<uchar>(m_return_field_def.pack_length() + 1);
   if (table->record[0] == nullptr) return nullptr;
 
   assert(m_return_field_def.auto_flags == Field::NONE);
@@ -1979,13 +1977,13 @@ Field *sp_head::create_result_field(THD *thd, size_t field_max_length,
   return field;
 }
 
-void sp_head::returns_type(THD *thd, String *result) const {
+void sp_head::returns_type(THD &thd, String *result) const {
   assert(!m_return_field_def.is_array);
   assert(m_return_field_def.auto_flags == Field::NONE);
 
   TABLE table;
   TABLE_SHARE share;
-  table.in_use = thd;
+  table.in_use = &thd;
   table.s = &share;
 
   Field *field = make_field(m_return_field_def, &share, m_name.str,
@@ -2006,12 +2004,12 @@ void sp_head::returns_type(THD *thd, String *result) const {
   ::destroy_at(field);
 }
 
-bool sp_head::execute(THD *thd, bool merge_da_on_success) {
+bool sp_head::execute(THD &thd, bool merge_da_on_success) {
   char saved_cur_db_name_buf[NAME_LEN + 1];
   LEX_STRING saved_cur_db_name = {saved_cur_db_name_buf,
                                   sizeof(saved_cur_db_name_buf)};
-  bool cur_db_changed = false;
-  bool err_status = false;
+  auto cur_db_changed = false;
+  auto err_status = false;
   uint ip = 0;
   sql_mode_t save_sql_mode;
   Query_arena *old_arena;
@@ -2026,12 +2024,12 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
   Item_change_list old_change_list;
   String old_packet;
   Object_creation_ctx *saved_creation_ctx;
-  Diagnostics_area *caller_da = thd->get_stmt_da();
+  auto *const caller_da = thd.get_stmt_da();
   Diagnostics_area sp_da(false);
 
-  assert(thd->secondary_engine_optimization() !=
+  assert(thd.secondary_engine_optimization() !=
          Secondary_engine_optimization::SECONDARY);
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_ONLY);
   /*
     Just reporting a stack overrun error
@@ -2101,11 +2099,11 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     goto done;
   }
 
-  thd->is_slave_error = false;
-  old_arena = thd->stmt_arena;
+  thd.is_slave_error = false;
+  old_arena = thd.stmt_arena;
 
   /* Push a new Diagnostics Area. */
-  thd->push_diagnostics_area(&sp_da);
+  thd.push_diagnostics_area(&sp_da);
 
   /*
     Switch query context. This has to be done early as this is sometimes
@@ -2117,9 +2115,9 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     We have to save/restore this info when we are changing call level to
     be able properly do close_thread_tables() in instructions.
   */
-  old_query_id = thd->query_id;
-  save_sql_mode = thd->variables.sql_mode;
-  thd->variables.sql_mode = m_sql_mode;
+  old_query_id = thd.query_id;
+  save_sql_mode = thd.variables.sql_mode;
+  thd.variables.sql_mode = m_sql_mode;
   /**
     When inside a substatement (a stored function or trigger
     statement), clear the metadata observer in THD, if any.
@@ -2138,46 +2136,46 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     of substatements (Bug#12257, Bug#27011, Bug#32868, Bug#33000),
     but it's not implemented yet.
   */
-  thd->push_reprepare_observer(nullptr);
+  thd.push_reprepare_observer(nullptr);
 
   /*
-    It is also more efficient to save/restore current thd->lex once when
+    It is also more efficient to save/restore current thd.lex once when
     do it in each instruction
   */
-  old_lex = thd->lex;
+  old_lex = thd.lex;
   /*
     Save Item tree change list to avoid rollback something
     too early in the calling query.
   */
-  thd->change_list.move_elements_to(&old_change_list);
+  thd.change_list.move_elements_to(&old_change_list);
 
-  if (thd->is_classic_protocol()) {
+  if (thd.is_classic_protocol()) {
     /*
-      Cursors will use thd->packet, so they may corrupt data which was
+      Cursors will use thd.packet, so they may corrupt data which was
       prepared for sending by upper level. OTOH cursors in the same routine
       can share this buffer safely so let use use routine-local packet
       instead of having own packet buffer for each cursor.
 
-      It is probably safe to use same thd->convert_buff everywhere.
+      It is probably safe to use same thd.convert_buff everywhere.
     */
-    old_packet.swap(*thd->get_protocol_classic()->get_output_packet());
+    old_packet.swap(*thd.get_protocol_classic()->get_output_packet());
   }
 
   /*
     Switch to per-instruction arena here. We can do it since we cleanup
     arena after every instruction.
   */
-  thd->swap_query_arena(execute_arena, &backup_arena);
+  thd.swap_query_arena(execute_arena, &backup_arena);
 
   /*
     Save callers arena in order to store instruction results and out
     parameters in it later during sp_eval_func_item()
   */
-  thd->sp_runtime_ctx->callers_arena = &backup_arena;
+  thd.sp_runtime_ctx->callers_arena = &backup_arena;
 
 #if defined(ENABLED_PROFILING)
   /* Discard the initial part of executing routines. */
-  thd->profiling->discard_current_query();
+  thd.profiling->discard_current_query();
 #endif
   do {
     sp_instr *i;
@@ -2188,15 +2186,15 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
      Profiling only records information for segments of code that set the
      source of the query, and almost all kinds of instructions in s-p do not.
     */
-    thd->profiling->finish_current_query();
-    thd->profiling->start_new_query("continuing inside routine");
+    thd.profiling->finish_current_query();
+    thd.profiling->start_new_query("continuing inside routine");
 #endif
 
     /* get_instr returns NULL when we're done. */
     i = get_instr(ip);
     if (i == nullptr) {
 #if defined(ENABLED_PROFILING)
-      thd->profiling->discard_current_query();
+      thd.profiling->discard_current_query();
 #endif
       break;
     }
@@ -2211,35 +2209,35 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     reset_start_time_for_sp(thd);
 
     /*
-      We have to set thd->stmt_arena before executing the instruction
+      We have to set thd.stmt_arena before executing the instruction
       to store in the instruction item list all new items, created
       during the first execution (for example expanding of '*' or the
       items made during other permanent subquery transformations).
     */
-    thd->stmt_arena = &i->m_arena;
+    thd.stmt_arena = &i->m_arena;
 
     /*
       Will write this SP statement into binlog separately.
       TODO: consider changing the condition to "not inside event union".
     */
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES)
-      thd->user_var_events_alloc = thd->mem_root;
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES)
+      thd.user_var_events_alloc = thd.mem_root;
 
     sql_digest_state digest_state;
-    sql_digest_state *parent_digest = thd->m_digest;
-    thd->m_digest = &digest_state;
+    auto *const parent_digest = thd.m_digest;
+    thd.m_digest = &digest_state;
 
     mysql_thread_set_secondary_engine(false);
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
     PSI_statement_locker_state psi_state;
-    PSI_statement_info *psi_info = i->get_psi_info();
+    auto *const psi_info = i->get_psi_info();
     PSI_statement_locker *parent_locker;
 
-    parent_locker = thd->m_statement_psi;
-    thd->m_statement_psi = MYSQL_START_STATEMENT(
-        &psi_state, psi_info->m_key, thd->db().str, thd->db().length,
-        thd->charset(), this->m_sp_share);
+    parent_locker = thd.m_statement_psi;
+    thd.m_statement_psi = MYSQL_START_STATEMENT(
+        &psi_state, psi_info->m_key, thd.db().str, thd.db().length,
+        thd.charset(), this->m_sp_share);
 #endif
 
     /*
@@ -2247,30 +2245,30 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
       likely to change in the future, so we'll do it right from the
       start.
     */
-    if (thd->rewritten_query().length()) thd->reset_rewritten_query();
+    if (thd.rewritten_query().length()) thd.reset_rewritten_query();
 
     err_status = i->execute(thd, &ip);
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
-    MYSQL_END_STATEMENT(thd->m_statement_psi, thd->get_stmt_da());
-    thd->m_statement_psi = parent_locker;
+    MYSQL_END_STATEMENT(thd.m_statement_psi, thd.get_stmt_da());
+    thd.m_statement_psi = parent_locker;
 #endif
 
-    thd->m_digest = parent_digest;
+    thd.m_digest = parent_digest;
 
     cleanup_items(i->m_arena.item_list());
 
     /*
-      If we've set thd->user_var_events_alloc to mem_root of this SP
+      If we've set thd.user_var_events_alloc to mem_root of this SP
       statement, clean all the events allocated in it.
     */
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES) {
-      thd->user_var_events.clear();
-      thd->user_var_events_alloc = nullptr;  // DEBUG
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES) {
+      thd.user_var_events.clear();
+      thd.user_var_events_alloc = nullptr;  // DEBUG
     }
 
     // Free items created when executing the instruction, etc.
-    thd->cleanup_after_query();
+    thd.cleanup_after_query();
 
     // Release memory allocated during execution of the instruction
     execute_mem_root.ClearForReuse();
@@ -2282,10 +2280,10 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     */
 #ifdef HAVE_PSI_ERROR_INTERFACE
     uint error_num = 0;
-    if (thd->is_error()) error_num = thd->get_stmt_da()->mysql_errno();
+    if (thd.is_error()) error_num = thd.get_stmt_da()->mysql_errno();
 #endif
-    if (!thd->is_fatal_error() && !thd->killed &&
-        thd->sp_runtime_ctx->handle_sql_condition(thd, &ip, i)) {
+    if (!thd.is_fatal_error() && !thd.killed &&
+        thd.sp_runtime_ctx->handle_sql_condition(thd, &ip, i)) {
       err_status = false;
 #ifdef HAVE_PSI_ERROR_INTERFACE
       if (error_num) MYSQL_LOG_ERROR(error_num, PSI_ERROR_OPERATION_HANDLED);
@@ -2293,36 +2291,36 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     }
 
     /* Reset sp_rcontext::end_partial_result_set flag. */
-    thd->sp_runtime_ctx->end_partial_result_set = false;
+    thd.sp_runtime_ctx->end_partial_result_set = false;
 
-  } while (!err_status && !thd->killed && !thd->is_fatal_error());
+  } while (!err_status && !thd.killed && !thd.is_fatal_error());
 
 #if defined(ENABLED_PROFILING)
-  thd->profiling->finish_current_query();
-  thd->profiling->start_new_query("tail end of routine");
+  thd.profiling->finish_current_query();
+  thd.profiling->start_new_query("tail end of routine");
 #endif
 
   // Restore query context.
   m_creation_ctx->restore_env(thd, saved_creation_ctx);
 
   // Restore arena.
-  thd->swap_query_arena(backup_arena, &execute_arena);
+  thd.swap_query_arena(backup_arena, &execute_arena);
 
   // Delete all cursors allocated during execution
-  thd->sp_runtime_ctx->pop_all_cursors();
+  thd.sp_runtime_ctx->pop_all_cursors();
 
-  if (thd->is_classic_protocol()) /* Restore all saved */
-    old_packet.swap(*thd->get_protocol_classic()->get_output_packet());
-  assert(thd->change_list.is_empty());
-  old_change_list.move_elements_to(&thd->change_list);
-  thd->lex = old_lex;
-  thd->set_query_id(old_query_id);
-  thd->variables.sql_mode = save_sql_mode;
-  thd->pop_reprepare_observer();
+  if (thd.is_classic_protocol()) /* Restore all saved */
+    old_packet.swap(*thd.get_protocol_classic()->get_output_packet());
+  assert(thd.change_list.is_empty());
+  old_change_list.move_elements_to(&thd.change_list);
+  thd.lex = old_lex;
+  thd.set_query_id(old_query_id);
+  thd.variables.sql_mode = save_sql_mode;
+  thd.pop_reprepare_observer();
 
-  thd->stmt_arena = old_arena;
+  thd.stmt_arena = old_arena;
 
-  if (err_status && thd->is_error() && !caller_da->is_error()) {
+  if (err_status && thd.is_error() && !caller_da->is_error()) {
     /*
       If the SP ended with an exception, transfer the exception condition
       information to the Diagnostics Area of the caller.
@@ -2334,9 +2332,9 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
       executing a trigger after the update has failed. In this case,
       keep the exception condition from the caller_da and don't transfer.
     */
-    caller_da->set_error_status(thd->get_stmt_da()->mysql_errno(),
-                                thd->get_stmt_da()->message_text(),
-                                thd->get_stmt_da()->returned_sqlstate());
+    caller_da->set_error_status(thd.get_stmt_da()->mysql_errno(),
+                                thd.get_stmt_da()->message_text(),
+                                thd.get_stmt_da()->returned_sqlstate());
   }
 
   /*
@@ -2360,41 +2358,41 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
       We don't use push_warning() here as to avoid invocation of
       condition handlers or escalation of warnings to errors.
     */
-    if (!err_status && thd->get_stmt_da() != &sp_da) {
+    if (!err_status && thd.get_stmt_da() != &sp_da) {
       /*
         If we are RETURNing directly from a handler and the handler has
         executed successfully, only transfer the conditions that were
         raised during handler execution. Conditions that were present
         when the handler was activated, are considered handled.
       */
-      caller_da->copy_new_sql_conditions(thd, thd->get_stmt_da());
-    } else  // err_status || thd->get_stmt_da() == sp_da
+      caller_da->copy_new_sql_conditions(thd, thd.get_stmt_da());
+    } else  // err_status || thd.get_stmt_da() == sp_da
     {
       /*
         If we ended with an exception, or the SP exited without any handler
         active, transfer all conditions to the Diagnostics Area of the caller.
       */
-      caller_da->copy_sql_conditions_from_da(thd, thd->get_stmt_da());
+      caller_da->copy_sql_conditions_from_da(thd, thd.get_stmt_da());
     }
   }
 
   // Restore the caller's original Diagnostics Area.
-  while (thd->get_stmt_da() != &sp_da) thd->pop_diagnostics_area();
-  thd->pop_diagnostics_area();
-  assert(thd->get_stmt_da() == caller_da);
+  while (thd.get_stmt_da() != &sp_da) thd.pop_diagnostics_area();
+  thd.pop_diagnostics_area();
+  assert(thd.get_stmt_da() == caller_da);
 
 done:
   DBUG_PRINT(
       "info",
       ("err_status: %d  killed: %d  is_slave_error: %d  report_error: %d",
-       err_status, thd->killed.load(), thd->is_slave_error, thd->is_error()));
+       err_status, thd.killed.load(), thd.is_slave_error, thd.is_error()));
 
-  if (thd->killed) err_status = true;
+  if (thd.killed) err_status = true;
   /*
     If the DB has changed, the pointer has changed too, but the
-    original thd->db will then have been freed
+    original thd.db will then have been freed
   */
-  if (cur_db_changed && thd->killed != THD::KILL_CONNECTION) {
+  if (cur_db_changed && thd.killed != THD::KILL_CONNECTION) {
     /*
       Force switching back to the saved current database, because it may be
       NULL. In this case, mysql_change_db() would generate an error.
@@ -2427,32 +2425,32 @@ done:
   m_first_instance->m_first_free_instance = this;
 
   // CALL statement or similar can only be executed in primary engine:
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_ONLY);
 
   return err_status;
 }
 
-bool sp_head::execute_external_routine_core(THD *thd) {
-  bool err_status = false;
+bool sp_head::execute_external_routine_core(THD &thd) {
+  auto err_status = false;
 
   my_service<SERVICE_TYPE(external_program_execution)> service(
       "external_program_execution", srv_registry);
 
   if ((err_status = init_external_routine(&service))) return err_status;
 
-  Diagnostics_area *caller_da = thd->get_stmt_da();
+  auto *const caller_da = thd.get_stmt_da();
   Diagnostics_area sp_da(false);
-  thd->push_diagnostics_area(&sp_da);
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd.push_diagnostics_area(&sp_da);
+  thd.get_stmt_da()->reset_condition_info(thd);
 
   err_status = service->execute(m_language_stored_program, nullptr);
 
   // Transfer error conditions if any to the callers's diagnostics area
-  if (err_status && thd->is_error() && !caller_da->is_error()) {
-    caller_da->set_error_status(thd->get_stmt_da()->mysql_errno(),
-                                thd->get_stmt_da()->message_text(),
-                                thd->get_stmt_da()->returned_sqlstate());
+  if (err_status && thd.is_error() && !caller_da->is_error()) {
+    caller_da->set_error_status(thd.get_stmt_da()->mysql_errno(),
+                                thd.get_stmt_da()->message_text(),
+                                thd.get_stmt_da()->returned_sqlstate());
   }
 
   /*
@@ -2461,16 +2459,16 @@ bool sp_head::execute_external_routine_core(THD *thd) {
     false" and error state is set in DA. Warnings are not listed in this case,
     so warnings are not copied to the caller DA.
   */
-  if (err_status || !thd->is_error()) {
-    caller_da->copy_sql_conditions_from_da(thd, thd->get_stmt_da());
+  if (err_status || !thd.is_error()) {
+    caller_da->copy_sql_conditions_from_da(thd, thd.get_stmt_da());
   }
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   return err_status;
 }
 
-bool sp_head::execute_external_routine(THD *thd) {
-  bool err_status = false;
+bool sp_head::execute_external_routine(THD &thd) {
+  auto err_status = false;
 
   /*
     Just reporting a stack overrun error
@@ -2511,7 +2509,7 @@ bool sp_head::execute_external_routine(THD *thd) {
   char saved_cur_db_name_buf[NAME_LEN + 1];
   LEX_STRING saved_cur_db_name = {saved_cur_db_name_buf,
                                   sizeof(saved_cur_db_name_buf)};
-  bool cur_db_changed = false;
+  auto cur_db_changed = false;
   if (m_db.length && (err_status = mysql_opt_change_db(
                           thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
                           &cur_db_changed))) {
@@ -2544,32 +2542,32 @@ bool sp_head::execute_external_routine(THD *thd) {
     Use context used at routine creation time. Context sets client charset,
     connection charset, database charset and collation.
   */
-  Object_creation_ctx *saved_creation_ctx = m_creation_ctx->set_n_backup(thd);
+  auto *const saved_creation_ctx = m_creation_ctx->set_n_backup(thd);
 
   // For each SQL statements, new unique query id is used. So save query id to
   // restore query id of a routine.
-  query_id_t old_query_id = thd->query_id;
+  const auto old_query_id = thd.query_id;
 
   // Use sql_mode used at routine creation time.
-  sql_mode_t saved_sql_mode = thd->variables.sql_mode;
-  thd->variables.sql_mode = m_sql_mode;
+  const auto saved_sql_mode = thd.variables.sql_mode;
+  thd.variables.sql_mode = m_sql_mode;
 
   /*
     Reset the metadata observer in THD. Remember the value of the observer
     here, to be able to restore.
   */
-  thd->push_reprepare_observer(nullptr);
+  thd.push_reprepare_observer(nullptr);
 
   err_status = execute_external_routine_core(thd);
 
   // Restore the metadata observer.
-  thd->pop_reprepare_observer();
+  thd.pop_reprepare_observer();
 
   // Restore sql_mode.
-  thd->variables.sql_mode = saved_sql_mode;
+  thd.variables.sql_mode = saved_sql_mode;
 
   // Restore query id.
-  thd->set_query_id(old_query_id);
+  thd.set_query_id(old_query_id);
 
   // Restore context.
   m_creation_ctx->restore_env(thd, saved_creation_ctx);
@@ -2596,20 +2594,20 @@ bool sp_head::execute_external_routine(THD *thd) {
               m_recursion_level + 1));
   m_first_instance->m_first_free_instance = this;
 
-  if (!err_status && thd->killed) err_status = true;
+  if (!err_status && thd.killed) err_status = true;
 
-  if (cur_db_changed && thd->killed != THD::KILL_CONNECTION) {
+  if (cur_db_changed && thd.killed != THD::KILL_CONNECTION) {
     err_status |= mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true);
   }
 
   return err_status;
 }
 
-bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
+bool sp_head::execute_trigger(THD &thd, const LEX_CSTRING &db_name,
                               const LEX_CSTRING &table_name,
                               GRANT_INFO *grant_info) {
-  sp_rcontext *parent_sp_runtime_ctx = thd->sp_runtime_ctx;
-  bool err_status = false;
+  auto *const parent_sp_runtime_ctx = thd.sp_runtime_ctx;
+  auto err_status = false;
   /*
     Prepare arena and memroot for objects which lifetime is whole
     duration of trigger call (sp_rcontext, it's tables and items,
@@ -2659,8 +2657,8 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
     get_privilege_desc(priv_desc, sizeof(priv_desc), TRIGGER_ACL);
 
     my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), priv_desc,
-             thd->security_context()->priv_user().str,
-             thd->security_context()->host_or_ip().str, table_name.str);
+             thd.security_context()->priv_user().str,
+             thd.security_context()->host_or_ip().str, table_name.str);
 
     m_security_ctx.restore_security_context(thd, save_ctx);
     return true;
@@ -2673,9 +2671,9 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
     security context we will disable tracing.
   */
 
-  thd->swap_query_arena(call_arena, &backup_arena);
+  thd.swap_query_arena(call_arena, &backup_arena);
 
-  sp_rcontext *trigger_runtime_ctx =
+  auto *const trigger_runtime_ctx =
       sp_rcontext::create(thd, m_root_parsing_ctx, nullptr);
 
   if (!trigger_runtime_ctx) {
@@ -2684,7 +2682,7 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
   }
 
   trigger_runtime_ctx->sp = this;
-  thd->sp_runtime_ctx = trigger_runtime_ctx;
+  thd.sp_runtime_ctx = trigger_runtime_ctx;
 
 #ifdef HAVE_PSI_SP_INTERFACE
   PSI_sp_locker_state psi_state;
@@ -2698,15 +2696,15 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
 #endif
 
 err_with_cleanup:
-  thd->swap_query_arena(backup_arena, &call_arena);
+  thd.swap_query_arena(backup_arena, &call_arena);
 
   m_security_ctx.restore_security_context(thd, save_ctx);
 
   if (trigger_runtime_ctx != nullptr) ::destroy_at(trigger_runtime_ctx);
   call_arena.free_items();
-  thd->sp_runtime_ctx = parent_sp_runtime_ctx;
+  thd.sp_runtime_ctx = parent_sp_runtime_ctx;
 
-  if (thd->killed) thd->send_kill_message();
+  if (thd.killed) thd.send_kill_message();
 
   return err_status;
 }
@@ -2745,15 +2743,15 @@ bool sp_head::init_external_routine(
   return false;
 }
 
-bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
+bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
                                Field *return_value_fld) {
   ulonglong binlog_save_options = 0;
-  bool need_binlog_call = false;
+  auto need_binlog_call = false;
   uint arg_no;
-  sp_rcontext *parent_sp_runtime_ctx = thd->sp_runtime_ctx;
+  auto *const parent_sp_runtime_ctx = thd.sp_runtime_ctx;
   char buf[STRING_BUFFER_USUAL_SIZE];
   String binlog_buf(buf, sizeof(buf), &my_charset_bin);
-  bool err_status = false;
+  auto err_status = false;
   /*
     Prepare arena and memroot for objects which lifetime is whole
     duration of function call (sp_rcontext, it's tables and items,
@@ -2773,26 +2771,26 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
   DBUG_PRINT("info", ("function %s", m_name.str));
 
   // Resetting THD::where to its default value
-  thd->where = THD::DEFAULT_WHERE;
+  thd.where = THD::DEFAULT_WHERE;
 
   /*
     Re-validate the argument count to verify the Stored Function definition has
     not changed since preparation.
   */
-  uint params = m_root_parsing_ctx->context_var_count();
+  const auto params = m_root_parsing_ctx->context_var_count();
   if (argcount != params) {
     my_error(ER_SP_WRONG_NO_OF_ARGS, MYF(0), "FUNCTION", m_qname.str, params,
              argcount);
     return true;
   }
 
-  thd->swap_query_arena(call_arena, &backup_arena);
+  thd.swap_query_arena(call_arena, &backup_arena);
 
-  sp_rcontext *func_runtime_ctx =
+  auto *const func_runtime_ctx =
       sp_rcontext::create(thd, m_root_parsing_ctx, return_value_fld);
 
   if (!func_runtime_ctx) {
-    thd->swap_query_arena(backup_arena, &call_arena);
+    thd.swap_query_arena(backup_arena, &call_arena);
     err_status = true;
     goto err_with_cleanup;
   }
@@ -2805,7 +2803,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
     memory which they will allocate during calculation long after
     this function call will be finished (e.g. in Item::cleanup()).
   */
-  thd->swap_query_arena(backup_arena, &call_arena);
+  thd.swap_query_arena(backup_arena, &call_arena);
 
   /*
     Pass arguments.
@@ -2828,8 +2826,8 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
     each substatement be binlogged its way.
   */
   need_binlog_call = mysql_bin_log.is_open() &&
-                     (thd->variables.option_bits & OPTION_BIN_LOG) &&
-                     !thd->is_current_stmt_binlog_format_row();
+                     (thd.variables.option_bits & OPTION_BIN_LOG) &&
+                     !thd.is_current_stmt_binlog_format_row();
 
   /*
     Remember the original arguments for unrolled replication of functions
@@ -2862,7 +2860,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
     binlog_buf.append(')');
   }
 
-  thd->sp_runtime_ctx = func_runtime_ctx;
+  thd.sp_runtime_ctx = func_runtime_ctx;
 
   Security_context *save_security_ctx;
   if (set_security_ctx(thd, &save_security_ctx)) {
@@ -2872,7 +2870,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
 
   if (need_binlog_call) {
     query_id_t q;
-    thd->user_var_events.clear();
+    thd.user_var_events.clear();
     /*
       In case of artificially constructed events for function calls
       we have separate union for each such event and hence can't use
@@ -2887,8 +2885,8 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
     */
     q = atomic_global_query_id;
     mysql_bin_log.start_union_events(thd, q + 1);
-    binlog_save_options = thd->variables.option_bits;
-    thd->variables.option_bits &= ~OPTION_BIN_LOG;
+    binlog_save_options = thd.variables.option_bits;
+    thd.variables.option_bits &= ~OPTION_BIN_LOG;
   }
 
   opt_trace_disable_if_no_stored_proc_func_access(thd, this);
@@ -2901,7 +2899,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
           sp_rcontext and allocate all these objects (and sp_rcontext
           itself) on it directly rather than juggle with arenas.
   */
-  thd->swap_query_arena(call_arena, &backup_arena);
+  thd.swap_query_arena(call_arena, &backup_arena);
 
 #ifdef HAVE_PSI_SP_INTERFACE
   PSI_sp_locker_state psi_state;
@@ -2916,34 +2914,34 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
   MYSQL_END_SP(locker);
 #endif
 
-  thd->swap_query_arena(backup_arena, &call_arena);
+  thd.swap_query_arena(backup_arena, &call_arena);
 
   if (need_binlog_call) {
     mysql_bin_log.stop_union_events(thd);
-    thd->variables.option_bits = binlog_save_options;
-    if (thd->binlog_evt_union.unioned_events) {
-      int errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
-      Query_log_event qinfo(thd, binlog_buf.ptr(), binlog_buf.length(),
-                            thd->binlog_evt_union.unioned_events_trans, false,
+    thd.variables.option_bits = binlog_save_options;
+    if (thd.binlog_evt_union.unioned_events) {
+      const auto errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
+      Query_log_event qinfo(&thd, binlog_buf.ptr(), binlog_buf.length(),
+                            thd.binlog_evt_union.unioned_events_trans, false,
                             false, errcode);
       if (mysql_bin_log.write_event(&qinfo) &&
-          thd->binlog_evt_union.unioned_events_trans) {
+          thd.binlog_evt_union.unioned_events_trans) {
         push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                      "Invoked ROUTINE modified a transactional table but MySQL "
                      "failed to reflect this change in the binary log");
         err_status = true;
       }
-      thd->user_var_events.clear();
+      thd.user_var_events.clear();
       /* Forget those values, in case more function calls are binlogged: */
-      thd->stmt_depends_on_first_successful_insert_id_in_prev_stmt = false;
-      thd->auto_inc_intervals_in_cur_stmt_for_binlog.clear();
+      thd.stmt_depends_on_first_successful_insert_id_in_prev_stmt = false;
+      thd.auto_inc_intervals_in_cur_stmt_for_binlog.clear();
     }
   }
 
   if (!err_status) {
     /* We need result only in function but not in trigger */
 
-    if (!thd->sp_runtime_ctx->is_return_value_set()) {
+    if (!thd.sp_runtime_ctx->is_return_value_set()) {
       my_error(ER_SP_NORETURNEND, MYF(0), m_name.str);
       err_status = true;
     }
@@ -2955,29 +2953,29 @@ err_with_cleanup:
   if (func_runtime_ctx != nullptr) ::destroy_at(func_runtime_ctx);
   call_arena.free_items();
   call_mem_root.Clear();
-  thd->sp_runtime_ctx = parent_sp_runtime_ctx;
+  thd.sp_runtime_ctx = parent_sp_runtime_ctx;
 
   /*
     If not inside a procedure and a function printing warning
     messages.
   */
-  if (need_binlog_call && thd->sp_runtime_ctx == nullptr &&
-      !thd->binlog_evt_union.do_union)
-    thd->issue_unsafe_warnings();
+  if (need_binlog_call && thd.sp_runtime_ctx == nullptr &&
+      !thd.binlog_evt_union.do_union)
+    thd.issue_unsafe_warnings();
 
   return err_status;
 }
 
-bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
-  bool err_status = false;
-  uint params = m_root_parsing_ctx->context_var_count();
+bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
+  auto err_status = false;
+  const auto params = m_root_parsing_ctx->context_var_count();
   /* Query start time may be reset in a multi-stmt SP; keep this for later. */
   ulonglong lock_usec_before_sp_exec;
-  thd->push_lock_usec(lock_usec_before_sp_exec);
-  sp_rcontext *parent_sp_runtime_ctx = thd->sp_runtime_ctx;
-  sp_rcontext *sp_runtime_ctx_saved = thd->sp_runtime_ctx;
-  bool save_enable_slow_log = false;
-  bool save_log_general = false;
+  thd.push_lock_usec(lock_usec_before_sp_exec);
+  auto *parent_sp_runtime_ctx = thd.sp_runtime_ctx;
+  auto *const sp_runtime_ctx_saved = thd.sp_runtime_ctx;
+  auto save_enable_slow_log = false;
+  auto save_log_general = false;
 
   DBUG_TRACE;
   DBUG_PRINT("info", ("procedure %s", m_name.str));
@@ -2986,7 +2984,7 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
     Re-validate the argument count to verify the Stored Procedure definition has
     not changed since preparation.
   */
-  uint argcount = args != nullptr ? args->size() : 0;
+  const auto argcount = args != nullptr ? args->size() : 0;
   if (argcount != params) {
     my_error(ER_SP_WRONG_NO_OF_ARGS, MYF(0), "PROCEDURE", m_qname.str, params,
              argcount);
@@ -3001,17 +2999,17 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
     if (!parent_sp_runtime_ctx) return true;
 
     parent_sp_runtime_ctx->sp = nullptr;
-    thd->sp_runtime_ctx = parent_sp_runtime_ctx;
+    thd.sp_runtime_ctx = parent_sp_runtime_ctx;
 
     /* set callers_arena to thd, for upper-level function to work */
-    thd->sp_runtime_ctx->callers_arena = thd;
+    thd.sp_runtime_ctx->callers_arena = &thd;
   }
 
-  sp_rcontext *proc_runtime_ctx =
+  auto *const proc_runtime_ctx =
       sp_rcontext::create(thd, m_root_parsing_ctx, nullptr);
 
   if (proc_runtime_ctx == nullptr) {
-    thd->sp_runtime_ctx = sp_runtime_ctx_saved;
+    thd.sp_runtime_ctx = sp_runtime_ctx_saved;
 
     if (sp_runtime_ctx_saved != nullptr) {
       ::destroy_at(parent_sp_runtime_ctx);
@@ -3027,15 +3025,14 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
     DBUG_PRINT("info", (" %.*s: eval args", (int)m_name.length, m_name.str));
 
     for (uint i = 0; i < params; ++i, ++it_args) {
-      Item *arg_item = *it_args;
+      auto *const arg_item = *it_args;
       if (arg_item == nullptr) break;
 
-      sp_variable *spvar = m_root_parsing_ctx->find_variable(i);
+      auto *const spvar = m_root_parsing_ctx->find_variable(i);
       if (spvar == nullptr) continue;
 
       if (spvar->mode != sp_variable::MODE_IN) {
-        Settable_routine_parameter *srp =
-            arg_item->get_settable_routine_parameter();
+        auto *const srp = arg_item->get_settable_routine_parameter();
         if (srp == nullptr) {
           my_error(ER_SP_NOT_VAR_ARG, MYF(0), i + 1, m_qname.str);
           err_status = true;
@@ -3060,8 +3057,8 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
         }
       }
 
-      if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-        TX_TRACKER_GET(tst);
+      if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+        TX_TRACKER_GET(thd, tst);
         tst->add_trx_state_from_thd(thd);
       }
     }
@@ -3071,51 +3068,51 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
       arguments evaluation. If arguments evaluation required prelocking mode,
       we'll leave it here.
     */
-    thd->lex->cleanup(true);
+    thd.lex->cleanup(true);
 
-    if (!thd->in_sub_stmt) {
-      thd->get_stmt_da()->set_overwrite_status(true);
-      thd->is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
-      thd->get_stmt_da()->set_overwrite_status(false);
+    if (!thd.in_sub_stmt) {
+      thd.get_stmt_da()->set_overwrite_status(true);
+      thd.is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
+      thd.get_stmt_da()->set_overwrite_status(false);
     }
 
-    thd_proc_info(thd, "closing tables");
+    thd_proc_info(&thd, "closing tables");
     close_thread_tables(thd);
-    thd_proc_info(thd, nullptr);
+    thd_proc_info(&thd, nullptr);
 
-    if (!thd->in_sub_stmt) {
-      if (thd->transaction_rollback_request) {
+    if (!thd.in_sub_stmt) {
+      if (thd.transaction_rollback_request) {
         trans_rollback_implicit(thd);
-        thd->mdl_context.release_transactional_locks();
-      } else if (!thd->in_multi_stmt_transaction_mode())
-        thd->mdl_context.release_transactional_locks();
+        thd.mdl_context.release_transactional_locks();
+      } else if (!thd.in_multi_stmt_transaction_mode())
+        thd.mdl_context.release_transactional_locks();
       else
-        thd->mdl_context.release_statement_locks();
+        thd.mdl_context.release_statement_locks();
     }
 
-    thd->rollback_item_tree_changes();
+    thd.rollback_item_tree_changes();
 
     DBUG_PRINT("info",
                (" %.*s: eval args done", (int)m_name.length, m_name.str));
   }
-  if (!(m_flags & LOG_SLOW_STATEMENTS) && thd->enable_slow_log) {
+  if (!(m_flags & LOG_SLOW_STATEMENTS) && thd.enable_slow_log) {
     DBUG_PRINT("info", ("Disabling slow log for the execution"));
     save_enable_slow_log = true;
-    thd->enable_slow_log = false;
+    thd.enable_slow_log = false;
   }
   if (!(m_flags & LOG_GENERAL_LOG) &&
-      !(thd->variables.option_bits & OPTION_LOG_OFF)) {
+      !(thd.variables.option_bits & OPTION_LOG_OFF)) {
     DBUG_PRINT("info", ("Disabling general log for the execution"));
     save_log_general = true;
     /* disable this bit */
-    thd->variables.option_bits |= OPTION_LOG_OFF;
+    thd.variables.option_bits |= OPTION_LOG_OFF;
   }
-  thd->sp_runtime_ctx = proc_runtime_ctx;
+  thd.sp_runtime_ctx = proc_runtime_ctx;
 
   Security_context *save_security_ctx = nullptr;
   if (!err_status) err_status = set_security_ctx(thd, &save_security_ctx);
 
-  DEBUG_SYNC(thd, "after_switching_security_context");
+  DEBUG_SYNC(&thd, "after_switching_security_context");
 
   opt_trace_disable_if_no_stored_proc_func_access(thd, this);
 
@@ -3132,15 +3129,15 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
   MYSQL_END_SP(locker);
 #endif
 
-  if (save_log_general) thd->variables.option_bits &= ~OPTION_LOG_OFF;
-  if (save_enable_slow_log) thd->enable_slow_log = true;
+  if (save_log_general) thd.variables.option_bits &= ~OPTION_LOG_OFF;
+  if (save_enable_slow_log) thd.enable_slow_log = true;
   /*
     In the case when we weren't able to employ reuse mechanism for
     OUT/INOUT parameters, we should reallocate memory. This
     allocation should be done on the arena which will live through
     all execution of calling routine.
   */
-  thd->sp_runtime_ctx->callers_arena = parent_sp_runtime_ctx->callers_arena;
+  thd.sp_runtime_ctx->callers_arena = parent_sp_runtime_ctx->callers_arena;
 
   if (!err_status && params > 0) {
     auto it_args = args->cbegin();
@@ -3150,16 +3147,15 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
       set global user variables
     */
     for (uint i = 0; i < params; i++) {
-      Item *arg_item = *it_args++;
+      auto *const arg_item = *it_args++;
 
       if (!arg_item) break;
 
-      sp_variable *spvar = m_root_parsing_ctx->find_variable(i);
+      auto *const spvar = m_root_parsing_ctx->find_variable(i);
 
       if (spvar->mode == sp_variable::MODE_IN) continue;
 
-      Settable_routine_parameter *srp =
-          arg_item->get_settable_routine_parameter();
+      auto *const srp = arg_item->get_settable_routine_parameter();
 
       assert(srp);
 
@@ -3169,7 +3165,7 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
         break;
       }
 
-      Send_field *out_param_info = new (thd->mem_root) Send_field();
+      auto *const out_param_info = new (thd.mem_root) Send_field();
       proc_runtime_ctx->get_item(i)->make_field(out_param_info);
       out_param_info->db_name = m_db.str;
       out_param_info->table_name = m_name.str;
@@ -3188,31 +3184,31 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
     ::destroy_at(parent_sp_runtime_ctx);
 
   ::destroy_at(proc_runtime_ctx);
-  thd->sp_runtime_ctx = sp_runtime_ctx_saved;
-  thd->pop_lock_usec(lock_usec_before_sp_exec);
+  thd.sp_runtime_ctx = sp_runtime_ctx_saved;
+  thd.pop_lock_usec(lock_usec_before_sp_exec);
 
   /*
     If not inside a procedure and a function printing warning
     messages.
   */
-  const bool need_binlog_call = mysql_bin_log.is_open() &&
-                                (thd->variables.option_bits & OPTION_BIN_LOG) &&
-                                !thd->is_current_stmt_binlog_format_row();
-  if (need_binlog_call && thd->sp_runtime_ctx == nullptr &&
-      !thd->binlog_evt_union.do_union)
-    thd->issue_unsafe_warnings();
+  const auto need_binlog_call = mysql_bin_log.is_open() &&
+                                (thd.variables.option_bits & OPTION_BIN_LOG) &&
+                                !thd.is_current_stmt_binlog_format_row();
+  if (need_binlog_call && thd.sp_runtime_ctx == nullptr &&
+      !thd.binlog_evt_union.do_union)
+    thd.issue_unsafe_warnings();
 
   return err_status;
 }
 
-bool sp_head::reset_lex(THD *thd) {
-  LEX *oldlex = thd->lex;
+bool sp_head::reset_lex(THD &thd) {
+  auto *const oldlex = thd.lex;
 
-  LEX *sublex = new (thd->mem_root) st_lex_local;
+  auto *const sublex = new (thd.mem_root) st_lex_local;
 
   if (!sublex) return true;
 
-  thd->lex = sublex;
+  thd.lex = sublex;
   m_parser_data.push_lex(oldlex);
 
   /* Reset most stuff. */
@@ -3224,23 +3220,23 @@ bool sp_head::reset_lex(THD *thd) {
   sublex->sp_lex_in_use = false;
 
   /* Reset part of parser state which needs this. */
-  thd->m_parser_state->m_yacc.reset_before_substatement();
+  thd.m_parser_state->m_yacc.reset_before_substatement();
 
   return false;
 }
 
-bool sp_head::restore_lex(THD *thd) {
-  LEX *sublex = thd->lex;
+bool sp_head::restore_lex(THD &thd) {
+  auto *const sublex = thd.lex;
 
   sublex->set_trg_event_type_for_tables();
 
-  LEX *oldlex = m_parser_data.pop_lex();
+  auto *const oldlex = m_parser_data.pop_lex();
 
   if (!oldlex) return false;  // Nothing to restore
 
   /* If this substatement is unsafe, the entire routine is too. */
   DBUG_PRINT("info", ("lex->get_stmt_unsafe_flags: 0x%x",
-                      thd->lex->get_stmt_unsafe_flags()));
+                      thd.lex->get_stmt_unsafe_flags()));
   unsafe_flags |= sublex->get_stmt_unsafe_flags();
 
   /*
@@ -3275,7 +3271,7 @@ bool sp_head::restore_lex(THD *thd) {
     delete sublex;
   }
 
-  thd->lex = oldlex;
+  thd.lex = oldlex;
   return false;
 }
 
@@ -3334,7 +3330,7 @@ void sp_head::set_definer(const LEX_CSTRING &user_name,
   m_definer_host.length = host_name.length;
 }
 
-bool sp_head::add_instr(THD *thd, sp_instr *instr) {
+bool sp_head::add_instr(THD &thd, sp_instr *instr) {
   m_parser_data.process_new_sp_instr(thd, instr);
 
   if (m_type == enum_sp_type::TRIGGER &&
@@ -3439,8 +3435,8 @@ void sp_head::opt_mark() {
 }
 
 #ifndef NDEBUG
-bool sp_head::show_routine_code(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
+bool sp_head::show_routine_code(THD &thd) {
+  auto *const protocol = thd.get_protocol();
   char buff[2048];
   String buffer(buff, sizeof(buff), system_charset_info);
   sp_instr *i;
@@ -3456,13 +3452,13 @@ bool sp_head::show_routine_code(THD *thd) {
     return true;
   }
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_uint(NAME_STRING("Pos"), 0, 9));
   // 1024 is for not to confuse old clients
   field_list.push_back(new Item_empty_string(
       "Instruction", std::max<size_t>(buffer.length(), 1024U)));
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   for (ip = 0; (i = get_instr(ip)); ip++) {
@@ -3495,7 +3491,7 @@ bool sp_head::show_routine_code(THD *thd) {
 }
 #endif  // ifndef NDEBUG
 
-bool sp_head::merge_table_list(THD *thd, Table_ref *table,
+bool sp_head::merge_table_list(THD &thd, Table_ref *table,
                                LEX *lex_for_tmp_check) {
   if (lex_for_tmp_check->sql_command == SQLCOM_DROP_TABLE &&
       lex_for_tmp_check->drop_temporary)
@@ -3508,15 +3504,15 @@ bool sp_head::merge_table_list(THD *thd, Table_ref *table,
   for (; table; table = table->next_global)
     if (!table->is_internal() && !table->schema_table) {
       /* Fail if this is an inaccessible DD table. */
-      const dd::Dictionary *dictionary = dd::get_dictionary();
+      const auto *const dictionary = dd::get_dictionary();
       if (dictionary &&
           !dictionary->is_dd_table_access_allowed(
-              thd->is_dd_system_thread(),
+              thd.is_dd_system_thread(),
               table->mdl_request.is_ddl_or_lock_tables_lock_request(),
               table->db, table->db_length, table->table_name)) {
         my_error(ER_NO_SYSTEM_TABLE_ACCESS, MYF(0),
                  ER_THD_NONCONST(thd, dictionary->table_type_error_code(
-                                          table->db, table->table_name)),
+                                           table->db, table->table_name)),
                  table->db, table->table_name);
         return true;
       }
@@ -3563,7 +3559,7 @@ bool sp_head::merge_table_list(THD *thd, Table_ref *table,
         if (tab->query_lock_count > tab->lock_count) tab->lock_count++;
         tab->trg_event_map |= table->trg_event_map;
       } else {
-        if (!(tab = (SP_TABLE *)thd->mem_calloc(sizeof(SP_TABLE))))
+        if (!(tab = (SP_TABLE *)thd.mem_calloc(sizeof(SP_TABLE))))
           return false;
         if (lex_for_tmp_check->sql_command == SQLCOM_CREATE_TABLE &&
             lex_for_tmp_check->query_tables == table &&
@@ -3572,7 +3568,7 @@ bool sp_head::merge_table_list(THD *thd, Table_ref *table,
           tab->qname.length = temp_table_key_length;
         } else
           tab->qname.length = tname.length();
-        tab->qname.str = (char *)thd->memdup(tname.ptr(), tab->qname.length);
+        tab->qname.str = (char *)thd.memdup(tname.ptr(), tab->qname.length);
         if (!tab->qname.str) return false;
         tab->table_name_length = table->table_name_length;
         tab->db_length = table->db_length;
@@ -3585,7 +3581,7 @@ bool sp_head::merge_table_list(THD *thd, Table_ref *table,
   return true;
 }
 
-void sp_head::add_used_tables_to_table_list(THD *thd,
+void sp_head::add_used_tables_to_table_list(THD &thd,
                                             Table_ref ***query_tables_last_ptr,
                                             enum_sql_command sql_command,
                                             Table_ref *belong_to_view) {
@@ -3599,13 +3595,13 @@ void sp_head::add_used_tables_to_table_list(THD *thd,
   */
   const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
-  for (SP_TABLE *stab : m_sptabs_sorted) {
+  for (auto *const stab : m_sptabs_sorted) {
     if (stab->temp || stab->lock_type == TL_IGNORE) continue;
 
-    char *tab_buff = static_cast<char *>(
-        thd->alloc(ALIGN_SIZE(sizeof(Table_ref)) * stab->lock_count));
-    char *key_buff =
-        static_cast<char *>(thd->memdup(stab->qname.str, stab->qname.length));
+    auto *tab_buff = static_cast<char *>(
+        thd.alloc(ALIGN_SIZE(sizeof(Table_ref)) * stab->lock_count));
+    auto *const key_buff =
+        static_cast<char *>(thd.memdup(stab->qname.str, stab->qname.length));
     if (!tab_buff || !key_buff) return;
 
     for (uint j = 0; j < stab->lock_count; j++) {
@@ -3658,7 +3654,7 @@ void sp_head::add_used_tables_to_table_list(THD *thd,
   }
 }
 
-bool sp_head::check_show_access(THD *thd, bool *full_access) {
+bool sp_head::check_show_access(THD &thd, bool *full_access) {
   /*
     Check if user has full access to the routine properties (i.e including
     stored routine code), or partial access (i.e to view its other properties).
@@ -3672,7 +3668,7 @@ bool sp_head::check_show_access(THD *thd, bool *full_access) {
                                           enum_sp_type_to_acl_type(m_type));
 }
 
-bool sp_head::set_security_ctx(THD *thd, Security_context **save_ctx) {
+bool sp_head::set_security_ctx(THD &thd, Security_context **save_ctx) {
   if (m_type == enum_sp_type::LIBRARY) {
     // Security context is never switched for the LIBRARY.
     assert(false);
@@ -3709,18 +3705,18 @@ bool sp_head::set_security_ctx(THD *thd, Security_context **save_ctx) {
 // sp_parser_data implementation.
 ///////////////////////////////////////////////////////////////////////////
 
-void sp_parser_data::start_parsing_sp_body(THD *thd, sp_head *sp) {
-  m_saved_memroot = thd->mem_root;
-  m_saved_item_list = thd->item_list();
+void sp_parser_data::start_parsing_sp_body(THD &thd, sp_head *sp) {
+  m_saved_memroot = thd.mem_root;
+  m_saved_item_list = thd.item_list();
 
-  thd->mem_root = sp->get_persistent_mem_root();
-  thd->mem_root->set_max_capacity(m_saved_memroot->get_max_capacity());
-  thd->mem_root->set_error_for_capacity_exceeded(
+  thd.mem_root = sp->get_persistent_mem_root();
+  thd.mem_root->set_max_capacity(m_saved_memroot->get_max_capacity());
+  thd.mem_root->set_error_for_capacity_exceeded(
       m_saved_memroot->get_error_for_capacity_exceeded());
-  thd->reset_item_list();
+  thd.reset_item_list();
 }
 
-void sp_parser_data::finish_parsing_sp_body(THD *thd) {
+void sp_parser_data::finish_parsing_sp_body(THD &thd) {
   /*
     In some cases the parser detects a syntax error and calls
     THD::cleanup_after_parse_error() method only after finishing parsing
@@ -3734,9 +3730,9 @@ void sp_parser_data::finish_parsing_sp_body(THD *thd) {
   */
   if (!is_parsing_sp_body()) return;
 
-  thd->free_items();
-  thd->mem_root = m_saved_memroot;
-  thd->set_item_list(m_saved_item_list);
+  thd.free_items();
+  thd.mem_root = m_saved_memroot;
+  thd.set_item_list(m_saved_item_list);
 
   m_saved_memroot = nullptr;
   m_saved_item_list = nullptr;
@@ -3778,7 +3774,7 @@ void sp_parser_data::do_cont_backpatch(uint dest) {
   --m_cont_level;
 }
 
-void sp_parser_data::process_new_sp_instr(THD *thd, sp_instr *i) {
+void sp_parser_data::process_new_sp_instr(THD &thd, sp_instr *i) {
   /*
     thd->m_item_list should be cleaned here because it's implicitly expected
     that that process_new_sp_instr() (called from sp_head::add_instr) is
@@ -3790,16 +3786,16 @@ void sp_parser_data::process_new_sp_instr(THD *thd, sp_instr *i) {
     Next SP-instruction should start its own free-list from the scratch.
   */
 
-  i->m_arena.set_item_list(thd->item_list());
+  i->m_arena.set_item_list(thd.item_list());
 
-  thd->reset_item_list();
+  thd.reset_item_list();
 }
 
-Stored_program_creation_ctx::Stored_program_creation_ctx(THD *thd)
+Stored_program_creation_ctx::Stored_program_creation_ctx(THD &thd)
     : Default_object_creation_ctx(thd),
-      m_db_cl(thd->variables.collation_database) {}
+      m_db_cl(thd.variables.collation_database) {}
 
-void Stored_program_creation_ctx::change_env(THD *thd) const {
-  thd->variables.collation_database = m_db_cl;
+void Stored_program_creation_ctx::change_env(THD &thd) const {
+  thd.variables.collation_database = m_db_cl;
   Default_object_creation_ctx::change_env(thd);
 }

@@ -192,7 +192,7 @@ class Item_geometry_func : public Item_str_func {
       : Item_str_func(pos, a, b, c) {}
   Item_geometry_func(const POS &pos, PT_item_list *list);
 
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   Field *tmp_table_field(TABLE *t_arg) override;
 };
 
@@ -249,7 +249,7 @@ class Item_func_geometry_from_text : public Item_geometry_func {
   bool do_itemize(Parse_context *pc, Item **res) override;
   const char *func_name() const override;
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
     if (param_type_is_default(thd, 2, 3)) return true;
@@ -296,7 +296,7 @@ class Item_func_geometry_from_wkb : public Item_geometry_func {
     @retval false The geometry type is not allowed
   */
   bool is_allowed_wkb_type(Geometry::wkbType type) const;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
     if (param_type_is_default(thd, 2, 3)) return true;
@@ -325,7 +325,7 @@ class Item_func_as_wkt : public Item_str_ascii_func {
       : Item_str_ascii_func(pos, a, b) {}
   const char *func_name() const override { return "st_astext"; }
   String *val_str_ascii(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 };
 
 class Item_func_as_wkb : public Item_geometry_func {
@@ -335,7 +335,7 @@ class Item_func_as_wkb : public Item_geometry_func {
       : Item_geometry_func(pos, a, b) {}
   const char *func_name() const override { return "st_aswkb"; }
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 1, 2)) return true;
     if (Item_geometry_func::resolve_type(thd)) return true;
@@ -350,7 +350,7 @@ class Item_func_geometry_type : public Item_str_ascii_func {
       : Item_str_ascii_func(pos, a) {}
   String *val_str_ascii(String *) override;
   const char *func_name() const override { return "st_geometrytype"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     // "MultiLinestring" is the longest
     set_data_type_string(15, default_charset());
@@ -398,7 +398,7 @@ class Item_func_geomfromgeojson : public Item_geometry_func {
       : Item_geometry_func(pos, json_string, options, srid),
         m_srid_found_in_document(-1) {}
   String *val_str(String *) override;
-  bool fix_fields(THD *, Item **ref) override;
+  bool fix_fields(THD &, Item **ref) override;
   const char *func_name() const override { return "st_geomfromgeojson"; }
   Geometry::wkbType get_wkbtype(const char *typestring);
   bool get_positions(const Json_array *coordinates, Gis_point *point);
@@ -507,24 +507,24 @@ class Item_func_as_geojson : public Item_json_func {
   uint32 m_geometry_srid;
 
  public:
-  Item_func_as_geojson(THD *thd, const POS &pos, Item *geometry)
+  Item_func_as_geojson(THD &thd, const POS &pos, Item *geometry)
       : Item_json_func(thd, pos, geometry),
         m_add_bounding_box(false),
         m_add_short_crs_urn(false),
         m_add_long_crs_urn(false) {}
-  Item_func_as_geojson(THD *thd, const POS &pos, Item *geometry,
+  Item_func_as_geojson(THD &thd, const POS &pos, Item *geometry,
                        Item *maxdecimaldigits)
       : Item_json_func(thd, pos, geometry, maxdecimaldigits),
         m_add_bounding_box(false),
         m_add_short_crs_urn(false),
         m_add_long_crs_urn(false) {}
-  Item_func_as_geojson(THD *thd, const POS &pos, Item *geometry,
+  Item_func_as_geojson(THD &thd, const POS &pos, Item *geometry,
                        Item *maxdecimaldigits, Item *options)
       : Item_json_func(thd, pos, geometry, maxdecimaldigits, options),
         m_add_bounding_box(false),
         m_add_short_crs_urn(false),
         m_add_long_crs_urn(false) {}
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool val_json(Json_wrapper *wr) override;
   const char *func_name() const override { return "st_asgeojson"; }
   bool parse_options_argument();
@@ -596,8 +596,8 @@ class Item_func_geohash : public Item_str_ascii_func {
         min_longitude(-180.0),
         upper_limit_output_length(100) {}
   String *val_str_ascii(String *) override;
-  bool resolve_type(THD *) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool resolve_type(THD &) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   const char *func_name() const override { return "st_geohash"; }
   char char_to_base32(char char_input);
   void encode_bit(double *upper_value, double *lower_value, double target_value,
@@ -655,8 +655,8 @@ class Item_func_latlongfromgeohash : public Item_real_func {
         upper_longitude(upper_longitude),
         start_on_even_bit(start_on_even_bit_arg) {}
   double val_real() override;
-  bool resolve_type(THD *thd) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool resolve_type(THD &thd) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   static bool decode_geohash(String *geohash, double upper_latitude,
                              double lower_latitude, double upper_longitude,
                              double lower_longitude, double *result_latitude,
@@ -703,7 +703,7 @@ class Item_func_centroid : public Item_geometry_func {
   const char *func_name() const override { return "st_centroid"; }
   String *val_str(String *) override;
   Field::geometry_type get_geometry_type() const override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -721,7 +721,7 @@ class Item_func_convex_hull : public Item_geometry_func {
   const char *func_name() const override { return "st_convexhull"; }
   String *val_str(String *) override;
   Field::geometry_type get_geometry_type() const override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -733,7 +733,7 @@ class Item_func_envelope : public Item_geometry_func {
   const char *func_name() const override { return "st_envelope"; }
   String *val_str(String *) override;
   Field::geometry_type get_geometry_type() const override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -746,7 +746,7 @@ class Item_func_make_envelope : public Item_geometry_func {
   const char *func_name() const override { return "st_makeenvelope"; }
   String *val_str(String *) override;
   Field::geometry_type get_geometry_type() const override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -758,7 +758,7 @@ class Item_func_validate : public Item_geometry_func {
  public:
   Item_func_validate(const POS &pos, Item *a) : Item_geometry_func(pos, a) {}
   const char *func_name() const override { return "st_validate"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -771,7 +771,7 @@ class Item_func_st_simplify : public Item_geometry_func {
  public:
   Item_func_st_simplify(const POS &pos, Item *a, Item *b)
       : Item_geometry_func(pos, a, b) {}
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_DOUBLE)) return true;
     return Item_geometry_func::resolve_type(thd);
@@ -788,7 +788,7 @@ class Item_func_point : public Item_geometry_func {
   const char *func_name() const override { return "point"; }
   String *val_str(String *) override;
   Field::geometry_type get_geometry_type() const override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -825,8 +825,8 @@ class Item_func_pointfromgeohash : public Item_geometry_func {
         lower_longitude(-180.0) {}
   const char *func_name() const override { return "st_pointfromgeohash"; }
   String *val_str(String *) override;
-  bool fix_fields(THD *thd, Item **ref) override;
-  bool resolve_type(THD *thd) override;
+  bool fix_fields(THD &thd, Item **ref) override;
+  bool resolve_type(THD &thd) override;
   Field::geometry_type get_geometry_type() const override {
     return Field::GEOM_POINT;
   }
@@ -834,7 +834,7 @@ class Item_func_pointfromgeohash : public Item_geometry_func {
 
 class Item_func_spatial_decomp : public Item_geometry_func {
   enum Functype decomp_func;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -862,7 +862,7 @@ class Item_func_spatial_decomp : public Item_geometry_func {
 
 class Item_func_spatial_decomp_n : public Item_geometry_func {
   enum Functype decomp_func_n;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
     return Item_geometry_func::resolve_type(thd);
@@ -904,7 +904,7 @@ class Item_func_spatial_collection : public Item_geometry_func {
     item_type = it;
   }
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     if (Item_geometry_func::resolve_type(thd)) return true;
     for (unsigned int i = 0; i < arg_count; ++i) {
@@ -953,11 +953,11 @@ class Item_func_spatial_mbr_rel : public Item_bool_func2 {
   }
 
   const char *func_name() const override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_nullable(true);
     return false;
   }
@@ -971,7 +971,7 @@ class Item_func_spatial_relation : public Item_bool_func2 {
  public:
   Item_func_spatial_relation(const POS &pos, Item *a, Item *b)
       : Item_bool_func2(pos, a, b) {}
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     // Spatial relation functions may return NULL if either parameter is NULL or
     // an empty geometry. Since we can't check for empty geometries at resolve
@@ -979,7 +979,7 @@ class Item_func_spatial_relation : public Item_bool_func2 {
     set_nullable(true);
     return false;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
@@ -1207,7 +1207,7 @@ class Item_func_spatial_operation : public Item_geometry_func {
       : Item_geometry_func(pos, a, b) {}
 
  private:
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -1268,16 +1268,16 @@ class Item_func_buffer_strategy : public Item_str_func {
   Item_func_buffer_strategy(const POS &pos, PT_item_list *ilist);
   const char *func_name() const override { return "st_buffer_strategy"; }
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 };
 
 class Item_func_isempty : public Item_bool_func {
  public:
   Item_func_isempty(const POS &pos, Item *a) : Item_bool_func(pos, a) {}
   longlong val_int() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NONE; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NONE; }
   const char *func_name() const override { return "st_isempty"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     set_nullable(true);
     return false;
@@ -1289,7 +1289,7 @@ class Item_func_st_issimple : public Item_bool_func {
   Item_func_st_issimple(const POS &pos, Item *a) : Item_bool_func(pos, a) {}
   longlong val_int() override;
   const char *func_name() const override { return "st_issimple"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_bool_func::resolve_type(thd);
   }
@@ -1299,9 +1299,9 @@ class Item_func_isclosed : public Item_bool_func {
  public:
   Item_func_isclosed(const POS &pos, Item *a) : Item_bool_func(pos, a) {}
   longlong val_int() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NONE; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NONE; }
   const char *func_name() const override { return "st_isclosed"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     set_nullable(true);
     return false;
@@ -1312,9 +1312,9 @@ class Item_func_isvalid : public Item_bool_func {
  public:
   Item_func_isvalid(const POS &pos, Item *a) : Item_bool_func(pos, a) {}
   longlong val_int() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NONE; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NONE; }
   const char *func_name() const override { return "st_isvalid"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_bool_func::resolve_type(thd);
   }
@@ -1327,7 +1327,7 @@ class Item_func_dimension : public Item_int_func {
   Item_func_dimension(const POS &pos, Item *a) : Item_int_func(pos, a) {}
   longlong val_int() override;
   const char *func_name() const override { return "st_dimension"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     max_length = 10;
     set_nullable(true);
@@ -1355,7 +1355,7 @@ class Item_func_coordinate_mutator : public Item_geometry_func {
   /// @return The coordinate number to access.
   virtual int coordinate_number(
       const dd::Spatial_reference_system *srs) const = 0;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_DOUBLE)) return true;
     return Item_geometry_func::resolve_type(thd);
@@ -1385,7 +1385,7 @@ class Item_func_coordinate_observer : public Item_real_func {
   /// @return The coordinate number to access.
   virtual int coordinate_number(
       const dd::Spatial_reference_system *srs) const = 0;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_real_func::resolve_type(thd);
   }
@@ -1504,7 +1504,7 @@ class Item_func_st_y_observer final : public Item_func_coordinate_observer {
 };
 
 class Item_func_swap_xy : public Item_geometry_func {
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     return Item_geometry_func::resolve_type(thd);
   }
@@ -1522,7 +1522,7 @@ class Item_func_numgeometries : public Item_int_func {
   Item_func_numgeometries(const POS &pos, Item *a) : Item_int_func(pos, a) {}
   longlong val_int() override;
   const char *func_name() const override { return "st_numgeometries"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     max_length = 10;
     set_nullable(true);
@@ -1537,7 +1537,7 @@ class Item_func_numinteriorring : public Item_int_func {
   Item_func_numinteriorring(const POS &pos, Item *a) : Item_int_func(pos, a) {}
   longlong val_int() override;
   const char *func_name() const override { return "st_numinteriorrings"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     max_length = 10;
     set_nullable(true);
@@ -1552,7 +1552,7 @@ class Item_func_numpoints : public Item_int_func {
   Item_func_numpoints(const POS &pos, Item *a) : Item_int_func(pos, a) {}
   longlong val_int() override;
   const char *func_name() const override { return "st_numpoints"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     max_length = 10;
     set_nullable(true);
@@ -1565,7 +1565,7 @@ class Item_func_st_area : public Item_real_func {
   Item_func_st_area(const POS &pos, Item *a) : Item_real_func(pos, a) {}
   double val_real() override;
   const char *func_name() const override { return "st_area"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     // ST_Area returns NULL if the geometry is empty.
     set_nullable(true);
@@ -1583,7 +1583,7 @@ class Item_func_st_buffer : public Item_geometry_func {
 
   String *val_str(String *) override;
   const char *func_name() const override { return "st_buffer"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_DOUBLE)) return true;
     if (param_type_is_default(thd, 2, -1))
@@ -1600,7 +1600,7 @@ class Item_func_st_length : public Item_real_func {
       : Item_real_func(pos, ilist) {}
   double val_real() override;
   const char *func_name() const override { return "st_length"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     if (Item_real_func::resolve_type(thd)) return true;
@@ -1617,7 +1617,7 @@ class Item_func_st_srid_mutator : public Item_geometry_func {
       : Item_geometry_func(pos, a, b) {}
   String *val_str(String *) override;
   const char *func_name() const override { return "st_srid"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
     return Item_geometry_func::resolve_type(thd);
@@ -1631,7 +1631,7 @@ class Item_func_st_srid_observer : public Item_int_func {
   Item_func_st_srid_observer(const POS &pos, Item *a) : Item_int_func(pos, a) {}
   longlong val_int() override;
   const char *func_name() const override { return "st_srid"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     bool error = Item_int_func::resolve_type(thd);
     max_length = 10;
@@ -1659,7 +1659,7 @@ class Item_func_distance : public Item_real_func {
     set_nullable(true);
   }
 
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY)) return true;
     set_nullable(true);
     return false;
@@ -1676,7 +1676,7 @@ class Item_func_st_frechet_distance : public Item_real_func {
       : Item_real_func(pos, ilist) {}
   double val_real() override;
   const char *func_name() const override { return "st_frechetdistance"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY);
     if (Item_real_func::resolve_type(thd)) return true;
     set_nullable(true);
@@ -1690,7 +1690,7 @@ class Item_func_st_hausdorff_distance : public Item_real_func {
       : Item_real_func(pos, ilist) {}
   double val_real() override;
   const char *func_name() const override { return "st_hausdorffdistance"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     param_type_is_default(thd, 0, -1, MYSQL_TYPE_GEOMETRY);
     if (Item_real_func::resolve_type(thd)) return true;
     set_nullable(true);
@@ -1704,7 +1704,7 @@ class Item_func_st_distance_sphere : public Item_real_func {
       : Item_real_func(pos, ilist) {}
   double val_real() override;
   const char *func_name() const override { return "st_distance_sphere"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 2, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 2, 3, MYSQL_TYPE_DOUBLE)) return true;
     return Item_real_func::resolve_type(thd);
@@ -1721,7 +1721,7 @@ class Item_func_lineinterpolate : public Item_geometry_func {
  protected:
   virtual bool isFractionalDistance() const = 0;
   virtual bool returnMultiplePoints() const = 0;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_DOUBLE)) return true;
     return Item_geometry_func::resolve_type(thd);
@@ -1779,12 +1779,12 @@ class Item_typecast_geometry : public Item_geometry_func {
   Item_typecast_geometry(const POS &pos, Item *a)
       : Item_geometry_func(pos, a) {}
   String *val_str(String *str) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override = 0;
   const char *func_name() const override = 0;
   enum Functype functype() const override { return TYPECAST_FUNC; }
   Field::geometry_type get_geometry_type() const override = 0;
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY);
     return Item_geometry_func::resolve_type(thd);
   }
@@ -1809,7 +1809,7 @@ class Item_typecast_point : public Item_typecast_geometry {
  public:
   Item_typecast_point(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_point"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1823,7 +1823,7 @@ class Item_typecast_linestring : public Item_typecast_geometry {
  public:
   Item_typecast_linestring(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_linestring"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1837,7 +1837,7 @@ class Item_typecast_polygon : public Item_typecast_geometry {
  public:
   Item_typecast_polygon(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_polygon"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1851,7 +1851,7 @@ class Item_typecast_multipoint : public Item_typecast_geometry {
  public:
   Item_typecast_multipoint(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_multipoint"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1865,7 +1865,7 @@ class Item_typecast_multilinestring : public Item_typecast_geometry {
  public:
   Item_typecast_multilinestring(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_multilinestring"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1879,7 +1879,7 @@ class Item_typecast_multipolygon : public Item_typecast_geometry {
  public:
   Item_typecast_multipolygon(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_multipolygon"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1894,7 +1894,7 @@ class Item_typecast_geometrycollection : public Item_typecast_geometry {
  public:
   Item_typecast_geometrycollection(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override {
     return "cast_as_geometrycollection";

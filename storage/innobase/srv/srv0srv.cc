@@ -2692,7 +2692,7 @@ void srv_master_thread() {
 
   srv_slot_t *slot;
 
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   ut_ad(!srv_read_only_mode);
 
@@ -2792,7 +2792,7 @@ void srv_worker_thread() {
   ut_ad(!srv_read_only_mode);
   ut_a(srv_force_recovery < SRV_FORCE_NO_BACKGROUND);
 
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   purge_sys->is_this_a_purge_thread = true;
 
@@ -3032,10 +3032,10 @@ static void srv_purge_coordinator_suspend(
 void srv_purge_coordinator_thread() {
   srv_slot_t *slot;
 
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   // Allow purge in read only mode as well.
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
 
   purge_sys->is_this_a_purge_thread = true;
 

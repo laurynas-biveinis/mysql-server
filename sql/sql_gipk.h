@@ -50,7 +50,7 @@ struct handlerton;
   @returns true    if @@sql_generate_invisible_primary_key is ON for thread
                    other than bootstrap and initialize system threads.
 */
-bool is_generate_invisible_primary_key_mode_active(THD *thd);
+bool is_generate_invisible_primary_key_mode_active(THD &thd);
 
 /**
   Check if column_name matches generated invisible primary key column name.
@@ -101,7 +101,7 @@ bool is_candidate_table_for_invisible_primary_key_generation(
   @retval          false             On success.
   @retval          true              On failure.
 */
-bool validate_and_generate_invisible_primary_key(THD *thd,
+bool validate_and_generate_invisible_primary_key(THD &thd,
                                                  Alter_info *alter_info);
 
 /**
@@ -120,7 +120,7 @@ bool validate_and_generate_invisible_primary_key(THD *thd,
   @retval         true              On failure.
 */
 bool adjust_generated_invisible_primary_key_column_position(
-    THD *thd, handlerton *se_handlerton, TABLE *old_table,
+    THD &thd, handlerton *se_handlerton, TABLE *old_table,
     List<Create_field> *prepared_create_list);
 
 /**
@@ -149,7 +149,7 @@ bool adjust_generated_invisible_primary_key_column_position(
   @retval  false        On success.
   @retval  true         On failure.
 */
-bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
+bool check_primary_key_alter_restrictions(THD &thd, handlerton *se_handlerton,
                                           Alter_info *alter_info,
                                           TABLE *old_table);
 
@@ -168,7 +168,7 @@ bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
                 otherwise returns false.
 */
 bool table_def_has_generated_invisible_primary_key(
-    THD *thd, handlerton *se_handlerton,
+    THD &thd, handlerton *se_handlerton,
     const List<Create_field> &create_fields, uint keys, const KEY *keyinfo);
 
 /**

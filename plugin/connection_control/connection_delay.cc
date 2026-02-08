@@ -39,7 +39,7 @@
 #include "sql/sql_class.h" /* THD, Security context */
 
 /* Forward declaration */
-bool schema_table_store_record(THD *thd, TABLE *table);
+bool schema_table_store_record(THD &thd, TABLE *table);
 
 void thd_enter_cond(void *opaque_thd, mysql_cond_t *cond, mysql_mutex_t *mutex,
                     const PSI_stage_info *stage, PSI_stage_info *old_stage,
@@ -311,11 +311,10 @@ void set_connection_delay_IS_table(TABLE *t) { connection_delay_IS_table = t; }
 int connection_delay_IS_table_writer(const uchar *ptr,
                                      void *arg [[maybe_unused]]) {
   /* Always return "no match" so that we go through all entries */
-  THD *thd = current_thd;
-  const Connection_event_record *const *entry;
-  const Connection_event_record *entry_info;
-  entry = reinterpret_cast<const Connection_event_record *const *>(ptr);
-  entry_info = *entry;
+  auto &thd = *current_thd;
+  const auto *const *const entry =
+      reinterpret_cast<const Connection_event_record *const *>(ptr);
+  const auto *const entry_info = *entry;
   connection_delay_IS_table->field[0]->store((char *)entry_info->get_userhost(),
                                              entry_info->get_length(),
                                              system_charset_info);
@@ -796,7 +795,7 @@ void Connection_delay_action::fill_IS_table(THD *thd, Table_ref *tables,
       table->field[0]->store(eq_arg.c_str(), eq_arg.length(),
                              system_charset_info);
       table->field[1]->store(current_count, true);
-      schema_table_store_record(thd, table);
+      schema_table_store_record(*thd, table);
     }
   } else
     m_userhost_hash.fill_IS_table(tables);
@@ -853,10 +852,10 @@ void deinit_connection_delay_event() {
   @returns Always returns false.
 */
 
-int fill_failed_attempts_view(THD *thd, Table_ref *tables, Item *cond) {
+int fill_failed_attempts_view(THD &thd, Table_ref *tables, Item *cond) {
   if (connection_control::g_max_failed_connection_handler)
     connection_control::g_max_failed_connection_handler->fill_IS_table(
-        thd, tables, cond);
+        &thd, tables, cond);
   return false;
 }
 
